@@ -57,6 +57,16 @@ class Analytics {
 	public const UNINSTALL_PREF_KEY = 'remove_analytics_data_on_uninstall';
 
 	/**
+	 * `_srfm_created_via` values for forms the site owner built themselves.
+	 *
+	 * Imported forms (Starter Templates, migration) and duplicates carry no value
+	 * or `duplicate`, so they never count as the owner's first real form.
+	 *
+	 * @since x.x.x
+	 */
+	public const USER_BUILT_SOURCES = [ 'ai', 'template', 'scratch' ];
+
+	/**
 	 * BSF_Analytics_Events instance for one-time event tracking.
 	 *
 	 * @var \BSF_Analytics_Events|null
@@ -98,6 +108,7 @@ class Analytics {
 		// Event tracking hooks.
 		add_action( 'current_screen', [ $this, 'track_first_editor_open' ] );
 		add_action( 'transition_post_status', [ $this, 'track_first_form_published' ], 10, 3 );
+		add_action( 'srfm_submission_accepted', [ $this, 'track_first_submission' ], 10, 2 );
 		add_action( 'save_post', [ $this, 'track_embed_styling_configured' ], 10, 2 );
 		add_action( 'admin_init', [ $this, 'track_email_delivery_status' ] );
 
@@ -837,26 +848,74 @@ class Analytics {
 
 		$is_ai       = ! empty( get_post_meta( $post->ID, '_srfm_is_ai_generated', true ) );
 		$block_count = substr_count( $post->post_content, '<!-- wp:srfm/' );
+		$created_via = Helper::get_string_value( get_post_meta( $post->ID, '_srfm_created_via', true ) );
 
-		// Time-to-value: days between install and first form published.
-		$install_time       = get_site_option( 'sureforms_usage_installed_time', 0 );
-		$days_since_install = 0;
-		if ( $install_time > 0 ) {
-			$days_since_install = (int) floor( ( time() - $install_time ) / DAY_IN_SECONDS );
+		$properties = [
+			'is_ai_generated'    => (string) (int) $is_ai,
+			'block_count'        => (string) $block_count,
+			// Time-to-value: days between install and first form published.
+			'days_since_install' => (string) self::days_since_install(),
+			'created_via'        => $created_via,
+			'template_id'        => Helper::get_string_value( get_post_meta( $post->ID, '_srfm_template_id', true ) ),
+			'start_choice'       => Helper::get_string_value( get_post_meta( $post->ID, Form_Start::START_CHOICE_META, true ) ),
+		];
+
+		self::events()->track( 'first_form_published', (string) $post->ID, $properties );
+
+		// first_form_published also fires for forms that arrive published (a
+		// Starter Templates import, a migration), usually on install day, and
+		// then never again. This one waits for a form the owner built, so it
+		// measures real activation.
+		if ( in_array( $created_via, self::USER_BUILT_SOURCES, true ) ) {
+			self::events()->track( 'first_user_form_published', (string) $post->ID, $properties );
+		}
+	}
+
+	/**
+	 * Track the first submission a form receives, split into a test by a site
+	 * admin (`first_test_submission`) and a real one (`first_submission_received`).
+	 *
+	 * The submit request carries no REST nonce, so the current user is always 0
+	 * here. The logged-in cookie still tells us who is submitting; it is only
+	 * read to label the event, never to grant anything.
+	 *
+	 * @param int $entry_id Entry ID, 0 when entries are not stored.
+	 * @param int $form_id  Form ID.
+	 * @since x.x.x
+	 * @return void
+	 */
+	public function track_first_submission( $entry_id, $form_id ) {
+		$user_id = wp_validate_auth_cookie( '', 'logged_in' );
+		$is_test = $user_id && user_can( $user_id, 'manage_options' );
+		$event   = $is_test ? 'first_test_submission' : 'first_submission_received';
+
+		if ( self::events()->is_tracked( $event ) ) {
+			return;
 		}
 
+		$form_id = absint( $form_id );
+
 		self::events()->track(
-			'first_form_published',
-			(string) $post->ID,
+			$event,
+			(string) $form_id,
 			[
-				'is_ai_generated'    => (string) (int) $is_ai,
-				'block_count'        => (string) $block_count,
-				'days_since_install' => (string) $days_since_install,
-				'created_via'        => Helper::get_string_value( get_post_meta( $post->ID, '_srfm_created_via', true ) ),
-				'template_id'        => Helper::get_string_value( get_post_meta( $post->ID, '_srfm_template_id', true ) ),
-				'start_choice'       => Helper::get_string_value( get_post_meta( $post->ID, Form_Start::START_CHOICE_META, true ) ),
+				'days_since_install' => (string) self::days_since_install(),
+				'created_via'        => Helper::get_string_value( get_post_meta( $form_id, '_srfm_created_via', true ) ),
+				'entry_stored'       => $entry_id ? 'yes' : 'no',
 			]
 		);
+	}
+
+	/**
+	 * Whole days since SureForms was first installed on this site.
+	 *
+	 * @since x.x.x
+	 * @return int Days, 0 when the install time is unknown.
+	 */
+	private static function days_since_install() {
+		$install_time = Helper::get_integer_value( get_site_option( 'sureforms_usage_installed_time', 0 ) );
+
+		return $install_time > 0 ? (int) floor( ( time() - $install_time ) / DAY_IN_SECONDS ) : 0;
 	}
 
 	/**
@@ -1918,6 +1977,24 @@ class Analytics {
 				// only "did they stop here".
 				if ( isset( $onboarding_analytics['cacheConflictAcknowledged'] ) ) {
 					$onboarding_props['cache_conflict_acknowledged'] = (bool) $onboarding_analytics['cacheConflictAcknowledged'] ? 'yes' : 'no';
+				}
+
+				// What the owner said they want to build, from the goal step.
+				if ( ! empty( $onboarding_analytics['goal'] ) && is_scalar( $onboarding_analytics['goal'] ) ) {
+					$onboarding_props['goal'] = sanitize_key( (string) $onboarding_analytics['goal'] );
+				}
+
+				// Every step that was shown, in order, and the last one reached. With
+				// exited_early this gives the drop-off per step.
+				if ( ! empty( $onboarding_analytics['stepsViewed'] ) && is_array( $onboarding_analytics['stepsViewed'] ) ) {
+					$onboarding_props['steps_viewed'] = implode(
+						',',
+						array_map( 'sanitize_key', array_map( 'strval', array_filter( $onboarding_analytics['stepsViewed'], 'is_scalar' ) ) )
+					);
+				}
+
+				if ( ! empty( $onboarding_analytics['lastStep'] ) && is_scalar( $onboarding_analytics['lastStep'] ) ) {
+					$onboarding_props['last_step'] = sanitize_key( (string) $onboarding_analytics['lastStep'] );
 				}
 			}
 

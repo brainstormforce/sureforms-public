@@ -1589,6 +1589,128 @@ class Test_Analytics extends TestCase {
 		$this->assertFalse( Analytics::events()->is_tracked( 'first_form_published' ) );
 	}
 
+	// ─── first_user_form_published / first submission ─────────────
+
+	/**
+	 * Create a real form tagged with a creation source, cleaned up in tearDown().
+	 *
+	 * @param string $created_via `_srfm_created_via` value, '' for none.
+	 * @return \WP_Post
+	 */
+	private function make_sourced_form( $created_via ) {
+		$form_id = wp_insert_post(
+			[
+				'post_type'   => SRFM_FORMS_POST_TYPE,
+				'post_status' => 'draft',
+				'post_title'  => 'Sourced form',
+				'meta_input'  => [ '_srfm_test_post' => 1 ],
+			]
+		);
+		if ( '' !== $created_via ) {
+			update_post_meta( $form_id, '_srfm_created_via', $created_via );
+		}
+
+		return get_post( $form_id );
+	}
+
+	/**
+	 * A form the owner built (AI, template or scratch) counts as real activation.
+	 *
+	 * @return void
+	 */
+	public function test_first_user_form_published_tracks_user_built_forms() {
+		foreach ( Analytics::USER_BUILT_SOURCES as $source ) {
+			Helper::update_srfm_option( 'usage_events_pending', [] );
+			$post = $this->make_sourced_form( $source );
+
+			Analytics::get_instance()->track_first_form_published( 'publish', 'draft', $post );
+
+			$event = $this->pending_event( 'first_user_form_published' );
+			$this->assertNotNull( $event, "first_user_form_published should fire for {$source} forms." );
+			$this->assertSame( $source, $event['properties']['created_via'] );
+		}
+	}
+
+	/**
+	 * Imported (no source) and duplicated forms keep first_form_published but
+	 * must not count as the owner's first real form.
+	 *
+	 * @return void
+	 */
+	public function test_first_user_form_published_skips_imported_and_duplicated_forms() {
+		foreach ( [ '', 'duplicate' ] as $source ) {
+			Helper::update_srfm_option( 'usage_events_pending', [] );
+			$post = $this->make_sourced_form( $source );
+
+			Analytics::get_instance()->track_first_form_published( 'publish', 'draft', $post );
+
+			$this->assertNotNull( $this->pending_event( 'first_form_published' ) );
+			$this->assertNull( $this->pending_event( 'first_user_form_published' ), "first_user_form_published must not fire for source '{$source}'." );
+		}
+	}
+
+	/**
+	 * A visitor's submission is the real first submission.
+	 *
+	 * @return void
+	 */
+	public function test_first_submission_received_for_a_visitor() {
+		unset( $_COOKIE[ LOGGED_IN_COOKIE ] );
+		$post = $this->make_sourced_form( 'template' );
+
+		Analytics::get_instance()->track_first_submission( 12, $post->ID );
+
+		$event = $this->pending_event( 'first_submission_received' );
+		$this->assertNotNull( $event );
+		$this->assertSame( (string) $post->ID, $event['event_value'] );
+		$this->assertSame( 'template', $event['properties']['created_via'] );
+		$this->assertSame( 'yes', $event['properties']['entry_stored'] );
+		$this->assertNull( $this->pending_event( 'first_test_submission' ) );
+	}
+
+	/**
+	 * A logged-in admin submitting their own form is a test, and must not use
+	 * up first_submission_received.
+	 *
+	 * @return void
+	 */
+	public function test_admin_submission_is_tracked_as_a_test() {
+		$admin_id                    = $this->create_admin();
+		$_COOKIE[ LOGGED_IN_COOKIE ] = wp_generate_auth_cookie( $admin_id, time() + HOUR_IN_SECONDS, 'logged_in' );
+		$post                        = $this->make_sourced_form( 'scratch' );
+
+		Analytics::get_instance()->track_first_submission( 0, $post->ID );
+
+		unset( $_COOKIE[ LOGGED_IN_COOKIE ] );
+		wp_delete_user( $admin_id );
+
+		$event = $this->pending_event( 'first_test_submission' );
+		$this->assertNotNull( $event );
+		$this->assertSame( 'no', $event['properties']['entry_stored'] );
+		$this->assertNull( $this->pending_event( 'first_submission_received' ) );
+	}
+
+	/**
+	 * The goal and the steps reached in the wizard are reported with
+	 * onboarding_completed.
+	 *
+	 * @return void
+	 */
+	public function test_onboarding_completed_reports_goal_and_steps() {
+		$props = $this->detect_onboarding_completed_props(
+			[
+				'onboardingV2' => true,
+				'goal'         => 'payments',
+				'stepsViewed'  => [ 'welcome', 'goal', 'connect', '<b>bad</b>' ],
+				'lastStep'     => 'connect',
+			]
+		);
+
+		$this->assertSame( 'payments', $props['goal'] );
+		$this->assertSame( 'welcome,goal,connect,bbadb', $props['steps_viewed'] );
+		$this->assertSame( 'connect', $props['last_step'] );
+	}
+
 	/**
 	 * Test events() returns a BSF_Analytics_Events instance.
 	 *
