@@ -10,6 +10,30 @@ const leadDetails = srfm_admin?.website_lead_details || {};
 // still be holding it, so it stays on the cleanup list.
 export const ONBOARDING_STORAGE_KEYS = [ 'srfm_suremail_installation_started' ];
 
+// The goal is picked before the AI sign-in, which leaves the page and comes
+// back with fresh state, so it is kept for the tab session.
+const GOAL_STORAGE_KEY = 'srfm_onboarding_goal';
+
+const readStoredGoal = () => {
+	try {
+		return window.sessionStorage.getItem( GOAL_STORAGE_KEY ) || '';
+	} catch ( error ) {
+		return '';
+	}
+};
+
+const storeGoal = ( goal ) => {
+	try {
+		if ( goal ) {
+			window.sessionStorage.setItem( GOAL_STORAGE_KEY, goal );
+		} else {
+			window.sessionStorage.removeItem( GOAL_STORAGE_KEY );
+		}
+	} catch ( error ) {
+		// Storage blocked: the goal only lasts until the page reloads.
+	}
+};
+
 // Initial state
 const initialState = {
 	userDetails: {
@@ -62,6 +86,10 @@ const initialState = {
 		// drop-off can be read per step.
 		stepsViewed: [],
 		lastStep: '',
+		// Goal step: a template category id, `other`, or '' when skipped.
+		// Mapped to goal in admin/analytics.php; the done step uses it to
+		// pick where the first form starts.
+		goal: readStoredGoal(),
 	},
 };
 
@@ -81,6 +109,7 @@ const ACTIONS = {
 	SET_MIGRATION_SOURCES: 'SET_MIGRATION_SOURCES',
 	SET_MIGRATION_RESULT: 'SET_MIGRATION_RESULT',
 	MARK_STEP_VIEWED: 'MARK_STEP_VIEWED',
+	SET_GOAL: 'SET_GOAL',
 	RESET_STATE: 'RESET_STATE',
 };
 
@@ -246,6 +275,14 @@ const onboardingReducer = ( state, action ) => {
 					lastStep: action.payload,
 				},
 			};
+		case ACTIONS.SET_GOAL:
+			return {
+				...state,
+				analytics: {
+					...state.analytics,
+					goal: action.payload || '',
+				},
+			};
 		case ACTIONS.RESET_STATE:
 			return initialState;
 		default:
@@ -263,6 +300,7 @@ export const clearOnboardingStorage = () => {
 			console.error( `Error clearing localStorage key ${ key }:`, error );
 		}
 	} );
+	storeGoal( '' );
 };
 
 // Context
@@ -343,6 +381,13 @@ export const OnboardingProvider = ( { children } ) => {
 				type: ACTIONS.MARK_STEP_VIEWED,
 				payload: stepName,
 			} ),
+		setGoal: ( goal ) => {
+			storeGoal( goal );
+			dispatch( {
+				type: ACTIONS.SET_GOAL,
+				payload: goal,
+			} );
+		},
 		resetState: () => dispatch( { type: ACTIONS.RESET_STATE } ),
 		clearStorage: clearOnboardingStorage,
 	};

@@ -3016,4 +3016,28 @@ class Test_Form_Templates extends TestCase {
 			wp_set_current_user( 0 );
 		}
 	}
+
+	/**
+	 * The guided setup's goal step only offers categories a site can start
+	 * from: on free, quizzes (all Premium) is left out, and any category whose
+	 * templates are all locked disappears.
+	 */
+	public function test_get_usable_counts_leaves_out_locked_categories() {
+		$free = static fn() => 'free';
+		add_filter( 'srfm_pro_tier', $free );
+
+		$counts = \SRFM\Inc\Form_Templates::get_usable_counts();
+		$this->assertArrayNotHasKey( 'quizzes', $counts, 'Free sites have no usable quiz template.' );
+		$this->assertGreaterThan( 0, $counts['contact'] ?? 0 );
+		$this->assertNotContains( 0, $counts, 'Categories with nothing usable are left out, not zeroed.' );
+
+		$lock_contact = static fn( $available, $template ) => 'contact' === ( $template['category'] ?? '' ) ? false : $available;
+		add_filter( 'srfm_form_template_is_available', $lock_contact, 10, 2 );
+		$locked = \SRFM\Inc\Form_Templates::get_usable_counts();
+		remove_filter( 'srfm_form_template_is_available', $lock_contact, 10 );
+		remove_filter( 'srfm_pro_tier', $free );
+
+		$this->assertArrayNotHasKey( 'contact', $locked );
+		$this->assertSame( $counts['feedback'] ?? 0, $locked['feedback'] ?? 0 );
+	}
 }

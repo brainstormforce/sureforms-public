@@ -9,6 +9,7 @@ import Dashboard from './Dashboard';
 import {
 	OnboardingLayout,
 	Welcome,
+	Goal,
 	Connect,
 	EmailDelivery,
 	PremiumFeatures,
@@ -26,6 +27,7 @@ import '../onboarding/styles.scss';
 // the wizard's state mid-flow.
 const ONBOARDING_ROUTES = [
 	[ 'welcome', <Welcome key="welcome" /> ],
+	[ 'goal', <Goal key="goal" /> ],
 	[ 'connect', <Connect key="connect" /> ],
 	[ 'email-delivery', <EmailDelivery key="email-delivery" /> ],
 	[ 'premium-features', <PremiumFeatures key="premium-features" /> ],
