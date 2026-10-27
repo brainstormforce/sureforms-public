@@ -1,11 +1,12 @@
 import apiFetch from '@wordpress/api-fetch';
 
 /**
- * The ways to start a new form on the Add New Form start screen.
+ * The ways to start a new form: the Add New Form start screen choices, plus
+ * `setup` for a form started from the guided setup's last step.
  *
  * @since 2.13.0
  */
-export const START_CHOICES = [ 'ai', 'template', 'scratch' ];
+export const START_CHOICES = [ 'ai', 'template', 'scratch', 'setup' ];
 
 // The choice lives for the rest of the tab session, so a form created after
 // the AI sign-in redirect still counts for the path picked on the start screen.
@@ -54,7 +55,7 @@ export const getAddNewFormScreen = ( params ) => {
  * The start screen choice still in play in this tab, if any.
  *
  * @since 2.13.0
- * @return {string} `ai`, `template`, `scratch`, or '' when none.
+ * @return {string} `ai`, `template`, `scratch`, `setup`, or '' when none.
  */
 export const getStartChoice = () => {
 	try {

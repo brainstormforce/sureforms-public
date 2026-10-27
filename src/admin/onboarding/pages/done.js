@@ -7,6 +7,7 @@ import NavigationButtons from '../components/navigation-buttons';
 import { useOnboardingState } from '../onboarding-state';
 import apiFetch from '@wordpress/api-fetch';
 import { getFreeEmails } from '@Utils/Helpers';
+import { reloadAddNewForm, setStartChoice } from '@Utils/form-start';
 import { getNextStep } from './next-step';
 
 const Done = () => {
@@ -15,7 +16,8 @@ const Done = () => {
 	const nextStep = getNextStep(
 		onboardingState.analytics,
 		Boolean( srfm_admin?.is_pro_active ),
-		srfm_admin?.onboarding_goal_templates
+		srfm_admin?.onboarding_goal_templates,
+		Boolean( srfm_admin?.payments?.stripe_connected )
 	);
 	// Only an account created in the email step comes with the free emails;
 	// skipping it, or choosing another provider, does not.
@@ -66,7 +68,15 @@ const Done = () => {
 					},
 				},
 			} ).then( () => {
-				window.location.href = `${ srfm_admin.site_url }/wp-admin/${ nextStep.path }`;
+				const url = `${ srfm_admin.site_url }/wp-admin/${ nextStep.path }`;
+				if ( nextStep.fromSetup ) {
+					// Count the form started here as a setup form in the
+					// start funnel; it skips the start screen.
+					setStartChoice( 'setup' );
+					reloadAddNewForm( url );
+					return;
+				}
+				window.location.href = url;
 			} );
 		}, 100 );
 	};

@@ -37,6 +37,29 @@ describe( 'getNextStep', () => {
 		);
 	} );
 
+	it( 'marks only the template paths as started from the setup', () => {
+		expect( getNextStep( { goal: 'contact' } ).fromSetup ).toBe( true );
+		expect( getNextStep( { goal: 'other' } ).fromSetup ).toBeUndefined();
+		expect(
+			getNextStep( {
+				goal: 'contact',
+				migrationResult: { imported: 1 },
+			} ).fromSetup
+		).toBeUndefined();
+	} );
+
+	it( 'warns about Stripe only for payments on a site without it', () => {
+		const payments = ( connected ) =>
+			getNextStep( { goal: 'payments' }, false, undefined, connected )
+				.description;
+		expect( payments( false ) ).toContain( 'connect Stripe' );
+		expect( payments( true ) ).not.toContain( 'Stripe' );
+		expect(
+			getNextStep( { goal: 'contact' }, false, undefined, false )
+				.description
+		).not.toContain( 'Stripe' );
+	} );
+
 	it( 'falls back to Add New Form when the goal has no usable templates', () => {
 		expect(
 			getNextStep( { goal: 'quizzes' }, false, { contact: 4 } ).path
