@@ -3,8 +3,11 @@ import { useEffect, useState } from '@wordpress/element';
 import apiFetch from '@wordpress/api-fetch';
 import { Navigate } from 'react-router-dom';
 import { Sparkles } from 'lucide-react';
-import { Button, Container, Loader, Text } from '@bsf/force-ui';
+import { Button, Container, Loader, Text, TextArea } from '@bsf/force-ui';
+import { cn } from '@Utils/Helpers';
 import { reloadAddNewForm, setStartChoice } from '@Utils/form-start';
+import TemplateCard from '@Admin/components/template-picker/components/TemplateCard.js';
+import { MAX_PROMPT_LENGTH } from '@Admin/components/template-picker/utils/starter-prompts';
 import { useOnboardingNavigation } from '../hooks';
 import { useOnboardingState } from '../onboarding-state';
 import { Divider, Header } from '../components';
@@ -16,11 +19,6 @@ import { getAvailableGoals } from './next-step';
  * Templates shown for the goal, best match first.
  */
 const TEMPLATE_COUNT = 3;
-
-/**
- * Fields drawn on each template card.
- */
-const CARD_FIELD_COUNT = 4;
 
 /**
  * One-tap answers when setup is skipped. Values must match
@@ -120,6 +118,7 @@ const Ready = () => {
 	const site = srfm_admin?.site_title || __( 'my website', 'sureforms' );
 
 	const [ templates, setTemplates ] = useState( null );
+	const [ presets, setPresets ] = useState( undefined );
 	const [ prompt, setPrompt ] = useState( () =>
 		getPrompt( goal?.id, site )
 	);
@@ -136,6 +135,8 @@ const Ready = () => {
 				const list = Array.isArray( res?.templates )
 					? res.templates
 					: [];
+				// The library's styles, so each card draws in its own colours.
+				setPresets( res?.themes );
 				setTemplates(
 					list
 						.filter(
@@ -248,53 +249,21 @@ const Ready = () => {
 			) }
 
 			{ templates && templates.length > 0 && (
-				<div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-					{ templates.map( ( template, index ) => (
-						<button
+				<div
+					className={ cn(
+						'grid grid-cols-1 gap-4 sm:grid-cols-3',
+						leaving && 'pointer-events-none opacity-60'
+					) }
+					aria-busy={ !! leaving }
+				>
+					{ /* The template library's own cards: the real form, its name and description. */ }
+					{ templates.map( ( template ) => (
+						<TemplateCard
 							key={ template.id }
-							type="button"
-							onClick={ () => pickTemplate( template ) }
-							disabled={ !! leaving }
-							className="flex cursor-pointer flex-col overflow-hidden rounded-lg border border-solid border-border-subtle bg-background-primary p-0 text-left transition-colors hover:border-border-interactive focus:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-wait"
-						>
-							<span
-								className="flex w-full flex-col gap-1.5 bg-brand-background-50 p-3"
-								aria-hidden="true"
-							>
-								{ ( template.card_fields || [] )
-									.slice( 0, CARD_FIELD_COUNT )
-									.map( ( field, fieldIndex ) => (
-										<span
-											key={ fieldIndex }
-											className="truncate rounded border border-solid border-border-subtle bg-background-primary px-2 py-1.5 text-xs text-text-secondary"
-										>
-											{ field.l }
-										</span>
-									) ) }
-							</span>
-							<span className="flex w-full flex-col gap-1 p-3">
-								<span className="flex items-center justify-between gap-2">
-									<Text
-										size={ 14 }
-										weight={ 600 }
-										color="primary"
-									>
-										{ template.title }
-									</Text>
-									{ 0 === index && (
-										<span className="shrink-0 rounded-full bg-brand-background-50 px-2 py-0.5 text-xs font-medium text-text-primary">
-											{ __( 'Best match', 'sureforms' ) }
-										</span>
-									) }
-									{ leaving === template.id && (
-										<Loader size="sm" variant="secondary" />
-									) }
-								</span>
-								<Text size={ 13 } color="secondary">
-									{ template.description }
-								</Text>
-							</span>
-						</button>
+							template={ template }
+							presets={ presets }
+							onSelect={ () => pickTemplate( template ) }
+						/>
 					) ) }
 				</div>
 			) }
@@ -315,12 +284,12 @@ const Ready = () => {
 				</div>
 			) }
 
-			<div className="space-y-3 rounded-lg border border-solid border-border-interactive bg-brand-background-50 p-4">
+			<div className="space-y-2">
 				<div className="flex flex-wrap items-center justify-between gap-2">
 					<Text size={ 14 } weight={ 600 } color="primary">
 						{ sprintf(
 							/* translators: %s: site name. */
-							__( 'Or let AI build it for %s', 'sureforms' ),
+							__( 'Let AI build it for %s', 'sureforms' ),
 							site
 						) }
 					</Text>
@@ -328,28 +297,66 @@ const Ready = () => {
 						{ __( 'Edit the request first if you like', 'sureforms' ) }
 					</Text>
 				</div>
-				<textarea
-					value={ prompt }
-					onChange={ ( event ) => setPrompt( event.target.value ) }
-					rows={ 3 }
-					aria-label={ __( 'Describe the form for AI', 'sureforms' ) }
-					className="w-full rounded-md border border-solid border-border-subtle bg-background-primary p-3 text-sm text-text-primary focus:border-border-interactive focus:outline-none"
-				/>
-				<div className="flex flex-wrap items-center gap-3">
-					<Button
-						variant="primary"
-						icon={ <Sparkles aria-hidden="true" /> }
-						onClick={ pickAi }
-						disabled={ !! leaving || ! prompt.trim() }
-					>
-						{ __( 'Generate with AI', 'sureforms' ) }
-					</Button>
-					<Text size={ 13 } color="secondary">
-						{ __(
-							'Asks for a free account only if this site has used its free generations.',
-							'sureforms'
-						) }
-					</Text>
+				{ /* Same box as the AI form builder. */ }
+				<div
+					className="relative rounded-lg shadow-lg p-[2px]"
+					style={ {
+						background:
+							'linear-gradient(180deg, #FF5811 0%, #8B2E16 5%, #000000 10%, #000000 100%)',
+					} }
+				>
+					<div className="relative bg-white rounded-[calc(0.5rem-1px)]">
+						<TextArea
+							aria-label={ __(
+								'Describe the form you want to create',
+								'sureforms'
+							) }
+							value={ prompt }
+							size="lg"
+							className="border-none focus:[box-shadow:none] focus:outline-none resize-none w-full min-h-[96px] max-h-[200px] text-text-primary pt-3 px-4 pb-2 rounded-[calc(0.5rem-1px)]"
+							onChange={ ( value ) =>
+								setPrompt(
+									'string' === typeof value
+										? value
+										: value?.target?.value ?? ''
+								)
+							}
+							maxLength={ MAX_PROMPT_LENGTH }
+						/>
+						<Container
+							className="flex-wrap gap-y-2 py-2 px-4"
+							align="center"
+							justify="between"
+						>
+							<Text size={ 12 } color="tertiary">
+								{ __(
+									'Asks for a free account only if this site has used its free generations.',
+									'sureforms'
+								) }
+							</Text>
+							<Container.Item className="ml-auto gap-3 flex flex-row items-center">
+								<span className="text-xs font-normal tabular-nums text-field-helper">
+									{ sprintf(
+										/* translators: 1: current prompt length, 2: maximum prompt length. */
+										__( '%1$d/%2$d', 'sureforms' ),
+										prompt.length,
+										MAX_PROMPT_LENGTH
+									) }
+								</span>
+								<Button
+									className="gap-1"
+									icon={ <Sparkles className="w-4 h-4" /> }
+									iconPosition="left"
+									size="md"
+									variant="primary"
+									onClick={ pickAi }
+									disabled={ !! leaving || ! prompt.trim() }
+								>
+									{ __( 'Generate', 'sureforms' ) }
+								</Button>
+							</Container.Item>
+						</Container>
+					</div>
 				</div>
 			</div>
 
