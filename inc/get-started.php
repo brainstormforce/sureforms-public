@@ -16,6 +16,7 @@ namespace SRFM\Inc;
 
 use SRFM\Admin\Analytics;
 use SRFM\Inc\Email_Delivery\Status as Email_Delivery_Status;
+use SRFM\Inc\Payments\Stripe\Stripe_Helper;
 use SRFM\Inc\Traits\Get_Instance;
 use WP_Error;
 use WP_REST_Request;
@@ -60,6 +61,14 @@ class Get_Started {
 	 * @since x.x.x
 	 */
 	private const MAIL_OK_STATES = [ 'ready', 'other_mailer' ];
+
+	/**
+	 * Items the owner ticks off themselves, because nothing on the site can
+	 * tell that they are done (excluding SureForms pages from a cache).
+	 *
+	 * @since x.x.x
+	 */
+	public const CONFIRMABLE_ITEMS = [ 'cache' ];
 
 	/**
 	 * Constructor.
@@ -116,6 +125,18 @@ class Get_Started {
 			'callback'            => [ $this, 'rest_hide' ],
 			'permission_callback' => [ Helper::class, 'get_items_permissions_check' ],
 		];
+		$endpoints['get-started/confirm']        = [
+			'methods'             => 'POST',
+			'callback'            => [ $this, 'rest_confirm' ],
+			'permission_callback' => [ Helper::class, 'get_items_permissions_check' ],
+			'args'                => [
+				'item' => [
+					'required' => true,
+					'type'     => 'string',
+					'enum'     => self::CONFIRMABLE_ITEMS,
+				],
+			],
+		];
 		$endpoints['get-started/mood']           = [
 			'methods'             => 'POST',
 			'callback'            => [ $this, 'rest_mood' ],
@@ -163,6 +184,28 @@ class Get_Started {
 
 		$saved           = $this->get_saved();
 		$saved['hidden'] = true;
+		Helper::update_srfm_option( self::OPTION_KEY, $saved );
+
+		return new WP_REST_Response( [ 'success' => true ], 200 );
+	}
+
+	/**
+	 * REST: the owner says an item they can only check by hand is done.
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @since x.x.x
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public function rest_confirm( $request ) {
+		$denied = $this->verify_nonce( $request );
+		if ( $denied ) {
+			return $denied;
+		}
+
+		$item  = Helper::get_string_value( $request->get_param( 'item' ) );
+		$saved = $this->get_saved();
+
+		$saved[ $item . '_confirmed_at' ] = time();
 		Helper::update_srfm_option( self::OPTION_KEY, $saved );
 
 		return new WP_REST_Response( [ 'success' => true ], 200 );
@@ -252,7 +295,7 @@ class Get_Started {
 			[
 				'id'   => 'build',
 				'done' => (bool) $first,
-				'url'  => admin_url( 'admin.php?page=sureforms_menu&srfm-activation-redirect=1' ),
+				'url'  => admin_url( 'admin.php?page=sureforms_menu&srfm-activation-redirect=1#/onboarding/goal' ),
 			],
 			[
 				'id'   => 'publish',
@@ -272,18 +315,47 @@ class Get_Started {
 				// SureMail can be installed and set up from the list itself.
 				'install' => in_array( Helper::get_array_value( $mail['action'] ?? [] )['type'] ?? '', [ 'install_activate', 'activate' ], true ),
 			],
-			[
-				'id'   => 'entry',
-				'done' => $real_done,
-				'url'  => $published ? get_permalink( $published ) : '',
-			],
-			[
-				'id'       => 'ai',
-				'done'     => $ai_done,
-				'url'      => admin_url( 'admin.php?page=add-new-form&view=ai' ),
-				'optional' => true,
-			],
 		];
+
+		// Only when a caching plugin is active: a cached page serves an old
+		// security token and submissions fail, so the form pages need excluding.
+		$caching_plugin = Helper::get_active_caching_plugin();
+		if ( '' !== $caching_plugin ) {
+			$items[] = [
+				'id'      => 'cache',
+				'done'    => ! empty( $saved['cache_confirmed_at'] ),
+				'url'     => Helper::get_caching_plugin_doc_url( 'get_started' ),
+				'plugin'  => $caching_plugin,
+				'confirm' => true,
+			];
+		}
+
+		// Only when the owner is building a payment form: it can't take money
+		// until Stripe is connected.
+		if ( $this->wants_payments( $first ) ) {
+			$items[] = [
+				'id'   => 'stripe',
+				'done' => Stripe_Helper::is_stripe_connected(),
+				'url'  => Stripe_Helper::get_stripe_settings_url(),
+			];
+		}
+
+		$items = array_merge(
+			$items,
+			[
+				[
+					'id'   => 'entry',
+					'done' => $real_done,
+					'url'  => $published ? get_permalink( $published ) : '',
+				],
+				[
+					'id'       => 'ai',
+					'done'     => $ai_done,
+					'url'      => admin_url( 'admin.php?page=add-new-form&view=ai' ),
+					'optional' => true,
+				],
+			]
+		);
 
 		$required_open = array_filter(
 			$items,
@@ -313,17 +385,24 @@ class Get_Started {
 		$saved = $this->get_saved();
 		$lead  = Helper::get_array_value( Helper::get_srfm_option( 'onboarding_user_details', [] ) );
 		$user  = wp_get_current_user();
+		$mail  = Email_Delivery_Status::get_status();
 
 		return [
-			'ask_mood'    => empty( $saved['mood'] ),
+			// Email delivery and AI moved here from the setup screens.
+			'mail_ok'       => in_array( $mail['state'] ?? '', self::MAIL_OK_STATES, true ),
+			'mail_failed'   => 'attention' === ( $mail['state'] ?? '' ),
+			'mail_url'      => $this->get_mail_url( $mail ),
+			'ai_connected'  => ! empty( get_option( 'srfm_ai_auth_user_email' ) ),
+			'dashboard_url' => admin_url( 'admin.php?page=sureforms_menu' ),
+			'ask_mood'      => empty( $saved['mood'] ),
 			// Asked once; a lead stored by the old setup counts too.
-			'ask_tips'    => empty( $lead['lead'] ) && empty( $lead['email'] ),
-			'lead'        => [
+			'ask_tips'      => empty( $lead['lead'] ) && empty( $lead['email'] ),
+			'lead'          => [
 				'first_name' => $user->first_name,
 				'email'      => $user->user_email,
 			],
-			'test_done'   => ! empty( $saved['test_entry_at'] ),
-			'privacy_url' => get_privacy_policy_url(),
+			'test_done'     => ! empty( $saved['test_entry_at'] ),
+			'privacy_url'   => get_privacy_policy_url(),
 		];
 	}
 
@@ -390,6 +469,21 @@ class Get_Started {
 		);
 
 		return ! empty( $ids ) ? absint( $ids[0] ) : 0;
+	}
+
+	/**
+	 * Whether the owner is building a payment form: they picked payments in
+	 * setup, or their first form has a payment field.
+	 *
+	 * @param int $form_id The owner's first form, 0 when there is none.
+	 * @since x.x.x
+	 * @return bool
+	 */
+	private function wants_payments( $form_id ) {
+		if ( 'payments' === $this->get_goal() ) {
+			return true;
+		}
+		return $form_id && has_block( 'srfm/payment', Helper::get_string_value( get_post_field( 'post_content', $form_id ) ) );
 	}
 
 	/**

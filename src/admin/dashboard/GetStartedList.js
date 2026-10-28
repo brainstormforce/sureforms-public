@@ -58,6 +58,29 @@ const describe = ( item ) => {
 					? __( 'Fix it', 'sureforms' )
 					: __( 'Check', 'sureforms' ),
 			};
+		case 'cache':
+			return {
+				title: sprintf(
+					/* translators: %s: caching plugin name, e.g. WP Rocket. */
+					__( 'Keep %s from caching your forms', 'sureforms' ),
+					item.plugin
+				),
+				text: __(
+					'Cached form pages can block submissions. Exclude the pages your forms are on',
+					'sureforms'
+				),
+				action: __( 'View guide', 'sureforms' ),
+				newTab: true,
+			};
+		case 'stripe':
+			return {
+				title: __( 'Connect Stripe to take payments', 'sureforms' ),
+				text: __(
+					'Your payment form can only collect money once Stripe is connected',
+					'sureforms'
+				),
+				action: __( 'Connect Stripe', 'sureforms' ),
+			};
 		case 'entry':
 			return {
 				title: __( 'Get your first real entry', 'sureforms' ),
@@ -111,12 +134,27 @@ const GetStartedList = () => {
 			setInstalling( false );
 		}
 	};
-	const items = Array.isArray( state.items ) ? state.items : [];
+	// Items the owner ticked off here, before the next page load reports them.
+	const [ confirmed, setConfirmed ] = useState( [] );
+	const items = ( Array.isArray( state.items ) ? state.items : [] ).map(
+		( item ) =>
+			confirmed.includes( item.id ) ? { ...item, done: true } : item
+	);
 	const done = items.filter( ( item ) => item.done ).length;
 
 	if ( hidden || ! items.length ) {
 		return null;
 	}
+
+	// For an item nothing on the site can detect, such as a cache exclusion.
+	const confirm = ( id ) => {
+		setConfirmed( ( current ) => [ ...current, id ] );
+		apiFetch( {
+			path: '/sureforms/v1/get-started/confirm',
+			method: 'POST',
+			data: { item: id },
+		} ).catch( () => {} );
+	};
 
 	const hide = () => {
 		setHidden( true );
@@ -229,6 +267,15 @@ const GetStartedList = () => {
 									}
 								>
 									{ copy.action }
+								</Button>
+							) }
+							{ ! item.done && item.confirm && (
+								<Button
+									size="sm"
+									variant="ghost"
+									onClick={ () => confirm( item.id ) }
+								>
+									{ __( 'Done', 'sureforms' ) }
 								</Button>
 							) }
 						</li>

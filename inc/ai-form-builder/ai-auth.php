@@ -56,6 +56,10 @@ class AI_Auth {
 			case 'onboarding':
 				$redirect_back = site_url() . '/wp-admin/admin.php?page=sureforms_menu#/onboarding/email-delivery';
 				break;
+			case 'dashboard':
+				// The editor's after-publish panel: back to the Get started list.
+				$redirect_back = site_url() . '/wp-admin/admin.php?page=sureforms_menu';
+				break;
 			default:
 				$redirect_back = site_url() . '/wp-admin/admin.php?page=add-new-form';
 		}

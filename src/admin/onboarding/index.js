@@ -1,5 +1,5 @@
 export { default as OnboardingLayout } from './onboarding-layout';
-export { default as Start } from './pages/start';
+export { default as Ready } from './pages/ready';
 export { default as Welcome } from './pages/welcome';
 export { default as Goal } from './pages/goal';
 export { default as Connect } from './pages/connect';

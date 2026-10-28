@@ -54,20 +54,14 @@ const recordStep = ( step ) => {
 };
 
 const NavBar = () => {
-	const { getCurrentStepNumber, getVisibleRoutes } =
+	const { getCurrentStepNumber, getTotalSteps, getVisibleRoutes } =
 		useOnboardingNavigation();
-	const { pathname } = useLocation();
 	const [ onboardingState, actions ] = useOnboardingState();
 	const [ isExiting, setIsExiting ] = useState( false );
 
-	// Do not include the final thank-you page in progress indicators, and
-	// hide the bar entirely once the user reaches it — there is nothing left
-	// to track at that point.
-	const totalSteps = Math.max( getVisibleRoutes().length - 1, 1 );
-	// The one-screen setup has nothing to count and its own Skip, so the
-	// progress bar and the Exit menu only show for a multi-step setup.
+	const totalSteps = getTotalSteps();
 	const isMultiStep = getVisibleRoutes().length > 1;
-	const showProgress = isMultiStep && pathname !== '/onboarding/done';
+	const showProgress = isMultiStep;
 
 	// Function to handle exit with proper state updates. exitReason is the
 	// answer picked in the Exit menu, or null for "Just exit".
@@ -283,7 +277,7 @@ const OnboardingContent = () => {
 	// stopped when they close the tab instead (onboarding_abandoned).
 	useEffect( () => {
 		const step =
-			location.pathname.replace( /^\/onboarding\/?/, '' ) || 'start';
+			location.pathname.replace( /^\/onboarding\/?/, '' ) || 'welcome';
 		actions.markStepViewed( step );
 		recordStep( step );
 		// eslint-disable-next-line react-hooks/exhaustive-deps

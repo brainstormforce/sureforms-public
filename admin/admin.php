@@ -1907,6 +1907,8 @@ JS;
 			'onboarding_hidden_steps'      => self::get_onboarding_hidden_steps(),
 			// Usable templates per category: the goal step only offers goals this site can start from.
 			'onboarding_goal_templates'    => Form_Templates::get_usable_counts(),
+			// The setup's last step writes the AI request and its heading with it.
+			'site_title'                   => get_bloginfo( 'name' ),
 			'pointer_nonce'                => wp_create_nonce( 'sureforms_pointer_action' ),
 			'general_settings_url'         => admin_url( '/options-general.php' ),
 			'additional_header_nav_items'  => [],

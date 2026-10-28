@@ -2,6 +2,7 @@ import { __ } from '@wordpress/i18n';
 import { useEffect, useRef, useState } from '@wordpress/element';
 import { useSelect } from '@wordpress/data';
 import apiFetch from '@wordpress/api-fetch';
+import { initiateAuth } from '@Utils/Helpers';
 import {
 	Button,
 	CheckboxControl,
@@ -41,8 +42,9 @@ const MOODS = [
 /**
  * After publishing: the jobs the old setup wizard did before a form existed,
  * now done with the form in hand. Send a test entry (and learn whether the
- * notification email went out), sign up for tips, and say how building it
- * went.
+ * notification email went out), make sure emails arrive, connect AI, sign up
+ * for tips, and say how building it went. Ends with a link to the dashboard's
+ * Get started list, which holds the rest.
  *
  * @since x.x.x
  * @param {Object} props        Props.
@@ -112,6 +114,13 @@ const PublishNextSteps = ( { formId } ) => {
 			method: 'POST',
 			data: { mood: value, form_id: formId },
 		} ).catch( () => {} );
+	};
+
+	const [ connecting, setConnecting ] = useState( false );
+	const connectAi = () => {
+		setConnecting( true );
+		// Sends the page to the AI account sign-in; it returns to the dashboard.
+		initiateAuth( 'dashboard' ).catch( () => setConnecting( false ) );
 	};
 
 	const mailFailed = mail && lastMailFailed( mail );
@@ -185,6 +194,63 @@ const PublishNextSteps = ( { formId } ) => {
 					) }
 				</div>
 			</PanelRow>
+
+			{ ! data.mail_ok && ! mailFailed && (
+				<PanelRow>
+					<div style={ STEP_STYLE }>
+						<strong>
+							{ __(
+								'Make sure notification emails arrive',
+								'sureforms'
+							) }
+						</strong>
+						<p>
+							{ data.mail_failed
+								? __(
+									'Your site could not send the last notification email.',
+									'sureforms'
+								  )
+								: __(
+									'Many hosts block WordPress email. Check yours is set up so you hear about every entry.',
+									'sureforms'
+								  ) }
+						</p>
+						{ data.mail_url && (
+							<ExternalLink href={ data.mail_url }>
+								{ data.mail_failed
+									? __( 'Fix email delivery', 'sureforms' )
+									: __( 'Check email delivery', 'sureforms' ) }
+							</ExternalLink>
+						) }
+					</div>
+				</PanelRow>
+			) }
+
+			{ ! data.ai_connected && (
+				<PanelRow>
+					<div style={ STEP_STYLE }>
+						<strong>
+							{ __( 'Connect AI (free)', 'sureforms' ) }
+						</strong>
+						<p>
+							{ __(
+								'Build your next form by describing it in a sentence.',
+								'sureforms'
+							) }
+						</p>
+						<div style={ ROW_STYLE }>
+							<Button
+								variant="secondary"
+								onClick={ connectAi }
+								isBusy={ connecting }
+								disabled={ connecting }
+							>
+								{ __( 'Connect AI', 'sureforms' ) }
+							</Button>
+						</div>
+					</div>
+				</PanelRow>
+			) }
 
 			{ 'ask' === tips && (
 				<PanelRow>
@@ -271,6 +337,29 @@ const PublishNextSteps = ( { formId } ) => {
 								) ) }
 							</div>
 						) }
+					</div>
+				</PanelRow>
+			) }
+			{ data.dashboard_url && (
+				<PanelRow>
+					<div style={ STEP_STYLE }>
+						<p>
+							{ __(
+								'Your SureForms dashboard has a short checklist for the rest.',
+								'sureforms'
+							) }
+						</p>
+						<div style={ ROW_STYLE }>
+							<Button
+								variant="link"
+								href={ data.dashboard_url }
+							>
+								{ __(
+									'See your setup checklist',
+									'sureforms'
+								) }
+							</Button>
+						</div>
 					</div>
 				</PanelRow>
 			) }

@@ -173,6 +173,41 @@ class Test_Get_Started extends WP_UnitTestCase {
 		$this->assertFalse( Get_Started::get_instance()->get_editor_data()['ask_mood'] );
 	}
 
+	public function test_cache_item_shows_only_with_a_caching_plugin_and_is_ticked_by_hand() {
+		$this->assertArrayNotHasKey( 'cache', $this->items() );
+
+		$active = get_option( 'active_plugins', [] );
+		update_option( 'active_plugins', [ 'wp-rocket/wp-rocket.php' ] );
+
+		$items = $this->items();
+		$this->assertFalse( $items['cache']['done'] );
+		$this->assertSame( 'WP Rocket', $items['cache']['plugin'] );
+		$this->assertTrue( $items['cache']['confirm'] );
+
+		$this->assertSame( 200, $this->post( 'get-started/confirm', [ 'item' => 'cache' ] )->get_status() );
+		$this->assertTrue( $this->items()['cache']['done'] );
+		$this->assertSame( 400, $this->post( 'get-started/confirm', [ 'item' => 'stripe' ] )->get_status() );
+
+		update_option( 'active_plugins', $active );
+	}
+
+	public function test_stripe_item_shows_for_a_payments_goal_or_a_payment_form() {
+		$this->assertArrayNotHasKey( 'stripe', $this->items() );
+
+		Helper::update_srfm_option( 'onboarding_analytics', [ 'goal' => 'payments' ] );
+		$this->assertArrayHasKey( 'stripe', $this->items() );
+		Helper::update_srfm_option( 'onboarding_analytics', [] );
+
+		$form = $this->make_form( 'draft', 'template' );
+		wp_update_post(
+			[
+				'ID'           => $form,
+				'post_content' => '<!-- wp:srfm/payment {"block_id":"a1"} /-->',
+			]
+		);
+		$this->assertArrayHasKey( 'stripe', $this->items() );
+	}
+
 	public function test_unknown_answers_are_refused() {
 		$this->assertSame( 400, $this->post( 'get-started/mood', [ 'mood' => 'meh' ] )->get_status() );
 		$this->assertSame( 400, $this->post( 'get-started/entry-feedback', [ 'answer' => 'maybe' ] )->get_status() );

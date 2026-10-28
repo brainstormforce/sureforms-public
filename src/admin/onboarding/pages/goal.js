@@ -6,11 +6,13 @@ import {
 	HelpCircle,
 	Mail,
 	MessageSquareText,
-	Sparkles,
 	UserPlus,
 } from 'lucide-react';
 import { Text } from '@bsf/force-ui';
+import { useState } from '@wordpress/element';
 import { cn } from '@Utils/Helpers';
+import { reloadAddNewForm, setStartChoice } from '@Utils/form-start';
+import finishSetup from '../finish-setup';
 import { useOnboardingNavigation } from '../hooks';
 import { useOnboardingState } from '../onboarding-state';
 import { Divider, Header } from '../components';
@@ -28,8 +30,10 @@ const GOAL_ICONS = {
 };
 
 /**
- * Guided setup: what the owner wants to build. The answer picks the first
- * form's starting point on the last step and is reported as `goal`.
+ * Guided setup: what the owner wants to build. The answer picks the
+ * templates and the AI request on the Ready step and is reported as `goal`.
+ * "Something else" and "Not sure yet" close the setup on the Add New Form
+ * screen, where AI, every template and a blank form are on offer.
  *
  * @since x.x.x
  */
@@ -44,14 +48,37 @@ const Goal = () => {
 		? onboardingState.analytics.goal
 		: '';
 
+	const [ leaving, setLeaving ] = useState( false );
+
+	// Close the setup and open the Add New Form screen.
+	const toAddNewForm = ( goal ) => {
+		setLeaving( true );
+		finishSetup( onboardingState.analytics, {
+			goal,
+			setupChoice: 'add_new',
+		} )
+			.catch( () => {} )
+			.then( () => {
+				// Count the form started there as a setup form in the start funnel.
+				setStartChoice( 'setup' );
+				reloadAddNewForm(
+					`${ srfm_admin.site_url }/wp-admin/admin.php?page=add-new-form`
+				);
+			} );
+	};
+
 	const handleSkip = () => {
 		actions.setGoal( '' );
 		actions.markStepSkipped( 'goal' );
-		navigateToNextRoute();
+		toAddNewForm( '' );
 	};
 
 	const handleContinue = () => {
 		actions.unmarkStepSkipped( 'goal' );
+		if ( 'other' === selected ) {
+			toAddNewForm( 'other' );
+			return;
+		}
 		navigateToNextRoute();
 	};
 
@@ -104,19 +131,6 @@ const Goal = () => {
 				} ) }
 			</div>
 
-			<Text
-				as="p"
-				size={ 13 }
-				color="secondary"
-				className="flex items-center gap-1.5"
-			>
-				<Sparkles className="size-4 shrink-0" aria-hidden="true" />
-				{ __(
-					'You can also describe any form and let AI build it, or start from scratch.',
-					'sureforms'
-				) }
-			</Text>
-
 			<Divider />
 
 			<NavigationButtons
@@ -124,10 +138,11 @@ const Goal = () => {
 				continueProps={ {
 					onClick: handleContinue,
 					text: __( 'Continue', 'sureforms' ),
-					disabled: ! selected,
+					disabled: ! selected || leaving,
 				} }
 				skipProps={ {
 					onClick: handleSkip,
+					disabled: leaving,
 					text: __( 'Not sure yet', 'sureforms' ),
 				} }
 			/>

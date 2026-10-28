@@ -3,8 +3,9 @@
  * plugins (CF7, WPForms, Gravity Forms, Ninja Forms) and offers to import
  * them into SureForms in one click.
  *
- * The step is registered between `/onboarding/premium-features` and
- * `/onboarding/cache-conflict` and is **hidden silently** when:
+ * The step comes after Welcome and takes the Goal step's place: "Create a
+ * new form instead" moves on to Goal, and after an import the setup closes
+ * on the forms list. It is **hidden silently** when:
  *  - the migration sources REST call fails, OR
  *  - no source plugin is installed, OR
  *  - all installed sources have zero forms.
@@ -26,6 +27,7 @@ import SourceMigrationCard from '../components/source-migration-card';
 import { useOnboardingState } from '../onboarding-state';
 import { useOnboardingNavigation } from '../hooks';
 import { importForms } from '@Admin/settings/migration/api';
+import finishSetup from '../finish-setup';
 
 const ImportForms = () => {
 	const [ onboardingState, actions ] = useOnboardingState();
@@ -177,6 +179,20 @@ const ImportForms = () => {
 		navigateToNextRoute();
 	};
 
+	// After an import: close the setup and open the imported forms.
+	const [ opening, setOpening ] = useState( false );
+	const openImportedForms = () => {
+		setOpening( true );
+		finishSetup( onboardingState.analytics, {
+			goal: '',
+			setupChoice: 'import',
+		} )
+			.catch( () => {} )
+			.then( () => {
+				window.location.href = `${ srfm_admin.site_url }/wp-admin/admin.php?page=sureforms_forms`;
+			} );
+	};
+
 	const handleRetry = () => {
 		setStatus( 'idle' );
 		setErrorMsg( '' );
@@ -297,8 +313,9 @@ const ImportForms = () => {
 				<Divider />
 				<NavigationButtons
 					continueProps={ {
-						onClick: handleContinue,
-						text: __( 'Continue', 'sureforms' ),
+						onClick: openImportedForms,
+						text: __( 'Open your imported forms', 'sureforms' ),
+						disabled: opening,
 					} }
 				/>
 			</div>
@@ -358,7 +375,7 @@ const ImportForms = () => {
 				backProps={ { onClick: navigateToPreviousRoute } }
 				skipProps={ {
 					onClick: handleSkip,
-					text: __( "I'll do this later", 'sureforms' ),
+					text: __( 'Create a new form instead', 'sureforms' ),
 				} }
 				continueProps={ {
 					onClick: status === 'error' ? handleRetry : handleImport,

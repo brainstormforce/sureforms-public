@@ -56,6 +56,7 @@ class Onboarding {
 		'start',
 		'welcome',
 		'goal',
+		'ready',
 		'connect',
 		'email-delivery',
 		'premium-features',
@@ -73,12 +74,13 @@ class Onboarding {
 	public const EXIT_REASONS = [ 'later', 'build_now', 'no_account', 'other' ];
 
 	/**
-	 * Ways out of the one-screen setup: a goal (opens its templates), AI, a
-	 * blank form, or skip.
+	 * Ways out of the setup: a template picked for the goal, AI, a blank form,
+	 * the Add New Form screen (no goal, or "Something else"), the owner's
+	 * imported forms, or skip.
 	 *
 	 * @since x.x.x
 	 */
-	public const SETUP_CHOICES = [ 'goal_template', 'ai', 'scratch', 'skip' ];
+	public const SETUP_CHOICES = [ 'goal_template', 'ai', 'scratch', 'add_new', 'import', 'skip' ];
 
 	/**
 	 * Answers to "What brings you here today?" when the setup is skipped.
