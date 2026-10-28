@@ -120,7 +120,7 @@ export const useOnboardingNavigation = () => {
 		);
 
 		if ( allRouteIndex === -1 ) {
-			return visibleRoutes[ 0 ]?.url || '/onboarding/welcome';
+			return visibleRoutes[ 0 ]?.url || '/onboarding/start';
 		}
 
 		const step = direction === 'next' ? 1 : -1;
@@ -142,7 +142,7 @@ export const useOnboardingNavigation = () => {
 				? visibleRoutes[ visibleRoutes.length - 1 ]
 				: visibleRoutes[ 0 ];
 
-		return fallbackRoute?.url || '/onboarding/welcome';
+		return fallbackRoute?.url || '/onboarding/start';
 	};
 
 	const getNextRoute = ( currentPath ) => {
@@ -153,7 +153,7 @@ export const useOnboardingNavigation = () => {
 			return (
 				visibleRoutes[ currentIndex + 1 ]?.url ||
 				visibleRoutes[ currentIndex ]?.url ||
-				'/onboarding/welcome'
+				'/onboarding/start'
 			);
 		}
 
@@ -168,7 +168,7 @@ export const useOnboardingNavigation = () => {
 			return (
 				visibleRoutes[ currentIndex - 1 ]?.url ||
 				visibleRoutes[ currentIndex ]?.url ||
-				'/onboarding/welcome'
+				'/onboarding/start'
 			);
 		}
 

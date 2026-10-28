@@ -1866,6 +1866,37 @@ class Test_Analytics extends TestCase {
 	}
 
 	/**
+	 * The one-screen setup reports which way out was taken and the skip
+	 * reason; values outside the closed lists are dropped.
+	 *
+	 * @return void
+	 */
+	public function test_onboarding_completed_reports_setup_choice_and_skip_reason() {
+		$props = $this->detect_onboarding_completed_props(
+			[
+				'onboardingV2' => true,
+				'setupChoice'  => 'skip',
+				'skipReason'   => 'too_many_steps',
+			]
+		);
+		$this->assertSame( 'skip', $props['setup_choice'] );
+		$this->assertSame( 'too_many_steps', $props['skip_reason'] );
+
+		Analytics::events()->flush_pending();
+		Analytics::events()->flush_pushed();
+
+		$props = $this->detect_onboarding_completed_props(
+			[
+				'onboardingV2' => true,
+				'setupChoice'  => 'teleport',
+				'skipReason'   => '<b>x</b>',
+			]
+		);
+		$this->assertArrayNotHasKey( 'setup_choice', $props );
+		$this->assertArrayNotHasKey( 'skip_reason', $props );
+	}
+
+	/**
 	 * Test events() returns a BSF_Analytics_Events instance.
 	 *
 	 * @return void

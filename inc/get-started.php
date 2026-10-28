@@ -1,0 +1,424 @@
+<?php
+/**
+ * Get started list and first-form feedback.
+ *
+ * The one-screen setup sends owners straight to building a form, so the steps
+ * that used to sit in the setup wizard (test the form, make sure emails
+ * arrive, connect AI) live here instead: a checklist on the SureForms
+ * dashboard, plus two one-tap questions, one after the first form is published
+ * and one after its first real entry.
+ *
+ * @package sureforms
+ * @since x.x.x
+ */
+
+namespace SRFM\Inc;
+
+use SRFM\Admin\Analytics;
+use SRFM\Inc\Email_Delivery\Status as Email_Delivery_Status;
+use SRFM\Inc\Traits\Get_Instance;
+use WP_Error;
+use WP_REST_Request;
+use WP_REST_Response;
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+/**
+ * Get started list and first-form feedback.
+ *
+ * @since x.x.x
+ */
+class Get_Started {
+	use Get_Instance;
+
+	/**
+	 * Option (inside srfm_options) holding the list's own state.
+	 *
+	 * @since x.x.x
+	 */
+	public const OPTION_KEY = 'get_started';
+
+	/**
+	 * Answers to "How was building this form?" after the first publish.
+	 *
+	 * @since x.x.x
+	 */
+	public const MOODS = [ 'easy', 'okay', 'hard' ];
+
+	/**
+	 * Answers to "Did this form do what you needed?" after the first real entry.
+	 *
+	 * @since x.x.x
+	 */
+	public const ENTRY_ANSWERS = [ 'yes', 'partly', 'no' ];
+
+	/**
+	 * Email delivery states where notification emails are expected to arrive.
+	 *
+	 * @since x.x.x
+	 */
+	private const MAIL_OK_STATES = [ 'ready', 'other_mailer' ];
+
+	/**
+	 * Constructor.
+	 *
+	 * @since x.x.x
+	 */
+	public function __construct() {
+		add_action( 'srfm_submission_accepted', [ $this, 'record_entry' ], 10, 2 );
+		add_filter( 'srfm_rest_api_endpoints', [ $this, 'register_routes' ] );
+	}
+
+	/**
+	 * Remember the first entry sent by a site admin (a test) and the first one
+	 * sent by anyone else (a real entry).
+	 *
+	 * The submit request carries no REST nonce, so the logged-in cookie is read
+	 * directly. It only labels the entry; it never grants anything.
+	 *
+	 * @param int $entry_id Entry ID, 0 when entries are not stored.
+	 * @param int $form_id  Form ID.
+	 * @since x.x.x
+	 * @return void
+	 */
+	public function record_entry( $entry_id, $form_id ) {
+		unset( $entry_id );
+		$user_id = wp_validate_auth_cookie( '', 'logged_in' );
+		$is_test = $user_id && user_can( $user_id, 'manage_options' );
+		$key     = $is_test ? 'test_entry_at' : 'real_entry_at';
+		$saved   = $this->get_saved();
+
+		if ( ! empty( $saved[ $key ] ) ) {
+			return;
+		}
+
+		$saved[ $key ] = time();
+		if ( ! $is_test ) {
+			$saved['real_entry_form'] = absint( $form_id );
+		}
+		Helper::update_srfm_option( self::OPTION_KEY, $saved );
+	}
+
+	/**
+	 * Add the list's REST routes to the SureForms registry.
+	 *
+	 * @param array<string,array<string,mixed>> $endpoints Existing routes.
+	 * @since x.x.x
+	 * @return array<string,array<string,mixed>>
+	 */
+	public function register_routes( $endpoints ) {
+		$endpoints = is_array( $endpoints ) ? $endpoints : [];
+
+		$endpoints['get-started/hide']           = [
+			'methods'             => 'POST',
+			'callback'            => [ $this, 'rest_hide' ],
+			'permission_callback' => [ Helper::class, 'get_items_permissions_check' ],
+		];
+		$endpoints['get-started/mood']           = [
+			'methods'             => 'POST',
+			'callback'            => [ $this, 'rest_mood' ],
+			'permission_callback' => [ Helper::class, 'get_items_permissions_check' ],
+			'args'                => [
+				'mood'    => [
+					'required' => true,
+					'type'     => 'string',
+					'enum'     => self::MOODS,
+				],
+				'form_id' => [
+					'type'    => 'integer',
+					'default' => 0,
+				],
+			],
+		];
+		$endpoints['get-started/entry-feedback'] = [
+			'methods'             => 'POST',
+			'callback'            => [ $this, 'rest_entry_feedback' ],
+			'permission_callback' => [ Helper::class, 'get_items_permissions_check' ],
+			'args'                => [
+				'answer' => [
+					'required' => true,
+					'type'     => 'string',
+					'enum'     => self::ENTRY_ANSWERS,
+				],
+			],
+		];
+
+		return $endpoints;
+	}
+
+	/**
+	 * REST: hide the list for good.
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @since x.x.x
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public function rest_hide( $request ) {
+		$denied = $this->verify_nonce( $request );
+		if ( $denied ) {
+			return $denied;
+		}
+
+		$saved           = $this->get_saved();
+		$saved['hidden'] = true;
+		Helper::update_srfm_option( self::OPTION_KEY, $saved );
+
+		return new WP_REST_Response( [ 'success' => true ], 200 );
+	}
+
+	/**
+	 * REST: answer to "How was building this form?". Asked once per site.
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @since x.x.x
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public function rest_mood( $request ) {
+		$denied = $this->verify_nonce( $request );
+		if ( $denied ) {
+			return $denied;
+		}
+
+		$mood    = Helper::get_string_value( $request->get_param( 'mood' ) );
+		$form_id = absint( $request->get_param( 'form_id' ) );
+		$saved   = $this->get_saved();
+
+		if ( ! empty( $saved['mood'] ) ) {
+			return new WP_REST_Response( [ 'success' => true ], 200 );
+		}
+
+		$saved['mood'] = $mood;
+		Helper::update_srfm_option( self::OPTION_KEY, $saved );
+
+		Analytics::events()->track(
+			'publish_mood',
+			$mood,
+			[
+				'created_via' => $form_id ? Helper::get_string_value( get_post_meta( $form_id, '_srfm_created_via', true ) ) : '',
+				'goal'        => $this->get_goal(),
+			]
+		);
+
+		return new WP_REST_Response( [ 'success' => true ], 200 );
+	}
+
+	/**
+	 * REST: answer to "Did this form do what you needed?". Asked once per site.
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @since x.x.x
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public function rest_entry_feedback( $request ) {
+		$denied = $this->verify_nonce( $request );
+		if ( $denied ) {
+			return $denied;
+		}
+
+		$answer = Helper::get_string_value( $request->get_param( 'answer' ) );
+		$saved  = $this->get_saved();
+
+		if ( ! empty( $saved['entry_feedback'] ) ) {
+			return new WP_REST_Response( [ 'success' => true ], 200 );
+		}
+
+		$saved['entry_feedback'] = $answer;
+		Helper::update_srfm_option( self::OPTION_KEY, $saved );
+
+		Analytics::events()->track( 'first_entry_feedback', $answer, [ 'goal' => $this->get_goal() ] );
+
+		return new WP_REST_Response( [ 'success' => true ], 200 );
+	}
+
+	/**
+	 * Everything the dashboard needs to draw the list and the feedback card.
+	 *
+	 * @since x.x.x
+	 * @return array<string,mixed>
+	 */
+	public function get_state() {
+		$saved     = $this->get_saved();
+		$first     = $this->get_first_form();
+		$published = $this->get_first_form( 'publish' );
+		$mail      = Email_Delivery_Status::get_status();
+		$mail_ok   = in_array( $mail['state'] ?? '', self::MAIL_OK_STATES, true );
+		$test_done = ! empty( $saved['test_entry_at'] );
+		$real_done = ! empty( $saved['real_entry_at'] );
+		$ai_done   = ! empty( get_option( 'srfm_ai_auth_user_email' ) );
+
+		$items = [
+			[
+				'id'   => 'build',
+				'done' => (bool) $first,
+				'url'  => admin_url( 'admin.php?page=sureforms_menu&srfm-activation-redirect=1' ),
+			],
+			[
+				'id'   => 'publish',
+				'done' => (bool) $published,
+				'url'  => $first ? get_edit_post_link( $first, 'raw' ) : '',
+			],
+			[
+				'id'   => 'test',
+				'done' => $test_done,
+				'url'  => $published ? get_permalink( $published ) : '',
+			],
+			[
+				'id'      => 'mail',
+				'done'    => $mail_ok,
+				'url'     => $this->get_mail_url( $mail ),
+				'failed'  => 'attention' === ( $mail['state'] ?? '' ),
+				// SureMail can be installed and set up from the list itself.
+				'install' => in_array( Helper::get_array_value( $mail['action'] ?? [] )['type'] ?? '', [ 'install_activate', 'activate' ], true ),
+			],
+			[
+				'id'   => 'entry',
+				'done' => $real_done,
+				'url'  => $published ? get_permalink( $published ) : '',
+			],
+			[
+				'id'       => 'ai',
+				'done'     => $ai_done,
+				'url'      => admin_url( 'admin.php?page=add-new-form&view=ai' ),
+				'optional' => true,
+			],
+		];
+
+		$required_open = array_filter(
+			$items,
+			static function ( $item ) {
+				return empty( $item['optional'] ) && ! $item['done'];
+			}
+		);
+
+		return [
+			'show'          => empty( $saved['hidden'] ) && ! empty( $required_open ),
+			'items'         => $items,
+			'goal'          => $this->get_goal(),
+			// The question waits for a real entry and goes once answered.
+			'ask_feedback'  => $real_done && empty( $saved['entry_feedback'] ),
+			'feedback'      => Helper::get_string_value( $saved['entry_feedback'] ?? '' ),
+			'feedback_form' => $real_done ? Helper::get_string_value( get_the_title( Helper::get_integer_value( $saved['real_entry_form'] ?? 0 ) ) ) : '',
+		];
+	}
+
+	/**
+	 * What the editor's after-publish panel needs.
+	 *
+	 * @since x.x.x
+	 * @return array<string,mixed>
+	 */
+	public function get_editor_data() {
+		$saved = $this->get_saved();
+		$lead  = Helper::get_array_value( Helper::get_srfm_option( 'onboarding_user_details', [] ) );
+		$user  = wp_get_current_user();
+
+		return [
+			'ask_mood'    => empty( $saved['mood'] ),
+			// Asked once; a lead stored by the old setup counts too.
+			'ask_tips'    => empty( $lead['lead'] ) && empty( $lead['email'] ),
+			'lead'        => [
+				'first_name' => $user->first_name,
+				'email'      => $user->user_email,
+			],
+			'test_done'   => ! empty( $saved['test_entry_at'] ),
+			'privacy_url' => get_privacy_policy_url(),
+		];
+	}
+
+	/**
+	 * Where to fix or check email delivery: the status's own action first,
+	 * then its setup link, then the SureForms email settings.
+	 *
+	 * @param array<string,mixed> $mail Email delivery status.
+	 * @since x.x.x
+	 * @return string
+	 */
+	private function get_mail_url( $mail ) {
+		$action = Helper::get_array_value( $mail['action'] ?? [] );
+		$links  = Helper::get_array_value( $mail['links'] ?? [] );
+		foreach ( [ $action['url'] ?? '', $links['setup'] ?? '' ] as $url ) {
+			$url = Helper::get_string_value( $url );
+			if ( '' !== $url ) {
+				return $url;
+			}
+		}
+		return admin_url( 'admin.php?page=sureforms_form_settings&tab=general-settings&subpage=email-delivery' );
+	}
+
+	/**
+	 * The list's saved state.
+	 *
+	 * @since x.x.x
+	 * @return array<string,mixed>
+	 */
+	private function get_saved() {
+		$saved = Helper::get_srfm_option( self::OPTION_KEY, [] );
+		return is_array( $saved ) ? $saved : [];
+	}
+
+	/**
+	 * The oldest form the owner built themselves (AI, template or scratch).
+	 *
+	 * Imported forms (Starter Templates, migrations) carry no such marker, so
+	 * a site that arrived with forms still starts the list at "Build".
+	 *
+	 * @param string $status Post status to look for; any non-trashed one by default.
+	 * @since x.x.x
+	 * @return int Form ID, 0 when there is none.
+	 */
+	private function get_first_form( $status = '' ) {
+		$ids = get_posts(
+			[
+				'post_type'      => SRFM_FORMS_POST_TYPE,
+				'post_status'    => $status ? $status : [ 'publish', 'draft', 'pending', 'private', 'future' ],
+				'posts_per_page' => 1,
+				'orderby'        => 'ID',
+				'order'          => 'ASC',
+				'fields'         => 'ids',
+				'no_found_rows'  => true,
+				// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- One small lookup, dashboard only.
+				'meta_query'     => [
+					[
+						'key'     => '_srfm_created_via',
+						'value'   => Analytics::USER_BUILT_SOURCES,
+						'compare' => 'IN',
+					],
+				],
+			]
+		);
+
+		return ! empty( $ids ) ? absint( $ids[0] ) : 0;
+	}
+
+	/**
+	 * The goal picked in setup, if any.
+	 *
+	 * @since x.x.x
+	 * @return string
+	 */
+	private function get_goal() {
+		$blob = Helper::get_srfm_option( 'onboarding_analytics', [] );
+		return is_array( $blob ) && ! empty( $blob['goal'] ) && is_scalar( $blob['goal'] ) ? sanitize_key( (string) $blob['goal'] ) : '';
+	}
+
+	/**
+	 * Refuse a request without a valid REST nonce.
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @since x.x.x
+	 * @return WP_Error|null
+	 */
+	private function verify_nonce( $request ) {
+		$nonce = $request->get_header( 'X-WP-Nonce' );
+		if ( is_string( $nonce ) && wp_verify_nonce( $nonce, 'wp_rest' ) ) {
+			return null;
+		}
+		return new WP_Error(
+			'srfm_invalid_nonce',
+			__( 'Invalid or missing security token.', 'sureforms' ),
+			[ 'status' => 403 ]
+		);
+	}
+}

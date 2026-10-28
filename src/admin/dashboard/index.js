@@ -8,6 +8,7 @@ import {
 import Dashboard from './Dashboard';
 import {
 	OnboardingLayout,
+	Start,
 	Welcome,
 	Goal,
 	Connect,
@@ -26,6 +27,7 @@ import '../onboarding/styles.scss';
 // missing path falls through to `*`, which unmounts OnboardingLayout and wipes
 // the wizard's state mid-flow.
 const ONBOARDING_ROUTES = [
+	[ 'start', <Start key="start" /> ],
 	[ 'welcome', <Welcome key="welcome" /> ],
 	[ 'goal', <Goal key="goal" /> ],
 	[ 'connect', <Connect key="connect" /> ],
@@ -58,7 +60,7 @@ const APP = () => {
 					{ renderOnboardingRoutes() }
 					<Route
 						path="*"
-						element={ <Navigate to="/onboarding/welcome" replace /> }
+						element={ <Navigate to="/onboarding/start" replace /> }
 					/>
 				</Routes>
 			</Router>

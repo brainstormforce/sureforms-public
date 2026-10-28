@@ -17,6 +17,7 @@ use SRFM\Inc\Email_Delivery\Mailer;
 use SRFM\Inc\Email_Delivery\Status as Email_Delivery_Status;
 use SRFM\Inc\Email_Delivery\Suremail_Adapter;
 use SRFM\Inc\Form_Start;
+use SRFM\Inc\Get_Started;
 use SRFM\Inc\Form_Templates;
 use SRFM\Inc\Generate_Form_Markup;
 use SRFM\Inc\Global_Settings\Global_Settings;
@@ -1961,6 +1962,9 @@ JS;
 			$localization_data['srfm_ai_details'] = [
 				'type' => ! empty( get_option( 'srfm_ai_auth_user_email' ) ) ? 'registered' : 'non-registered',
 			];
+
+			// The dashboard's Get started list and first-entry question.
+			$localization_data['get_started'] = Get_Started::get_instance()->get_state();
 		}
 
 		// Add the Quizzes and Survey Reports nav items when pro is not active.

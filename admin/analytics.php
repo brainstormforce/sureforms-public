@@ -2043,6 +2043,18 @@ class Analytics {
 					&& in_array( $onboarding_analytics['exitReason'], \SRFM\Inc\Onboarding::EXIT_REASONS, true ) ) {
 					$onboarding_props['exit_reason'] = $onboarding_analytics['exitReason'];
 				}
+
+				// One-screen setup: which way out was taken, and why it was
+				// skipped. Closed lists; anything else in the blob is dropped.
+				if ( isset( $onboarding_analytics['setupChoice'] )
+					&& in_array( $onboarding_analytics['setupChoice'], \SRFM\Inc\Onboarding::SETUP_CHOICES, true ) ) {
+					$onboarding_props['setup_choice'] = $onboarding_analytics['setupChoice'];
+				}
+
+				if ( isset( $onboarding_analytics['skipReason'] )
+					&& in_array( $onboarding_analytics['skipReason'], \SRFM\Inc\Onboarding::SKIP_REASONS, true ) ) {
+					$onboarding_props['skip_reason'] = $onboarding_analytics['skipReason'];
+				}
 			}
 
 			self::events()->track( 'onboarding_completed', '', $onboarding_props );

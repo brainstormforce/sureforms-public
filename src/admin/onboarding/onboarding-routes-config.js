@@ -1,31 +1,14 @@
+/**
+ * The setup is one screen (pages/start.js). The wizard steps it replaced stay
+ * in the codebase but are no longer routed: their jobs moved to the
+ * dashboard's Get started list and the editor's after-publish panel.
+ *
+ * @since x.x.x
+ */
 const ONBOARDING_ROUTES_CONFIG = [
 	{
-		url: '/onboarding/welcome',
+		url: '/onboarding/start',
 		index: true,
-	},
-	{
-		url: '/onboarding/goal',
-	},
-	{
-		url: '/onboarding/connect',
-	},
-	{
-		url: '/onboarding/email-delivery',
-	},
-	{
-		url: '/onboarding/premium-features',
-	},
-	{
-		url: '/onboarding/import-forms',
-	},
-	{
-		url: '/onboarding/cache-conflict',
-	},
-	{
-		url: '/onboarding/user-details',
-	},
-	{
-		url: '/onboarding/done',
 	},
 ];
 

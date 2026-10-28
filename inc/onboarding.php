@@ -53,6 +53,7 @@ class Onboarding {
 	 * @since x.x.x
 	 */
 	public const STEPS = [
+		'start',
 		'welcome',
 		'goal',
 		'connect',
@@ -70,6 +71,21 @@ class Onboarding {
 	 * @since x.x.x
 	 */
 	public const EXIT_REASONS = [ 'later', 'build_now', 'no_account', 'other' ];
+
+	/**
+	 * Ways out of the one-screen setup: a goal then a template, a goal then AI
+	 * with its prompt typed in, AI with a blank prompt, a blank form, or skip.
+	 *
+	 * @since x.x.x
+	 */
+	public const SETUP_CHOICES = [ 'goal_template', 'goal_ai', 'ai', 'scratch', 'skip' ];
+
+	/**
+	 * Answers to "What brings you here today?" when the setup is skipped.
+	 *
+	 * @since x.x.x
+	 */
+	public const SKIP_REASONS = [ 'exploring', 'build_myself', 'too_many_steps', 'something_else' ];
 
 	/**
 	 * Onboarding completion setting key.

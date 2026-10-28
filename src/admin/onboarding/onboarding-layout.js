@@ -64,7 +64,10 @@ const NavBar = () => {
 	// hide the bar entirely once the user reaches it — there is nothing left
 	// to track at that point.
 	const totalSteps = Math.max( getVisibleRoutes().length - 1, 1 );
-	const showProgress = pathname !== '/onboarding/done';
+	// The one-screen setup has nothing to count and its own Skip, so the
+	// progress bar and the Exit menu only show for a multi-step setup.
+	const isMultiStep = getVisibleRoutes().length > 1;
+	const showProgress = isMultiStep && pathname !== '/onboarding/done';
 
 	// Function to handle exit with proper state updates. exitReason is the
 	// answer picked in the Exit menu, or null for "Just exit".
@@ -152,59 +155,64 @@ const NavBar = () => {
 				) }
 			</Topbar.Middle>
 			<Topbar.Right>
-				<Topbar.Item>
-					<DropdownMenu placement="bottom-end">
-						<DropdownMenu.Trigger>
-							<Button
-								className="no-underline"
-								icon={ <XIcon /> }
-								size="xs"
-								variant="ghost"
-								iconPosition="right"
-								disabled={ isExiting }
-							>
-								{ __( 'Exit Guided Setup', 'sureforms' ) }
-							</Button>
-						</DropdownMenu.Trigger>
-						<DropdownMenu.Portal id="srfm-dialog-root">
-							<DropdownMenu.ContentWrapper>
-								<DropdownMenu.Content className="w-72">
-									<Text
-										size={ 12 }
-										color="secondary"
-										className="px-2 pt-2 pb-1"
-									>
-										{ __(
-											'Before you go, what made you leave?',
-											'sureforms'
-										) }
-									</Text>
-									<DropdownMenu.List>
-										{ EXIT_REASONS.map(
-											( { value, label } ) => (
-												<DropdownMenu.Item
-													key={ value }
-													onClick={ () =>
-														handleExit( value )
-													}
-													className="text-sm font-normal text-text-primary cursor-pointer"
-												>
-													{ label }
-												</DropdownMenu.Item>
-											)
-										) }
-										<DropdownMenu.Item
-											onClick={ () => handleExit() }
-											className="text-sm font-normal text-text-tertiary cursor-pointer"
+				{ isMultiStep && (
+					<Topbar.Item>
+						<DropdownMenu placement="bottom-end">
+							<DropdownMenu.Trigger>
+								<Button
+									className="no-underline"
+									icon={ <XIcon /> }
+									size="xs"
+									variant="ghost"
+									iconPosition="right"
+									disabled={ isExiting }
+								>
+									{ __( 'Exit Guided Setup', 'sureforms' ) }
+								</Button>
+							</DropdownMenu.Trigger>
+							<DropdownMenu.Portal id="srfm-dialog-root">
+								<DropdownMenu.ContentWrapper>
+									<DropdownMenu.Content className="w-72">
+										<Text
+											size={ 12 }
+											color="secondary"
+											className="px-2 pt-2 pb-1"
 										>
-											{ __( 'Just exit', 'sureforms' ) }
-										</DropdownMenu.Item>
-									</DropdownMenu.List>
-								</DropdownMenu.Content>
-							</DropdownMenu.ContentWrapper>
-						</DropdownMenu.Portal>
-					</DropdownMenu>
-				</Topbar.Item>
+											{ __(
+												'Before you go, what made you leave?',
+												'sureforms'
+											) }
+										</Text>
+										<DropdownMenu.List>
+											{ EXIT_REASONS.map(
+												( { value, label } ) => (
+													<DropdownMenu.Item
+														key={ value }
+														onClick={ () =>
+															handleExit( value )
+														}
+														className="text-sm font-normal text-text-primary cursor-pointer"
+													>
+														{ label }
+													</DropdownMenu.Item>
+												)
+											) }
+											<DropdownMenu.Item
+												onClick={ () => handleExit() }
+												className="text-sm font-normal text-text-tertiary cursor-pointer"
+											>
+												{ __(
+													'Just exit',
+													'sureforms'
+												) }
+											</DropdownMenu.Item>
+										</DropdownMenu.List>
+									</DropdownMenu.Content>
+								</DropdownMenu.ContentWrapper>
+							</DropdownMenu.Portal>
+						</DropdownMenu>
+					</Topbar.Item>
+				) }
 			</Topbar.Right>
 		</Topbar>
 	);
@@ -275,7 +283,7 @@ const OnboardingContent = () => {
 	// stopped when they close the tab instead (onboarding_abandoned).
 	useEffect( () => {
 		const step =
-			location.pathname.replace( /^\/onboarding\/?/, '' ) || 'welcome';
+			location.pathname.replace( /^\/onboarding\/?/, '' ) || 'start';
 		actions.markStepViewed( step );
 		recordStep( step );
 		// eslint-disable-next-line react-hooks/exhaustive-deps

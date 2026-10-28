@@ -1,4 +1,6 @@
 import GetStarted from './GetStarted';
+import GetStartedList from './GetStartedList';
+import FirstEntryQuestion from './FirstEntryQuestion';
 
 import { Container } from '@bsf/force-ui';
 import ExtendTab from './ExtendTab';
@@ -21,9 +23,14 @@ export default () => {
 	// they stay, above everything else.
 	const hidePromotions = srfm_admin?.hide_promotions || false;
 
+	// Until the first form is built, published, tested and has a real entry,
+	// the Get started list takes the welcome card's place.
+	const showGetStartedList = Boolean( srfm_admin?.get_started?.show );
+
 	const leftSidebar = (
 		<>
-			<GetStarted />
+			<FirstEntryQuestion />
+			{ showGetStartedList ? <GetStartedList /> : <GetStarted /> }
 			<FormsOverview />
 			{ ! isProActive && isFirstFormCreated && <ExtendTab /> }
 		</>
