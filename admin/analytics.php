@@ -1846,6 +1846,42 @@ class Analytics {
 	}
 
 	/**
+	 * Track a setup that was started and then left without Finish or Exit.
+	 *
+	 * The onboarding_completed event only fires on those two buttons, so an
+	 * owner who closes the tab is invisible to it. The steps reached are saved
+	 * as each one opens (Onboarding::record_step()); once a day passes with no
+	 * new step, the last one reached is where they stopped. Sent once. An
+	 * owner who comes back and finishes later still sends onboarding_completed.
+	 *
+	 * @since x.x.x
+	 * @return void
+	 */
+	private function track_onboarding_abandoned() {
+		if ( self::events()->is_tracked( 'onboarding_abandoned' ) ) {
+			return;
+		}
+
+		$progress = \SRFM\Inc\Onboarding::get_instance()->get_progress();
+
+		if ( '' === $progress['last_step'] || time() - $progress['last_seen'] < DAY_IN_SECONDS ) {
+			return;
+		}
+
+		self::events()->track(
+			'onboarding_abandoned',
+			$progress['last_step'],
+			[
+				'steps_viewed'       => implode( ',', $progress['steps'] ),
+				'step_count'         => (string) count( $progress['steps'] ),
+				// Minutes between the first and the last step reached.
+				'minutes_in_setup'   => (string) (int) floor( max( 0, $progress['last_seen'] - $progress['started'] ) / MINUTE_IN_SECONDS ),
+				'days_since_install' => (string) self::days_since_install(),
+			]
+		);
+	}
+
+	/**
 	 * Detect state-based events that can't use direct hooks.
 	 * Uses dedup in self::events()->track() — safe to call repeatedly.
 	 *
@@ -2000,9 +2036,18 @@ class Analytics {
 				if ( ! empty( $onboarding_analytics['lastStep'] ) && is_scalar( $onboarding_analytics['lastStep'] ) ) {
 					$onboarding_props['last_step'] = sanitize_key( (string) $onboarding_analytics['lastStep'] );
 				}
+
+				// The one-tap answer to "What made you leave?" on Exit. A closed
+				// list, so anything else in the blob is dropped.
+				if ( isset( $onboarding_analytics['exitReason'] )
+					&& in_array( $onboarding_analytics['exitReason'], \SRFM\Inc\Onboarding::EXIT_REASONS, true ) ) {
+					$onboarding_props['exit_reason'] = $onboarding_analytics['exitReason'];
+				}
 			}
 
 			self::events()->track( 'onboarding_completed', '', $onboarding_props );
+		} else {
+			$this->track_onboarding_abandoned();
 		}
 
 		// stripe_connected: detect connection state.

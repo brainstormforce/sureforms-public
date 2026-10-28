@@ -1712,6 +1712,160 @@ class Test_Analytics extends TestCase {
 	}
 
 	/**
+	 * The answer picked in the Exit menu is reported; anything outside the
+	 * closed list is dropped.
+	 *
+	 * @return void
+	 */
+	public function test_onboarding_completed_reports_the_exit_reason() {
+		$props = $this->detect_onboarding_completed_props(
+			[
+				'onboardingV2' => true,
+				'exitedEarly'  => true,
+				'exitReason'   => 'no_account',
+			]
+		);
+		$this->assertSame( 'no_account', $props['exit_reason'] );
+
+		Analytics::events()->flush_pending();
+		Analytics::events()->flush_pushed();
+
+		foreach ( [ 'made-up', null, [ 'later' ] ] as $reason ) {
+			$props = $this->detect_onboarding_completed_props(
+				[
+					'onboardingV2' => true,
+					'exitReason'   => $reason,
+				]
+			);
+			$this->assertArrayNotHasKey( 'exit_reason', $props );
+			Analytics::events()->flush_pending();
+			Analytics::events()->flush_pushed();
+		}
+	}
+
+	// ─── onboarding_abandoned (state event) ───────────────────────
+
+	/**
+	 * Save setup progress, mark setup completed or not, run state detection and
+	 * return the onboarding_abandoned event, or null when it was not tracked.
+	 *
+	 * @param array<string,mixed> $progress  The onboarding_progress option value.
+	 * @param string              $completed The onboarding_completed option value.
+	 * @return array<string,mixed>|null
+	 */
+	private function detect_onboarding_abandoned( array $progress, $completed = 'no' ) {
+		$this->onboarding_options_backup = [
+			'onboarding_completed'        => Helper::get_srfm_option( 'onboarding_completed', 'no' ),
+			'onboarding_analytics'        => Helper::get_srfm_option( 'onboarding_analytics', [] ),
+			'onboarding_event_v2_flushed' => Helper::get_srfm_option( 'onboarding_event_v2_flushed', false ),
+			Onboarding::PROGRESS_KEY      => Helper::get_srfm_option( Onboarding::PROGRESS_KEY, [] ),
+		];
+
+		Onboarding::get_instance()->set_onboarding_status( $completed );
+		Helper::update_srfm_option( 'onboarding_event_v2_flushed', true );
+		Helper::update_srfm_option( Onboarding::PROGRESS_KEY, $progress );
+
+		$detect = new \ReflectionMethod( Analytics::class, 'detect_state_events' );
+		$detect->setAccessible( true );
+		$detect->invoke( Analytics::get_instance() );
+
+		return $this->pending_event( 'onboarding_abandoned' );
+	}
+
+	/**
+	 * A setup left alone for a day reports the step the owner stopped at.
+	 *
+	 * @return void
+	 */
+	public function test_onboarding_abandoned_reports_where_setup_stopped() {
+		$last_seen = time() - 2 * DAY_IN_SECONDS;
+		$event     = $this->detect_onboarding_abandoned(
+			[
+				'steps'     => [ 'welcome', 'connect' ],
+				'last_step' => 'connect',
+				'started'   => $last_seen - 3 * MINUTE_IN_SECONDS - 10,
+				'last_seen' => $last_seen,
+			]
+		);
+
+		$this->assertNotNull( $event );
+		$this->assertSame( 'connect', $event['event_value'] );
+		$this->assertSame( 'welcome,connect', $event['properties']['steps_viewed'] );
+		$this->assertSame( '2', $event['properties']['step_count'] );
+		$this->assertSame( '3', $event['properties']['minutes_in_setup'] );
+		$this->assertArrayHasKey( 'days_since_install', $event['properties'] );
+	}
+
+	/**
+	 * A setup touched within the last day may still be in progress.
+	 *
+	 * @return void
+	 */
+	public function test_onboarding_abandoned_waits_a_day() {
+		$this->assertNull(
+			$this->detect_onboarding_abandoned(
+				[
+					'steps'     => [ 'welcome' ],
+					'last_step' => 'welcome',
+					'started'   => time() - HOUR_IN_SECONDS,
+					'last_seen' => time() - HOUR_IN_SECONDS,
+				]
+			)
+		);
+	}
+
+	/**
+	 * A finished setup, or one never opened, is not abandoned.
+	 *
+	 * @return void
+	 */
+	public function test_onboarding_abandoned_skips_finished_or_unopened_setups() {
+		$old = time() - 3 * DAY_IN_SECONDS;
+
+		$this->assertNull(
+			$this->detect_onboarding_abandoned(
+				[
+					'steps'     => [ 'welcome', 'done' ],
+					'last_step' => 'done',
+					'started'   => $old,
+					'last_seen' => $old,
+				],
+				'yes'
+			)
+		);
+
+		Analytics::events()->flush_pending();
+		Analytics::events()->flush_pushed();
+
+		$this->assertNull( $this->detect_onboarding_abandoned( [] ) );
+	}
+
+	/**
+	 * Steps keep the order they were first reached, the latest one is
+	 * remembered, and unknown slugs are ignored.
+	 *
+	 * @return void
+	 */
+	public function test_onboarding_record_step() {
+		$backup     = Helper::get_srfm_option( Onboarding::PROGRESS_KEY, [] );
+		$onboarding = Onboarding::get_instance();
+		Helper::update_srfm_option( Onboarding::PROGRESS_KEY, [] );
+
+		$onboarding->record_step( 'welcome' );
+		$onboarding->record_step( 'connect' );
+		$onboarding->record_step( 'welcome' );
+		$onboarding->record_step( '<script>' );
+
+		$progress = $onboarding->get_progress();
+		Helper::update_srfm_option( Onboarding::PROGRESS_KEY, $backup );
+
+		$this->assertSame( [ 'welcome', 'connect' ], $progress['steps'] );
+		$this->assertSame( 'welcome', $progress['last_step'] );
+		$this->assertGreaterThan( 0, $progress['started'] );
+		$this->assertGreaterThanOrEqual( $progress['started'], $progress['last_seen'] );
+	}
+
+	/**
 	 * Test events() returns a BSF_Analytics_Events instance.
 	 *
 	 * @return void
