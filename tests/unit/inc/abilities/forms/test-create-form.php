@@ -276,4 +276,17 @@ class Test_Create_Form extends TestCase {
 	}
 
 
+
+	/**
+	 * The ability describes itself for AI tool search.
+	 */
+	public function test_get_examples() {
+		$ability  = new \SRFM\Inc\Abilities\Forms\Create_Form();
+		$examples = $ability->get_examples();
+
+		$this->assertGreaterThanOrEqual( 3, count( $examples ) );
+		$this->assertContainsOnly( 'string', $examples );
+		$this->assertSame( 'write', $ability->get_tool_type() );
+		$this->assertSame( 'forms', $ability->get_resource() );
+	}
 }
