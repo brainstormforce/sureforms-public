@@ -31,9 +31,26 @@ class Get_Form extends Abstract_Ability {
 	 */
 	public function __construct() {
 		$this->id          = 'sureforms/get-form';
+		$this->tool_type   = 'read';
+		$this->resource    = 'forms';
 		$this->label       = __( 'Get SureForms Form Details', 'sureforms' );
 		$this->description = __( 'Retrieve detailed information about a specific SureForms form including its fields, settings, and shortcode.', 'sureforms' );
 		$this->capability  = 'manage_options';
+	}
+
+	/**
+	 * {@inheritDoc}
+	 *
+	 * @since 2.13.1
+	 */
+	public function get_examples() {
+		return [
+			'What fields does my contact form have?',
+			'Show me the details of form 42',
+			'Which fields are required on this form?',
+			'Describe the Job Application form',
+			'What is the submit button text on this form?',
+		];
 	}
 
 	/**

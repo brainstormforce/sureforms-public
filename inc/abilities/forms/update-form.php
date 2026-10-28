@@ -36,10 +36,28 @@ class Update_Form extends Abstract_Ability {
 	 */
 	public function __construct() {
 		$this->id          = 'sureforms/update-form';
+		$this->tool_type   = 'write';
+		$this->resource    = 'forms';
 		$this->label       = __( 'Update SureForms Form', 'sureforms' );
 		$this->description = __( 'Update an existing SureForms form title, status (publish/draft/private/trash), fields, and/or metadata settings. Use status "trash" to trash a form, or change from "trash" to another status to restore it. Providing formFields replaces all existing fields.', 'sureforms' );
 		$this->capability  = 'manage_options';
 		$this->gated       = 'srfm_abilities_api_edit';
+	}
+
+	/**
+	 * {@inheritDoc}
+	 *
+	 * @since 2.13.1
+	 */
+	public function get_examples() {
+		return [
+			'Rename my contact form to Get in Touch',
+			'Add a phone field to the contact form',
+			'Publish the draft survey form',
+			'Change the submit button text to Send',
+			'Make the email field required',
+			'Update the confirmation message on this form',
+		];
 	}
 
 	/**

@@ -35,9 +35,11 @@ class Create_Form extends Abstract_Ability {
 	 * @since 2.5.2
 	 */
 	public function __construct() {
-		$this->id    = 'sureforms/create-form';
-		$this->label = __( 'Create SureForms Form', 'sureforms' );
-		$description = __( 'Create a new SureForms form with specified title, fields, metadata, and status. Supports all standard field types (input, email, textarea, dropdown, checkbox, multi-choice, phone, number, url, address, gdpr, payment, inline-button).', 'sureforms' );
+		$this->id        = 'sureforms/create-form';
+		$this->tool_type = 'write';
+		$this->resource  = 'forms';
+		$this->label     = __( 'Create SureForms Form', 'sureforms' );
+		$description     = __( 'Create a new SureForms form with specified title, fields, metadata, and status. Supports all standard field types (input, email, textarea, dropdown, checkbox, multi-choice, phone, number, url, address, gdpr, payment, inline-button).', 'sureforms' );
 
 		/**
 		 * Filter the description for the create-form ability.
@@ -50,6 +52,22 @@ class Create_Form extends Abstract_Ability {
 		$this->description = apply_filters( 'srfm_ability_create_form_description', $description );
 		$this->capability  = 'manage_options';
 		$this->gated       = 'srfm_abilities_api_edit';
+	}
+
+	/**
+	 * {@inheritDoc}
+	 *
+	 * @since 2.13.1
+	 */
+	public function get_examples() {
+		return [
+			'Create a contact form with name, email and message',
+			'Build a job application form',
+			'Make a newsletter signup form',
+			'Add a new feedback survey form',
+			'Create an event registration form with a phone field',
+			'Set up a quote request form',
+		];
 	}
 
 	/**

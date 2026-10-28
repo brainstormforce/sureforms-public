@@ -34,9 +34,25 @@ class Get_Entry extends Abstract_Ability {
 	 */
 	public function __construct() {
 		$this->id          = 'sureforms/get-entry';
+		$this->tool_type   = 'read';
+		$this->resource    = 'entries';
 		$this->label       = __( 'Get Entry Details', 'sureforms' );
 		$this->description = __( 'Retrieve detailed information about a specific SureForms form submission entry, including all submitted field data with labels.', 'sureforms' );
 		$this->capability  = 'manage_options';
+	}
+
+	/**
+	 * {@inheritDoc}
+	 *
+	 * @since 2.13.1
+	 */
+	public function get_examples() {
+		return [
+			'Show me entry 120',
+			'What did the last person submit?',
+			'Open the details of this submission',
+			'Who submitted entry 87?',
+		];
 	}
 
 	/**

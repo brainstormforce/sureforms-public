@@ -41,9 +41,25 @@ class Get_Global_Settings extends Abstract_Ability {
 	 */
 	public function __construct() {
 		$this->id          = 'sureforms/get-global-settings';
+		$this->tool_type   = 'read';
+		$this->resource    = 'settings';
 		$this->label       = __( 'Get Global Settings', 'sureforms' );
 		$this->description = __( 'Retrieve SureForms global settings. Optionally filter by category: general, validation-messages, email-summary, security.', 'sureforms' );
 		$this->capability  = 'manage_options';
+	}
+
+	/**
+	 * {@inheritDoc}
+	 *
+	 * @since 2.13.1
+	 */
+	public function get_examples() {
+		return [
+			'What are my SureForms settings?',
+			'Which validation messages are set?',
+			'Is the weekly email summary on?',
+			'Show my form security settings',
+		];
 	}
 
 	/**

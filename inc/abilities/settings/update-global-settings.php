@@ -107,10 +107,26 @@ class Update_Global_Settings extends Abstract_Ability {
 	 */
 	public function __construct() {
 		$this->id          = 'sureforms/update-global-settings';
+		$this->tool_type   = 'write';
+		$this->resource    = 'settings';
 		$this->label       = __( 'Update Global Settings', 'sureforms' );
 		$this->description = __( 'Update SureForms global settings for a specific category: general, validation-messages, email-summary, or security.', 'sureforms' );
 		$this->capability  = 'manage_options';
 		$this->gated       = 'srfm_abilities_api_edit';
+	}
+
+	/**
+	 * {@inheritDoc}
+	 *
+	 * @since 2.13.1
+	 */
+	public function get_examples() {
+		return [
+			'Turn on the weekly email summary',
+			'Change the required field error message',
+			'Send the email summary to admin@example.com',
+			'Enable honeypot spam protection',
+		];
 	}
 
 	/**

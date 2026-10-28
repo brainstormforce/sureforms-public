@@ -343,6 +343,7 @@ class Test_Admin_Ajax extends SRFM_Unit_Test_Case {
 
 		$this->assertContains( 'suremails/suremails.php', $plugins );
 		$this->assertContains( 'mcp-adapter/mcp-adapter.php', $plugins );
+		$this->assertContains( 'zip-ai/zip-ai.php', $plugins );
 		$this->assertContains( 'astra-sites/astra-sites.php', $plugins );
 		$this->assertNotContains( 'akismet/akismet.php', $plugins );
 	}

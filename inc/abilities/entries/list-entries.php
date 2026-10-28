@@ -31,9 +31,26 @@ class List_Entries extends Abstract_Ability {
 	 */
 	public function __construct() {
 		$this->id          = 'sureforms/list-entries';
+		$this->tool_type   = 'list';
+		$this->resource    = 'entries';
 		$this->label       = __( 'List Form Entries', 'sureforms' );
 		$this->description = __( 'List SureForms form submission entries with optional filtering by form, status, date range, and search. Supports pagination and sorting.', 'sureforms' );
 		$this->capability  = 'manage_options';
+	}
+
+	/**
+	 * {@inheritDoc}
+	 *
+	 * @since 2.13.1
+	 */
+	public function get_examples() {
+		return [
+			'Show the latest form submissions',
+			'List unread entries for the contact form',
+			'Find entries submitted last week',
+			'Search entries for john@example.com',
+			'Show entries from the job application form',
+		];
 	}
 
 	/**

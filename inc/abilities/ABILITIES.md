@@ -1,32 +1,48 @@
 # SureForms Abilities API Reference
 
-Complete reference for all 15 abilities registered with the WordPress Abilities API.
+Complete reference for all 16 abilities registered with the WordPress Abilities API.
 
 **Category:** `sureforms`
 **Requires:** WordPress 6.9+ (Abilities API)
 **Namespace:** `SRFM\Inc\Abilities`
+**Capability:** every ability requires `manage_options` (enforced by the registrar).
 
 ---
 
 ## Quick Reference
 
-| # | Ability ID | Capability | Annotations | Module |
-|---|-----------|-----------|-------------|--------|
-| 1 | `sureforms/list-forms` | `edit_posts` | readonly, idempotent | Forms |
-| 2 | `sureforms/create-form` | `edit_posts` | write, not idempotent | Forms |
-| 3 | `sureforms/get-form` | `edit_posts` | readonly, idempotent | Forms |
-| 4 | `sureforms/update-form` | `edit_posts` | write, idempotent | Forms |
-| 5 | `sureforms/delete-form` | `delete_posts` | destructive | Forms |
-| 6 | `sureforms/duplicate-form` | `edit_posts` | write, not idempotent | Forms |
-| 7 | `sureforms/get-form-stats` | `edit_posts` | readonly, idempotent | Forms |
-| 8 | `sureforms/get-shortcode` | `edit_posts` | readonly, idempotent | Embedding |
-| 9 | `sureforms/list-entries` | `manage_options` | readonly, idempotent | Entries |
-| 10 | `sureforms/get-entry` | `manage_options` | readonly, idempotent | Entries |
-| 11 | `sureforms/update-entry-status` | `manage_options` | write, idempotent | Entries |
-| 12 | `sureforms/delete-entry` | `manage_options` | destructive | Entries |
-| 13 | `sureforms/get-global-settings` | `manage_options` | readonly, idempotent | Settings |
-| 14 | `sureforms/update-global-settings` | `manage_options` | write, idempotent | Settings |
-| 15 | `sureforms/get-form-analytics` | `manage_options` | readonly, idempotent | Analytics |
+| # | Ability ID | Tool type | Resource | Annotations |
+|---|-----------|-----------|----------|-------------|
+| 1 | `sureforms/list-forms` | list | forms | readonly, idempotent |
+| 2 | `sureforms/create-form` | write | forms | write, not idempotent |
+| 3 | `sureforms/get-form` | read | forms | readonly, idempotent |
+| 4 | `sureforms/update-form` | write | forms | write, idempotent |
+| 5 | `sureforms/delete-form` | delete | forms | destructive |
+| 6 | `sureforms/duplicate-form` | write | forms | write, not idempotent |
+| 7 | `sureforms/get-form-stats` | read | forms | readonly, idempotent |
+| 8 | `sureforms/get-shortcode` | read | forms | readonly, idempotent |
+| 9 | `sureforms/list-entries` | list | entries | readonly, idempotent |
+| 10 | `sureforms/get-entry` | read | entries | readonly, idempotent |
+| 11 | `sureforms/bulk-get-entries` | read | entries | readonly, idempotent |
+| 12 | `sureforms/update-entry-status` | write | entries | write, idempotent |
+| 13 | `sureforms/delete-entry` | delete | entries | destructive |
+| 14 | `sureforms/get-global-settings` | read | settings | readonly, idempotent |
+| 15 | `sureforms/update-global-settings` | write | settings | write, idempotent |
+| 16 | `sureforms/get-form-analytics` | read | analytics | readonly, idempotent |
+
+## Agent Meta
+
+Every ability registers this meta, read by AI agents such as ZIP AI to pick and classify tools:
+
+| Key | Value |
+|-----|-------|
+| `tool_type` | `read`, `list`, `write` or `delete`. An ability with no declared type is `write` unless annotated readonly. |
+| `resource` | `forms`, `entries`, `settings` or `analytics`. |
+| `examples` | Natural-language requests the ability answers (`get_examples()`). |
+| `boost_screens` | SureForms admin screen ids where the ability is most relevant. |
+| `required_plugin` / `required_plugin_version` | `sureforms` / `SRFM_VER`. |
+| `mcp.public` | Always `false`: abilities are served by the SureForms MCP server, not the adapter's default server. |
+
 ---
 
 ## Forms Module
@@ -521,6 +537,9 @@ Complete reference for all 15 abilities registered with the WordPress Abilities 
 
 - **Filter:** `srfm_register_abilities` — Third-party plugins can add abilities (must extend `Abstract_Ability`)
 - **Hooks:** `srfm_before_ability_execute` / `srfm_after_ability_execute` — Fire around every execution
+- **Filter:** `srfm_ability_output` `( $output, $id, $input )` — Filters a successful result after `execute()`; never receives a `WP_Error`
+- **Filters:** `srfm_ability_input_schema` / `srfm_ability_output_schema` `( $schema, $id )` — Extend any ability's schemas at registration
+- **Filter:** `srfm_ability_meta` `( $meta, $id, $ability )` — Extend the registered meta (e.g. more examples)
 - **Collision guard:** Registrar checks `wp_has_ability()` before registering to avoid duplicates
-- **Field types filter:** `srfm_ability_create_form_field_types` — Pro plugins can add field types to create-form
-- **Field properties filter:** `srfm_ability_create_form_field_properties` — Pro plugins can add field properties
+- **Field types filter:** `srfm_ability_form_field_types` — Pro plugins can add field types to create-form and update-form
+- **Field properties filter:** `srfm_ability_form_field_properties` — Pro plugins can add field properties
