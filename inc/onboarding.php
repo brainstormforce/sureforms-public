@@ -73,12 +73,12 @@ class Onboarding {
 	public const EXIT_REASONS = [ 'later', 'build_now', 'no_account', 'other' ];
 
 	/**
-	 * Ways out of the one-screen setup: a goal then a template, a goal then AI
-	 * with its prompt typed in, AI with a blank prompt, a blank form, or skip.
+	 * Ways out of the one-screen setup: a goal (opens its templates), AI, a
+	 * blank form, or skip.
 	 *
 	 * @since x.x.x
 	 */
-	public const SETUP_CHOICES = [ 'goal_template', 'goal_ai', 'ai', 'scratch', 'skip' ];
+	public const SETUP_CHOICES = [ 'goal_template', 'ai', 'scratch', 'skip' ];
 
 	/**
 	 * Answers to "What brings you here today?" when the setup is skipped.
