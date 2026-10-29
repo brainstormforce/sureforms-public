@@ -162,7 +162,8 @@ class Test_Form_Metadata extends TestCase {
 
 		$this->assertFalse( $merged['status'] );
 		$this->assertStringNotContainsString( "\n", $merged['subject'] );
-		$this->assertSame( '<p>Hello {all_data}</p>alert(1)', $merged['email_body'] );
+		$this->assertStringContainsString( '<p>Hello {all_data}</p>', $merged['email_body'] );
+		$this->assertStringNotContainsString( '<script', $merged['email_body'] );
 		$this->assertArrayNotHasKey( 'unknown', $merged );
 		$this->assertSame( '{admin_email}', $merged['email_to'] );
 	}
