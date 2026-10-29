@@ -3,12 +3,14 @@ import { createInterpolateElement, useState } from '@wordpress/element';
 import { Badge, Button, Dialog, Select, Switch } from '@bsf/force-ui';
 import { CopyCheckIcon, CopyIcon, Download } from 'lucide-react';
 import ContentSection from '../components/ContentSection';
+import zipAiIcon from '@Image/zip-ai.jpg';
 
 const MCP_ADAPTER_SLUG = 'mcp-adapter';
 const MCP_ADAPTER_INIT = 'mcp-adapter/mcp-adapter.php';
 const MCP_ADAPTER_PLUGIN_URL = 'https://wordpress.org/plugins/mcp-adapter/';
 const ZIP_AI_SLUG = 'zip-ai';
 const ZIP_AI_INIT = 'zip-ai/zip-ai.php';
+const ZIP_AI_PLUGIN_URL = 'https://wordpress.org/plugins/zip-ai/';
 
 const CopyButton = ( { textToCopy, isCopied, setIsCopied } ) => (
 	<Button
@@ -248,20 +250,41 @@ const ZipAiDialog = ( { open, onInstallBoth, onSkip, onClose } ) => (
 		<Dialog.Panel className="gap-0">
 			<Dialog.Header>
 				<div className="flex items-center justify-between">
-					<Dialog.Title>
-						{ __( 'Recommended: ZIP AI', 'sureforms' ) }
-					</Dialog.Title>
+					<div className="flex items-center gap-1.5">
+						<img
+							className="w-6 h-6 rounded"
+							src={ zipAiIcon }
+							alt=""
+						/>
+						<Dialog.Title>
+							{ __( 'ZIP AI', 'sureforms' ) }
+						</Dialog.Title>
+					</div>
 					<Dialog.CloseButton onClick={ onClose } />
 				</div>
-				<Dialog.Description>
+			</Dialog.Header>
+			<Dialog.Body className="mt-3 space-y-2">
+				<span className="block font-semibold text-base leading-6 text-text-primary">
 					{ __(
-						'ZIP AI is a free AI assistant that works inside your WordPress dashboard. Ask it to build forms, change fields, or review entries, and it does the work using SureForms abilities.',
+						'Build and Manage Forms by Chatting with AI!',
 						'sureforms'
 					) }
+				</span>
+				<Dialog.Description>
+					{ __(
+						'ZIP AI is a free AI agent that lives right inside your WordPress dashboard. Just ask, and it creates forms, updates fields, and pulls up entries for you using SureForms.',
+						'sureforms'
+					) }{ ' ' }
+					<a
+						href={ ZIP_AI_PLUGIN_URL }
+						target="_blank"
+						rel="noopener noreferrer"
+						className="text-field-helper underline"
+					>
+						{ __( 'Learn more', 'sureforms' ) }
+					</a>
 				</Dialog.Description>
-			</Dialog.Header>
-			<Dialog.Body className="mt-3">
-				<p className="text-sm text-text-secondary m-0">
+				<p className="text-sm text-text-tertiary m-0">
 					{ __(
 						'Activating ZIP AI turns on all SureForms abilities, including edit and delete, and the MCP server. You can turn them off on this page at any time.',
 						'sureforms'
@@ -273,7 +296,7 @@ const ZipAiDialog = ( { open, onInstallBoth, onSkip, onClose } ) => (
 					{ __( 'Skip', 'sureforms' ) }
 				</Button>
 				<Button variant="primary" onClick={ onInstallBoth }>
-					{ __( 'Install both', 'sureforms' ) }
+					{ __( 'Install Both', 'sureforms' ) }
 				</Button>
 			</Dialog.Footer>
 		</Dialog.Panel>
