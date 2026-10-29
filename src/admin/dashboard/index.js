@@ -1,4 +1,6 @@
 import { createRoot } from '@wordpress/element';
+import { __ } from '@wordpress/i18n';
+import apiFetch from '@wordpress/api-fetch';
 import {
 	HashRouter as Router,
 	Routes,
@@ -79,13 +81,58 @@ const APP = () => {
 	);
 };
 
+/**
+ * The AI sign-in popup opened by the editor's after-publish panel comes back
+ * here (`srfm_ai_popup`). Save the key, tell the editor, and close.
+ *
+ * @since x.x.x
+ * @return {boolean} True when this page is that popup.
+ */
+const finishAiPopup = () => {
+	const params = new URLSearchParams( window.location.search );
+	if ( ! params.has( 'srfm_ai_popup' ) ) {
+		return false;
+	}
+
+	const done = ( success ) => {
+		window.opener?.postMessage(
+			{ type: 'srfm-ai-connected', success },
+			window.location.origin
+		);
+		window.close();
+	};
+
+	const accessKey = params.get( 'access_key' );
+	if ( ! accessKey ) {
+		done( false );
+		return true;
+	}
+	apiFetch( {
+		path: '/sureforms/v1/handle-access-key',
+		method: 'POST',
+		data: { accessKey },
+	} )
+		.then( ( response ) => done( !! response?.success ) )
+		.catch( () => done( false ) );
+	return true;
+};
+
 ( function () {
 	const app = document.getElementById( 'srfm-dashboard-container' );
 
 	document.addEventListener( 'DOMContentLoaded', function () {
-		if ( null !== app ) {
-			const root = createRoot( app );
-			root.render( <APP /> );
+		if ( null === app ) {
+			return;
 		}
+		if ( finishAiPopup() ) {
+			// Shown only if the browser keeps the window open.
+			app.textContent = __(
+				'Connecting… You can close this window.',
+				'sureforms'
+			);
+			return;
+		}
+		const root = createRoot( app );
+		root.render( <APP /> );
 	} );
 }() );

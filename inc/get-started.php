@@ -78,6 +78,47 @@ class Get_Started {
 	public function __construct() {
 		add_action( 'srfm_submission_accepted', [ $this, 'record_entry' ], 10, 2 );
 		add_filter( 'srfm_rest_api_endpoints', [ $this, 'register_routes' ] );
+		add_action( 'init', [ $this, 'popup_view' ] );
+	}
+
+	/**
+	 * Pages the editor's after-publish panel opens in its popup (`srfm_popup`):
+	 * the live form, or an email delivery screen. The block editor runs
+	 * isolated (Document-Isolation-Policy), so it cannot reach into the frame;
+	 * the page tidies itself and reports a submission with postMessage.
+	 *
+	 * @since x.x.x
+	 * @return void
+	 */
+	public function popup_view() {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Display only: it hides chrome for an admin, nothing is saved.
+		if ( empty( $_GET['srfm_popup'] ) || ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+
+		add_filter( 'show_admin_bar', '__return_false' );
+		add_action( 'admin_head', [ $this, 'print_popup_admin_styles' ] );
+		add_action( 'wp_footer', [ $this, 'print_popup_form_script' ] );
+	}
+
+	/**
+	 * Admin screens in the popup: just the screen, no menu, bar or notices.
+	 *
+	 * @since x.x.x
+	 * @return void
+	 */
+	public function print_popup_admin_styles() {
+		echo '<style id="srfm-popup-view">#wpadminbar,#adminmenumain,#adminmenuback,#wpfooter,.notice,.update-nag,.updated,.error{display:none!important}html.wp-toolbar{padding-top:0!important}#wpcontent,#wpbody{margin-left:0!important;padding-left:0!important}</style>';
+	}
+
+	/**
+	 * The form in the popup tells the editor when it shows its success message.
+	 *
+	 * @since x.x.x
+	 * @return void
+	 */
+	public function print_popup_form_script() {
+		echo "<script id=\"srfm-popup-view\">document.addEventListener('srfm_on_show_success_message',function(){window.parent.postMessage({type:'srfm-test-submitted'},window.location.origin);});</script>";
 	}
 
 	/**
@@ -120,6 +161,11 @@ class Get_Started {
 	public function register_routes( $endpoints ) {
 		$endpoints = is_array( $endpoints ) ? $endpoints : [];
 
+		$endpoints['get-started/editor']         = [
+			'methods'             => 'GET',
+			'callback'            => [ $this, 'rest_editor_data' ],
+			'permission_callback' => [ Helper::class, 'get_items_permissions_check' ],
+		];
 		$endpoints['get-started/hide']           = [
 			'methods'             => 'POST',
 			'callback'            => [ $this, 'rest_hide' ],
@@ -209,6 +255,17 @@ class Get_Started {
 		Helper::update_srfm_option( self::OPTION_KEY, $saved );
 
 		return new WP_REST_Response( [ 'success' => true ], 200 );
+	}
+
+	/**
+	 * The editor panel's data, read again after a popup closes (the AI
+	 * sign-in window can lose its link back to the editor on the way).
+	 *
+	 * @since x.x.x
+	 * @return WP_REST_Response
+	 */
+	public function rest_editor_data() {
+		return new WP_REST_Response( $this->get_editor_data(), 200 );
 	}
 
 	/**
@@ -401,8 +458,8 @@ class Get_Started {
 				'first_name' => $user->first_name,
 				'email'      => $user->user_email,
 			],
-			'test_done'     => ! empty( $saved['test_entry_at'] ),
-			'privacy_url'   => get_privacy_policy_url(),
+			// Tips go to SureForms, so its policy applies, not the site's.
+			'privacy_url'   => Helper::get_sureforms_website_url( 'privacy-policy/' ),
 		];
 	}
 
