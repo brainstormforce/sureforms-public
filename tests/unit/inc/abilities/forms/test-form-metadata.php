@@ -342,6 +342,14 @@ class Test_Form_Metadata extends TestCase {
 	}
 
 	/**
+	 * Test max_notifications is the cap the emailNotifications schema advertises.
+	 */
+	public function test_max_notifications() {
+		$this->assertSame( 20, $this->call( 'max_notifications' ) );
+		$this->assertSame( 20, $this->call( 'get_form_metadata_schema' )['emailNotifications']['maxItems'] );
+	}
+
+	/**
 	 * Test emailNotifications adds no notification past the cap, but still edits existing ones.
 	 */
 	public function test_apply_metadata_overrides_caps_notifications() {
