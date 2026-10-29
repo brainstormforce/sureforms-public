@@ -293,7 +293,7 @@ const activatePlugin = async ( slug, init ) => {
 };
 
 // install_plugins is not granted on every site (multisite subsites, or a
-// DISALLOW_FILE_MODS install). Activation only needs manage_options (see
+// DISALLOW_FILE_MODS install). Activation only needs activate_plugins (see
 // Admin_Ajax::required_plugin_activate), so a plugin already on disk can
 // still be activated without it.
 const canSetUpPlugin = ( status ) =>
@@ -407,23 +407,34 @@ const ZipAiDialog = ( { open, zipAiStatus, onConfirm, onSkip, onClose } ) => (
 				</p>
 			</Dialog.Body>
 			<Dialog.Footer>
-				<Button variant="outline" onClick={ onConfirm }>
+				<Button
+					variant={ onSkip ? 'outline' : 'primary' }
+					onClick={ onConfirm }
+				>
 					{ zipAiActionLabel( zipAiStatus ) }
 				</Button>
-				<Button variant="primary" onClick={ onSkip }>
-					{ __( 'Skip', 'sureforms' ) }
-				</Button>
+				{ onSkip && (
+					<Button variant="primary" onClick={ onSkip }>
+						{ __( 'Skip', 'sureforms' ) }
+					</Button>
+				) }
 			</Dialog.Footer>
 		</Dialog.Panel>
 	</Dialog>
 );
 
-const SetupError = ( { error } ) =>
-	error ? (
-		<p className="text-sm text-support-error m-0" role="alert">
-			{ error }
-		</p>
-	) : null;
+const SetupStatus = ( { busyLabel, error } ) => (
+	<>
+		<span className="sr-only" aria-live="polite">
+			{ busyLabel }
+		</span>
+		{ error && (
+			<p className="text-sm text-support-error m-0" role="alert">
+				{ error }
+			</p>
+		) }
+	</>
+);
 
 const McpAdapterPrompt = ( { adapterStatus } ) => {
 	const { statuses, busyLabel, error, setUp } = usePluginSetup( {
@@ -436,6 +447,9 @@ const McpAdapterPrompt = ( { adapterStatus } ) => {
 	const canInstall = !! srfm_admin?.can_install_plugins;
 	const offerZipAi =
 		'active' !== statuses.zipAi && canSetUpPlugin( statuses.zipAi );
+	// Without install_plugins an installed ZIP AI can still be activated, and
+	// it brings the adapter with it.
+	const canSetUpAdapter = canSetUpPlugin( statuses.adapter );
 
 	const run = ( key ) => {
 		setIsDialogOpen( false );
@@ -453,6 +467,9 @@ const McpAdapterPrompt = ( { adapterStatus } ) => {
 	const buttonLabel = () => {
 		if ( isBusy ) {
 			return busyLabel;
+		}
+		if ( ! canSetUpAdapter ) {
+			return zipAiActionLabel( statuses.zipAi );
 		}
 		return isInstalled
 			? __( 'Activate MCP Adapter', 'sureforms' )
@@ -478,7 +495,7 @@ const McpAdapterPrompt = ( { adapterStatus } ) => {
 	};
 
 	const renderAction = () => {
-		if ( canSetUpPlugin( statuses.adapter ) ) {
+		if ( canSetUpAdapter || offerZipAi ) {
 			return (
 				<div className="flex items-center gap-3">
 					<Button
@@ -525,12 +542,12 @@ const McpAdapterPrompt = ( { adapterStatus } ) => {
 		<div className="space-y-4">
 			<p className="text-sm text-text-secondary m-0">{ introText() }</p>
 			{ renderAction() }
-			<SetupError error={ error } />
+			<SetupStatus busyLabel={ busyLabel } error={ error } />
 			<ZipAiDialog
 				open={ isDialogOpen }
 				zipAiStatus={ statuses.zipAi }
 				onConfirm={ () => run( 'zipAi' ) }
-				onSkip={ () => run( 'adapter' ) }
+				onSkip={ canSetUpAdapter ? () => run( 'adapter' ) : undefined }
 				onClose={ () => setIsDialogOpen( false ) }
 			/>
 		</div>
@@ -563,7 +580,7 @@ const ZipAiOffer = () => {
 			>
 				{ isBusy ? busyLabel : zipAiActionLabel( statuses.zipAi ) }
 			</Button>
-			<SetupError error={ error } />
+			<SetupStatus busyLabel={ busyLabel } error={ error } />
 			<ZipAiDialog
 				open={ isDialogOpen }
 				zipAiStatus={ statuses.zipAi }

@@ -255,6 +255,162 @@ class Test_Form_Metadata extends TestCase {
 	}
 
 	/**
+	 * Test settings read from get-form can be turned off and cleared: compliance flags, confirmation message, custom CSS, multi-line restriction messages.
+	 */
+	public function test_apply_metadata_overrides_turns_off_and_clears() {
+		$existing = [
+			'_srfm_compliance'        => [
+				[
+					'id'                   => 'gdpr',
+					'gdpr'                 => true,
+					'do_not_store_entries' => true,
+					'auto_delete_entries'  => false,
+					'auto_delete_days'     => '',
+				],
+			],
+			'_srfm_form_confirmation' => [ [ 'message' => 'Thanks' ] ],
+			'_srfm_form_custom_css'   => '.srfm-form { color: red; }',
+		];
+
+		$result = $this->call(
+			'apply_metadata_overrides',
+			$existing,
+			[
+				'compliance'       => [
+					'enableCompliance'  => false,
+					'neverStoreEntries' => false,
+				],
+				'formConfirmation' => [ 'confirmationMessage' => '' ],
+				'formCustomCss'    => '',
+				'formRestriction'  => [ 'message' => "Closed.\nTry again later." ],
+			]
+		);
+
+		$this->assertFalse( $result['_srfm_compliance'][0]['gdpr'] );
+		$this->assertFalse( $result['_srfm_compliance'][0]['do_not_store_entries'] );
+		$this->assertSame( '', $result['_srfm_form_confirmation'][0]['message'] );
+		$this->assertSame( '', $result['_srfm_form_custom_css'] );
+		$this->assertSame( "Closed.\nTry again later.", json_decode( $result['_srfm_form_restriction'], true )['message'] );
+
+		$result = $this->call(
+			'apply_metadata_overrides',
+			[],
+			[
+				'compliance' => [
+					'enableCompliance'  => true,
+					'neverStoreEntries' => true,
+					'autoDeleteEntries' => true,
+				],
+			]
+		);
+		$this->assertTrue( $result['_srfm_compliance'][0]['do_not_store_entries'] );
+		$this->assertFalse( $result['_srfm_compliance'][0]['auto_delete_entries'] );
+	}
+
+	/**
+	 * Test a redirect confirmation type is not set without the URL it redirects to.
+	 */
+	public function test_apply_metadata_overrides_needs_url_for_redirect() {
+		$result = $this->call( 'apply_metadata_overrides', [], [ 'formConfirmation' => [ 'confirmationType' => 'custom url' ] ] );
+		$this->assertSame( 'same page', $result['_srfm_form_confirmation'][0]['confirmation_type'] );
+
+		$result = $this->call(
+			'apply_metadata_overrides',
+			[],
+			[
+				'formConfirmation' => [
+					'confirmationType' => 'different page',
+					'pageUrl'          => 'https://elsewhere.example/thanks',
+				],
+			]
+		);
+		$this->assertSame( 'same page', $result['_srfm_form_confirmation'][0]['confirmation_type'] );
+	}
+
+	/**
+	 * Test formConfirmation keeps pageUrl on this site and ignores any other host.
+	 */
+	public function test_apply_metadata_overrides_keeps_page_url_on_site() {
+		$on_site = home_url( '/thank-you/' );
+
+		$result = $this->call( 'apply_metadata_overrides', [], [ 'formConfirmation' => [ 'pageUrl' => $on_site ] ] );
+		$this->assertSame( $on_site, $result['_srfm_form_confirmation'][0]['page_url'] );
+
+		$existing = $result;
+		$result   = $this->call( 'apply_metadata_overrides', $existing, [ 'formConfirmation' => [ 'pageUrl' => 'https://elsewhere.example/thanks' ] ] );
+		$this->assertSame( $on_site, $result['_srfm_form_confirmation'][0]['page_url'] );
+	}
+
+	/**
+	 * Test emailNotifications adds no notification past the cap, but still edits existing ones.
+	 */
+	public function test_apply_metadata_overrides_caps_notifications() {
+		$max      = $this->call( 'max_notifications' );
+		$existing = [ '_srfm_email_notification' => [] ];
+		for ( $i = 1; $i < $max; $i++ ) {
+			$existing['_srfm_email_notification'][] = $this->call( 'default_notification', $i );
+		}
+
+		$result = $this->call(
+			'apply_metadata_overrides',
+			$existing,
+			[
+				'emailNotifications' => [
+					[ 'emailTo' => 'one@example.com' ],
+					[ 'emailTo' => 'two@example.com' ],
+					[
+						'id'      => 1,
+						'subject' => 'Edited',
+					],
+				],
+			]
+		);
+
+		$notifications = $result['_srfm_email_notification'];
+		$this->assertCount( $max, $notifications );
+		$this->assertSame( 'one@example.com', $notifications[ $max - 1 ]['email_to'] );
+		$this->assertNotContains( 'two@example.com', array_column( $notifications, 'email_to' ) );
+		$this->assertSame( 'Edited', $notifications[0]['subject'] );
+	}
+
+	/**
+	 * Test delivery_settings lists every notification recipient and the redirect target.
+	 */
+	public function test_delivery_settings() {
+		$form_id = wp_insert_post(
+			[
+				'post_type'   => 'sureforms_form',
+				'post_status' => 'draft',
+				'post_title'  => 'Delivery',
+			]
+		);
+		update_post_meta(
+			$form_id,
+			'_srfm_email_notification',
+			[ array_merge( $this->call( 'default_notification', 1 ), [ 'email_to' => 'a@example.com', 'email_bcc' => 'b@example.com' ] ) ]
+		);
+		update_post_meta(
+			$form_id,
+			'_srfm_form_confirmation',
+			[
+				[
+					'confirmation_type' => 'custom url',
+					'custom_url'        => 'https://example.com/next',
+				],
+			]
+		);
+
+		$settings = $this->call( 'delivery_settings', $form_id );
+		wp_delete_post( $form_id, true );
+
+		$this->assertSame( 'a@example.com', $settings['emailNotifications'][0]['emailTo'] );
+		$this->assertSame( 'b@example.com', $settings['emailNotifications'][0]['emailBcc'] );
+		$this->assertArrayNotHasKey( 'emailBody', $settings['emailNotifications'][0] );
+		$this->assertSame( 'custom url', $settings['confirmation']['confirmationType'] );
+		$this->assertSame( 'https://example.com/next', $settings['confirmation']['customUrl'] );
+	}
+
+	/**
 	 * Test read_form_metadata returns stored settings in the input shape, and feeding it back changes nothing.
 	 */
 	public function test_read_form_metadata() {

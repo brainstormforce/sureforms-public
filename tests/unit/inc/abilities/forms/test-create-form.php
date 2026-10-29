@@ -222,6 +222,36 @@ class Test_Create_Form extends TestCase {
 	}
 
 	/**
+	 * Test execute reports the notification recipients and redirect the new form was saved with.
+	 */
+	public function test_execute_reports_delivery_settings() {
+		$result = $this->ability->execute(
+			[
+				'formTitle'    => 'Delivery Form',
+				'formFields'   => [
+					[
+						'label'     => 'Email',
+						'fieldType' => 'email',
+					],
+				],
+				'formMetaData' => [
+					'emailNotification' => [ 'emailTo' => 'owner@example.com' ],
+					'formConfirmation'  => [
+						'confirmationType' => 'custom url',
+						'customUrl'        => 'https://example.com/next',
+					],
+				],
+			]
+		);
+
+		$this->assertIsArray( $result );
+		$this->created_forms[] = $result['form_id'];
+		$this->assertSame( 'owner@example.com', $result['deliverySettings']['emailNotifications'][0]['emailTo'] );
+		$this->assertSame( 'https://example.com/next', $result['deliverySettings']['confirmation']['customUrl'] );
+		$this->assertArrayHasKey( 'deliverySettings', $this->ability->get_output_schema()['properties'] );
+	}
+
+	/**
 	 * Test get_annotations returns array with annotation keys.
 	 */
 	public function test_get_annotations() {

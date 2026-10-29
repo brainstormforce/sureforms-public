@@ -283,8 +283,9 @@ abstract class Abstract_Ability {
 			 *
 			 * Runs after execute() has made its changes, so the result can be
 			 * extended or follow-up writes made. Not applied to errors. Return a
-			 * WP_Error to report a failed follow-up write; any other non-array
-			 * return keeps the original output. Keys added here must also be
+			 * WP_Error to report a failed follow-up write; execute()'s own
+			 * changes are already saved by then. Any other non-array return
+			 * keeps the original output. Keys added here must also be
 			 * declared through srfm_ability_output_schema.
 			 *
 			 * @param array<string,mixed> $output Output data.
@@ -341,9 +342,10 @@ abstract class Abstract_Ability {
 		/**
 		 * Filters the meta an ability registers with.
 		 *
-		 * Additive only: `tool_type` and `annotations` are reset to the
-		 * ability's own values afterwards, because AI clients read them to
-		 * decide whether to ask the user before running the ability.
+		 * For adding keys such as examples. `tool_type` and `annotations`, which
+		 * AI clients read to decide whether to ask the user before running the
+		 * ability, and `mcp` and `show_in_rest`, which decide where it is
+		 * published, are reset to the ability's own values afterwards.
 		 *
 		 * @param array<string,mixed> $meta    Ability meta.
 		 * @param string              $id      Ability ID.
@@ -353,8 +355,9 @@ abstract class Abstract_Ability {
 		$filtered_meta = apply_filters( 'srfm_ability_meta', $meta, $this->id, $this );
 		$filtered_meta = is_array( $filtered_meta ) ? $filtered_meta : $meta;
 
-		$filtered_meta['tool_type']   = $meta['tool_type'];
-		$filtered_meta['annotations'] = $meta['annotations'];
+		foreach ( [ 'tool_type', 'annotations', 'mcp', 'show_in_rest' ] as $key ) {
+			$filtered_meta[ $key ] = $meta[ $key ];
+		}
 
 		/**
 		 * Filters an ability's input schema.

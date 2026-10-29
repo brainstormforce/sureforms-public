@@ -73,7 +73,8 @@ class Test_Update_Form extends TestCase {
 		$annotations = $this->ability->get_annotations();
 		$this->assertFalse( $annotations['readonly'] );
 		$this->assertTrue( $annotations['destructive'] );
-		$this->assertTrue( $annotations['idempotent'] );
+		// Adding a notification is not safe to repeat.
+		$this->assertFalse( $annotations['idempotent'] );
 		$this->assertEquals( 2.0, $annotations['priority'] );
 		$this->assertFalse( $annotations['openWorldHint'] );
 	}
@@ -198,6 +199,32 @@ class Test_Update_Form extends TestCase {
 		$this->assertIsArray( $result );
 		$this->assertEquals( 'Updated Title', $result['title'] );
 		$this->assertContains( 'title', $result['updated_fields'] );
+	}
+
+	/**
+	 * Test execute reports the recipients and redirect in force after a metadata change.
+	 */
+	public function test_execute_reports_delivery_settings() {
+		$result = $this->ability->execute(
+			[
+				'form_id'      => self::$form_id,
+				'formMetaData' => [
+					'emailNotifications' => [ [ 'emailTo' => 'sales@example.com' ] ],
+				],
+			]
+		);
+
+		$this->assertIsArray( $result );
+		$this->assertContains( 'sales@example.com', array_column( $result['deliverySettings']['emailNotifications'], 'emailTo' ) );
+		$this->assertArrayHasKey( 'deliverySettings', $this->ability->get_output_schema()['properties'] );
+
+		$result = $this->ability->execute(
+			[
+				'form_id' => self::$form_id,
+				'title'   => 'No metadata',
+			]
+		);
+		$this->assertArrayNotHasKey( 'deliverySettings', $result );
 	}
 
 	/**

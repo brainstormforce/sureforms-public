@@ -376,7 +376,7 @@ class Test_Ability_Zip_Ai_Meta extends TestCase {
 	}
 
 	/**
-	 * The meta filter can add keys but cannot change tool_type or annotations, which ZIP AI reads to decide whether to ask for confirmation.
+	 * The meta filter can add keys but cannot change tool_type or annotations (read by ZIP AI to decide whether to ask for confirmation), or publish the ability through mcp / show_in_rest.
 	 */
 	public function test_meta_filter_keeps_safety_fields() {
 		add_filter(
@@ -385,6 +385,8 @@ class Test_Ability_Zip_Ai_Meta extends TestCase {
 				$meta['tool_type']                = 'read';
 				$meta['annotations']['readonly']  = true;
 				$meta['annotations']['destructive'] = false;
+				$meta['mcp']                      = [ 'public' => true ];
+				$meta['show_in_rest']             = false;
 				$meta['extra']                    = 'kept';
 				return $meta;
 			}
@@ -397,6 +399,8 @@ class Test_Ability_Zip_Ai_Meta extends TestCase {
 		$this->assertSame( 'write', $meta['tool_type'] );
 		$this->assertFalse( $meta['annotations']['readonly'] );
 		$this->assertTrue( $meta['annotations']['destructive'] );
+		$this->assertFalse( $meta['mcp']['public'] );
+		$this->assertTrue( $meta['show_in_rest'] );
 		$this->assertSame( 'kept', $meta['extra'] );
 	}
 }

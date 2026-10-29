@@ -19,8 +19,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 /**
  * Trait Form_Metadata
  *
- * Provides the shared apply_metadata_overrides() method used by
- * Create_Form and Update_Form abilities.
+ * The `formMetaData` input schema and writer shared by Create_Form and
+ * Update_Form, and the reader Get_Form uses to return settings in that shape.
  *
  * @since 2.5.2
  */
@@ -156,7 +156,12 @@ trait Form_Metadata {
 			],
 			'emailNotifications' => [
 				'type'        => 'array',
-				'description' => __( 'Add, edit, or delete email notifications. An item with the `id` of an existing notification (from get-form) edits it, or deletes it when `delete` is true. An item without a known `id` adds a new notification.', 'sureforms' ),
+				'description' => sprintf(
+					/* translators: %d: maximum number of email notifications on a form. */
+					__( 'Add, edit, or delete email notifications. An item with the `id` of an existing notification (from get-form) edits it, or deletes it when `delete` is true. An item without a known `id` adds a new notification, up to %d per form.', 'sureforms' ),
+					$this->max_notifications()
+				),
+				'maxItems'    => $this->max_notifications(),
 				'items'       => [
 					'type'       => 'object',
 					'properties' => array_merge(
@@ -264,20 +269,35 @@ trait Form_Metadata {
 					'submission_action' => 'hide form',
 				];
 
-			if ( ! empty( $form_confirmation['confirmationMessage'] ) ) {
+			$previous_type = $item['confirmation_type'] ?? 'same page';
+
+			if ( isset( $form_confirmation['confirmationMessage'] ) ) {
 				$item['message'] = wp_kses_post( Helper::get_string_value( $form_confirmation['confirmationMessage'] ) );
 			}
 			if ( in_array( $form_confirmation['confirmationType'] ?? '', [ 'same page', 'different page', 'custom url' ], true ) ) {
 				$item['confirmation_type'] = $form_confirmation['confirmationType'];
 			}
 			if ( isset( $form_confirmation['pageUrl'] ) ) {
-				$item['page_url'] = esc_url_raw( Helper::get_string_value( $form_confirmation['pageUrl'] ) );
+				// A "different page" redirect stays on this site; other hosts are dropped.
+				$page_url = esc_url_raw( Helper::get_string_value( $form_confirmation['pageUrl'] ) );
+				if ( '' === $page_url || '' !== wp_validate_redirect( $page_url, '' ) ) {
+					$item['page_url'] = $page_url;
+				}
 			}
 			if ( isset( $form_confirmation['customUrl'] ) ) {
 				$item['custom_url'] = esc_url_raw( Helper::get_string_value( $form_confirmation['customUrl'] ) );
 			}
 			if ( in_array( $form_confirmation['submissionAction'] ?? '', [ 'hide form', 'reset form' ], true ) ) {
 				$item['submission_action'] = $form_confirmation['submissionAction'];
+			}
+			// A redirect type without its URL would send visitors nowhere.
+			$redirect_url = [
+				'different page' => 'page_url',
+				'custom url'     => 'custom_url',
+			];
+			$type         = Helper::get_string_value( $item['confirmation_type'] ?? 'same page' );
+			if ( isset( $redirect_url[ $type ] ) && empty( $item[ $redirect_url[ $type ] ] ) ) {
+				$item['confirmation_type'] = $previous_type;
 			}
 			$confirmation_data[0] = $item;
 
@@ -338,19 +358,24 @@ trait Form_Metadata {
 					'auto_delete_days'     => '',
 				];
 
-			if ( ! empty( $compliance['enableCompliance'] ) ) {
-				$item['gdpr'] = true;
-
-				if ( ! empty( $compliance['neverStoreEntries'] ) ) {
-					$item['do_not_store_entries'] = true;
-					$item['auto_delete_entries']  = false;
-				} elseif ( ! empty( $compliance['autoDeleteEntries'] ) ) {
+			if ( isset( $compliance['enableCompliance'] ) ) {
+				$item['gdpr'] = (bool) $compliance['enableCompliance'];
+			}
+			// Never storing entries and auto-deleting them are exclusive; never storing wins.
+			if ( isset( $compliance['autoDeleteEntries'] ) ) {
+				$item['auto_delete_entries'] = (bool) $compliance['autoDeleteEntries'];
+				if ( $item['auto_delete_entries'] ) {
 					$item['do_not_store_entries'] = false;
-					$item['auto_delete_entries']  = true;
-					if ( ! empty( $compliance['autoDeleteEntriesDays'] ) ) {
-						$item['auto_delete_days'] = sanitize_text_field( Helper::get_string_value( $compliance['autoDeleteEntriesDays'] ) );
-					}
 				}
+			}
+			if ( isset( $compliance['neverStoreEntries'] ) ) {
+				$item['do_not_store_entries'] = (bool) $compliance['neverStoreEntries'];
+				if ( $item['do_not_store_entries'] ) {
+					$item['auto_delete_entries'] = false;
+				}
+			}
+			if ( ! empty( $compliance['autoDeleteEntriesDays'] ) ) {
+				$item['auto_delete_days'] = sanitize_text_field( Helper::get_string_value( $compliance['autoDeleteEntriesDays'] ) );
 			}
 
 			$post_metas['_srfm_compliance'] = [ $item ];
@@ -421,7 +446,7 @@ trait Form_Metadata {
 					continue;
 				}
 
-				if ( ! empty( $notification['delete'] ) ) {
+				if ( ! empty( $notification['delete'] ) || count( $notif_data ) >= $this->max_notifications() ) {
 					continue;
 				}
 
@@ -467,9 +492,12 @@ trait Form_Metadata {
 					$restriction_data[ $key ] = absint( $restriction[ $key ] );
 				}
 			}
+			// Messages keep their line breaks, as `_srfm_form_restriction` stores them.
+			$textarea_fields = [ 'message', 'schedulingNotStartedMessage', 'schedulingEndedMessage' ];
 			foreach ( $string_fields as $key ) {
 				if ( isset( $restriction[ $key ] ) ) {
-					$restriction_data[ $key ] = sanitize_text_field( Helper::get_string_value( $restriction[ $key ] ) );
+					$value                    = Helper::get_string_value( $restriction[ $key ] );
+					$restriction_data[ $key ] = in_array( $key, $textarea_fields, true ) ? sanitize_textarea_field( $value ) : sanitize_text_field( $value );
 				}
 			}
 
@@ -477,7 +505,7 @@ trait Form_Metadata {
 		}
 
 		// Form custom CSS.
-		if ( ! empty( $meta_data['formCustomCss'] ) ) {
+		if ( isset( $meta_data['formCustomCss'] ) ) {
 			$post_metas['_srfm_form_custom_css'] = wp_kses_post( Helper::get_string_value( $meta_data['formCustomCss'] ) );
 		}
 
@@ -526,6 +554,41 @@ trait Form_Metadata {
 			'emailBcc'     => 'email_bcc',
 			'subject'      => 'subject',
 			'emailBody'    => 'email_body',
+		];
+	}
+
+	/**
+	 * Most email notifications a form can have after an ability adds one.
+	 *
+	 * @since 2.13.1
+	 * @return int
+	 */
+	protected function max_notifications() {
+		return 20;
+	}
+
+	/**
+	 * Every notification recipient and the redirect target of a form.
+	 *
+	 * Returned by the form write abilities so the client can show the user
+	 * where submissions now go.
+	 *
+	 * @param int $form_id Form ID.
+	 * @since 2.13.1
+	 * @return array<string,mixed>
+	 */
+	protected function delivery_settings( $form_id ) {
+		$metadata      = $this->read_form_metadata( $form_id );
+		$notifications = [];
+		foreach ( Helper::get_array_value( $metadata['emailNotifications'] ) as $notification ) {
+			$notification    = Helper::get_array_value( $notification );
+			$notifications[] = array_intersect_key( $notification, array_flip( [ 'id', 'status', 'name', 'emailTo', 'emailCc', 'emailBcc', 'emailReplyTo' ] ) );
+		}
+		$confirmation = Helper::get_array_value( $metadata['formConfirmation'] );
+
+		return [
+			'emailNotifications' => $notifications,
+			'confirmation'       => array_intersect_key( $confirmation, array_flip( [ 'confirmationType', 'pageUrl', 'customUrl' ] ) ),
 		];
 	}
 

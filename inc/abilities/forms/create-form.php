@@ -130,11 +130,15 @@ class Create_Form extends Abstract_Ability {
 		return [
 			'type'       => 'object',
 			'properties' => [
-				'form_id'   => [ 'type' => 'integer' ],
-				'title'     => [ 'type' => 'string' ],
-				'status'    => [ 'type' => 'string' ],
-				'edit_url'  => [ 'type' => 'string' ],
-				'shortcode' => [ 'type' => 'string' ],
+				'form_id'          => [ 'type' => 'integer' ],
+				'title'            => [ 'type' => 'string' ],
+				'status'           => [ 'type' => 'string' ],
+				'edit_url'         => [ 'type' => 'string' ],
+				'shortcode'        => [ 'type' => 'string' ],
+				'deliverySettings' => [
+					'type'        => 'object',
+					'description' => __( 'Every email notification recipient and the redirect after submission, as saved. Show these to the user.', 'sureforms' ),
+				],
 			],
 		];
 	}
@@ -258,11 +262,12 @@ class Create_Form extends Abstract_Ability {
 		}
 
 		return [
-			'form_id'   => $post_id,
-			'title'     => $form_title,
-			'status'    => $form_status,
-			'edit_url'  => admin_url( 'post.php?post=' . $post_id . '&action=edit' ),
-			'shortcode' => sprintf( '[sureforms id="%d"]', $post_id ),
+			'form_id'          => $post_id,
+			'title'            => $form_title,
+			'status'           => $form_status,
+			'edit_url'         => admin_url( 'post.php?post=' . $post_id . '&action=edit' ),
+			'shortcode'        => sprintf( '[sureforms id="%d"]', $post_id ),
+			'deliverySettings' => $this->delivery_settings( $post_id ),
 		];
 	}
 }
