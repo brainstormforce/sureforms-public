@@ -24,6 +24,8 @@ if ( ! defined( 'ABSPATH' ) ) {
  * @since 2.5.2
  */
 class Get_Form extends Abstract_Ability {
+	use Form_Metadata;
+
 	/**
 	 * Constructor.
 	 *
@@ -34,7 +36,7 @@ class Get_Form extends Abstract_Ability {
 		$this->tool_type   = 'read';
 		$this->resource    = 'forms';
 		$this->label       = __( 'Get SureForms Form Details', 'sureforms' );
-		$this->description = __( 'Retrieve detailed information about a specific SureForms form including its fields, settings, and shortcode.', 'sureforms' );
+		$this->description = __( 'Retrieve detailed information about a specific SureForms form including its fields, settings, and shortcode. `formMetaData` holds every form setting (confirmation, email notifications, compliance, scheduling and restrictions, styling, custom CSS) in the same shape update-form accepts, so read it here before changing a setting.', 'sureforms' );
 		$this->capability  = 'manage_options';
 	}
 
@@ -50,6 +52,8 @@ class Get_Form extends Abstract_Ability {
 			'Which fields are required on this form?',
 			'Describe the Job Application form',
 			'What is the submit button text on this form?',
+			'Who gets the email notifications for this form?',
+			'Is GDPR compliance on for my contact form?',
 		];
 	}
 
@@ -90,10 +94,10 @@ class Get_Form extends Abstract_Ability {
 		return [
 			'type'       => 'object',
 			'properties' => [
-				'form_id'   => [ 'type' => 'integer' ],
-				'title'     => [ 'type' => 'string' ],
-				'status'    => [ 'type' => 'string' ],
-				'fields'    => [
+				'form_id'      => [ 'type' => 'integer' ],
+				'title'        => [ 'type' => 'string' ],
+				'status'       => [ 'type' => 'string' ],
+				'fields'       => [
 					'type'  => 'array',
 					'items' => [
 						'type'       => 'object',
@@ -105,8 +109,12 @@ class Get_Form extends Abstract_Ability {
 						],
 					],
 				],
-				'settings'  => [ 'type' => 'object' ],
-				'shortcode' => [ 'type' => 'string' ],
+				'settings'     => [ 'type' => 'object' ],
+				'formMetaData' => [
+					'type'        => 'object',
+					'description' => __( 'All form settings in the shape of the update-form `formMetaData` input. Each email notification carries the `id` that update-form uses to edit or delete it.', 'sureforms' ),
+				],
+				'shortcode'    => [ 'type' => 'string' ],
 			],
 		];
 	}
@@ -144,12 +152,13 @@ class Get_Form extends Abstract_Ability {
 		];
 
 		return [
-			'form_id'   => $form_id,
-			'title'     => $post->post_title,
-			'status'    => $post->post_status,
-			'fields'    => $fields,
-			'settings'  => $settings,
-			'shortcode' => sprintf( '[sureforms id="%d"]', $form_id ),
+			'form_id'      => $form_id,
+			'title'        => $post->post_title,
+			'status'       => $post->post_status,
+			'fields'       => $fields,
+			'settings'     => $settings,
+			'formMetaData' => $this->read_form_metadata( $form_id ),
+			'shortcode'    => sprintf( '[sureforms id="%d"]', $form_id ),
 		];
 	}
 

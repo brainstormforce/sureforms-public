@@ -108,6 +108,10 @@ class Get_Entry extends Abstract_Ability {
 					'items' => [
 						'type'       => 'object',
 						'properties' => [
+							'key'        => [
+								'type'        => 'string',
+								'description' => __( 'Field key in the entry. With SureForms Pro, pass it to update-entry to edit this value.', 'sureforms' ),
+							],
 							'label'      => [ 'type' => 'string' ],
 							'value'      => [],
 							'block_name' => [ 'type' => 'string' ],

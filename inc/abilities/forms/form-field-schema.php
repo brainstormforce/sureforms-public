@@ -111,6 +111,100 @@ trait Form_Field_Schema {
 				'type'        => 'string',
 				'description' => __( 'Additional CSS class(es) for the field wrapper. Space-separate multiple classes, e.g. "vk-0 highlight".', 'sureforms' ),
 			],
+			'slug'            => [
+				'type'        => 'string',
+				'description' => __( 'Unique field slug, lowercase with hyphens, e.g. "customer-email". Other fields refer to this field by its slug.', 'sureforms' ),
+			],
+		];
+
+		$amount_types = [ 'fixed', 'variable', 'user-choice' ];
+		$amount       = static function ( $description ) {
+			return [
+				'type'        => 'number',
+				'description' => $description,
+			];
+		};
+
+		// Payment field settings, read by Field_Mapping for the `payment` field type.
+		$field_properties += [
+			'paymentType'                     => [
+				'type'        => 'string',
+				'description' => __( 'Payment field only. Charge once, as a recurring subscription, or let the user choose between both.', 'sureforms' ),
+				'enum'        => [ 'one-time', 'subscription', 'both' ],
+			],
+			'amountType'                      => [
+				'type'        => 'string',
+				'description' => __( 'Payment field only. "fixed" charges fixedAmount, "variable" charges the value of the number field in variableAmountField, "user-choice" lets the user enter an amount of at least minimumAmount.', 'sureforms' ),
+				'enum'        => $amount_types,
+			],
+			'fixedAmount'                     => $amount( __( 'Payment field only. Amount in major currency units, e.g. 49.99.', 'sureforms' ) ),
+			'minimumAmount'                   => $amount( __( 'Payment field only. Lowest amount the user can enter when amountType is "user-choice".', 'sureforms' ) ),
+			'amountLabel'                     => [
+				'type'        => 'string',
+				'description' => __( 'Payment field only. Label of the amount input when amountType is "user-choice".', 'sureforms' ),
+			],
+			'variableAmountField'             => [
+				'type'        => 'string',
+				'description' => __( 'Payment field only. Slug of the number field whose value is charged when amountType is "variable".', 'sureforms' ),
+			],
+			'customerNameField'               => [
+				'type'        => 'string',
+				'description' => __( 'Payment field only. Slug of the field holding the customer name.', 'sureforms' ),
+			],
+			'customerEmailField'              => [
+				'type'        => 'string',
+				'description' => __( 'Payment field only. Slug of the email field holding the customer email. Required for subscriptions.', 'sureforms' ),
+			],
+			'subscriptionPlan'                => [
+				'type'        => 'object',
+				'description' => __( 'Payment field only. Plan for "subscription" and "both" payment types.', 'sureforms' ),
+				'properties'  => [
+					'name'          => [ 'type' => 'string' ],
+					'interval'      => [
+						'type' => 'string',
+						'enum' => [ 'day', 'week', 'month', 'quarter', 'year' ],
+					],
+					'billingCycles' => [
+						'type'        => [ 'integer', 'string' ],
+						'description' => __( 'Number of payments, or "ongoing" until cancelled.', 'sureforms' ),
+					],
+				],
+			],
+			'oneTimeLabel'                    => [
+				'type'        => 'string',
+				'description' => __( 'Payment type "both" only. Label of the one-time choice.', 'sureforms' ),
+			],
+			'subscriptionLabel'               => [
+				'type'        => 'string',
+				'description' => __( 'Payment type "both" only. Label of the subscription choice.', 'sureforms' ),
+			],
+			'defaultPaymentChoice'            => [
+				'type'        => 'string',
+				'description' => __( 'Payment type "both" only. Choice selected by default.', 'sureforms' ),
+				'enum'        => [ 'one-time', 'subscription' ],
+			],
+			'oneTimeAmountType'               => [
+				'type'        => 'string',
+				'description' => __( 'Payment type "both" only. amountType of the one-time choice.', 'sureforms' ),
+				'enum'        => $amount_types,
+			],
+			'oneTimeFixedAmount'              => $amount( __( 'Payment type "both" only. fixedAmount of the one-time choice.', 'sureforms' ) ),
+			'oneTimeMinimumAmount'            => $amount( __( 'Payment type "both" only. minimumAmount of the one-time choice.', 'sureforms' ) ),
+			'oneTimeVariableAmountField'      => [
+				'type'        => 'string',
+				'description' => __( 'Payment type "both" only. variableAmountField of the one-time choice.', 'sureforms' ),
+			],
+			'subscriptionAmountType'          => [
+				'type'        => 'string',
+				'description' => __( 'Payment type "both" only. amountType of the subscription choice.', 'sureforms' ),
+				'enum'        => $amount_types,
+			],
+			'subscriptionFixedAmount'         => $amount( __( 'Payment type "both" only. fixedAmount of the subscription choice.', 'sureforms' ) ),
+			'subscriptionMinimumAmount'       => $amount( __( 'Payment type "both" only. minimumAmount of the subscription choice.', 'sureforms' ) ),
+			'subscriptionVariableAmountField' => [
+				'type'        => 'string',
+				'description' => __( 'Payment type "both" only. variableAmountField of the subscription choice.', 'sureforms' ),
+			],
 		];
 
 		/**

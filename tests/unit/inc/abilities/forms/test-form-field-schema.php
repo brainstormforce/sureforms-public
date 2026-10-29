@@ -128,4 +128,22 @@ class Test_Form_Field_Schema extends TestCase {
 		// sanitize_html_class drops disallowed chars: "vk-0!" -> "vk-0", "<bad>" -> "bad", "ok_2" kept.
 		$this->assertSame( 'vk-0 bad ok_2', $result[0]['className'] );
 	}
+
+	/**
+	 * Test the schema declares the slug and the payment settings Field_Mapping reads.
+	 */
+	public function test_schema_exposes_slug_and_payment_properties() {
+		$reflection = new \ReflectionMethod( $this->ability, 'get_form_field_schema' );
+		$reflection->setAccessible( true );
+		$schema = $reflection->invoke( $this->ability );
+
+		$this->assertSame( 'string', $schema['slug']['type'] );
+		$this->assertSame( [ 'one-time', 'subscription', 'both' ], $schema['paymentType']['enum'] );
+		$this->assertSame( [ 'fixed', 'variable', 'user-choice' ], $schema['amountType']['enum'] );
+		$this->assertSame( 'number', $schema['fixedAmount']['type'] );
+		$this->assertSame( [ 'day', 'week', 'month', 'quarter', 'year' ], $schema['subscriptionPlan']['properties']['interval']['enum'] );
+		foreach ( [ 'customerNameField', 'customerEmailField', 'variableAmountField', 'oneTimeFixedAmount', 'subscriptionFixedAmount', 'defaultPaymentChoice' ] as $key ) {
+			$this->assertArrayHasKey( $key, $schema );
+		}
+	}
 }

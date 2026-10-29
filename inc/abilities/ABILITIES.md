@@ -104,11 +104,17 @@ Every ability registers this meta, read by AI agents such as ZIP AI to pick and 
 - `singleSelection` (boolean) — Single selection for multi-choice
 - `isUnique` (boolean) — Unique value constraint
 - `textLength` (integer) — Max character length
+- `placeholder` (string), `className` (string)
+- `slug` (string) — Unique field slug; other fields refer to the field by it
+- Payment field only: `paymentType` (`one-time`, `subscription`, `both`), `amountType` (`fixed`, `variable`, `user-choice`), `fixedAmount`, `minimumAmount`, `amountLabel`, `variableAmountField` (slug of a number field), `customerNameField` / `customerEmailField` (field slugs), `subscriptionPlan` `{name, interval, billingCycles}`, and for `both`: `oneTimeLabel`, `subscriptionLabel`, `defaultPaymentChoice`, `oneTime*` / `subscription*` amount settings. Amounts are in major currency units (e.g. `49.99`).
 
 **formMetaData sub-objects:**
 - `general` — `{useLabelAsPlaceholder, submitText}`
-- `formConfirmation` — `{confirmationMessage}`
-- `emailConfirmation` — `{name, subject, emailBody}`
+- `formConfirmation` — `{confirmationMessage, confirmationType, pageUrl, customUrl, submissionAction}` — `confirmationType` is `same page`, `different page` or `custom url`; `submissionAction` is `hide form` or `reset form`
+- `emailNotification` — `{status, name, emailTo, emailReplyTo, fromName, fromEmail, emailCc, emailBcc, subject, emailBody}` — merges into the first notification
+- `emailNotifications` — array of the same objects plus `id` and `delete`. An item whose `id` matches a notification (from get-form) edits it, or deletes it with `delete: true`; an item without a known `id` adds a new notification
+- `formRestriction` — `{status, maxEntries, date, hours, minutes, meridiem, message, schedulingStatus, startDate, startHours, startMinutes, startMeridiem, schedulingNotStartedMessage, schedulingEndedMessage}`
+- `formCustomCss` — string
 - `compliance` — `{enableCompliance, neverStoreEntries, autoDeleteEntries, autoDeleteEntriesDays}`
 - `instantForm` — `{instantForm, showTitle, bannerColor, useBannerColorAsBackground, formBackgroundColor, formWidth, formSlug}`
 - `styling` — `{submitAlignment}`
@@ -130,7 +136,7 @@ Every ability registers this meta, read by AI agents such as ZIP AI to pick and 
 
 ### 3. `sureforms/get-form`
 
-**Get SureForms Form Details** — Retrieve detailed information about a specific form including fields, settings, and shortcode.
+**Get SureForms Form Details** — Retrieve detailed information about a specific form including fields, settings, and shortcode. `formMetaData` returns every form setting in the shape create-form and update-form accept, so an agent can read a setting, change it, and send it back.
 
 **File:** `inc/abilities/forms/get-form.php`
 
@@ -161,6 +167,19 @@ Every ability registers this meta, read by AI agents such as ZIP AI to pick and 
     "submit_alignment": "left",
     "form_recaptcha": ""
   },
+  "formMetaData": {
+    "general": { "submitText": "Submit", "useLabelAsPlaceholder": false },
+    "formConfirmation": { "confirmationMessage": "<p>Thank you</p>", "confirmationType": "same page", "pageUrl": "", "customUrl": "", "submissionAction": "hide form" },
+    "compliance": { "enableCompliance": false, "neverStoreEntries": false, "autoDeleteEntries": false, "autoDeleteEntriesDays": "" },
+    "instantForm": { "instantForm": false, "showTitle": true, "formBackgroundColor": "#ffffff", "formWidth": 620 },
+    "styling": { "submitAlignment": "left" },
+    "formStyling": { "primaryColor": "#111C44", "textColor": "#1E1E1E", "textColorOnPrimary": "#FFFFFF", "fieldSpacing": "medium", "disableDefaultStyles": false },
+    "emailNotifications": [
+      { "id": 1, "status": true, "name": "Admin Notification", "emailTo": "{admin_email}", "emailReplyTo": "{admin_email}", "fromName": "{site_title}", "fromEmail": "{admin_email}", "emailCc": "", "emailBcc": "", "subject": "New Form Submission", "emailBody": "{all_data}" }
+    ],
+    "formRestriction": { "status": false, "maxEntries": 0, "schedulingStatus": false },
+    "formCustomCss": ""
+  },
   "shortcode": "[sureforms id=\"123\"]"
 }
 ```
@@ -179,7 +198,8 @@ Every ability registers this meta, read by AI agents such as ZIP AI to pick and 
 | `form_id` | integer | **Yes** | Form ID |
 | `title` | string | No | New form title |
 | `status` | string | No | Enum: `publish`, `draft`, `private`, `trash` |
-| `formMetaData` | object | No | Same schema as create-form |
+| `formFields` | array | No | Replaces all fields; same field definitions as create-form |
+| `formMetaData` | object | No | Same schema as create-form; only the keys sent change |
 
 **Output:**
 ```json
@@ -337,7 +357,7 @@ Every ability registers this meta, read by AI agents such as ZIP AI to pick and 
 
 ### 10. `sureforms/get-entry`
 
-**Get Entry Details** — Retrieve detailed entry information including submitted field data with decoded labels.
+**Get Entry Details** — Retrieve detailed entry information including submitted field data with decoded labels. Each field's `key` identifies it for SureForms Pro's `sureforms/update-entry` ability, which edits entry values.
 
 **File:** `inc/abilities/entries/get-entry.php`
 
@@ -356,6 +376,7 @@ Every ability registers this meta, read by AI agents such as ZIP AI to pick and 
   "created_at": "2025-01-15 10:30:00",
   "form_data": [
     {
+      "key": "srfm-input-a1b2c3d4-lbl-RnVsbCBOYW1l-full-name",
       "label": "Full Name",
       "value": "John Doe",
       "block_name": "input"

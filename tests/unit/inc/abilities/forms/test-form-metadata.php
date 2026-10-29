@@ -88,4 +88,222 @@ class Test_Form_Metadata extends TestCase {
 		$this->assertSame( '#123456', $result['_srfm_forms_styling']['primary_color'] );
 		$this->assertTrue( $result['_srfm_forms_styling']['disable_default_styles'] );
 	}
+
+	/**
+	 * Call a protected trait method on the ability.
+	 *
+	 * @param string $method Method name.
+	 * @param array  $args   Arguments.
+	 * @return mixed
+	 */
+	private function call( $method, ...$args ) {
+		$reflection = new \ReflectionMethod( $this->ability, $method );
+		$reflection->setAccessible( true );
+		return $reflection->invoke( $this->ability, ...$args );
+	}
+
+	/**
+	 * Test get_form_metadata_schema declares confirmation redirects and the notification list, and both form abilities use it.
+	 */
+	public function test_get_form_metadata_schema() {
+		$schema = $this->call( 'get_form_metadata_schema' );
+
+		$this->assertSame( [ 'same page', 'different page', 'custom url' ], $schema['formConfirmation']['properties']['confirmationType']['enum'] );
+		$this->assertSame( [ 'hide form', 'reset form' ], $schema['formConfirmation']['properties']['submissionAction']['enum'] );
+		$this->assertArrayHasKey( 'customUrl', $schema['formConfirmation']['properties'] );
+		$this->assertSame( 'array', $schema['emailNotifications']['type'] );
+		$this->assertArrayHasKey( 'id', $schema['emailNotifications']['items']['properties'] );
+		$this->assertArrayHasKey( 'delete', $schema['emailNotifications']['items']['properties'] );
+		$this->assertArrayHasKey( 'emailBody', $schema['emailNotifications']['items']['properties'] );
+
+		$update = ( new \SRFM\Inc\Abilities\Forms\Update_Form() )->get_input_schema();
+		$create = $this->ability->get_input_schema();
+		$this->assertSame( $schema, $update['properties']['formMetaData']['properties'] );
+		$this->assertSame( $schema, $create['properties']['formMetaData']['properties'] );
+	}
+
+	/**
+	 * Test default_notification uses SureForms' defaults with the given id.
+	 */
+	public function test_default_notification() {
+		$notification = $this->call( 'default_notification', 7 );
+
+		$this->assertSame( 7, $notification['id'] );
+		$this->assertTrue( $notification['status'] );
+		$this->assertSame( '{admin_email}', $notification['email_to'] );
+		$this->assertSame( '{all_data}', $notification['email_body'] );
+	}
+
+	/**
+	 * Test notification_field_map maps every input key to a stored key.
+	 */
+	public function test_notification_field_map() {
+		$map = $this->call( 'notification_field_map' );
+
+		$this->assertSame( 'email_to', $map['emailTo'] );
+		$this->assertSame( 'email_body', $map['emailBody'] );
+		$this->assertCount( 10, $map );
+	}
+
+	/**
+	 * Test merge_notification sanitizes like the stored meta: HTML body kept, scripts and header injection dropped.
+	 */
+	public function test_merge_notification() {
+		$merged = $this->call(
+			'merge_notification',
+			$this->call( 'default_notification', 1 ),
+			[
+				'status'    => 0,
+				'subject'   => "Hi\r\nBcc: x@example.com",
+				'emailBody' => '<p>Hello {all_data}</p><script>alert(1)</script>',
+				'unknown'   => 'ignored',
+			]
+		);
+
+		$this->assertFalse( $merged['status'] );
+		$this->assertStringNotContainsString( "\n", $merged['subject'] );
+		$this->assertSame( '<p>Hello {all_data}</p>alert(1)', $merged['email_body'] );
+		$this->assertArrayNotHasKey( 'unknown', $merged );
+		$this->assertSame( '{admin_email}', $merged['email_to'] );
+	}
+
+	/**
+	 * Test emailNotifications edits, deletes, and adds notifications by id.
+	 */
+	public function test_apply_metadata_overrides_edits_deletes_and_adds_notifications() {
+		$existing = [
+			'_srfm_email_notification' => [
+				array_merge( $this->call( 'default_notification', 1 ), [ 'name' => 'Admin' ] ),
+				array_merge( $this->call( 'default_notification', 2 ), [ 'name' => 'User' ] ),
+			],
+		];
+
+		$result = $this->call(
+			'apply_metadata_overrides',
+			$existing,
+			[
+				'emailNotifications' => [
+					[
+						'id'      => 2,
+						'subject' => 'Thanks',
+					],
+					[
+						'id'     => 1,
+						'delete' => true,
+					],
+					[
+						'id'     => 99,
+						'delete' => true,
+					],
+					[
+						'name'    => 'Sales',
+						'emailTo' => 'sales@example.com',
+					],
+				],
+			]
+		);
+
+		$notifications = $result['_srfm_email_notification'];
+		$this->assertSame( [ 2, 3 ], array_column( $notifications, 'id' ) );
+		$this->assertSame( 'User', $notifications[0]['name'] );
+		$this->assertSame( 'Thanks', $notifications[0]['subject'] );
+		$this->assertSame( 'Sales', $notifications[1]['name'] );
+		$this->assertSame( 'sales@example.com', $notifications[1]['email_to'] );
+		$this->assertSame( '{all_data}', $notifications[1]['email_body'] );
+	}
+
+	/**
+	 * Test formConfirmation sets the type, redirect URLs and submission action, rejecting unknown values.
+	 */
+	public function test_apply_metadata_overrides_sets_confirmation_redirect() {
+		$existing = [
+			'_srfm_form_confirmation' => [
+				[
+					'id'                => 1,
+					'confirmation_type' => 'same page',
+					'page_url'          => '',
+					'custom_url'        => '',
+					'message'           => 'Kept',
+					'submission_action' => 'hide form',
+				],
+			],
+		];
+
+		$result = $this->call(
+			'apply_metadata_overrides',
+			$existing,
+			[
+				'formConfirmation' => [
+					'confirmationType' => 'custom url',
+					'customUrl'        => 'https://example.com/thanks',
+					'pageUrl'          => 'javascript:alert(1)',
+					'submissionAction' => 'reset form',
+				],
+			]
+		);
+
+		$item = $result['_srfm_form_confirmation'][0];
+		$this->assertSame( 'custom url', $item['confirmation_type'] );
+		$this->assertSame( 'https://example.com/thanks', $item['custom_url'] );
+		$this->assertSame( '', $item['page_url'] );
+		$this->assertSame( 'reset form', $item['submission_action'] );
+		$this->assertSame( 'Kept', $item['message'] );
+
+		$result = $this->call( 'apply_metadata_overrides', $existing, [ 'formConfirmation' => [ 'confirmationType' => 'elsewhere' ] ] );
+		$this->assertSame( 'same page', $result['_srfm_form_confirmation'][0]['confirmation_type'] );
+	}
+
+	/**
+	 * Test read_form_metadata returns stored settings in the input shape, and feeding it back changes nothing.
+	 */
+	public function test_read_form_metadata() {
+		$form_id = wp_insert_post(
+			[
+				'post_title'  => 'Settings form',
+				'post_type'   => SRFM_FORMS_POST_TYPE,
+				'post_status' => 'publish',
+			]
+		);
+		$notifications = [
+			array_merge( $this->call( 'default_notification', 1 ), [ 'name' => 'Admin' ] ),
+			array_merge( $this->call( 'default_notification', 4 ), [ 'email_to' => 'ops@example.com' ] ),
+		];
+		update_post_meta( $form_id, '_srfm_email_notification', $notifications );
+		update_post_meta(
+			$form_id,
+			'_srfm_form_confirmation',
+			[
+				[
+					'id'                => 1,
+					'confirmation_type' => 'different page',
+					'page_url'          => 'https://example.com/done',
+					'custom_url'        => '',
+					'message'           => 'Thanks',
+					'submission_action' => 'hide form',
+				],
+			]
+		);
+		update_post_meta( $form_id, '_srfm_form_restriction', wp_json_encode( [ 'status' => true, 'maxEntries' => 5 ] ) );
+
+		$meta = $this->call( 'read_form_metadata', $form_id );
+
+		$this->assertSame( [ 1, 4 ], array_column( $meta['emailNotifications'], 'id' ) );
+		$this->assertSame( 'ops@example.com', $meta['emailNotifications'][1]['emailTo'] );
+		$this->assertSame( 'different page', $meta['formConfirmation']['confirmationType'] );
+		$this->assertSame( 'https://example.com/done', $meta['formConfirmation']['pageUrl'] );
+		$this->assertTrue( $meta['formRestriction']['status'] );
+		$this->assertSame( 5, $meta['formRestriction']['maxEntries'] );
+		$this->assertArrayHasKey( 'compliance', $meta );
+		$this->assertArrayHasKey( 'formStyling', $meta );
+
+		$current = [
+			'_srfm_email_notification' => get_post_meta( $form_id, '_srfm_email_notification', true ),
+			'_srfm_form_confirmation'  => get_post_meta( $form_id, '_srfm_form_confirmation', true ),
+		];
+		$result  = $this->call( 'apply_metadata_overrides', $current, [ 'emailNotifications' => $meta['emailNotifications'], 'formConfirmation' => $meta['formConfirmation'] ] );
+		$this->assertSame( $current['_srfm_email_notification'], $result['_srfm_email_notification'] );
+		$this->assertSame( $current['_srfm_form_confirmation'], $result['_srfm_form_confirmation'] );
+
+		wp_delete_post( $form_id, true );
+	}
 }

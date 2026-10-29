@@ -189,4 +189,38 @@ class Test_Get_Form extends TestCase {
 		$this->assertSame( 'read', $ability->get_tool_type() );
 		$this->assertSame( 'forms', $ability->get_resource() );
 	}
+
+	/**
+	 * Test execute returns every form setting under formMetaData, including all email notifications with their ids.
+	 */
+	public function test_execute_returns_form_metadata() {
+		update_post_meta(
+			self::$form_id,
+			'_srfm_email_notification',
+			[
+				[
+					'id'       => 1,
+					'status'   => true,
+					'name'     => 'Admin',
+					'email_to' => '{admin_email}',
+				],
+				[
+					'id'       => 2,
+					'status'   => false,
+					'name'     => 'Customer',
+					'email_to' => 'customer@example.com',
+				],
+			]
+		);
+
+		$result = $this->ability->execute( [ 'form_id' => self::$form_id ] );
+
+		$this->assertSame( [ 1, 2 ], array_column( $result['formMetaData']['emailNotifications'], 'id' ) );
+		$this->assertSame( 'customer@example.com', $result['formMetaData']['emailNotifications'][1]['emailTo'] );
+		$this->assertFalse( $result['formMetaData']['emailNotifications'][1]['status'] );
+		foreach ( [ 'general', 'formConfirmation', 'compliance', 'instantForm', 'styling', 'formStyling', 'formRestriction', 'formCustomCss' ] as $key ) {
+			$this->assertArrayHasKey( $key, $result['formMetaData'] );
+		}
+		$this->assertArrayHasKey( 'formMetaData', $this->ability->get_output_schema()['properties'] );
+	}
 }

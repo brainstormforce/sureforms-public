@@ -26,6 +26,206 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 trait Form_Metadata {
 	/**
+	 * Get the `formMetaData` properties shared by the create-form and update-form input schemas.
+	 *
+	 * @since 2.13.1
+	 * @return array<string,mixed>
+	 */
+	protected function get_form_metadata_schema() {
+		$notification = [
+			'status'       => [
+				'type'        => 'boolean',
+				'description' => __( 'Enable or disable the notification.', 'sureforms' ),
+			],
+			'name'         => [
+				'type'        => 'string',
+				'description' => __( 'Notification name.', 'sureforms' ),
+			],
+			'emailTo'      => [
+				'type'        => 'string',
+				'description' => __( 'Recipient email. Supports smart tags like {admin_email}.', 'sureforms' ),
+			],
+			'emailReplyTo' => [ 'type' => 'string' ],
+			'fromName'     => [
+				'type'        => 'string',
+				'description' => __( 'Sender name. Supports smart tags like {site_title}.', 'sureforms' ),
+			],
+			'fromEmail'    => [ 'type' => 'string' ],
+			'emailCc'      => [ 'type' => 'string' ],
+			'emailBcc'     => [ 'type' => 'string' ],
+			'subject'      => [
+				'type'        => 'string',
+				'description' => __( 'Email subject. Supports smart tags like {form_title}.', 'sureforms' ),
+			],
+			'emailBody'    => [
+				'type'        => 'string',
+				'description' => __( 'Email body. Supports smart tags like {all_data}.', 'sureforms' ),
+			],
+		];
+
+		return [
+			'formConfirmation'   => [
+				'type'       => 'object',
+				'properties' => [
+					'confirmationMessage' => [
+						'type'        => 'string',
+						'description' => __( 'Message displayed after successful submission when the confirmation type is "same page".', 'sureforms' ),
+					],
+					'confirmationType'    => [
+						'type'        => 'string',
+						'description' => __( 'What happens after submission: show a message on the same page, or redirect to a page on this site or to a custom URL.', 'sureforms' ),
+						'enum'        => [ 'same page', 'different page', 'custom url' ],
+					],
+					'pageUrl'             => [
+						'type'        => 'string',
+						'description' => __( 'URL of the page on this site to redirect to when the confirmation type is "different page".', 'sureforms' ),
+					],
+					'customUrl'           => [
+						'type'        => 'string',
+						'description' => __( 'URL to redirect to when the confirmation type is "custom url".', 'sureforms' ),
+					],
+					'submissionAction'    => [
+						'type'        => 'string',
+						'description' => __( 'After a "same page" submission, hide the form or reset it for another submission.', 'sureforms' ),
+						'enum'        => [ 'hide form', 'reset form' ],
+					],
+				],
+			],
+			'compliance'         => [
+				'type'       => 'object',
+				'properties' => [
+					'enableCompliance'      => [ 'type' => 'boolean' ],
+					'neverStoreEntries'     => [ 'type' => 'boolean' ],
+					'autoDeleteEntries'     => [ 'type' => 'boolean' ],
+					'autoDeleteEntriesDays' => [ 'type' => 'string' ],
+				],
+			],
+			'instantForm'        => [
+				'type'       => 'object',
+				'properties' => [
+					'instantForm'         => [ 'type' => 'boolean' ],
+					'showTitle'           => [ 'type' => 'boolean' ],
+					'formBackgroundColor' => [ 'type' => 'string' ],
+					'formWidth'           => [ 'type' => 'integer' ],
+				],
+			],
+			'general'            => [
+				'type'       => 'object',
+				'properties' => [
+					'useLabelAsPlaceholder' => [ 'type' => 'boolean' ],
+					'submitText'            => [ 'type' => 'string' ],
+				],
+			],
+			'styling'            => [
+				'type'       => 'object',
+				'properties' => [
+					'submitAlignment' => [ 'type' => 'string' ],
+				],
+			],
+			'formStyling'        => [
+				'type'        => 'object',
+				'description' => __( 'Form styling settings including colors and spacing.', 'sureforms' ),
+				'properties'  => [
+					'primaryColor'         => [
+						'type'        => 'string',
+						'description' => __( 'Primary/accent color as hex (e.g. #111C44).', 'sureforms' ),
+					],
+					'textColor'            => [
+						'type'        => 'string',
+						'description' => __( 'Text color as hex (e.g. #1E1E1E).', 'sureforms' ),
+					],
+					'textColorOnPrimary'   => [
+						'type'        => 'string',
+						'description' => __( 'Text color on primary backgrounds as hex (e.g. #FFFFFF).', 'sureforms' ),
+					],
+					'fieldSpacing'         => [
+						'type'        => 'string',
+						'description' => __( 'Spacing between fields.', 'sureforms' ),
+						'enum'        => [ 'small', 'medium', 'large' ],
+					],
+					'disableDefaultStyles' => [
+						'type'        => 'boolean',
+						'description' => __( 'When true, SureForms does not enqueue its default frontend styles for this form, so the active theme styling applies instead.', 'sureforms' ),
+					],
+				],
+			],
+			'emailNotification'  => [
+				'type'        => 'object',
+				'description' => __( 'Email notification settings for the first notification. Merges with existing.', 'sureforms' ),
+				'properties'  => $notification,
+			],
+			'emailNotifications' => [
+				'type'        => 'array',
+				'description' => __( 'Add, edit, or delete email notifications. An item with the `id` of an existing notification (from get-form) edits it, or deletes it when `delete` is true. An item without a known `id` adds a new notification.', 'sureforms' ),
+				'items'       => [
+					'type'       => 'object',
+					'properties' => array_merge(
+						[
+							'id'     => [
+								'type'        => 'integer',
+								'description' => __( 'ID of an existing notification to edit or delete.', 'sureforms' ),
+							],
+							'delete' => [
+								'type'        => 'boolean',
+								'description' => __( 'Delete the notification with this id.', 'sureforms' ),
+							],
+						],
+						$notification
+					),
+				],
+			],
+			'formRestriction'    => [
+				'type'        => 'object',
+				'description' => __( 'Form submission restrictions and scheduling.', 'sureforms' ),
+				'properties'  => [
+					'status'                      => [
+						'type'        => 'boolean',
+						'description' => __( 'Enable entry limit restriction.', 'sureforms' ),
+					],
+					'maxEntries'                  => [
+						'type'        => 'integer',
+						'description' => __( 'Maximum number of entries allowed (0 = unlimited).', 'sureforms' ),
+					],
+					'date'                        => [
+						'type'        => 'string',
+						'description' => __( 'Expiry date (YYYY-MM-DD).', 'sureforms' ),
+					],
+					'hours'                       => [ 'type' => 'string' ],
+					'minutes'                     => [ 'type' => 'string' ],
+					'meridiem'                    => [
+						'type' => 'string',
+						'enum' => [ 'AM', 'PM' ],
+					],
+					'message'                     => [
+						'type'        => 'string',
+						'description' => __( 'Message shown when form is closed.', 'sureforms' ),
+					],
+					'schedulingStatus'            => [
+						'type'        => 'boolean',
+						'description' => __( 'Enable form scheduling.', 'sureforms' ),
+					],
+					'startDate'                   => [
+						'type'        => 'string',
+						'description' => __( 'Schedule start date (YYYY-MM-DD).', 'sureforms' ),
+					],
+					'startHours'                  => [ 'type' => 'string' ],
+					'startMinutes'                => [ 'type' => 'string' ],
+					'startMeridiem'               => [
+						'type' => 'string',
+						'enum' => [ 'AM', 'PM' ],
+					],
+					'schedulingNotStartedMessage' => [ 'type' => 'string' ],
+					'schedulingEndedMessage'      => [ 'type' => 'string' ],
+				],
+			],
+			'formCustomCss'      => [
+				'type'        => 'string',
+				'description' => __( 'Custom CSS for the form.', 'sureforms' ),
+			],
+		];
+	}
+
+	/**
 	 * Apply metadata overrides from ability input to post meta.
 	 *
 	 * @param array<string,mixed> $post_metas Default or current post meta values.
@@ -49,9 +249,9 @@ trait Form_Metadata {
 			}
 		}
 
-		// Confirmation message.
+		// Confirmation message, type and redirect.
 		$form_confirmation = Helper::get_array_value( $meta_data['formConfirmation'] ?? [] );
-		if ( ! empty( $form_confirmation['confirmationMessage'] ) ) {
+		if ( ! empty( $form_confirmation ) ) {
 			$confirmation_data = Helper::get_array_value( $post_metas['_srfm_form_confirmation'] ?? [] );
 			$item              = ! empty( $confirmation_data[0] ) && is_array( $confirmation_data[0] )
 				? $confirmation_data[0]
@@ -64,7 +264,21 @@ trait Form_Metadata {
 					'submission_action' => 'hide form',
 				];
 
-			$item['message']      = wp_kses_post( Helper::get_string_value( $form_confirmation['confirmationMessage'] ) );
+			if ( ! empty( $form_confirmation['confirmationMessage'] ) ) {
+				$item['message'] = wp_kses_post( Helper::get_string_value( $form_confirmation['confirmationMessage'] ) );
+			}
+			if ( in_array( $form_confirmation['confirmationType'] ?? '', [ 'same page', 'different page', 'custom url' ], true ) ) {
+				$item['confirmation_type'] = $form_confirmation['confirmationType'];
+			}
+			if ( isset( $form_confirmation['pageUrl'] ) ) {
+				$item['page_url'] = esc_url_raw( Helper::get_string_value( $form_confirmation['pageUrl'] ) );
+			}
+			if ( isset( $form_confirmation['customUrl'] ) ) {
+				$item['custom_url'] = esc_url_raw( Helper::get_string_value( $form_confirmation['customUrl'] ) );
+			}
+			if ( in_array( $form_confirmation['submissionAction'] ?? '', [ 'hide form', 'reset form' ], true ) ) {
+				$item['submission_action'] = $form_confirmation['submissionAction'];
+			}
 			$confirmation_data[0] = $item;
 
 			$post_metas['_srfm_form_confirmation'] = $confirmation_data;
@@ -172,49 +386,49 @@ trait Form_Metadata {
 		// Email notification — merges into first notification entry.
 		$email = Helper::get_array_value( $meta_data['emailNotification'] ?? [] );
 		if ( ! empty( $email ) ) {
-			$notif_data = Helper::get_array_value( $post_metas['_srfm_email_notification'] ?? [] );
-			$item       = ! empty( $notif_data[0] ) && is_array( $notif_data[0] )
-				? $notif_data[0]
-				: [
-					'id'             => 1,
-					'status'         => true,
-					'is_raw_format'  => false,
-					'name'           => '',
-					'email_to'       => '{admin_email}',
-					'email_reply_to' => '{admin_email}',
-					'from_name'      => '{site_title}',
-					'from_email'     => '{admin_email}',
-					'email_cc'       => '',
-					'email_bcc'      => '',
-					'subject'        => '',
-					'email_body'     => '{all_data}',
-				];
+			$notif_data    = Helper::get_array_value( $post_metas['_srfm_email_notification'] ?? [] );
+			$item          = ! empty( $notif_data[0] ) && is_array( $notif_data[0] ) ? $notif_data[0] : $this->default_notification( 1 );
+			$notif_data[0] = $this->merge_notification( $item, $email );
 
-			$field_map = [
-				'status'       => 'status',
-				'name'         => 'name',
-				'emailTo'      => 'email_to',
-				'emailReplyTo' => 'email_reply_to',
-				'fromName'     => 'from_name',
-				'fromEmail'    => 'from_email',
-				'emailCc'      => 'email_cc',
-				'emailBcc'     => 'email_bcc',
-				'subject'      => 'subject',
-				'emailBody'    => 'email_body',
-			];
+			$post_metas['_srfm_email_notification'] = $notif_data;
+		}
 
-			foreach ( $field_map as $input_key => $meta_key ) {
-				if ( ! isset( $email[ $input_key ] ) ) {
+		// Email notifications — edit, delete, or add by id.
+		$notifications = Helper::get_array_value( $meta_data['emailNotifications'] ?? [] );
+		if ( ! empty( $notifications ) ) {
+			$notif_data = array_values( array_filter( Helper::get_array_value( $post_metas['_srfm_email_notification'] ?? [] ), 'is_array' ) );
+
+			foreach ( $notifications as $notification ) {
+				if ( ! is_array( $notification ) ) {
 					continue;
 				}
-				if ( 'status' === $input_key ) {
-					$item[ $meta_key ] = (bool) $email[ $input_key ];
-				} else {
-					$item[ $meta_key ] = sanitize_text_field( Helper::get_string_value( $email[ $input_key ] ) );
+
+				$id    = Helper::get_integer_value( $notification['id'] ?? 0 );
+				$index = null;
+				foreach ( $notif_data as $i => $existing ) {
+					if ( $id && Helper::get_integer_value( $existing['id'] ?? 0 ) === $id ) {
+						$index = $i;
+						break;
+					}
 				}
+
+				if ( null !== $index ) {
+					if ( ! empty( $notification['delete'] ) ) {
+						array_splice( $notif_data, $index, 1 );
+						continue;
+					}
+					$notif_data[ $index ] = $this->merge_notification( $notif_data[ $index ], $notification );
+					continue;
+				}
+
+				if ( ! empty( $notification['delete'] ) ) {
+					continue;
+				}
+
+				$next_id      = empty( $notif_data ) ? 1 : max( array_map( static fn( $n ) => Helper::get_integer_value( $n['id'] ?? 0 ), $notif_data ) ) + 1;
+				$notif_data[] = $this->merge_notification( $this->default_notification( $next_id ), $notification );
 			}
 
-			$notif_data[0]                          = $item;
 			$post_metas['_srfm_email_notification'] = $notif_data;
 		}
 
@@ -268,5 +482,146 @@ trait Form_Metadata {
 		}
 
 		return $post_metas;
+	}
+
+	/**
+	 * A new email notification with SureForms' defaults.
+	 *
+	 * @param int $id Notification id.
+	 * @since 2.13.1
+	 * @return array<string,mixed>
+	 */
+	protected function default_notification( $id ) {
+		return [
+			'id'             => $id,
+			'status'         => true,
+			'is_raw_format'  => false,
+			'name'           => '',
+			'email_to'       => '{admin_email}',
+			'email_reply_to' => '{admin_email}',
+			'from_name'      => '{site_title}',
+			'from_email'     => '{admin_email}',
+			'email_cc'       => '',
+			'email_bcc'      => '',
+			'subject'        => '',
+			'email_body'     => '{all_data}',
+		];
+	}
+
+	/**
+	 * Map of ability notification keys to stored notification keys.
+	 *
+	 * @since 2.13.1
+	 * @return array<string,string>
+	 */
+	protected function notification_field_map() {
+		return [
+			'status'       => 'status',
+			'name'         => 'name',
+			'emailTo'      => 'email_to',
+			'emailReplyTo' => 'email_reply_to',
+			'fromName'     => 'from_name',
+			'fromEmail'    => 'from_email',
+			'emailCc'      => 'email_cc',
+			'emailBcc'     => 'email_bcc',
+			'subject'      => 'subject',
+			'emailBody'    => 'email_body',
+		];
+	}
+
+	/**
+	 * Merge ability input into a stored notification, sanitized the way `_srfm_email_notification` is.
+	 *
+	 * @param array<string,mixed> $item  Stored notification.
+	 * @param array<string,mixed> $input Notification from ability input.
+	 * @since 2.13.1
+	 * @return array<string,mixed>
+	 */
+	protected function merge_notification( $item, $input ) {
+		foreach ( $this->notification_field_map() as $input_key => $meta_key ) {
+			if ( ! isset( $input[ $input_key ] ) ) {
+				continue;
+			}
+			if ( 'status' === $input_key ) {
+				$item[ $meta_key ] = (bool) $input[ $input_key ];
+			} elseif ( 'emailBody' === $input_key ) {
+				$item[ $meta_key ] = wp_kses_post( Helper::get_string_value( $input[ $input_key ] ) );
+			} else {
+				$item[ $meta_key ] = sanitize_text_field( Helper::get_string_value( $input[ $input_key ] ) );
+			}
+		}
+
+		return $item;
+	}
+
+	/**
+	 * Read a form's settings in the shape of the `formMetaData` input, so get-form output can be edited and sent back to update-form.
+	 *
+	 * @param int $form_id Form ID.
+	 * @since 2.13.1
+	 * @return array<string,mixed>
+	 */
+	protected function read_form_metadata( $form_id ) {
+		$first = static function ( $meta_key ) use ( $form_id ) {
+			$value = Helper::get_array_value( get_post_meta( $form_id, $meta_key, true ) );
+			return Helper::get_array_value( $value[0] ?? [] );
+		};
+
+		$confirmation = $first( '_srfm_form_confirmation' );
+		$compliance   = $first( '_srfm_compliance' );
+		$instant      = Helper::get_array_value( get_post_meta( $form_id, '_srfm_instant_form_settings', true ) );
+		$styling      = Helper::get_array_value( get_post_meta( $form_id, '_srfm_forms_styling', true ) );
+		$restriction  = json_decode( Helper::get_string_value( get_post_meta( $form_id, '_srfm_form_restriction', true ) ), true );
+
+		$notifications = [];
+		foreach ( Helper::get_array_value( get_post_meta( $form_id, '_srfm_email_notification', true ) ) as $item ) {
+			if ( ! is_array( $item ) ) {
+				continue;
+			}
+			$notification = [ 'id' => Helper::get_integer_value( $item['id'] ?? 0 ) ];
+			foreach ( $this->notification_field_map() as $input_key => $meta_key ) {
+				$notification[ $input_key ] = 'status' === $input_key ? ! empty( $item[ $meta_key ] ) : Helper::get_string_value( $item[ $meta_key ] ?? '' );
+			}
+			$notifications[] = $notification;
+		}
+
+		return [
+			'general'            => [
+				'submitText'            => Helper::get_string_value( get_post_meta( $form_id, '_srfm_submit_button_text', true ) ),
+				'useLabelAsPlaceholder' => (bool) get_post_meta( $form_id, '_srfm_use_label_as_placeholder', true ),
+			],
+			'formConfirmation'   => [
+				'confirmationMessage' => Helper::get_string_value( $confirmation['message'] ?? '' ),
+				'confirmationType'    => Helper::get_string_value( $confirmation['confirmation_type'] ?? 'same page' ),
+				'pageUrl'             => Helper::get_string_value( $confirmation['page_url'] ?? '' ),
+				'customUrl'           => Helper::get_string_value( $confirmation['custom_url'] ?? '' ),
+				'submissionAction'    => Helper::get_string_value( $confirmation['submission_action'] ?? 'hide form' ),
+			],
+			'compliance'         => [
+				'enableCompliance'      => ! empty( $compliance['gdpr'] ),
+				'neverStoreEntries'     => ! empty( $compliance['do_not_store_entries'] ),
+				'autoDeleteEntries'     => ! empty( $compliance['auto_delete_entries'] ),
+				'autoDeleteEntriesDays' => Helper::get_string_value( $compliance['auto_delete_days'] ?? '' ),
+			],
+			'instantForm'        => [
+				'instantForm'         => ! empty( $instant['enable_instant_form'] ),
+				'showTitle'           => ! empty( $instant['single_page_form_title'] ),
+				'formBackgroundColor' => Helper::get_string_value( $instant['bg_color'] ?? '' ),
+				'formWidth'           => Helper::get_integer_value( $instant['form_container_width'] ?? 0 ),
+			],
+			'styling'            => [
+				'submitAlignment' => Helper::get_string_value( get_post_meta( $form_id, '_srfm_submit_alignment', true ) ),
+			],
+			'formStyling'        => [
+				'primaryColor'         => Helper::get_string_value( $styling['primary_color'] ?? '' ),
+				'textColor'            => Helper::get_string_value( $styling['text_color'] ?? '' ),
+				'textColorOnPrimary'   => Helper::get_string_value( $styling['text_color_on_primary'] ?? '' ),
+				'fieldSpacing'         => Helper::get_string_value( $styling['field_spacing'] ?? '' ),
+				'disableDefaultStyles' => ! empty( $styling['disable_default_styles'] ),
+			],
+			'emailNotifications' => $notifications,
+			'formRestriction'    => is_array( $restriction ) ? $restriction : [],
+			'formCustomCss'      => Helper::get_string_value( get_post_meta( $form_id, '_srfm_form_custom_css', true ) ),
+		];
 	}
 }
