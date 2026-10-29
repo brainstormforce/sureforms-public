@@ -282,7 +282,10 @@ abstract class Abstract_Ability {
 			 * Filters a successful ability result.
 			 *
 			 * Runs after execute() has made its changes, so the result can be
-			 * extended or follow-up writes made. Not applied to errors.
+			 * extended or follow-up writes made. Not applied to errors. Return a
+			 * WP_Error to report a failed follow-up write; any other non-array
+			 * return keeps the original output. Keys added here must also be
+			 * declared through srfm_ability_output_schema.
 			 *
 			 * @param array<string,mixed> $output Output data.
 			 * @param string              $id     Ability ID.
@@ -290,7 +293,10 @@ abstract class Abstract_Ability {
 			 * @since 2.13.1
 			 */
 			$filtered = apply_filters( 'srfm_ability_output', $output, $this->id, $input );
-			$output   = is_array( $filtered ) ? $filtered : $output;
+			// @phpstan-ignore-next-line -- a filter may return anything, not only the array it was given.
+			if ( is_array( $filtered ) || is_wp_error( $filtered ) ) {
+				$output = $filtered;
+			}
 		}
 
 		/**
@@ -335,12 +341,20 @@ abstract class Abstract_Ability {
 		/**
 		 * Filters the meta an ability registers with.
 		 *
+		 * Additive only: `tool_type` and `annotations` are reset to the
+		 * ability's own values afterwards, because AI clients read them to
+		 * decide whether to ask the user before running the ability.
+		 *
 		 * @param array<string,mixed> $meta    Ability meta.
 		 * @param string              $id      Ability ID.
 		 * @param Abstract_Ability    $ability Ability instance.
 		 * @since 2.13.1
 		 */
 		$filtered_meta = apply_filters( 'srfm_ability_meta', $meta, $this->id, $this );
+		$filtered_meta = is_array( $filtered_meta ) ? $filtered_meta : $meta;
+
+		$filtered_meta['tool_type']   = $meta['tool_type'];
+		$filtered_meta['annotations'] = $meta['annotations'];
 
 		/**
 		 * Filters an ability's input schema.
@@ -374,7 +388,7 @@ abstract class Abstract_Ability {
 				'output_schema'       => is_array( $output_schema ) ? $output_schema : $this->get_output_schema(),
 				'permission_callback' => [ $this, 'permission_callback' ],
 				'execute_callback'    => [ $this, 'execute_wrapper' ],
-				'meta'                => is_array( $filtered_meta ) ? $filtered_meta : $meta,
+				'meta'                => $filtered_meta,
 			]
 		);
 	}

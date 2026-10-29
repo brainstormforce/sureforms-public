@@ -558,9 +558,9 @@ Every ability registers this meta, read by AI agents such as ZIP AI to pick and 
 
 - **Filter:** `srfm_register_abilities` — Third-party plugins can add abilities (must extend `Abstract_Ability`)
 - **Hooks:** `srfm_before_ability_execute` / `srfm_after_ability_execute` — Fire around every execution
-- **Filter:** `srfm_ability_output` `( $output, $id, $input )` — Filters a successful result after `execute()`; never receives a `WP_Error`
+- **Filter:** `srfm_ability_output` `( $output, $id, $input )` — Filters a successful result after `execute()`; never receives a `WP_Error`, but may return one to report a failed follow-up write. Declare any added keys through `srfm_ability_output_schema`, or core returns `ability_invalid_output` after `execute()` has already made its changes
 - **Filters:** `srfm_ability_input_schema` / `srfm_ability_output_schema` `( $schema, $id )` — Extend any ability's schemas at registration
-- **Filter:** `srfm_ability_meta` `( $meta, $id, $ability )` — Extend the registered meta (e.g. more examples)
+- **Filter:** `srfm_ability_meta` `( $meta, $id, $ability )` — Extend the registered meta (e.g. more examples). `tool_type` and `annotations` cannot be changed here
 - **Collision guard:** Registrar checks `wp_has_ability()` before registering to avoid duplicates
 - **Field types filter:** `srfm_ability_form_field_types` — Pro plugins can add field types to create-form and update-form
 - **Field properties filter:** `srfm_ability_form_field_properties` — Pro plugins can add field properties

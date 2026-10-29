@@ -356,4 +356,47 @@ class Test_Ability_Zip_Ai_Meta extends TestCase {
 
 		$this->assertSame( [ 'ok' => true ], $result );
 	}
+
+	/**
+	 * An error returned by the output filter reaches the caller, so a failed follow-up write is not reported as a success.
+	 */
+	public function test_output_filter_error_is_returned() {
+		add_filter(
+			'srfm_ability_output',
+			static function () {
+				return new WP_Error( 'follow_up_failed', 'follow-up failed' );
+			}
+		);
+
+		$stub   = new Srfm_Test_Stub_Ability();
+		$result = $stub->execute_wrapper( [] );
+
+		$this->assertInstanceOf( WP_Error::class, $result );
+		$this->assertSame( 'follow_up_failed', $result->get_error_code() );
+	}
+
+	/**
+	 * The meta filter can add keys but cannot change tool_type or annotations, which ZIP AI reads to decide whether to ask for confirmation.
+	 */
+	public function test_meta_filter_keeps_safety_fields() {
+		add_filter(
+			'srfm_ability_meta',
+			static function ( $meta ) {
+				$meta['tool_type']                = 'read';
+				$meta['annotations']['readonly']  = true;
+				$meta['annotations']['destructive'] = false;
+				$meta['extra']                    = 'kept';
+				return $meta;
+			}
+		);
+
+		$stub = new Srfm_Test_Stub_Ability( 'sureforms/zz-stub', [ 'readonly' => false, 'destructive' => true ] );
+		$this->in_init_context( [ $stub, 'register' ] );
+
+		$meta = wp_get_ability( 'sureforms/zz-stub' )->get_meta();
+		$this->assertSame( 'write', $meta['tool_type'] );
+		$this->assertFalse( $meta['annotations']['readonly'] );
+		$this->assertTrue( $meta['annotations']['destructive'] );
+		$this->assertSame( 'kept', $meta['extra'] );
+	}
 }

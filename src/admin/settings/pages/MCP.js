@@ -1,15 +1,15 @@
 import { __, sprintf } from '@wordpress/i18n';
-import { createInterpolateElement, useState } from '@wordpress/element';
+import {
+	createInterpolateElement,
+	useRef,
+	useState,
+} from '@wordpress/element';
 import { Badge, Button, Dialog, Select, Switch } from '@bsf/force-ui';
 import { CopyCheckIcon, CopyIcon, Download } from 'lucide-react';
 import ContentSection from '../components/ContentSection';
 import zipAiIcon from '@Image/zip-ai.jpg';
 
-const MCP_ADAPTER_SLUG = 'mcp-adapter';
-const MCP_ADAPTER_INIT = 'mcp-adapter/mcp-adapter.php';
 const MCP_ADAPTER_PLUGIN_URL = 'https://wordpress.org/plugins/mcp-adapter/';
-const ZIP_AI_SLUG = 'zip-ai';
-const ZIP_AI_INIT = 'zip-ai/zip-ai.php';
 const ZIP_AI_PLUGIN_URL = 'https://wordpress.org/plugins/zip-ai/';
 
 const CopyButton = ( { textToCopy, isCopied, setIsCopied } ) => (
@@ -238,7 +238,119 @@ const SetupInstructions = ( { mcpEndpointUrl } ) => {
 	);
 };
 
-const ZipAiDialog = ( { open, onInstallBoth, onSkip, onClose } ) => (
+const PLUGINS = {
+	adapter: {
+		slug: 'mcp-adapter',
+		init: 'mcp-adapter/mcp-adapter.php',
+		name: __( 'MCP Adapter', 'sureforms' ),
+	},
+	zipAi: {
+		slug: 'zip-ai',
+		init: 'zip-ai/zip-ai.php',
+		name: __( 'ZIP AI', 'sureforms' ),
+	},
+};
+
+const postAction = ( body ) =>
+	wp.apiFetch( {
+		url: srfm_admin.ajax_url,
+		method: 'POST',
+		body,
+	} );
+
+const installPlugin = async ( slug ) => {
+	const formData = new window.FormData();
+	formData.append( 'action', 'sureforms_recommended_plugin_install' );
+	formData.append( '_ajax_nonce', srfm_admin.plugin_installer_nonce );
+	formData.append( 'slug', slug );
+
+	const response = await postAction( formData );
+	if ( ! response.success ) {
+		throw new Error(
+			response?.data?.errorMessage ||
+				__( 'The plugin could not be installed.', 'sureforms' )
+		);
+	}
+};
+
+const activatePlugin = async ( slug, init ) => {
+	const formData = new window.FormData();
+	formData.append( 'action', 'sureforms_recommended_plugin_activate' );
+	formData.append(
+		'security',
+		srfm_admin.sfPluginManagerNonce ?? srfm_admin.sf_plugin_manager_nonce
+	);
+	formData.append( 'init', init );
+	formData.append( 'slug', slug );
+
+	const response = await postAction( formData );
+	if ( ! response.success ) {
+		throw new Error(
+			response?.data?.message ||
+				__( 'The plugin could not be activated.', 'sureforms' )
+		);
+	}
+};
+
+// install_plugins is not granted on every site (multisite subsites, or a
+// DISALLOW_FILE_MODS install). Activation only needs manage_options (see
+// Admin_Ajax::required_plugin_activate), so a plugin already on disk can
+// still be activated without it.
+const canSetUpPlugin = ( status ) =>
+	'installed' === status || !! srfm_admin?.can_install_plugins;
+
+/**
+ * Installs (when needed) and activates one plugin from PLUGINS, then reloads
+ * the page. One setup runs at a time: clicks that land while a setup is in
+ * flight, such as a second click during the dialog's exit animation, are
+ * ignored.
+ *
+ * @param {Object} initialStatuses Plugin key => `active`, `installed` or `not_installed`.
+ */
+const usePluginSetup = ( initialStatuses ) => {
+	const [ statuses, setStatuses ] = useState( initialStatuses );
+	const [ busyLabel, setBusyLabel ] = useState( '' );
+	const [ error, setError ] = useState( '' );
+	const inFlight = useRef( false );
+
+	const setUp = async ( key ) => {
+		if ( inFlight.current ) {
+			return;
+		}
+		inFlight.current = true;
+		const { slug, init, name } = PLUGINS[ key ];
+		setError( '' );
+		try {
+			if ( 'installed' !== statuses[ key ] ) {
+				// translators: %s: plugin name.
+				setBusyLabel( sprintf( __( 'Installing %s…', 'sureforms' ), name ) );
+				await installPlugin( slug );
+				// A retry after a failed activation must not install it again.
+				setStatuses( ( prev ) => ( { ...prev, [ key ]: 'installed' } ) );
+			}
+			// translators: %s: plugin name.
+			setBusyLabel( sprintf( __( 'Activating %s…', 'sureforms' ), name ) );
+			await activatePlugin( slug, init );
+			window.location.reload();
+		} catch ( e ) {
+			setError(
+				e?.message ||
+					__( 'Something went wrong. Please try again.', 'sureforms' )
+			);
+			setBusyLabel( '' );
+			inFlight.current = false;
+		}
+	};
+
+	return { statuses, busyLabel, error, setUp };
+};
+
+const zipAiActionLabel = ( zipAiStatus ) =>
+	'installed' === zipAiStatus
+		? __( 'Activate ZIP AI', 'sureforms' )
+		: __( 'Install ZIP AI', 'sureforms' );
+
+const ZipAiDialog = ( { open, zipAiStatus, onConfirm, onSkip, onClose } ) => (
 	<Dialog
 		design="simple"
 		exitOnEsc
@@ -260,7 +372,10 @@ const ZipAiDialog = ( { open, onInstallBoth, onSkip, onClose } ) => (
 							{ __( 'ZIP AI', 'sureforms' ) }
 						</Dialog.Title>
 					</div>
-					<Dialog.CloseButton onClick={ onClose } />
+					<Dialog.CloseButton
+						onClick={ onClose }
+						aria-label={ __( 'Close', 'sureforms' ) }
+					/>
 				</div>
 			</Dialog.Header>
 			<Dialog.Body className="mt-3 space-y-2">
@@ -272,7 +387,7 @@ const ZipAiDialog = ( { open, onInstallBoth, onSkip, onClose } ) => (
 				</span>
 				<Dialog.Description>
 					{ __(
-						'ZIP AI is a free AI agent that lives right inside your WordPress dashboard. Just ask, and it creates forms, updates fields, and pulls up entries for you using SureForms.',
+						'ZIP AI is a free AI agent that lives right inside your WordPress dashboard. Just ask, and it creates forms, updates fields, and pulls up entries for you using SureForms. It includes the MCP Adapter, so nothing else needs to be installed.',
 						'sureforms'
 					) }{ ' ' }
 					<a
@@ -286,140 +401,45 @@ const ZipAiDialog = ( { open, onInstallBoth, onSkip, onClose } ) => (
 				</Dialog.Description>
 				<p className="text-sm text-text-tertiary m-0">
 					{ __(
-						'Activating ZIP AI turns on all SureForms abilities, including edit and delete, and the MCP server. You can turn them off on this page at any time.',
+						'Activating ZIP AI turns on AI abilities (including edit and delete) and the MCP server in SureForms and in the other supported plugins and themes active on this site, such as SureCart, SureDonation and SureMembers. Deactivating ZIP AI does not turn them off again; each plugin has its own setting.',
 						'sureforms'
 					) }
 				</p>
 			</Dialog.Body>
 			<Dialog.Footer>
-				<Button variant="outline" onClick={ onSkip }>
-					{ __( 'Skip', 'sureforms' ) }
+				<Button variant="outline" onClick={ onConfirm }>
+					{ zipAiActionLabel( zipAiStatus ) }
 				</Button>
-				<Button variant="primary" onClick={ onInstallBoth }>
-					{ __( 'Install Both', 'sureforms' ) }
+				<Button variant="primary" onClick={ onSkip }>
+					{ __( 'Skip', 'sureforms' ) }
 				</Button>
 			</Dialog.Footer>
 		</Dialog.Panel>
 	</Dialog>
 );
 
-const McpAdapterPrompt = ( { adapterStatus: initialStatus } ) => {
-	const [ status, setStatus ] = useState( initialStatus );
-	const [ busyLabel, setBusyLabel ] = useState( '' );
-	const [ error, setError ] = useState( '' );
+const SetupError = ( { error } ) =>
+	error ? (
+		<p className="text-sm text-support-error m-0" role="alert">
+			{ error }
+		</p>
+	) : null;
+
+const McpAdapterPrompt = ( { adapterStatus } ) => {
+	const { statuses, busyLabel, error, setUp } = usePluginSetup( {
+		adapter: adapterStatus,
+		zipAi: srfm_admin?.zip_ai_status || 'not_installed',
+	} );
 	const [ isDialogOpen, setIsDialogOpen ] = useState( false );
-	const isInstalled = 'installed' === status;
+	const isInstalled = 'installed' === statuses.adapter;
 	const isBusy = '' !== busyLabel;
-	// install_plugins is not granted on every site (multisite subsites, or a
-	// DISALLOW_FILE_MODS install). Activation only needs manage_options (see
-	// Admin_Ajax::required_plugin_activate), so an adapter already on disk can
-	// still be activated without it.
 	const canInstall = !! srfm_admin?.can_install_plugins;
-	const canSetUp = isInstalled || canInstall;
-	const zipAiStatus = srfm_admin?.zip_ai_status || 'not_installed';
-	const offerZipAi = canInstall && 'active' !== zipAiStatus;
+	const offerZipAi =
+		'active' !== statuses.zipAi && canSetUpPlugin( statuses.zipAi );
 
-	const postAction = ( body ) =>
-		wp.apiFetch( {
-			url: srfm_admin.ajax_url,
-			method: 'POST',
-			body,
-		} );
-
-	const installPlugin = async ( slug ) => {
-		const formData = new window.FormData();
-		formData.append( 'action', 'sureforms_recommended_plugin_install' );
-		formData.append( '_ajax_nonce', srfm_admin.plugin_installer_nonce );
-		formData.append( 'slug', slug );
-
-		const response = await postAction( formData );
-		if ( ! response.success ) {
-			throw new Error(
-				response?.data?.errorMessage ||
-					__( 'The plugin could not be installed.', 'sureforms' )
-			);
-		}
-	};
-
-	const activatePlugin = async ( slug, init ) => {
-		const formData = new window.FormData();
-		formData.append( 'action', 'sureforms_recommended_plugin_activate' );
-		formData.append(
-			'security',
-			srfm_admin.sfPluginManagerNonce ??
-				srfm_admin.sf_plugin_manager_nonce
-		);
-		formData.append( 'init', init );
-		formData.append( 'slug', slug );
-
-		const response = await postAction( formData );
-		if ( ! response.success ) {
-			throw new Error(
-				response?.data?.message ||
-					__( 'The plugin could not be activated.', 'sureforms' )
-			);
-		}
-	};
-
-	const setUpZipAi = async () => {
-		try {
-			if ( 'installed' !== zipAiStatus ) {
-				setBusyLabel( __( 'Installing ZIP AI…', 'sureforms' ) );
-				await installPlugin( ZIP_AI_SLUG );
-			}
-			setBusyLabel( __( 'Activating ZIP AI…', 'sureforms' ) );
-			await activatePlugin( ZIP_AI_SLUG, ZIP_AI_INIT );
-			return true;
-		} catch ( e ) {
-			// The adapter is already active, so keep it and let the user carry on.
-			setError(
-				sprintf(
-					// translators: %s: error message from the plugin installer.
-					__(
-						'MCP Adapter is active, but ZIP AI could not be set up: %s Reload the page to continue.',
-						'sureforms'
-					),
-					e?.message || ''
-				)
-			);
-			setBusyLabel( '' );
-			setStatus( 'active' );
-			return false;
-		}
-	};
-
-	const setUp = async ( withZipAi ) => {
+	const run = ( key ) => {
 		setIsDialogOpen( false );
-		setError( '' );
-		try {
-			if ( ! isInstalled ) {
-				setStatus( 'installing' );
-				setBusyLabel( __( 'Installing…', 'sureforms' ) );
-				await installPlugin( MCP_ADAPTER_SLUG );
-			}
-			setStatus( 'activating' );
-			setBusyLabel( __( 'Activating…', 'sureforms' ) );
-			await activatePlugin( MCP_ADAPTER_SLUG, MCP_ADAPTER_INIT );
-		} catch ( e ) {
-			setError(
-				e?.message ||
-					__( 'Something went wrong. Please try again.', 'sureforms' )
-			);
-			setBusyLabel( '' );
-			// 'activating' is only reached once the plugin is on disk, so a
-			// retry must activate rather than install it a second time.
-			setStatus( ( prev ) =>
-				'activating' === prev ? 'installed' : 'not_installed'
-			);
-			return;
-		}
-
-		if ( withZipAi && ! ( await setUpZipAi() ) ) {
-			return;
-		}
-
-		setStatus( 'active' );
-		window.location.reload();
+		setUp( key );
 	};
 
 	const onSetUpClick = () => {
@@ -427,7 +447,7 @@ const McpAdapterPrompt = ( { adapterStatus: initialStatus } ) => {
 			setIsDialogOpen( true );
 			return;
 		}
-		setUp( false );
+		setUp( 'adapter' );
 	};
 
 	const buttonLabel = () => {
@@ -458,20 +478,7 @@ const McpAdapterPrompt = ( { adapterStatus: initialStatus } ) => {
 	};
 
 	const renderAction = () => {
-		if ( 'active' === status ) {
-			return (
-				<div className="flex items-center gap-3">
-					<Button
-						variant="primary"
-						size="md"
-						onClick={ () => window.location.reload() }
-					>
-						{ __( 'Reload page', 'sureforms' ) }
-					</Button>
-				</div>
-			);
-		}
-		if ( canSetUp ) {
+		if ( canSetUpPlugin( statuses.adapter ) ) {
 			return (
 				<div className="flex items-center gap-3">
 					<Button
@@ -518,15 +525,53 @@ const McpAdapterPrompt = ( { adapterStatus: initialStatus } ) => {
 		<div className="space-y-4">
 			<p className="text-sm text-text-secondary m-0">{ introText() }</p>
 			{ renderAction() }
-			{ error && (
-				<p className="text-sm text-support-error m-0" role="alert">
-					{ error }
-				</p>
-			) }
+			<SetupError error={ error } />
 			<ZipAiDialog
 				open={ isDialogOpen }
-				onInstallBoth={ () => setUp( true ) }
-				onSkip={ () => setUp( false ) }
+				zipAiStatus={ statuses.zipAi }
+				onConfirm={ () => run( 'zipAi' ) }
+				onSkip={ () => run( 'adapter' ) }
+				onClose={ () => setIsDialogOpen( false ) }
+			/>
+		</div>
+	);
+};
+
+// Offered on the configured screen too, so sites already running the
+// standalone MCP Adapter can still add ZIP AI.
+const ZipAiOffer = () => {
+	const { statuses, busyLabel, error, setUp } = usePluginSetup( {
+		zipAi: srfm_admin?.zip_ai_status || 'not_installed',
+	} );
+	const [ isDialogOpen, setIsDialogOpen ] = useState( false );
+	const isBusy = '' !== busyLabel;
+
+	return (
+		<div className="space-y-4">
+			<p className="text-sm text-text-secondary m-0">
+				{ __(
+					'Chat with ZIP AI inside your dashboard to create forms, update fields, and pull up entries.',
+					'sureforms'
+				) }
+			</p>
+			<Button
+				variant="outline"
+				size="md"
+				onClick={ () => setIsDialogOpen( true ) }
+				disabled={ isBusy }
+				loading={ isBusy }
+			>
+				{ isBusy ? busyLabel : zipAiActionLabel( statuses.zipAi ) }
+			</Button>
+			<SetupError error={ error } />
+			<ZipAiDialog
+				open={ isDialogOpen }
+				zipAiStatus={ statuses.zipAi }
+				onConfirm={ () => {
+					setIsDialogOpen( false );
+					setUp( 'zipAi' );
+				} }
+				onSkip={ () => setIsDialogOpen( false ) }
 				onClose={ () => setIsDialogOpen( false ) }
 			/>
 		</div>
@@ -537,6 +582,9 @@ const MCPPage = ( { loading, mcpTabOptions, updateGlobalSettings } ) => {
 	const mcpEndpointUrl = srfm_admin.mcp_endpoint_url;
 	const adapterStatus = srfm_admin?.mcp_adapter_status || 'not_installed';
 	const isAdapterActive = 'active' === adapterStatus;
+	const zipAiStatus = srfm_admin?.zip_ai_status || 'not_installed';
+	const offerZipAi =
+		'active' !== zipAiStatus && canSetUpPlugin( zipAiStatus );
 
 	const EditAbilitiesContent = () => {
 		return (
@@ -728,6 +776,13 @@ const MCPPage = ( { loading, mcpTabOptions, updateGlobalSettings } ) => {
 						/>
 					) }
 				</>
+			) }
+			{ offerZipAi && (
+				<ContentSection
+					loading={ loading }
+					title={ __( 'ZIP AI', 'sureforms' ) }
+					content={ <ZipAiOffer /> }
+				/>
 			) }
 		</div>
 	);
