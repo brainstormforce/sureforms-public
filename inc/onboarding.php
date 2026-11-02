@@ -71,6 +71,7 @@ class Onboarding {
 	 *
 	 * @since x.x.x
 	 */
+	// no_account is no longer offered; kept so older answers still validate.
 	public const EXIT_REASONS = [ 'later', 'build_now', 'no_account', 'other' ];
 
 	/**

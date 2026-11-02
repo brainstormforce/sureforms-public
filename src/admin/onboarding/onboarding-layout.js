@@ -32,10 +32,6 @@ const EXIT_REASONS = [
 		value: 'build_now',
 		label: __( 'I just want to build a form', 'sureforms' ),
 	},
-	{
-		value: 'no_account',
-		label: __( "I don't want to connect an account", 'sureforms' ),
-	},
 	{ value: 'other', label: __( 'Something else', 'sureforms' ) },
 ];
 
@@ -78,7 +74,8 @@ const NavBar = () => {
 		// Clear all onboarding storage data
 		actions.clearStorage();
 
-		// Run the sureforms_dismiss_pointer AJAX action to properly dismiss the pointer
+		// Dismiss the pointer, then save the exit: one after the other, since
+		// both rewrite the same srfm_options row.
 		apiFetch( {
 			url: srfm_admin?.ajax_url,
 			method: 'POST',
@@ -90,27 +87,26 @@ const NavBar = () => {
 				action: 'sureforms_dismiss_pointer',
 				pointer_nonce: srfm_admin?.pointer_nonce,
 			} ).toString(),
-		} );
-
-		// Use setTimeout to ensure state updates are processed
-		setTimeout( () => {
-			// Complete onboarding and save analytics data
-			apiFetch( {
-				path: '/sureforms/v1/onboarding/set-status',
-				method: 'POST',
-				data: {
-					completed: 'yes',
-					analyticsData: {
-						...onboardingState.analytics,
-						exitedEarly: true,
-						completed: false,
-						exitReason,
+		} )
+			.catch( () => {} )
+			.then( () =>
+				apiFetch( {
+					path: '/sureforms/v1/onboarding/set-status',
+					method: 'POST',
+					data: {
+						completed: 'yes',
+						analyticsData: {
+							...onboardingState.analytics,
+							exitedEarly: true,
+							completed: false,
+							exitReason,
+						},
 					},
-				},
-			} ).then( () => {
+				} )
+			)
+			.then( () => {
 				window.location.href = srfm_admin.sureforms_dashboard_url;
 			} );
-		}, 100 );
 	};
 
 	return (

@@ -1,4 +1,5 @@
 import apiFetch from '@wordpress/api-fetch';
+import { clearOnboardingStorage } from './onboarding-state';
 
 /**
  * Close the setup for good and save what the owner chose.
@@ -12,8 +13,11 @@ import apiFetch from '@wordpress/api-fetch';
  * @param {Object} extra     Keys to add or override, e.g. setupChoice.
  * @return {Promise} Resolves once the server has saved it.
  */
-const finishSetup = ( analytics, extra = {} ) => {
-	apiFetch( {
+const finishSetup = async ( analytics, extra = {} ) => {
+	// One after the other: both requests rewrite the same srfm_options row, and
+	// sent together the slower one could put back the copy it read before the
+	// other saved, losing onboarding_completed.
+	await apiFetch( {
 		url: srfm_admin.ajax_url,
 		method: 'POST',
 		headers: {
@@ -25,7 +29,7 @@ const finishSetup = ( analytics, extra = {} ) => {
 		} ).toString(),
 	} ).catch( () => {} );
 
-	return apiFetch( {
+	const saved = await apiFetch( {
 		path: '/sureforms/v1/onboarding/set-status',
 		method: 'POST',
 		data: {
@@ -38,6 +42,9 @@ const finishSetup = ( analytics, extra = {} ) => {
 			},
 		},
 	} );
+	// The goal is kept for the tab session; a later setup starts clean.
+	clearOnboardingStorage();
+	return saved;
 };
 
 export default finishSetup;
