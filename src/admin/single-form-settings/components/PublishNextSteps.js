@@ -15,7 +15,7 @@ import {
 	Spinner,
 	TextControl,
 } from '@wordpress/components';
-import { AlertTriangle, ArrowRight, Check } from 'lucide-react';
+import { AlertTriangle, ArrowRight, Check, Sparkles } from 'lucide-react';
 
 const POLL_MS = 3000;
 const POLL_LIMIT = 200; // About ten minutes.
@@ -346,6 +346,16 @@ const PublishNextSteps = ( { formId } ) => {
 	// the modal. The dashboard page it returns to posts back and closes it.
 	const [ ai, setAi ] = useState( data.ai_connected ? 'done' : 'open' );
 	const aiWindow = useRef( null );
+	// Already connected: no offer at all. Connected from here: say so, then
+	// drop it so the panel stays short.
+	const [ aiGone, setAiGone ] = useState( !! data.ai_connected );
+	useEffect( () => {
+		if ( 'done' !== ai || aiGone ) {
+			return;
+		}
+		const timer = setTimeout( () => setAiGone( true ), 6000 );
+		return () => clearTimeout( timer );
+	}, [ ai, aiGone ] );
 
 	useEffect( () => {
 		const onMessage = ( event ) => {
@@ -475,16 +485,31 @@ const PublishNextSteps = ( { formId } ) => {
 		mailState = 'warning';
 	}
 
+	// Free sites get 10 more AI generations for connecting (the AI builder's
+	// limit popup offers the same); Premium has its own, so no bonus there.
+	const aiBonus = !! data.ai_bonus;
 	const aiDetail =
 		{
-			done: __( 'Connected.', 'sureforms' ),
+			done: aiBonus
+				? __( 'Connected! 10 more AI forms are ready for you.', 'sureforms' )
+				: __( 'Connected! AI is ready for your next form.', 'sureforms' ),
+			// The window opens on "Login to Your Account": say a new account
+			// is fine too, or a first-time owner may think it is not for them.
 			connecting: __(
-				'Finish signing in in the window that opened.',
+				'Sign in, or create a free account, in the window that opened. This updates on its own.',
 				'sureforms'
 			),
 			failed: __( 'That did not connect. Please try again.', 'sureforms' ),
 		}[ ai ] ||
-		__( 'Build your next form by describing it in a sentence.', 'sureforms' );
+		( aiBonus
+			? __(
+				'Connect a free SureForms AI account. Then describe your next form in one sentence and AI builds it.',
+				'sureforms'
+			  )
+			: __(
+				'Describe your next form in one sentence and AI builds it.',
+				'sureforms'
+			  ) );
 
 	const required = [ 'done', testState, mailState ];
 	const doneCount = required.filter( ( state ) => 'done' === state ).length;
@@ -585,25 +610,66 @@ const PublishNextSteps = ( { formId } ) => {
 						) }
 					</Step>
 
-					<Step
-						state={ 'done' === ai ? 'done' : 'open' }
-						optional
-						title={ __( 'Connect AI (free)', 'sureforms' ) }
-						detail={ aiDetail }
-					>
-						<Button
-							variant="secondary"
-							size="compact"
-							onClick={ connectAi }
-							isBusy={ 'connecting' === ai }
-							disabled={ 'connecting' === ai }
-						>
-							{ 'failed' === ai
-								? __( 'Try again', 'sureforms' )
-								: __( 'Connect AI', 'sureforms' ) }
-						</Button>
-					</Step>
 				</ul>
+
+				{ /* Not a checklist row: a bonus offer, gone once AI is connected. */ }
+				{ ! aiGone && (
+					<div
+						className={ `srfm-next-steps__ai is-${ ai }` }
+						role="group"
+						aria-labelledby="srfm-next-steps-ai-title"
+					>
+						<span className="srfm-next-steps__ai-icon" aria-hidden="true">
+							{ 'done' === ai ? (
+								<Check size={ 16 } strokeWidth={ 3 } />
+							) : (
+								<Sparkles size={ 16 } />
+							) }
+						</span>
+						<div className="srfm-next-steps__body">
+							<span className="srfm-next-steps__ai-tag">
+								{ __( 'Free bonus', 'sureforms' ) }
+							</span>
+							<span
+								id="srfm-next-steps-ai-title"
+								className="srfm-next-steps__title"
+							>
+								{ aiBonus
+									? __( 'Get 10 more AI forms, free', 'sureforms' )
+									: __(
+										'Build forms by describing them',
+										'sureforms'
+									  ) }
+							</span>
+							<span
+								className="srfm-next-steps__detail"
+								role={ 'done' === ai ? 'status' : undefined }
+							>
+								{ aiDetail }
+							</span>
+							{ 'done' !== ai && (
+								<span className="srfm-next-steps__action">
+									<Button
+										variant="primary"
+										size="compact"
+										onClick={ connectAi }
+										isBusy={ 'connecting' === ai }
+										disabled={ 'connecting' === ai }
+									>
+										{ {
+											failed: __( 'Try again', 'sureforms' ),
+											connecting: __(
+												'Waiting for sign-in…',
+												'sureforms'
+											),
+										}[ ai ] ||
+											__( 'Connect for free', 'sureforms' ) }
+									</Button>
+								</span>
+							) }
+						</div>
+					</div>
+				) }
 
 				{ 'given' !== mood && (
 					<div className="srfm-next-steps__extra">
