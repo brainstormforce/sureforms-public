@@ -9,7 +9,7 @@ import {
 	UserPlus,
 } from 'lucide-react';
 import { Text } from '@bsf/force-ui';
-import { useState } from '@wordpress/element';
+import { useEffect, useState } from '@wordpress/element';
 import { cn } from '@Utils/Helpers';
 import { reloadAddNewForm, setStartChoice } from '@Utils/form-start';
 import finishSetup from '../finish-setup';
@@ -18,6 +18,7 @@ import { useOnboardingState } from '../onboarding-state';
 import { Divider, Header } from '../components';
 import NavigationButtons from '../components/navigation-buttons';
 import { getAvailableGoals } from './next-step';
+import { loadTemplates, prefetchGoal } from './ready';
 
 const GOAL_ICONS = {
 	contact: Mail,
@@ -49,6 +50,17 @@ const Goal = () => {
 		: '';
 
 	const [ leaving, setLeaving ] = useState( false );
+
+	// Fetch the templates now, and the picked goal's first pictures, so the
+	// next step opens with its cards rather than a wait.
+	useEffect( () => {
+		loadTemplates().catch( () => {} );
+	}, [] );
+	useEffect( () => {
+		if ( selected && 'other' !== selected ) {
+			prefetchGoal( selected );
+		}
+	}, [ selected ] );
 
 	// Close the setup and open the Add New Form screen.
 	const toAddNewForm = ( goal ) => {
