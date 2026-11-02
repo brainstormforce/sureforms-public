@@ -135,6 +135,28 @@ const popupUrl = ( url ) => {
  */
 const FramePopup = ( { title, url, onClose } ) => {
 	const [ loaded, setLoaded ] = useState( false );
+	const frame = useRef( null );
+
+	// Shown once the page says it is ready (Get_Started::print_popup_ready_script),
+	// not on `load`: that waits for every image and font, and a cross-site one
+	// can hold it back for good. The timer is the last resort.
+	useEffect( () => {
+		const onMessage = ( event ) => {
+			if (
+				event.origin === window.location.origin &&
+				event.source === frame.current?.contentWindow &&
+				'srfm-popup-ready' === event.data?.type
+			) {
+				setLoaded( true );
+			}
+		};
+		window.addEventListener( 'message', onMessage );
+		const timer = setTimeout( () => setLoaded( true ), 8000 );
+		return () => {
+			window.removeEventListener( 'message', onMessage );
+			clearTimeout( timer );
+		};
+	}, [] );
 
 	return (
 		<Modal
@@ -149,6 +171,7 @@ const FramePopup = ( { title, url, onClose } ) => {
 				</div>
 			) }
 			<iframe
+				ref={ frame }
 				src={ popupUrl( url ) }
 				title={ title }
 				onLoad={ () => setLoaded( true ) }
