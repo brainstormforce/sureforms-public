@@ -8,6 +8,7 @@ import {
 	Navigate,
 } from 'react-router-dom';
 import Dashboard from './Dashboard';
+import EmailSetup from './EmailSetup';
 import {
 	OnboardingLayout,
 	Ready,
@@ -60,6 +61,7 @@ const APP = () => {
 			<Router>
 				<Routes>
 					{ renderOnboardingRoutes() }
+					<Route path="/email-setup" element={ <EmailSetup /> } />
 					<Route
 						path="*"
 						element={ <Navigate to="/onboarding/welcome" replace /> }
@@ -75,6 +77,7 @@ const APP = () => {
 			<Routes>
 				<Route path="/" element={ <Dashboard /> } />
 				{ renderOnboardingRoutes() }
+				<Route path="/email-setup" element={ <EmailSetup /> } />
 				<Route path="*" element={ <Dashboard /> } />
 			</Routes>
 		</Router>

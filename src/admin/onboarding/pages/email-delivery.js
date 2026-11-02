@@ -156,7 +156,18 @@ const fetchStatus = () =>
 		method: 'GET',
 	} );
 
-const EmailDelivery = () => {
+/**
+ * The email delivery step: install SureMail, then a free SureContact account in
+ * one click, or another SMTP plugin.
+ *
+ * @param {Object}   props
+ * @param {Function} props.onLeave Called with the action instead of moving to
+ *                                 the next setup step; the standalone screen
+ *                                 (dashboard #/email-setup) passes it, and
+ *                                 Back is hidden there.
+ * @return {JSX.Element} Email delivery step.
+ */
+const EmailDelivery = ( { onLeave } = {} ) => {
 	const [ onboardingState, actions ] = useOnboardingState();
 	const { navigateToNextRoute, navigateToPreviousRoute } =
 		useOnboardingNavigation();
@@ -391,6 +402,10 @@ const EmailDelivery = () => {
 			provision,
 			option,
 		} );
+		if ( onLeave ) {
+			onLeave( action );
+			return;
+		}
 		navigateToNextRoute();
 	};
 
@@ -992,8 +1007,10 @@ const EmailDelivery = () => {
 				<Divider />
 
 				<NavigationButtons
+					// No Back on the standalone screen, so keep the actions right.
+					containerProps={ onLeave ? { justify: 'end' } : {} }
 					backProps={ {
-						onClick: navigateToPreviousRoute,
+						onClick: onLeave ? undefined : navigateToPreviousRoute,
 						disabled: busy,
 					} }
 					continueProps={ continueProps }

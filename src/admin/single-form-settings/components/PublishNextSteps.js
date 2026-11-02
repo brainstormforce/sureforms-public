@@ -26,16 +26,22 @@ const OK_MAIL_STATES = [ 'ready', 'other_mailer' ];
  * out (Email_Delivery_Status last_outcome).
  *
  * @param {Object} status Email delivery status.
+ * @param {number} since  Unix time of the last fix from this panel: a failure
+ *                        before it was sent by the setup it replaced.
  * @return {boolean} Whether the newest outcome is a failure.
  */
-const lastMailFailed = ( status ) => {
+const lastMailFailed = ( status, since = 0 ) => {
 	const failedAt = Number( status?.last_outcome?.failed_at ) || 0;
 	const acceptedAt = Number( status?.last_outcome?.accepted_at ) || 0;
 	return (
 		'attention' === status?.state ||
-		( failedAt > 0 && failedAt >= acceptedAt )
+		( failedAt > since && failedAt >= acceptedAt )
 	);
 };
+
+// Fixes the setup's email screen handles (Get_Started::EMAIL_SETUP_ACTIONS):
+// install SureMail, then a free SureContact account in one click.
+const EMAIL_SETUP_ACTIONS = [ 'install_activate', 'activate', 'open_suremail' ];
 
 const MOODS = [
 	[ 'easy', '🙂', __( 'Easy', 'sureforms' ) ],
@@ -233,10 +239,30 @@ const PublishNextSteps = ( { formId } ) => {
 		// eslint-disable-next-line react-hooks/exhaustive-deps -- checkEntries only reads entriesPath.
 	}, [ entriesPath ] );
 
+	// When the email popup last closed: failures before it came from the
+	// setup the owner just replaced.
+	const mailFixedAt = useRef( 0 );
 	const closeMail = () => {
+		mailFixedAt.current = Math.floor( Date.now() / 1000 );
 		setPopup( '' );
 		readMail();
 	};
+
+	// The email screen in the popup posts this when the owner continues or
+	// skips: close it and show the new state.
+	useEffect( () => {
+		const onMessage = ( event ) => {
+			if (
+				event.origin === window.location.origin &&
+				'srfm-mail-done' === event.data?.type
+			) {
+				closeMail();
+			}
+		};
+		window.addEventListener( 'message', onMessage );
+		return () => window.removeEventListener( 'message', onMessage );
+		// eslint-disable-next-line react-hooks/exhaustive-deps -- closeMail only sets state and reads.
+	}, [] );
 
 	// A form that already has an entry has been tried out.
 	useEffect( () => {
@@ -379,8 +405,14 @@ const PublishNextSteps = ( { formId } ) => {
 			} );
 	};
 
-	const mailFailed = !! mail && lastMailFailed( mail );
-	const mailFixUrl = mail?.action?.url || mail?.links?.setup || data.mail_url;
+	const mailFailed = !! mail && lastMailFailed( mail, mailFixedAt.current );
+	const mailFixUrl =
+		( mail && EMAIL_SETUP_ACTIONS.includes( mail.action?.type )
+			? data.mail_setup
+			: '' ) ||
+		mail?.action?.url ||
+		mail?.links?.setup ||
+		data.mail_url;
 	const mailFixLabel = mail?.action?.label;
 
 	// Test entry row.

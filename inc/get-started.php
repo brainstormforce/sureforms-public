@@ -63,6 +63,14 @@ class Get_Started {
 	private const MAIL_OK_STATES = [ 'ready', 'other_mailer' ];
 
 	/**
+	 * Email delivery fixes the setup's email screen handles: installing or
+	 * activating SureMail, and connecting it (SureContact in one click).
+	 *
+	 * @since x.x.x
+	 */
+	public const EMAIL_SETUP_ACTIONS = [ 'install_activate', 'activate', 'open_suremail' ];
+
+	/**
 	 * Items the owner ticks off themselves, because nothing on the site can
 	 * tell that they are done (excluding SureForms pages from a cache).
 	 *
@@ -449,6 +457,7 @@ class Get_Started {
 			'mail_ok'       => in_array( $mail['state'] ?? '', self::MAIL_OK_STATES, true ),
 			'mail_failed'   => 'attention' === ( $mail['state'] ?? '' ),
 			'mail_url'      => $this->get_mail_url( $mail ),
+			'mail_setup'    => self::email_setup_url(),
 			'ai_connected'  => ! empty( get_option( 'srfm_ai_auth_user_email' ) ),
 			'dashboard_url' => admin_url( 'admin.php?page=sureforms_menu' ),
 			'ask_mood'      => empty( $saved['mood'] ),
@@ -464,7 +473,19 @@ class Get_Started {
 	}
 
 	/**
-	 * Where to fix or check email delivery: the status's own action first,
+	 * The setup's email step on its own: install SureMail, then a free
+	 * SureContact account in one click (dashboard route #/email-setup).
+	 *
+	 * @since x.x.x
+	 * @return string
+	 */
+	public static function email_setup_url() {
+		return admin_url( 'admin.php?page=sureforms_menu#/email-setup' );
+	}
+
+	/**
+	 * Where to fix or check email delivery: the setup's email screen when
+	 * SureMail needs installing or connecting, else the status's own action,
 	 * then its setup link, then the SureForms email settings.
 	 *
 	 * @param array<string,mixed> $mail Email delivery status.
@@ -474,6 +495,13 @@ class Get_Started {
 	private function get_mail_url( $mail ) {
 		$action = Helper::get_array_value( $mail['action'] ?? [] );
 		$links  = Helper::get_array_value( $mail['links'] ?? [] );
+
+		// Install SureMail and connect a free SureContact account on the setup's
+		// email screen, not SureMail's or SureForms' settings.
+		if ( in_array( $action['type'] ?? '', self::EMAIL_SETUP_ACTIONS, true ) ) {
+			return self::email_setup_url();
+		}
+
 		foreach ( [ $action['url'] ?? '', $links['setup'] ?? '' ] as $url ) {
 			$url = Helper::get_string_value( $url );
 			if ( '' !== $url ) {
