@@ -146,6 +146,8 @@ class Get_Started {
 			'backUrl'   => add_query_arg( 'srfm_popup', '1', self::email_setup_url() ),
 			'backLabel' => __( 'Back to email setup', 'sureforms' ),
 			'doneLabel' => __( 'Email delivery is set up. Closing…', 'sureforms' ),
+			'signLabel' => __( 'Finish signing in in the window that opened. This closes by itself once you are connected.', 'sureforms' ),
+			'openLabel' => __( 'Your browser blocked the sign-in window. Open it here', 'sureforms' ),
 		];
 		?>
 		<style id="srfm-popup-suremail">#srfm-popup-bar{position:sticky;top:0;z-index:100000;display:flex;align-items:center;gap:12px;padding:10px 20px;background:#fff;border-bottom:1px solid #e5e7eb;font:500 13px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}#srfm-popup-bar a{color:#111827;text-decoration:none}#srfm-popup-bar a:hover{text-decoration:underline}#srfm-popup-bar [role=status]{margin-left:auto;color:#15803d}</style>
@@ -165,9 +167,44 @@ class Get_Started {
 			bar.appendChild( note );
 			( document.getElementById( 'wpbody-content' ) || document.body ).prepend( bar );
 
+			// Sign-in pages on other sites (SureContact, Google, Microsoft) refuse
+			// to load inside a frame, which left a "refused to connect" page in
+			// the popup. Open them in a window of their own instead; the watch
+			// below closes it and the popup once SureMail has the connection.
+			var signIn = null;
+			if ( window.navigation && window.navigation.addEventListener ) {
+				window.navigation.addEventListener( 'navigate', function ( event ) {
+					var dest;
+					try {
+						dest = new URL( event.destination.url );
+					} catch ( e ) {
+						return;
+					}
+					if ( dest.origin === window.location.origin || ! event.cancelable ) {
+						return;
+					}
+					event.preventDefault();
+					signIn = window.open( dest.href, 'srfm-suremail-signin', 'popup,width=560,height=760' );
+					note.style.color = '#374151';
+					if ( signIn ) {
+						note.textContent = c.signLabel;
+						return;
+					}
+					// Blocked: a link the owner clicks opens it.
+					note.textContent = '';
+					var link = document.createElement( 'a' );
+					link.href = dest.href;
+					link.target = '_blank';
+					link.rel = 'noopener';
+					link.textContent = c.openLabel;
+					note.appendChild( link );
+				} );
+			}
+
 			var done = false;
 			var check = function () {
-				if ( done || document.hidden ) {
+				// Keeps checking while a sign-in window covers this one.
+				if ( done || ( document.hidden && ! signIn ) ) {
 					return;
 				}
 				fetch( c.statusUrl, { credentials: 'same-origin', headers: { 'X-WP-Nonce': c.nonce } } )
@@ -177,7 +214,11 @@ class Get_Started {
 							return;
 						}
 						done = true;
+						note.style.color = '';
 						note.textContent = c.doneLabel;
+						if ( signIn && ! signIn.closed ) {
+							signIn.close();
+						}
 						setTimeout( function () {
 							window.parent.postMessage( { type: 'srfm-mail-done', action: 'suremail_connected' }, window.location.origin );
 						}, 1200 );
