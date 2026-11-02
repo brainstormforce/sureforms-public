@@ -539,13 +539,19 @@ class Get_Started {
 		$saved     = $this->get_saved();
 		$first     = $this->get_first_form();
 		$published = $this->get_first_form( 'publish' );
+		// Forms brought in from another plugin, used when none was built here.
+		$imported    = $first ? [] : $this->get_imported_forms();
+		$import_mode = ! empty( $imported );
+		if ( $import_mode ) {
+			$published = $this->first_imported( $imported, 'publish' );
+		}
 		$mail      = Email_Delivery_Status::get_status();
 		$mail_ok   = in_array( $mail['state'] ?? '', self::MAIL_OK_STATES, true );
 		$test_done = ! empty( $saved['test_entry_at'] );
 		$real_done = ! empty( $saved['real_entry_at'] );
 		$ai_done   = ! empty( get_option( 'srfm_ai_auth_user_email' ) );
 
-		$items = [
+		$items = $import_mode ? $this->get_import_items( $imported, $published, $saved ) : [
 			[
 				'id'   => 'build',
 				'done' => (bool) $first,
@@ -556,20 +562,26 @@ class Get_Started {
 				'done' => (bool) $published,
 				'url'  => $first ? get_edit_post_link( $first, 'raw' ) : '',
 			],
-			[
-				'id'   => 'test',
-				'done' => $test_done,
-				'url'  => $published ? get_permalink( $published ) : '',
-			],
-			[
-				'id'      => 'mail',
-				'done'    => $mail_ok,
-				'url'     => $this->get_mail_url( $mail ),
-				'failed'  => 'attention' === ( $mail['state'] ?? '' ),
-				// SureMail can be installed and set up from the list itself.
-				'install' => in_array( Helper::get_array_value( $mail['action'] ?? [] )['type'] ?? '', [ 'install_activate', 'activate' ], true ),
-			],
 		];
+
+		$items = array_merge(
+			$items,
+			[
+				[
+					'id'   => 'test',
+					'done' => $test_done,
+					'url'  => $published ? get_permalink( $published ) : '',
+				],
+				[
+					'id'      => 'mail',
+					'done'    => $mail_ok,
+					'url'     => $this->get_mail_url( $mail ),
+					'failed'  => 'attention' === ( $mail['state'] ?? '' ),
+					// SureMail can be installed and set up from the list itself.
+					'install' => in_array( Helper::get_array_value( $mail['action'] ?? [] )['type'] ?? '', [ 'install_activate', 'activate' ], true ),
+				],
+			]
+		);
 
 		// Only when a caching plugin is active: a cached page serves an old
 		// security token and submissions fail, so the form pages need excluding.
@@ -719,6 +731,201 @@ class Get_Started {
 	private function get_saved() {
 		$saved = Helper::get_srfm_option( self::OPTION_KEY, [] );
 		return is_array( $saved ) ? $saved : [];
+	}
+
+	/**
+	 * Names of the plugins forms can be imported from, by importer key.
+	 *
+	 * @since x.x.x
+	 */
+	private const IMPORT_SOURCES = [
+		'cf7'     => 'Contact Form 7',
+		'wpforms' => 'WPForms',
+		'gravity' => 'Gravity Forms',
+		'ninja'   => 'Ninja Forms',
+	];
+
+	/**
+	 * Forms brought in by the migrator that still exist, oldest first.
+	 *
+	 * @since x.x.x
+	 * @return array<int,array{id:int,status:string,source_key:string,source_id:string}>
+	 */
+	private function get_imported_forms() {
+		$map   = get_option( 'srfm_imported_forms_map', [] );
+		$forms = [];
+		if ( ! is_array( $map ) ) {
+			return $forms;
+		}
+		foreach ( $map as $srfm_id => $entry ) {
+			$post = get_post( absint( $srfm_id ) );
+			if ( ! is_array( $entry ) || ! $post || SRFM_FORMS_POST_TYPE !== $post->post_type || 'trash' === $post->post_status ) {
+				continue;
+			}
+			$forms[] = [
+				'id'         => (int) $post->ID,
+				'status'     => (string) $post->post_status,
+				'source_key' => Helper::get_string_value( $entry['source_key'] ?? '' ),
+				'source_id'  => is_scalar( $entry['source_id'] ?? '' ) ? (string) $entry['source_id'] : '',
+			];
+		}
+		usort(
+			$forms,
+			static function ( $a, $b ) {
+				return $a['id'] - $b['id'];
+			}
+		);
+		return $forms;
+	}
+
+	/**
+	 * The first imported form, optionally with a given status.
+	 *
+	 * @param array<int,array<string,mixed>> $imported Imported forms.
+	 * @param string                         $status   Post status, or '' for any.
+	 * @since x.x.x
+	 * @return int Form ID, 0 when none.
+	 */
+	private function first_imported( array $imported, $status = '' ) {
+		foreach ( $imported as $form ) {
+			if ( '' === $status || $status === $form['status'] ) {
+				return Helper::get_integer_value( $form['id'] );
+			}
+		}
+		return 0;
+	}
+
+	/**
+	 * The list's first items when the forms came from another plugin: what was
+	 * imported, publishing them, and swapping the old form out on live pages.
+	 *
+	 * @param array<int,array<string,mixed>> $imported  Imported forms.
+	 * @param int                            $published First published imported form.
+	 * @param array<string,mixed>            $saved     Saved Get started data.
+	 * @since x.x.x
+	 * @return array<int,array<string,mixed>>
+	 */
+	private function get_import_items( array $imported, $published, array $saved ) {
+		$keys   = array_unique( array_column( $imported, 'source_key' ) );
+		$source = 1 === count( $keys ) && isset( self::IMPORT_SOURCES[ $keys[0] ] ) ? self::IMPORT_SOURCES[ $keys[0] ] : __( 'another plugin', 'sureforms' );
+		$draft  = $this->first_imported( $imported, 'draft' );
+		$review = $published ? $published : ( $draft ? $draft : $this->first_imported( $imported ) );
+
+		$items = [
+			[
+				'id'     => 'imported',
+				'done'   => true,
+				'url'    => '',
+				'count'  => count( $imported ),
+				'source' => $source,
+			],
+			[
+				'id'    => 'publish_import',
+				'done'  => (bool) $published,
+				'url'   => get_edit_post_link( $draft ? $draft : $review, 'raw' ),
+				'title' => get_the_title( $review ),
+			],
+		];
+
+		// Live pages still showing a form that now has a SureForms copy. Shown
+		// once any were found, then ticked off when none are left.
+		$pages = $this->get_pages_with_imported_sources( $imported );
+		if ( ! empty( $pages ) && empty( $saved['swap_seen'] ) ) {
+			$saved['swap_seen'] = true;
+			Helper::update_srfm_option( self::OPTION_KEY, $saved );
+		}
+		if ( ! empty( $pages ) || ! empty( $saved['swap_seen'] ) ) {
+			$items[] = [
+				'id'     => 'swap',
+				'done'   => empty( $pages ),
+				'url'    => ! empty( $pages ) ? $pages[0]['edit_url'] : '',
+				'pages'  => $pages,
+				'source' => $source,
+			];
+		}
+
+		return $items;
+	}
+
+	/**
+	 * Published pages and posts that still embed an original form (shortcode or
+	 * block) which has been imported.
+	 *
+	 * @param array<int,array<string,mixed>> $imported Imported forms.
+	 * @since x.x.x
+	 * @return array<int,array{title:string,edit_url:string}>
+	 */
+	private function get_pages_with_imported_sources( array $imported ) {
+		$patterns = [];
+		foreach ( $imported as $form ) {
+			$id = preg_quote( Helper::get_string_value( $form['source_id'] ), '/' );
+			if ( '' === $id ) {
+				continue;
+			}
+			switch ( $form['source_key'] ) {
+				case 'cf7':
+					$hash       = substr( Helper::get_string_value( get_post_meta( Helper::get_integer_value( $form['source_id'] ), '_hash', true ) ), 0, 7 );
+					$ids        = '' !== $hash ? '(?:' . $id . '|' . preg_quote( $hash, '/' ) . ')' : $id;
+					$patterns[] = '\[contact-form-7[^\]]*\bid=["\']?' . $ids . '["\'\s\]]';
+					$patterns[] = 'wp:contact-form-7\/contact-form-selector \{[^}]*"(?:id|hash)":"?' . $ids . '"?[,}]';
+					break;
+				case 'wpforms':
+					$patterns[] = '\[wpforms[^\]]*\bid=["\']?' . $id . '["\'\s\]]';
+					$patterns[] = 'wp:wpforms\/form-selector \{[^}]*"formId":"?' . $id . '"?[,}]';
+					break;
+				case 'gravity':
+					$patterns[] = '\[gravityforms?[^\]]*\bid=["\']?' . $id . '["\'\s\]]';
+					$patterns[] = 'wp:gravityforms\/form \{[^}]*"formId":"?' . $id . '"?[,}]';
+					break;
+				case 'ninja':
+					$patterns[] = '\[ninja_forms?[^\]]*\bid=["\']?' . $id . '["\'\s\]]';
+					$patterns[] = 'wp:ninja-forms\/form \{[^}]*"formID":"?' . $id . '"?[,}]';
+					break;
+			}
+		}
+		if ( empty( $patterns ) ) {
+			return [];
+		}
+		$regex = '/' . implode( '|', $patterns ) . '/i';
+
+		// Narrowed with a cheap search for each plugin's marker first.
+		$markers = [
+			'cf7'     => 'contact-form-7',
+			'wpforms' => 'wpforms',
+			'gravity' => 'gravityform',
+			'ninja'   => 'ninja',
+		];
+		$ids     = [];
+		foreach ( array_unique( array_column( $imported, 'source_key' ) ) as $key ) {
+			if ( ! isset( $markers[ $key ] ) ) {
+				continue;
+			}
+			$ids = array_merge(
+				$ids,
+				get_posts(
+					[
+						'post_type'      => [ 'page', 'post' ],
+						'post_status'    => 'publish',
+						's'              => $markers[ $key ],
+						'posts_per_page' => 20,
+						'fields'         => 'ids',
+						'no_found_rows'  => true,
+					]
+				)
+			);
+		}
+
+		$pages = [];
+		foreach ( array_unique( $ids ) as $post_id ) {
+			$content = Helper::get_string_value( get_post_field( 'post_content', $post_id ) );
+			if ( preg_match( $regex, $content ) ) {
+				$pages[] = [
+					'title'    => get_the_title( $post_id ),
+					'edit_url' => Helper::get_string_value( get_edit_post_link( $post_id, 'raw' ) ),
+				];
+			}
+		}
+		return $pages;
 	}
 
 	/**

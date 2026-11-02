@@ -1,4 +1,4 @@
-import { __, sprintf } from '@wordpress/i18n';
+import { __, _n, sprintf } from '@wordpress/i18n';
 import { useState } from '@wordpress/element';
 import apiFetch from '@wordpress/api-fetch';
 import { Button, Container, Label, Title } from '@bsf/force-ui';
@@ -19,6 +19,81 @@ const describe = ( item ) => {
 				text: __( 'From a template, with AI, or blank', 'sureforms' ),
 				action: __( 'Start', 'sureforms' ),
 			};
+		case 'imported':
+			return {
+				title: sprintf(
+					/* translators: 1: number of forms, 2: plugin name, e.g. Contact Form 7. */
+					_n(
+						'Imported %1$d form from %2$s',
+						'Imported %1$d forms from %2$s',
+						item.count,
+						'sureforms'
+					),
+					item.count,
+					item.source
+				),
+				text: __( 'Your forms are now in SureForms', 'sureforms' ),
+				action: '',
+			};
+		case 'publish_import':
+			return {
+				title: __( 'Publish your imported form', 'sureforms' ),
+				text: item.done
+					? sprintf(
+						/* translators: %s: form title. */
+						__( '%s is live', 'sureforms' ),
+						item.title
+					  )
+					: sprintf(
+						/* translators: %s: form title. */
+						__(
+							'%s is a draft. Check it looks right, then publish it',
+							'sureforms'
+						),
+						item.title
+					  ),
+				action: __( 'Review and publish', 'sureforms' ),
+			};
+		case 'swap': {
+			const pages = Array.isArray( item.pages ) ? item.pages : [];
+			let text = sprintf(
+				/* translators: %s: plugin name, e.g. Contact Form 7. */
+				__(
+					'Your pages now show the SureForms version instead of %s',
+					'sureforms'
+				),
+				item.source
+			);
+			if ( 1 === pages.length ) {
+				text = sprintf(
+					/* translators: 1: page title, 2: plugin name. */
+					__(
+						'Your %1$s page still shows the %2$s form. Swap it for the SureForms block',
+						'sureforms'
+					),
+					pages[ 0 ].title,
+					item.source
+				);
+			} else if ( pages.length > 1 ) {
+				text = sprintf(
+					/* translators: 1: number of pages, 2: plugin name. */
+					__(
+						'%1$d pages still show the %2$s form. Swap each for the SureForms block',
+						'sureforms'
+					),
+					pages.length,
+					item.source
+				);
+			}
+			return {
+				title: __( 'Show the SureForms version on your pages', 'sureforms' ),
+				text,
+				action:
+					pages.length > 1
+						? __( 'Edit first page', 'sureforms' )
+						: __( 'Edit page', 'sureforms' ),
+			};
+		}
 		case 'publish':
 			return {
 				title: __( 'Publish it', 'sureforms' ),
