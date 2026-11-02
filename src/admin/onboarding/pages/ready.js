@@ -3,7 +3,14 @@ import { useEffect, useRef, useState } from '@wordpress/element';
 import apiFetch from '@wordpress/api-fetch';
 import { Navigate } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, Sparkles } from 'lucide-react';
-import { Button, Container, Skeleton, Text, TextArea } from '@bsf/force-ui';
+import {
+	Alert,
+	Button,
+	Container,
+	Skeleton,
+	Text,
+	TextArea,
+} from '@bsf/force-ui';
 import { cn } from '@Utils/Helpers';
 import { reloadAddNewForm, setStartChoice } from '@Utils/form-start';
 import TemplateCard from '@Admin/components/template-picker/components/TemplateCard.js';
@@ -524,12 +531,14 @@ const Ready = () => {
 			) }
 
 			{ stripeMissing && (
-				<Text size={ 13 } color="secondary">
-					{ __(
-						'To take real payments, connect Stripe. Your dashboard checklist shows you how once the form is built.',
+				<Alert
+					variant="info"
+					title={ __( 'Connect Stripe to take real payments.', 'sureforms' ) }
+					content={ __(
+						'Your dashboard checklist shows you how once the form is built.',
 						'sureforms'
 					) }
-				</Text>
+				/>
 			) }
 
 			<Divider />
