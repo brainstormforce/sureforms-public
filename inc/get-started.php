@@ -110,6 +110,71 @@ class Get_Started {
 		add_action( 'admin_footer', [ $this, 'print_popup_ready_script' ] );
 		add_action( 'wp_footer', [ $this, 'print_popup_ready_script' ] );
 		add_action( 'wp_footer', [ $this, 'print_popup_form_script' ] );
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Display only.
+		if ( 'suremail' === sanitize_key( wp_unslash( $_GET['page'] ?? '' ) ) ) {
+			add_action( 'admin_footer', [ $this, 'print_popup_suremail_script' ] );
+		}
+	}
+
+	/**
+	 * SureMail's screens inside the editor's email popup: a bar back to the
+	 * email setup, and a watch on the delivery status that closes the popup as
+	 * soon as email is going out, so the whole setup stays in the popup.
+	 *
+	 * @since x.x.x
+	 * @return void
+	 */
+	public function print_popup_suremail_script() {
+		$config = [
+			'statusUrl' => rest_url( 'sureforms/v1/email-delivery/status' ),
+			'nonce'     => wp_create_nonce( 'wp_rest' ),
+			'okStates'  => self::MAIL_OK_STATES,
+			'backUrl'   => add_query_arg( 'srfm_popup', '1', self::email_setup_url() ),
+			'backLabel' => __( 'Back to email setup', 'sureforms' ),
+			'doneLabel' => __( 'Email delivery is set up. Closing…', 'sureforms' ),
+		];
+		?>
+		<style id="srfm-popup-suremail">#srfm-popup-bar{position:sticky;top:0;z-index:100000;display:flex;align-items:center;gap:12px;padding:10px 20px;background:#fff;border-bottom:1px solid #e5e7eb;font:500 13px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}#srfm-popup-bar a{color:#111827;text-decoration:none}#srfm-popup-bar a:hover{text-decoration:underline}#srfm-popup-bar [role=status]{margin-left:auto;color:#15803d}</style>
+		<script id="srfm-popup-suremail">
+		( function ( c ) {
+			if ( window.parent === window ) {
+				return;
+			}
+			var bar = document.createElement( 'div' );
+			bar.id = 'srfm-popup-bar';
+			var back = document.createElement( 'a' );
+			back.href = c.backUrl;
+			back.textContent = '\u2190 ' + c.backLabel;
+			var note = document.createElement( 'span' );
+			note.setAttribute( 'role', 'status' );
+			bar.appendChild( back );
+			bar.appendChild( note );
+			( document.getElementById( 'wpbody-content' ) || document.body ).prepend( bar );
+
+			var done = false;
+			var check = function () {
+				if ( done || document.hidden ) {
+					return;
+				}
+				fetch( c.statusUrl, { credentials: 'same-origin', headers: { 'X-WP-Nonce': c.nonce } } )
+					.then( function ( r ) { return r.ok ? r.json() : null; } )
+					.then( function ( s ) {
+						if ( done || ! s || c.okStates.indexOf( s.state ) < 0 ) {
+							return;
+						}
+						done = true;
+						note.textContent = c.doneLabel;
+						setTimeout( function () {
+							window.parent.postMessage( { type: 'srfm-mail-done', action: 'suremail_connected' }, window.location.origin );
+						}, 1200 );
+					} )
+					.catch( function () {} );
+			};
+			setInterval( check, 3000 );
+		} )( <?php echo wp_json_encode( $config ); ?> );
+		</script>
+		<?php
 	}
 
 	/**
