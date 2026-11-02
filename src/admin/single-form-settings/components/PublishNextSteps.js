@@ -15,7 +15,13 @@ import {
 	Spinner,
 	TextControl,
 } from '@wordpress/components';
-import { AlertTriangle, ArrowRight, Check, Sparkles } from 'lucide-react';
+import {
+	AlertTriangle,
+	ArrowRight,
+	Check,
+	ExternalLink,
+	Sparkles,
+} from 'lucide-react';
 
 const POLL_MS = 3000;
 const POLL_LIMIT = 200; // About ten minutes.
@@ -47,6 +53,35 @@ const MOODS = [
 	[ 'easy', '🙂', __( 'Easy', 'sureforms' ) ],
 	[ 'okay', '😐', __( 'Okay', 'sureforms' ) ],
 	[ 'hard', '🙁', __( 'Hard', 'sureforms' ) ],
+];
+
+// After "okay" or "hard": what slowed the owner down, the reply, and the help
+// link's label. Keys match Get_Started::MOOD_REASONS, which has the links.
+const MOOD_REASONS = [
+	[
+		'fields',
+		__( 'Finding the right fields', 'sureforms' ),
+		__( 'This guide covers every field and when to use it.', 'sureforms' ),
+		__( 'Read the field guide', 'sureforms' ),
+	],
+	[
+		'styling',
+		__( 'Styling and layout', 'sureforms' ),
+		__( 'Here is how to style your form in the editor.', 'sureforms' ),
+		__( 'Read the styling guide', 'sureforms' ),
+	],
+	[
+		'settings',
+		__( 'Settings and notifications', 'sureforms' ),
+		__( 'Here is how to set up who gets emailed, and what.', 'sureforms' ),
+		__( 'Read the notifications guide', 'sureforms' ),
+	],
+	[
+		'other',
+		__( 'Something else', 'sureforms' ),
+		__( 'Tell us what happened and our team will help.', 'sureforms' ),
+		__( 'Contact support', 'sureforms' ),
+	],
 ];
 
 /**
@@ -331,16 +366,34 @@ const PublishNextSteps = ( { formId } ) => {
 		} ).catch( () => {} );
 	};
 
-	// How was it?
+	// How was it? Asked once per site. "Easy" thanks and goes; "okay" or
+	// "hard" asks what slowed the owner down and points to help for it.
 	const [ mood, setMood ] = useState( data.ask_mood ? '' : 'given' );
-	const sendMood = ( value ) => {
-		setMood( value );
+	const [ moodReason, setMoodReason ] = useState( '' );
+	const sendMood = ( value, reason = '' ) => {
 		apiFetch( {
 			path: '/sureforms/v1/get-started/mood',
 			method: 'POST',
-			data: { mood: value, form_id: formId },
+			data: { mood: value, form_id: formId, ...( reason && { reason } ) },
 		} ).catch( () => {} );
 	};
+	const pickMood = ( value ) => {
+		setMood( value );
+		sendMood( value );
+	};
+	const pickReason = ( reason ) => {
+		setMoodReason( reason );
+		sendMood( mood, reason );
+	};
+	// "Easy": a thank-you, then the question goes so the panel stays short.
+	useEffect( () => {
+		if ( 'easy' !== mood ) {
+			return;
+		}
+		const timer = setTimeout( () => setMood( 'given' ), 4000 );
+		return () => clearTimeout( timer );
+	}, [ mood ] );
+	const reasonReply = MOOD_REASONS.find( ( [ key ] ) => key === moodReason );
 
 	// AI sign-in runs on another site, so it gets a popup window rather than
 	// the modal. The dashboard page it returns to posts back and closes it.
@@ -672,15 +725,75 @@ const PublishNextSteps = ( { formId } ) => {
 				) }
 
 				{ 'given' !== mood && (
-					<div className="srfm-next-steps__extra">
-						<span className="srfm-next-steps__extra-title">
-							{ __( 'How was building this form?', 'sureforms' ) }
-						</span>
-						{ mood ? (
-							<span className="srfm-next-steps__detail">
-								{ __( 'Thanks for telling us.', 'sureforms' ) }
+					<div className="srfm-next-steps__extra" aria-live="polite">
+						{ 'easy' === mood && (
+							<span className="srfm-next-steps__extra-title">
+								{ __(
+									'Glad to hear it! Thanks for telling us.',
+									'sureforms'
+								) }
 							</span>
-						) : (
+						) }
+						{ [ 'okay', 'hard' ].includes( mood ) && ! reasonReply && (
+							<>
+								<span
+									id="srfm-next-steps-reason-title"
+									className="srfm-next-steps__extra-title"
+								>
+									{ __( 'Thanks. What slowed you down?', 'sureforms' ) }
+								</span>
+								<div
+									className="srfm-next-steps__reasons"
+									role="group"
+									aria-labelledby="srfm-next-steps-reason-title"
+								>
+									{ MOOD_REASONS.map( ( [ key, label ] ) => (
+										<button
+											key={ key }
+											type="button"
+											className="srfm-next-steps__mood"
+											onClick={ () => pickReason( key ) }
+										>
+											{ label }
+										</button>
+									) ) }
+								</div>
+								<Button
+									variant="link"
+									className="srfm-next-steps__skip"
+									onClick={ () => setMood( 'given' ) }
+								>
+									{ __( 'Skip', 'sureforms' ) }
+								</Button>
+							</>
+						) }
+						{ reasonReply && (
+							<>
+								<span className="srfm-next-steps__extra-title">
+									{ __( 'Thanks, that helps us improve.', 'sureforms' ) }
+								</span>
+								<span className="srfm-next-steps__detail">
+									{ reasonReply[ 2 ] }
+								</span>
+								{ data.mood_help?.[ moodReason ] && (
+									<a
+										className="srfm-next-steps__help"
+										href={ data.mood_help[ moodReason ] }
+										target="_blank"
+										rel="noopener noreferrer"
+									>
+										{ reasonReply[ 3 ] }
+										<ExternalLink size={ 12 } aria-hidden="true" />
+									</a>
+								) }
+							</>
+						) }
+						{ ! mood && (
+							<span className="srfm-next-steps__extra-title">
+								{ __( 'How was building this form?', 'sureforms' ) }
+							</span>
+						) }
+						{ mood ? null : (
 							<div
 								className="srfm-next-steps__moods"
 								role="group"
@@ -694,7 +807,7 @@ const PublishNextSteps = ( { formId } ) => {
 										key={ value }
 										type="button"
 										className="srfm-next-steps__mood"
-										onClick={ () => sendMood( value ) }
+										onClick={ () => pickMood( value ) }
 									>
 										<span aria-hidden="true">{ face }</span>
 										{ label }

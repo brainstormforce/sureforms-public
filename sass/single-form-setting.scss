@@ -643,6 +643,46 @@ $req_err_color: #dc2625;
 		}
 	}
 
+	// "What slowed you down?": one answer per row.
+	&__reasons {
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+
+		.srfm-next-steps__mood {
+			justify-content: flex-start;
+			padding: 7px 10px;
+			text-align: start;
+		}
+	}
+
+	.srfm-next-steps__skip.components-button.is-link {
+		align-self: flex-start;
+		font-size: 12px;
+		color: #6b7280;
+		text-decoration: none;
+
+		&:hover {
+			color: #374151;
+		}
+	}
+
+	&__help {
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
+		align-self: flex-start;
+		font-weight: 500;
+		color: #d54407;
+		text-decoration: none;
+
+		&:hover,
+		&:focus {
+			color: #b83a06;
+			text-decoration: underline;
+		}
+	}
+
 	&__buttons {
 		display: flex;
 		flex-wrap: wrap;

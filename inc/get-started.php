@@ -49,6 +49,19 @@ class Get_Started {
 	public const MOODS = [ 'easy', 'okay', 'hard' ];
 
 	/**
+	 * What slowed the owner down, asked after an "okay" or "hard" answer, with
+	 * the help each one is pointed to.
+	 *
+	 * @since x.x.x
+	 */
+	public const MOOD_REASONS = [
+		'fields'   => 'docs/sureforms-fields/',
+		'styling'  => 'docs/sureforms-styling-options-in-the-gutenberg-block-editor/',
+		'settings' => 'docs/adjust-form-notification-emails/',
+		'other'    => 'contact/',
+	];
+
+	/**
 	 * Answers to "Did this form do what you needed?" after the first real entry.
 	 *
 	 * @since x.x.x
@@ -262,17 +275,17 @@ class Get_Started {
 	public function register_routes( $endpoints ) {
 		$endpoints = is_array( $endpoints ) ? $endpoints : [];
 
-		$endpoints['get-started/editor']         = [
+		$endpoints['get-started/editor']  = [
 			'methods'             => 'GET',
 			'callback'            => [ $this, 'rest_editor_data' ],
 			'permission_callback' => [ Helper::class, 'get_items_permissions_check' ],
 		];
-		$endpoints['get-started/hide']           = [
+		$endpoints['get-started/hide']    = [
 			'methods'             => 'POST',
 			'callback'            => [ $this, 'rest_hide' ],
 			'permission_callback' => [ Helper::class, 'get_items_permissions_check' ],
 		];
-		$endpoints['get-started/confirm']        = [
+		$endpoints['get-started/confirm'] = [
 			'methods'             => 'POST',
 			'callback'            => [ $this, 'rest_confirm' ],
 			'permission_callback' => [ Helper::class, 'get_items_permissions_check' ],
@@ -284,7 +297,7 @@ class Get_Started {
 				],
 			],
 		];
-		$endpoints['get-started/mood']           = [
+		$endpoints['get-started/mood']    = [
 			'methods'             => 'POST',
 			'callback'            => [ $this, 'rest_mood' ],
 			'permission_callback' => [ Helper::class, 'get_items_permissions_check' ],
@@ -293,6 +306,11 @@ class Get_Started {
 					'required' => true,
 					'type'     => 'string',
 					'enum'     => self::MOODS,
+				],
+				// The follow-up to an "okay" or "hard" answer already sent.
+				'reason'  => [
+					'type' => 'string',
+					'enum' => array_keys( self::MOOD_REASONS ),
 				],
 				'form_id' => [
 					'type'    => 'integer',
@@ -383,8 +401,13 @@ class Get_Started {
 		}
 
 		$mood    = Helper::get_string_value( $request->get_param( 'mood' ) );
+		$reason  = Helper::get_string_value( $request->get_param( 'reason' ) );
 		$form_id = absint( $request->get_param( 'form_id' ) );
 		$saved   = $this->get_saved();
+
+		if ( '' !== $reason ) {
+			return $this->save_mood_reason( $saved, $reason, $form_id );
+		}
 
 		if ( ! empty( $saved['mood'] ) ) {
 			return new WP_REST_Response( [ 'success' => true ], 200 );
@@ -397,6 +420,38 @@ class Get_Started {
 			'publish_mood',
 			$mood,
 			[
+				'created_via' => $form_id ? Helper::get_string_value( get_post_meta( $form_id, '_srfm_created_via', true ) ) : '',
+				'goal'        => $this->get_goal(),
+			]
+		);
+
+		return new WP_REST_Response( [ 'success' => true ], 200 );
+	}
+
+	/**
+	 * The follow-up to an "okay" or "hard" answer: what slowed the owner down.
+	 * Saved once, and only after such an answer.
+	 *
+	 * @param array<string,mixed> $saved   Saved Get started data.
+	 * @param string              $reason  One of MOOD_REASONS.
+	 * @param int                 $form_id Form ID.
+	 * @since x.x.x
+	 * @return WP_REST_Response
+	 */
+	private function save_mood_reason( $saved, $reason, $form_id ) {
+		$mood = Helper::get_string_value( $saved['mood'] ?? '' );
+		if ( ! in_array( $mood, [ 'okay', 'hard' ], true ) || ! empty( $saved['mood_reason'] ) ) {
+			return new WP_REST_Response( [ 'success' => true ], 200 );
+		}
+
+		$saved['mood_reason'] = $reason;
+		Helper::update_srfm_option( self::OPTION_KEY, $saved );
+
+		Analytics::events()->track(
+			'publish_mood_reason',
+			$reason,
+			[
+				'mood'        => $mood,
 				'created_via' => $form_id ? Helper::get_string_value( get_post_meta( $form_id, '_srfm_created_via', true ) ) : '',
 				'goal'        => $this->get_goal(),
 			]
@@ -556,6 +611,14 @@ class Get_Started {
 			'ai_bonus'      => ! Helper::has_pro(),
 			'dashboard_url' => admin_url( 'admin.php?page=sureforms_menu' ),
 			'ask_mood'      => empty( $saved['mood'] ),
+			// Where each "what slowed you down" answer points.
+			'mood_help'     => array_map(
+				static function ( $trail ) {
+					// The helper escapes for HTML (&#038;); these go to JS as data.
+					return esc_url_raw( html_entity_decode( Helper::get_sureforms_website_url( $trail, [ 'utm_medium' => 'publish-mood' ] ), ENT_QUOTES ) );
+				},
+				self::MOOD_REASONS
+			),
 			// Asked once; a lead stored by the old setup counts too.
 			'ask_tips'      => empty( $lead['lead'] ) && empty( $lead['email'] ),
 			'lead'          => [
