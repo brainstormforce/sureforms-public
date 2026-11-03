@@ -92,6 +92,16 @@ class Get_Started {
 	public const CONFIRMABLE_ITEMS = [ 'cache', 'mail' ];
 
 	/**
+	 * A test-only notification recipient: transient name prefix, cookie name
+	 * and how long it lasts.
+	 *
+	 * @since x.x.x
+	 */
+	public const TEST_RECIPIENT_PREFIX = 'srfm_test_recipient_';
+	public const TEST_RECIPIENT_COOKIE = 'srfm_test_recipient';
+	public const TEST_RECIPIENT_TTL    = 30 * MINUTE_IN_SECONDS;
+
+	/**
 	 * Constructor.
 	 *
 	 * @since x.x.x
@@ -100,6 +110,7 @@ class Get_Started {
 		add_action( 'srfm_submission_accepted', [ $this, 'record_entry' ], 10, 2 );
 		add_filter( 'srfm_rest_api_endpoints', [ $this, 'register_routes' ] );
 		add_action( 'init', [ $this, 'popup_view' ] );
+		add_filter( 'srfm_email_notification', [ $this, 'use_test_recipient' ], 10, 4 );
 	}
 
 	/**
@@ -125,6 +136,16 @@ class Get_Started {
 	public function popup_view() {
 		if ( ! self::is_popup_view() ) {
 			return;
+		}
+
+		// A test with its own recipient (set from the editor's test popup):
+		// keep its token in a cookie, so the form's submission from this
+		// browser carries it. Real visitors never have it.
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- The token is checked against a stored transient before use.
+		$token = isset( $_GET['srfm_test'] ) ? sanitize_key( wp_unslash( $_GET['srfm_test'] ) ) : '';
+		if ( '' !== $token && get_transient( self::TEST_RECIPIENT_PREFIX . $token ) && ! headers_sent() ) {
+			setcookie( self::TEST_RECIPIENT_COOKIE, $token, time() + self::TEST_RECIPIENT_TTL, defined( 'COOKIEPATH' ) ? constant( 'COOKIEPATH' ) : '/', defined( 'COOKIE_DOMAIN' ) ? constant( 'COOKIE_DOMAIN' ) : '', is_ssl(), true );
+			$_COOKIE[ self::TEST_RECIPIENT_COOKIE ] = $token;
 		}
 
 		add_filter( 'show_admin_bar', '__return_false' );
@@ -326,22 +347,38 @@ class Get_Started {
 	public function register_routes( $endpoints ) {
 		$endpoints = is_array( $endpoints ) ? $endpoints : [];
 
-		$endpoints['get-started/editor']   = [
+		$endpoints['get-started/editor']         = [
 			'methods'             => 'GET',
 			'callback'            => [ $this, 'rest_editor_data' ],
 			'permission_callback' => [ Helper::class, 'get_items_permissions_check' ],
 		];
-		$endpoints['get-started/state']    = [
+		$endpoints['get-started/test-recipient'] = [
+			'methods'             => 'POST',
+			'callback'            => [ $this, 'rest_test_recipient' ],
+			'permission_callback' => [ Helper::class, 'get_items_permissions_check' ],
+			'args'                => [
+				'form_id' => [
+					'required' => true,
+					'type'     => 'integer',
+				],
+				'email'   => [
+					'required' => true,
+					'type'     => 'string',
+					'format'   => 'email',
+				],
+			],
+		];
+		$endpoints['get-started/state']          = [
 			'methods'             => 'GET',
 			'callback'            => [ $this, 'rest_state' ],
 			'permission_callback' => [ Helper::class, 'get_items_permissions_check' ],
 		];
-		$endpoints['get-started/hide']     = [
+		$endpoints['get-started/hide']           = [
 			'methods'             => 'POST',
 			'callback'            => [ $this, 'rest_hide' ],
 			'permission_callback' => [ Helper::class, 'get_items_permissions_check' ],
 		];
-		$endpoints['get-started/minimize'] = [
+		$endpoints['get-started/minimize']       = [
 			'methods'             => 'POST',
 			'callback'            => [ $this, 'rest_minimize' ],
 			'permission_callback' => [ Helper::class, 'get_items_permissions_check' ],
@@ -352,12 +389,12 @@ class Get_Started {
 				],
 			],
 		];
-		$endpoints['get-started/show']     = [
+		$endpoints['get-started/show']           = [
 			'methods'             => 'POST',
 			'callback'            => [ $this, 'rest_show' ],
 			'permission_callback' => [ Helper::class, 'get_items_permissions_check' ],
 		];
-		$endpoints['get-started/confirm']  = [
+		$endpoints['get-started/confirm']        = [
 			'methods'             => 'POST',
 			'callback'            => [ $this, 'rest_confirm' ],
 			'permission_callback' => [ Helper::class, 'get_items_permissions_check' ],
@@ -369,7 +406,7 @@ class Get_Started {
 				],
 			],
 		];
-		$endpoints['get-started/mood']     = [
+		$endpoints['get-started/mood']           = [
 			'methods'             => 'POST',
 			'callback'            => [ $this, 'rest_mood' ],
 			'permission_callback' => [ Helper::class, 'get_items_permissions_check' ],
@@ -424,6 +461,73 @@ class Get_Started {
 		Helper::update_srfm_option( self::OPTION_KEY, $saved );
 
 		return new WP_REST_Response( [ 'success' => true ], 200 );
+	}
+
+	/**
+	 * REST: send the next test's notification to another address, for this
+	 * test only. The form's own settings stay as they are.
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @since x.x.x
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public function rest_test_recipient( $request ) {
+		$denied = $this->verify_nonce( $request );
+		if ( $denied ) {
+			return $denied;
+		}
+
+		$form_id = Helper::get_integer_value( $request->get_param( 'form_id' ) );
+		$email   = sanitize_email( Helper::get_string_value( $request->get_param( 'email' ) ) );
+		if ( $form_id <= 0 || ! is_email( $email ) || SRFM_FORMS_POST_TYPE !== get_post_type( $form_id ) ) {
+			return new WP_Error( 'srfm_invalid_test_recipient', __( 'Enter a valid email address.', 'sureforms' ), [ 'status' => 400 ] );
+		}
+
+		$token = strtolower( wp_generate_password( 24, false ) );
+		set_transient(
+			self::TEST_RECIPIENT_PREFIX . $token,
+			[
+				'form_id' => $form_id,
+				'email'   => $email,
+			],
+			self::TEST_RECIPIENT_TTL
+		);
+
+		return new WP_REST_Response( [ 'token' => $token ], 200 );
+	}
+
+	/**
+	 * A test from the editor's popup with its own recipient: the owner's
+	 * notifications go there instead, for that form only. The visitor's copy
+	 * (sent to a {form:…} address) is left alone.
+	 *
+	 * @param array<string,mixed> $parsed          Email about to be sent: to, subject, message, headers.
+	 * @param array<mixed>        $submission_data Submission data.
+	 * @param array<string,mixed> $item            The notification's settings.
+	 * @param array<mixed>        $form_data       The submitted form's data.
+	 * @since x.x.x
+	 * @return array<string,mixed>
+	 */
+	public function use_test_recipient( $parsed, $submission_data, $item, $form_data ) {
+		unset( $submission_data );
+		$token = isset( $_COOKIE[ self::TEST_RECIPIENT_COOKIE ] ) ? sanitize_key( wp_unslash( $_COOKIE[ self::TEST_RECIPIENT_COOKIE ] ) ) : '';
+		if ( '' === $token || ! is_array( $parsed ) ) {
+			return $parsed;
+		}
+
+		$test = get_transient( self::TEST_RECIPIENT_PREFIX . $token );
+		if ( ! is_array( $test ) || empty( $test['email'] ) ) {
+			return $parsed;
+		}
+
+		$form_id = Helper::get_integer_value( is_array( $form_data ) ? ( $form_data['form-id'] ?? 0 ) : 0 );
+		$to      = Helper::get_string_value( is_array( $item ) ? ( $item['email_to'] ?? '' ) : '' );
+		if ( Helper::get_integer_value( $test['form_id'] ?? 0 ) !== $form_id || false !== strpos( $to, '{form:' ) ) {
+			return $parsed;
+		}
+
+		$parsed['to'] = Helper::get_string_value( $test['email'] );
+		return $parsed;
 	}
 
 	/**

@@ -164,6 +164,35 @@ class Test_Get_Started extends WP_UnitTestCase {
 		$this->assertSame( Get_Started::get_instance()->get_state(), $response->get_data() );
 	}
 
+	public function test_a_test_recipient_replaces_only_the_owner_copy_of_that_form() {
+		$form_id = $this->make_form( 'publish', 'template' );
+		$other   = $this->make_form( 'publish', 'template' );
+
+		$this->assertSame( 400, $this->post( 'get-started/test-recipient', [ 'form_id' => $form_id, 'email' => 'not-an-email' ] )->get_status() );
+		$response = $this->post( 'get-started/test-recipient', [ 'form_id' => $form_id, 'email' => 'tester@example.com' ] );
+		$this->assertSame( 200, $response->get_status() );
+		$token = $response->get_data()['token'];
+
+		$owner   = [ 'email_to' => '{admin_email}' ];
+		$visitor = [ 'email_to' => '{form:email}' ];
+		$parsed  = [ 'to' => 'admin@example.org' ];
+		$started = Get_Started::get_instance();
+
+		// No token: a real visitor's submission.
+		$this->assertSame( $parsed, $started->use_test_recipient( $parsed, [], $owner, [ 'form-id' => $form_id ] ) );
+
+		$_COOKIE[ Get_Started::TEST_RECIPIENT_COOKIE ] = $token;
+		$this->assertSame( 'tester@example.com', $started->use_test_recipient( $parsed, [], $owner, [ 'form-id' => $form_id ] )['to'] );
+		// The visitor's own copy and other forms keep their recipients.
+		$this->assertSame( $parsed, $started->use_test_recipient( $parsed, [], $visitor, [ 'form-id' => $form_id ] ) );
+		$this->assertSame( $parsed, $started->use_test_recipient( $parsed, [], $owner, [ 'form-id' => $other ] ) );
+
+		// An unknown or expired token does nothing.
+		$_COOKIE[ Get_Started::TEST_RECIPIENT_COOKIE ] = 'nope';
+		$this->assertSame( $parsed, $started->use_test_recipient( $parsed, [], $owner, [ 'form-id' => $form_id ] ) );
+		unset( $_COOKIE[ Get_Started::TEST_RECIPIENT_COOKIE ] );
+	}
+
 	public function test_the_list_can_be_minimized_and_opened_again() {
 		$this->assertFalse( Get_Started::get_instance()->get_state()['minimized'] );
 

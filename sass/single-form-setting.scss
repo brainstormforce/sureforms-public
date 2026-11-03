@@ -851,3 +851,69 @@ $req_err_color: #dc2625;
 		fill: none;
 	}
 }
+
+// "The test notification goes to …  Change": the recipient for this test only.
+// Editing: label, then the field and its buttons on one 40px row, then help.
+.srfm-next-steps-popup__recipient {
+	display: flex;
+	flex: none;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px 12px;
+	padding: 0 24px 12px;
+	font-size: 13px;
+	color: #374151;
+
+	.components-button.is-link {
+		font-weight: 500;
+		text-decoration: none;
+
+		&:hover {
+			text-decoration: underline;
+		}
+	}
+}
+
+.srfm-next-steps-popup__recipient-label {
+	flex-basis: 100%;
+	font-size: 12px;
+	font-weight: 500;
+	color: #1e1e1e;
+}
+
+.srfm-next-steps-popup__recipient-row {
+	display: flex;
+	flex-basis: 100%;
+	align-items: center;
+	gap: 8px;
+
+	.components-base-control {
+		flex: 0 1 360px;
+	}
+}
+
+.srfm-next-steps-popup__recipient-help {
+	flex-basis: 100%;
+	font-size: 12px;
+	color: #6b7280;
+
+	&.is-error {
+		color: #cc1818;
+	}
+}
+
+// SureForms' own panel and popups use the brand accent, not the WordPress
+// admin colour: buttons, links and focus rings in them come out orange. The
+// core post-publish block above the checklist keeps the editor's colour.
+.srfm-next-steps,
+.srfm-next-steps-popup {
+	--wp-admin-theme-color: #{$primary_color};
+	--wp-admin-theme-color--rgb: 213, 68, 7;
+	--wp-admin-theme-color-darker-10: #b83a06;
+	--wp-admin-theme-color-darker-10--rgb: 184, 58, 6;
+	--wp-admin-theme-color-darker-20: #9c3105;
+	--wp-admin-theme-color-darker-20--rgb: 156, 49, 5;
+	--wp-components-color-accent: #{$primary_color};
+	--wp-components-color-accent-darker-10: #b83a06;
+	--wp-components-color-accent-darker-20: #9c3105;
+}

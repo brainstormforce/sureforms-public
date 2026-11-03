@@ -148,6 +148,27 @@ const Step = ( { state, title, detail, optional, expanded = true, children } ) =
 );
 
 /**
+ * Size and place of the AI sign-in window: big enough for the sign-in page's
+ * card and its Connect button (it cuts them off below about 900×860),
+ * centred on the editor, and never larger than the screen.
+ *
+ * @return {string} window.open() features.
+ */
+const signInWindowFeatures = () => {
+	const width = Math.min( 900, window.screen?.availWidth || 900 );
+	const height = Math.min( 860, window.screen?.availHeight || 860 );
+	const left = Math.max(
+		0,
+		Math.round( window.screenX + ( ( window.outerWidth - width ) / 2 ) )
+	);
+	const top = Math.max(
+		0,
+		Math.round( window.screenY + ( ( window.outerHeight - height ) / 2 ) )
+	);
+	return `popup,width=${ width },height=${ height },left=${ left },top=${ top }`;
+};
+
+/**
  * The popup's address for a page: `srfm_popup` has the page drop the admin bar
  * and menu itself. The editor runs isolated (Document-Isolation-Policy), so it
  * cannot reach into the frame to do that.
@@ -174,10 +195,11 @@ const popupUrl = ( url ) => {
  * @param {string}      props.subtitle Line under the title.
  * @param {string}      props.url      Same-site page to show.
  * @param {Function}    props.onClose  Called when the modal closes.
+ * @param {JSX.Element} props.toolbar  Shown under the subtitle, above the page.
  * @param {JSX.Element} props.children Shown in place of the page, e.g. once
  *                                     the test response is in.
  */
-const FramePopup = ( { title, subtitle, url, onClose, children } ) => {
+const FramePopup = ( { title, subtitle, url, onClose, toolbar, children } ) => {
 	// 'loading' until the page says it is ready, 'failed' if it never does.
 	const [ status, setStatus ] = useState( 'loading' );
 	// Bumped by "Try again" to load the frame afresh.
@@ -246,6 +268,7 @@ const FramePopup = ( { title, subtitle, url, onClose, children } ) => {
 			{ subtitle && (
 				<p className="srfm-next-steps-popup__subtitle">{ subtitle }</p>
 			) }
+			{ toolbar }
 			{ children }
 			{ ! children && 'loading' === status && (
 				<div className="srfm-next-steps-popup__loading">
@@ -344,6 +367,46 @@ const PublishNextSteps = ( { formId } ) => {
 		const url = new URL( window.location.href );
 		url.searchParams.set( 'srfm_focus', 'notifications' );
 		return url.toString();
+	} )();
+
+	// A recipient for the test only, set in the test popup: the form's saved
+	// notification settings stay as they are (Get_Started::use_test_recipient).
+	const [ testEmail, setTestEmail ] = useState( '' );
+	const [ testToken, setTestToken ] = useState( '' );
+	const [ recipientDraft, setRecipientDraft ] = useState( null );
+	const [ recipientError, setRecipientError ] = useState( '' );
+	const testRecipient = testEmail || recipients || data.admin_email || '';
+	const saveTestRecipient = () => {
+		const email = ( recipientDraft || '' ).trim();
+		setRecipientError( '' );
+		apiFetch( {
+			path: '/sureforms/v1/get-started/test-recipient',
+			method: 'POST',
+			data: { form_id: formId, email },
+		} )
+			.then( ( res ) => {
+				setTestEmail( email );
+				setTestToken( res?.token || '' );
+				setRecipientDraft( null );
+			} )
+			.catch( () =>
+				setRecipientError(
+					__( 'Enter a valid email address.', 'sureforms' )
+				)
+			);
+	};
+	// The form in the popup, carrying the test recipient's token if there is one.
+	const testUrl = ( () => {
+		if ( ! permalink || ! testToken ) {
+			return permalink;
+		}
+		try {
+			const url = new URL( permalink, window.location.href );
+			url.searchParams.set( 'srfm_test', testToken );
+			return url.toString();
+		} catch ( e ) {
+			return permalink;
+		}
 	} )();
 
 	// The owner checked the inbox: the notification email arrived.
@@ -593,11 +656,7 @@ const PublishNextSteps = ( { formId } ) => {
 
 	const connectAi = () => {
 		// Opened in the click itself so popup blockers allow it.
-		const win = window.open(
-			'',
-			'srfm-ai-connect',
-			'popup,width=520,height=720'
-		);
+		const win = window.open( '', 'srfm-ai-connect', signInWindowFeatures() );
 		aiWindow.current = win;
 		setAi( 'connecting' );
 		apiFetch( {
@@ -794,19 +853,16 @@ const PublishNextSteps = ( { formId } ) => {
 						) }
 						{ /* Said before the test, so the owner checks the right inbox. */ }
 						<span className="srfm-next-steps__recipient">
-							{ recipients
+							{ testEmail || recipients
 								? sprintf(
 									/* translators: %s: email addresses. */
 									__( 'Notifications go to %s.', 'sureforms' ),
-									recipients
+									testEmail || recipients
 								  )
 								: __(
 									'This form sends no notification email.',
 									'sureforms'
-								  ) }{ ' ' }
-							<a href={ notificationsUrl }>
-								{ __( 'Edit', 'sureforms' ) }
-							</a>
+								  ) }
 						</span>
 					</Step>
 
@@ -821,7 +877,7 @@ const PublishNextSteps = ( { formId } ) => {
 										'Notifications are sent to %s. Submit a test response, then check that inbox.',
 										'sureforms'
 									),
-									recipients || data.admin_email
+									testRecipient
 								  )
 								: mailDetail
 						}
@@ -1138,8 +1194,100 @@ const PublishNextSteps = ( { formId } ) => {
 									'sureforms'
 								  )
 						}
-						url={ permalink }
+						url={ testUrl }
 						onClose={ closeTest }
+						toolbar={
+							'received' !== test && (
+								<div className="srfm-next-steps-popup__recipient">
+									{ null === recipientDraft ? (
+										<>
+											<span>
+												{ sprintf(
+													/* translators: %s: email address. */
+													__(
+														'The test notification goes to %s.',
+														'sureforms'
+													),
+													testRecipient
+												) }
+											</span>
+											<Button
+												variant="link"
+												onClick={ () =>
+													setRecipientDraft(
+														testEmail ||
+															testRecipient
+													)
+												}
+											>
+												{ __( 'Change', 'sureforms' ) }
+											</Button>
+										</>
+									) : (
+										<>
+											<label
+												className="srfm-next-steps-popup__recipient-label"
+												htmlFor="srfm-test-recipient"
+											>
+												{ __(
+													'Send the test notification to',
+													'sureforms'
+												) }
+											</label>
+											<span className="srfm-next-steps-popup__recipient-row">
+												<TextControl
+													__next40pxDefaultSize
+													__nextHasNoMarginBottom
+													id="srfm-test-recipient"
+													type="email"
+													hideLabelFromVision
+													label={ __(
+														'Send the test notification to',
+														'sureforms'
+													) }
+													value={ recipientDraft }
+													onChange={ setRecipientDraft }
+												/>
+												<Button
+													__next40pxDefaultSize
+													variant="primary"
+													onClick={ saveTestRecipient }
+													disabled={
+														! recipientDraft.trim()
+													}
+												>
+													{ __( 'Use this address', 'sureforms' ) }
+												</Button>
+												<Button
+													__next40pxDefaultSize
+													variant="tertiary"
+													onClick={ () => {
+														setRecipientDraft( null );
+														setRecipientError( '' );
+													} }
+												>
+													{ __( 'Cancel', 'sureforms' ) }
+												</Button>
+											</span>
+											<span
+												className={ `srfm-next-steps-popup__recipient-help${
+													recipientError ? ' is-error' : ''
+												}` }
+												role={
+													recipientError ? 'alert' : undefined
+												}
+											>
+												{ recipientError ||
+													__(
+														'For this test only. Your notification settings stay the same.',
+														'sureforms'
+													) }
+											</span>
+										</>
+									) }
+								</div>
+							)
+						}
 					>
 						{ 'received' === test && (
 							<div
