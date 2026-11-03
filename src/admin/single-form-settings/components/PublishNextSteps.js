@@ -739,6 +739,26 @@ const PublishNextSteps = ( { formId } ) => {
 		);
 	}
 
+	// Once the test response is in, its notification is what to look for.
+	const mailCheckDetail =
+		'received' === test
+			? sprintf(
+				/* translators: %s: email addresses. */
+				__(
+					'Your test response sent a notification to %s. Check that inbox.',
+					'sureforms'
+				),
+				testRecipient
+			  )
+			: sprintf(
+				/* translators: %s: email addresses. */
+				__(
+					'Notifications are sent to %s. Submit a test response, then check that inbox.',
+					'sureforms'
+				),
+				testRecipient
+			  );
+
 	// The publish row says how visitors can reach the form now.
 	let publishDetail = __(
 		'Your form is available to add to a page.',
@@ -870,16 +890,7 @@ const PublishNextSteps = ( { formId } ) => {
 						state={ mailState }
 						title={ mailTitle }
 						detail={
-							mailCheck
-								? sprintf(
-									/* translators: %s: email addresses. */
-									__(
-										'Notifications are sent to %s. Submit a test response, then check that inbox.',
-										'sureforms'
-									),
-									testRecipient
-								  )
-								: mailDetail
+							mailCheck ? mailCheckDetail : mailDetail
 						}
 						// A problem is never folded away behind the test.
 						expanded={
@@ -887,7 +898,7 @@ const PublishNextSteps = ( { formId } ) => {
 						}
 					>
 						{ mailCheck ? (
-							<span className="srfm-next-steps__buttons">
+							<span className="srfm-next-steps__buttons is-stacked">
 								<Button
 									variant="secondary"
 									size="compact"
@@ -897,8 +908,8 @@ const PublishNextSteps = ( { formId } ) => {
 								</Button>
 								{ mailFixUrl && (
 									<Button
-										variant="tertiary"
-										size="compact"
+										variant="link"
+										className="srfm-next-steps__link"
 										onClick={ () => setPopup( 'mail' ) }
 									>
 										{ __( "I didn't receive it", 'sureforms' ) }

@@ -444,6 +444,17 @@ class Get_Started {
 	}
 
 	/**
+	 * Whether the owner kept the Get started list on the dashboard. While its
+	 * email step is open, that step is where email delivery gets set up.
+	 *
+	 * @since x.x.x
+	 * @return bool
+	 */
+	public function is_list_kept() {
+		return empty( $this->get_saved()['hidden'] );
+	}
+
+	/**
 	 * REST: hide the list for good.
 	 *
 	 * @param WP_REST_Request $request Request.

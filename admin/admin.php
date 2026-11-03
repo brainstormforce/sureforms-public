@@ -4315,6 +4315,13 @@ CSS;
 			return [];
 		}
 
+		// The dashboard's Get started list already leads with this fix: a second
+		// card for it only repeats the button. The failure itself is still
+		// reported, and the card comes back once the list is hidden.
+		if ( 'email_delivery_setup' === $item_id && Get_Started::get_instance()->is_list_kept() ) {
+			return [];
+		}
+
 		$dismissed = Helper::get_array_value( Helper::get_srfm_option( 'dismissed_action_items', [] ) );
 
 		// A real failure brings the advice back even if it was ignored before, and

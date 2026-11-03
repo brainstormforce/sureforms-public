@@ -714,6 +714,13 @@ $req_err_color: #dc2625;
 		display: flex;
 		flex-wrap: wrap;
 		gap: 8px;
+
+		// One action per line, left edges aligned.
+		&.is-stacked {
+			flex-direction: column;
+			align-items: flex-start;
+			gap: 10px;
+		}
 	}
 
 	.srfm-next-steps__link.components-button.is-link {
@@ -902,9 +909,10 @@ $req_err_color: #dc2625;
 	}
 }
 
-// SureForms' own panel and popups use the brand accent, not the WordPress
-// admin colour: buttons, links and focus rings in them come out orange. The
-// core post-publish block above the checklist keeps the editor's colour.
+// The after-publish panel and its popups use the brand accent, not the
+// WordPress admin colour: buttons, links and focus rings in them come out
+// orange, the core "is now live" block above the checklist included.
+.editor-post-publish-panel,
 .srfm-next-steps,
 .srfm-next-steps-popup {
 	--wp-admin-theme-color: #{$primary_color};
