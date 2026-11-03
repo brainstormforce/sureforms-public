@@ -1153,6 +1153,23 @@ JS;
 	}
 
 	/**
+	 * Whether the dashboard offers to resume the guided setup: the owner left
+	 * it with "I'll do this later" and has not finished it since.
+	 *
+	 * @since x.x.x
+	 * @return bool
+	 */
+	public static function should_offer_onboarding_resume() {
+		$analytics = Helper::get_srfm_option( 'onboarding_analytics', [] );
+
+		return is_array( $analytics )
+			&& ! empty( $analytics['exitedEarly'] )
+			&& empty( $analytics['completed'] )
+			&& isset( $analytics['exitReason'] )
+			&& 'later' === $analytics['exitReason'];
+	}
+
+	/**
 	 * Guided setup steps to leave out.
 	 *
 	 * Email delivery and the add-ons upsell no longer run before the first form:
@@ -1905,6 +1922,8 @@ JS;
 			'migration_settings_url'       => admin_url( 'admin.php?page=sureforms_form_settings&tab=migration-settings' ),
 			'onboarding_redirect'          => isset( $_GET['srfm-activation-redirect'] ), // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce is not required for the activation redirection.
 			'onboarding_hidden_steps'      => self::get_onboarding_hidden_steps(),
+			// The owner left setup with "I'll do this later": the dashboard offers to resume it.
+			'onboarding_resume'            => self::should_offer_onboarding_resume(),
 			// Usable templates per category: the goal step only offers goals this site can start from.
 			'onboarding_goal_templates'    => Form_Templates::get_usable_counts(),
 			// The setup's last step writes the AI request and its heading with it.

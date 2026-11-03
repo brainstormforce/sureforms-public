@@ -83,7 +83,7 @@ describe( 'getNextStep', () => {
 } );
 
 describe( 'getAvailableGoals', () => {
-	it( 'hides goals with no usable template, keeps Something else', () => {
+	it( 'hides goals with no usable template, keeps Browse all templates', () => {
 		const ids = getAvailableGoals( {
 			contact: 6,
 			payments: 3,

@@ -1,4 +1,4 @@
-import { __, sprintf } from '@wordpress/i18n';
+import { __ } from '@wordpress/i18n';
 import { useEffect, useLayoutEffect, useState } from '@wordpress/element';
 import { useLocation, useNavigate, Outlet } from 'react-router-dom';
 import {
@@ -7,6 +7,7 @@ import {
 	Button,
 	Text,
 	DropdownMenu,
+	TextArea,
 } from '@bsf/force-ui';
 import { XIcon } from 'lucide-react';
 import { useOnboardingNavigation } from './hooks';
@@ -20,19 +21,23 @@ import ICONS from '@Admin/components/template-picker/components/icons';
 import { listSources } from '@Admin/settings/migration/api';
 
 /**
- * One-tap answers to "What made you leave?" on Exit Guided Setup. The values
- * must match Onboarding::EXIT_REASONS in inc/onboarding.php.
+ * One-tap answers to "Why are you leaving?" on Exit Guided Setup, and where
+ * each one takes the owner. The values must match Onboarding::EXIT_REASONS in
+ * inc/onboarding.php. "Something else" is not here: it opens a comment box.
  */
 const EXIT_REASONS = [
 	{
-		value: 'later',
-		label: __( "I'll finish setting up later", 'sureforms' ),
+		value: 'explore',
+		label: __( 'I want to explore on my own', 'sureforms' ),
+		// The Add New Form screen: start from scratch, AI or a template.
+		url: 'admin.php?page=add-new-form',
 	},
 	{
-		value: 'build_now',
-		label: __( 'I just want to build a form', 'sureforms' ),
+		value: 'later',
+		label: __( "I'll do this later", 'sureforms' ),
+		// The dashboard, which then offers "Resume guided setup".
+		url: null,
 	},
-	{ value: 'other', label: __( 'Something else', 'sureforms' ) },
 ];
 
 /**
@@ -51,18 +56,22 @@ const recordStep = ( step, goal ) => {
 };
 
 const NavBar = () => {
-	const { getCurrentStepNumber, getTotalSteps, getVisibleRoutes } =
+	const { getCurrentStepNumber, getStepLabels, getVisibleRoutes } =
 		useOnboardingNavigation();
 	const [ onboardingState, actions ] = useOnboardingState();
 	const [ isExiting, setIsExiting ] = useState( false );
+	const [ isCommenting, setIsCommenting ] = useState( false );
+	const [ exitComment, setExitComment ] = useState( '' );
 
-	const totalSteps = getTotalSteps();
+	const currentStep = getCurrentStepNumber();
 	const isMultiStep = getVisibleRoutes().length > 1;
-	const showProgress = isMultiStep;
+	// Welcome is step 0: the bar starts once there is a task to track.
+	const showProgress = isMultiStep && currentStep > 0;
 
 	// Function to handle exit with proper state updates. exitReason is the
-	// answer picked in the Exit menu, or null for "Just exit".
-	const handleExit = ( exitReason = null ) => {
+	// answer picked in the Exit menu, or null for "Exit without answering";
+	// url is where that answer leads, the dashboard when empty.
+	const handleExit = ( exitReason = null, url = null, comment = '' ) => {
 		// Prevent multiple clicks
 		if ( isExiting ) {
 			return;
@@ -101,12 +110,14 @@ const NavBar = () => {
 							exitedEarly: true,
 							completed: false,
 							exitReason,
+							exitComment: comment.trim(),
 						},
 					},
 				} )
 			)
 			.then( () => {
-				window.location.href = srfm_admin.sureforms_dashboard_url;
+				window.location.href =
+					url || srfm_admin.sureforms_dashboard_url;
 			} );
 	};
 
@@ -120,28 +131,20 @@ const NavBar = () => {
 					<Topbar.Item className="md:block hidden">
 						<ProgressSteps
 							completedVariant="number"
-							currentStep={ getCurrentStepNumber() }
+							currentStep={ currentStep }
 							size="md"
-							type="inline"
+							type="stack"
 							variant="number"
-							lineClassName="w-[128px]"
+							className="w-64"
 						>
-							{ Array.from( { length: totalSteps }, ( _, index ) => (
-								<ProgressSteps.Step key={ index } size="md" />
+							{ getStepLabels().map( ( label, index ) => (
+								<ProgressSteps.Step
+									key={ index }
+									size="md"
+									labelText={ label }
+								/>
 							) ) }
 						</ProgressSteps>
-					</Topbar.Item>
-				) }
-				{ showProgress && (
-					<Topbar.Item>
-						<Text size={ 12 } color="secondary">
-							{ sprintf(
-								/* translators: 1: current step number, 2: number of steps. */
-								__( 'Step %1$d of %2$d', 'sureforms' ),
-								getCurrentStepNumber(),
-								totalSteps
-							) }
-						</Text>
 					</Topbar.Item>
 				) }
 			</Topbar.Middle>
@@ -163,24 +166,35 @@ const NavBar = () => {
 							</DropdownMenu.Trigger>
 							<DropdownMenu.Portal id="srfm-dialog-root">
 								<DropdownMenu.ContentWrapper>
-									<DropdownMenu.Content className="w-72">
-										<Text
-											size={ 12 }
-											color="secondary"
-											className="px-2 pt-2 pb-1"
-										>
-											{ __(
-												'Before you go, what made you leave?',
-												'sureforms'
-											) }
-										</Text>
+									<DropdownMenu.Content className="w-80">
+										<div className="px-2 pt-2 pb-1 space-y-0.5">
+											<Text
+												size={ 14 }
+												weight={ 600 }
+												color="primary"
+											>
+												{ __(
+													'Why are you leaving?',
+													'sureforms'
+												) }
+											</Text>
+											<Text size={ 12 } color="secondary">
+												{ __(
+													'Optional. Pick an answer to exit, or exit without one.',
+													'sureforms'
+												) }
+											</Text>
+										</div>
 										<DropdownMenu.List>
 											{ EXIT_REASONS.map(
-												( { value, label } ) => (
+												( { value, label, url } ) => (
 													<DropdownMenu.Item
 														key={ value }
 														onClick={ () =>
-															handleExit( value )
+															handleExit(
+																value,
+																url
+															)
 														}
 														className="text-sm font-normal text-text-primary cursor-pointer"
 													>
@@ -188,16 +202,77 @@ const NavBar = () => {
 													</DropdownMenu.Item>
 												)
 											) }
-											<DropdownMenu.Item
+										</DropdownMenu.List>
+										{ /* A plain button, not a menu item, so the menu stays open for the comment. */ }
+										<div>
+											<button
+												type="button"
+												aria-expanded={ isCommenting }
+												onClick={ () =>
+													setIsCommenting(
+														( open ) => ! open
+													)
+												}
+												className="w-full text-left bg-transparent border-0 rounded-md px-2 py-2 text-sm text-text-primary cursor-pointer hover:bg-background-secondary"
+											>
+												{ __( 'Something else', 'sureforms' ) }
+											</button>
+										</div>
+										{ isCommenting && (
+											<div className="px-2 pb-2 space-y-2">
+												<TextArea
+													aria-label={ __(
+														'Tell us what made you leave',
+														'sureforms'
+													) }
+													placeholder={ __(
+														'Tell us what made you leave',
+														'sureforms'
+													) }
+													size="sm"
+													rows={ 3 }
+													maxLength={ 200 }
+													className="w-full"
+													value={ exitComment }
+													onChange={ setExitComment }
+												/>
+												<Button
+													size="xs"
+													variant="primary"
+													disabled={
+														isExiting ||
+														! exitComment.trim()
+													}
+													onClick={ () =>
+														handleExit(
+															'other',
+															null,
+															exitComment
+														)
+													}
+												>
+													{ __(
+														'Send and exit',
+														'sureforms'
+													) }
+												</Button>
+											</div>
+										) }
+										<DropdownMenu.Separator />
+										<div className="p-2">
+											<Button
+												size="sm"
+												variant="outline"
+												className="w-full"
+												disabled={ isExiting }
 												onClick={ () => handleExit() }
-												className="text-sm font-normal text-text-tertiary cursor-pointer"
 											>
 												{ __(
-													'Just exit',
+													'Exit without answering',
 													'sureforms'
 												) }
-											</DropdownMenu.Item>
-										</DropdownMenu.List>
+											</Button>
+										</div>
 									</DropdownMenu.Content>
 								</DropdownMenu.ContentWrapper>
 							</DropdownMenu.Portal>

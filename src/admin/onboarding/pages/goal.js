@@ -3,7 +3,7 @@ import {
 	CalendarDays,
 	ClipboardList,
 	CreditCard,
-	HelpCircle,
+	LayoutGrid,
 	Mail,
 	MessageSquareText,
 	UserPlus,
@@ -27,14 +27,14 @@ const GOAL_ICONS = {
 	booking: CalendarDays,
 	feedback: MessageSquareText,
 	quizzes: ClipboardList,
-	other: HelpCircle,
+	other: LayoutGrid,
 };
 
 /**
  * Guided setup: what the owner wants to build. The answer picks the
  * templates and the AI request on the Ready step and is reported as `goal`.
- * "Something else" and "Not sure yet" close the setup on the Add New Form
- * screen, where AI, every template and a blank form are on offer.
+ * "Browse all templates" closes the setup on the template library with no
+ * category picked, where AI and a blank form are on offer too.
  *
  * @since x.x.x
  */
@@ -62,8 +62,9 @@ const Goal = () => {
 		}
 	}, [ selected ] );
 
-	// Close the setup and open the Add New Form screen.
-	const toAddNewForm = ( goal ) => {
+	// Close the setup and open the template library on every category. A free
+	// site opens on its free templates, as a picked goal does.
+	const toAllTemplates = ( goal ) => {
 		setLeaving( true );
 		finishSetup( onboardingState.analytics, {
 			goal,
@@ -74,21 +75,19 @@ const Goal = () => {
 				// Count the form started there as a setup form in the start funnel.
 				setStartChoice( 'setup' );
 				reloadAddNewForm(
-					`${ srfm_admin.site_url }/wp-admin/admin.php?page=add-new-form`
+					`${
+						srfm_admin.site_url
+					}/wp-admin/admin.php?page=add-new-form&view=templates${
+						srfm_admin?.is_pro_active ? '' : '&plan=free'
+					}`
 				);
 			} );
-	};
-
-	const handleSkip = () => {
-		actions.setGoal( '' );
-		actions.markStepSkipped( 'goal' );
-		toAddNewForm( '' );
 	};
 
 	const handleContinue = () => {
 		actions.unmarkStepSkipped( 'goal' );
 		if ( 'other' === selected ) {
-			toAddNewForm( 'other' );
+			toAllTemplates( 'other' );
 			return;
 		}
 		navigateToNextRoute();
@@ -97,16 +96,22 @@ const Goal = () => {
 	return (
 		<div className="space-y-4">
 			<Header
-				title={ __( 'What do you want to build first?', 'sureforms' ) }
+				title={ __(
+					'What kind of form do you want to create?',
+					'sureforms'
+				) }
 				description={ __(
-					"Pick the closest match. We'll open a ready-made starting point you can change.",
+					'Choose a type to see matching templates. You can change your choice later.',
 					'sureforms'
 				) }
 			/>
 
 			<div
 				role="radiogroup"
-				aria-label={ __( 'What do you want to build first?', 'sureforms' ) }
+				aria-label={ __(
+					'What kind of form do you want to create?',
+					'sureforms'
+				) }
 				className="grid grid-cols-1 gap-2 sm:grid-cols-2"
 			>
 				{ goals.map( ( { id, label } ) => {
@@ -149,13 +154,8 @@ const Goal = () => {
 				containerProps={ { justify: 'end' } }
 				continueProps={ {
 					onClick: handleContinue,
-					text: __( 'Continue', 'sureforms' ),
+					text: __( 'See Templates', 'sureforms' ),
 					disabled: ! selected || leaving,
-				} }
-				skipProps={ {
-					onClick: handleSkip,
-					disabled: leaving,
-					text: __( 'Not sure yet', 'sureforms' ),
 				} }
 			/>
 		</div>

@@ -10,23 +10,23 @@ import { __ } from '@wordpress/i18n';
 export const GOALS = [
 	{
 		id: 'contact',
-		label: __( 'Contact or lead form', 'sureforms' ),
+		label: __( 'Contact or enquiry', 'sureforms' ),
 	},
 	{
 		id: 'payments',
-		label: __( 'Payment or order form', 'sureforms' ),
+		label: __( 'Payment or order', 'sureforms' ),
 	},
 	{
 		id: 'signup',
-		label: __( 'Sign-up or application', 'sureforms' ),
+		label: __( 'Application or sign-up', 'sureforms' ),
 	},
 	{
 		id: 'booking',
-		label: __( 'Booking, event or registration', 'sureforms' ),
+		label: __( 'Event registration or booking request', 'sureforms' ),
 	},
 	{
 		id: 'feedback',
-		label: __( 'Survey or feedback form', 'sureforms' ),
+		label: __( 'Survey or feedback', 'sureforms' ),
 	},
 	{
 		id: 'quizzes',
@@ -34,7 +34,7 @@ export const GOALS = [
 	},
 	{
 		id: 'other',
-		label: __( 'Something else', 'sureforms' ),
+		label: __( 'Browse all templates', 'sureforms' ),
 	},
 ];
 

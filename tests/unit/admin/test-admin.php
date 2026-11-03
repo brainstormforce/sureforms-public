@@ -2799,6 +2799,31 @@ class Test_Admin extends TestCase {
 		$this->assertMatchesRegularExpression( '/class="button"[^>]*data-srfm-button="contact_support"/', $html );
 		$this->assertLessThan( strpos( $html, 'help_me_fix' ), strpos( $html, 'connect_surecontact' ) );
 	}
+
+	/**
+	 * The dashboard offers to resume the setup only after "I'll do this later",
+	 * and stops once the setup is finished.
+	 *
+	 * @return void
+	 */
+	public function test_should_offer_onboarding_resume() {
+		$backup = Helper::get_srfm_option( 'onboarding_analytics', [] );
+
+		$cases = [
+			[ [], false ],
+			[ [ 'exitedEarly' => true, 'completed' => false, 'exitReason' => 'later' ], true ],
+			[ [ 'exitedEarly' => true, 'completed' => false, 'exitReason' => 'explore' ], false ],
+			[ [ 'exitedEarly' => true, 'completed' => false ], false ],
+			[ [ 'exitedEarly' => true, 'completed' => true, 'exitReason' => 'later' ], false ],
+		];
+
+		foreach ( $cases as [ $blob, $expected ] ) {
+			Helper::update_srfm_option( 'onboarding_analytics', $blob );
+			$this->assertSame( $expected, Admin::should_offer_onboarding_resume(), wp_json_encode( $blob ) );
+		}
+
+		Helper::update_srfm_option( 'onboarding_analytics', $backup );
+	}
 }
 
 /**

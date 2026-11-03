@@ -13,7 +13,9 @@ import {
 } from '@bsf/force-ui';
 import { cn } from '@Utils/Helpers';
 import { reloadAddNewForm, setStartChoice } from '@Utils/form-start';
+import { createFormFromTemplate } from '@Utils/form-templates';
 import TemplateCard from '@Admin/components/template-picker/components/TemplateCard.js';
+import TemplatePreview from '@Admin/components/template-picker/components/TemplatePreview.js';
 import { MAX_PROMPT_LENGTH } from '@Admin/components/template-picker/utils/starter-prompts';
 import { useOnboardingNavigation } from '../hooks';
 import { useOnboardingState } from '../onboarding-state';
@@ -23,18 +25,20 @@ import finishSetup from '../finish-setup';
 import { getAvailableGoals } from './next-step';
 
 /**
- * One-tap answers when setup is skipped. Values must match
- * Onboarding::SKIP_REASONS in inc/onboarding.php.
+ * Heading per goal. Whole sentences, so each language can word them its own
+ * way ("a" or "an", word order).
  */
-const SKIP_REASONS = [
-	{ value: 'exploring', label: __( 'Just exploring', 'sureforms' ) },
-	{ value: 'build_myself', label: __( "I'll build it myself", 'sureforms' ) },
-	{ value: 'too_many_steps', label: __( 'Too many steps', 'sureforms' ) },
-	{
-		value: 'something_else',
-		label: __( 'Came for something else', 'sureforms' ),
-	},
-];
+const HEADINGS = {
+	contact: __( 'Choose a contact or enquiry template', 'sureforms' ),
+	payments: __( 'Choose a payment or order template', 'sureforms' ),
+	signup: __( 'Choose an application or sign-up template', 'sureforms' ),
+	booking: __(
+		'Choose an event registration or booking template',
+		'sureforms'
+	),
+	feedback: __( 'Choose a survey or feedback template', 'sureforms' ),
+	quizzes: __( 'Choose a quiz or poll template', 'sureforms' ),
+};
 
 /**
  * The request the AI builder opens with, written for the goal and the site.
@@ -200,8 +204,9 @@ const CardPlaceholder = () => (
 
 /**
  * Guided setup, last step: templates for the goal picked on the step before,
- * or the AI builder with a request for this site filled in. Picking either closes the setup
- * and opens the new form in the editor.
+ * each opening its preview, or the AI builder with a request for this site
+ * filled in. Picking either closes the setup and opens the new form in the
+ * editor.
  *
  * @since x.x.x
  */
@@ -218,7 +223,8 @@ const Ready = () => {
 	const [ presets, setPresets ] = useState( undefined );
 	const [ leaving, setLeaving ] = useState( '' );
 	const [ error, setError ] = useState( '' );
-	const [ askSkip, setAskSkip ] = useState( false );
+	// The template open in the preview, '' when none is.
+	const [ previewId, setPreviewId ] = useState( '' );
 	// The AI box opens from the "Generate with AI" link.
 	const [ aiOpen, setAiOpen ] = useState( false );
 	const aiBox = useRef( null );
@@ -287,16 +293,17 @@ const Ready = () => {
 			...extra,
 		} ).catch( () => {} );
 
-	const pickTemplate = ( template ) => {
+	// Create the form, from the card or from the preview with the style and
+	// messages chosen there, then open it in the editor.
+	const pickTemplate = ( template, style = {}, options = {} ) => {
 		if ( leaving ) {
 			return;
 		}
 		setLeaving( template.id );
 		setError( '' );
-		apiFetch( {
-			path: '/sureforms/v1/form-templates/create',
-			method: 'POST',
-			data: { template_id: template.id, start_choice: 'setup' },
+		createFormFromTemplate( template.id, style, {
+			...options,
+			startChoice: 'setup',
 		} )
 			.then( ( res ) =>
 				close( { setupChoice: 'goal_template' } ).then( () => {
@@ -305,6 +312,7 @@ const Ready = () => {
 			)
 			.catch( () => {
 				setLeaving( '' );
+				setPreviewId( '' );
 				setError(
 					__(
 						'That template could not be opened. Try again, or pick another.',
@@ -332,22 +340,11 @@ const Ready = () => {
 		} );
 	};
 
-	const skip = ( reason ) => {
-		if ( leaving ) {
-			return;
-		}
-		setLeaving( 'skip' );
-		close( {
-			setupChoice: 'skip',
-			skipReason: reason,
-			completed: false,
-		} ).then( () => {
-			window.location.href = srfm_admin.sureforms_dashboard_url;
-		} );
-	};
-
 	// With no template for the goal, AI is the only way on, so the box is open.
 	const showAiBox = aiOpen || ( templates && 0 === templates.length );
+
+	const previewTemplate =
+		previewId && templates?.find( ( { id } ) => id === previewId );
 
 	const stripeMissing =
 		'payments' === goal.id && ! srfm_admin?.payments?.stripe_connected;
@@ -355,18 +352,13 @@ const Ready = () => {
 	return (
 		<div className="space-y-5">
 			<Header
-				title={ sprintf(
-					/* translators: %s: what the owner wants to build, e.g. "contact or lead form". */
-					__( 'Your %s, ready to start', 'sureforms' ),
-					goal.label.toLowerCase()
-				) }
-				description={ sprintf(
-					/* translators: %s: site name. */
-					__(
-						'Picked for %s. Choose one and it opens in the editor.',
-						'sureforms'
-					),
-					site
+				title={
+					HEADINGS[ goal.id ] ||
+					__( 'Choose a template', 'sureforms' )
+				}
+				description={ __(
+					'These templates match your choice. Choose one to customize.',
+					'sureforms'
 				) }
 			/>
 
@@ -391,7 +383,7 @@ const Ready = () => {
 						) }
 						aria-busy={ !! leaving }
 					>
-						{ /* The template library's own cards: the real form, its name and description. */ }
+						{ /* The template library's own cards: the real form, its name and description. The card opens the preview, as in the library. */ }
 						{ templates.map( ( template ) => (
 							<div
 								key={ template.id }
@@ -400,7 +392,11 @@ const Ready = () => {
 								<TemplateCard
 									template={ template }
 									presets={ presets }
-									onSelect={ () => pickTemplate( template ) }
+									onSelect={ () =>
+										setPreviewId( template.id )
+									}
+									fullDescription
+									hoverLabel={ __( 'Preview', 'sureforms' ) }
 								/>
 							</div>
 						) ) }
@@ -439,18 +435,30 @@ const Ready = () => {
 
 			{ /* Shown while the cards load too, so the page below them holds still. */ }
 			{ ! showAiBox && (
-				<div className="flex justify-center">
-					<Button
-						variant="link"
-						size="md"
-						icon={ <Sparkles className="size-4" /> }
-						iconPosition="left"
-						onClick={ () => setAiOpen( true ) }
-						disabled={ !! leaving }
-						className="[box-shadow:none] focus:[box-shadow:none] no-underline hover:underline"
+				<div className="space-y-3">
+					<div
+						className="flex items-center gap-3"
+						aria-hidden="true"
 					>
-						{ __( 'Generate with AI', 'sureforms' ) }
-					</Button>
+						<span className="h-px flex-1 bg-border-subtle" />
+						<Text size={ 12 } weight={ 500 } color="tertiary">
+							{ __( 'OR', 'sureforms' ) }
+						</Text>
+						<span className="h-px flex-1 bg-border-subtle" />
+					</div>
+					<div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2">
+						<Button
+							variant="link"
+							size="md"
+							icon={ <Sparkles className="size-4" /> }
+							iconPosition="left"
+							onClick={ () => setAiOpen( true ) }
+							disabled={ !! leaving }
+							className="[box-shadow:none] focus:[box-shadow:none] no-underline hover:underline"
+						>
+							{ __( 'Generate with AI', 'sureforms' ) }
+						</Button>
+					</div>
 				</div>
 			) }
 
@@ -543,52 +551,20 @@ const Ready = () => {
 
 			<Divider />
 
-			{ askSkip ? (
-				<div
-					className="space-y-3"
-					role="group"
-					aria-labelledby="srfm-skip-question"
-				>
-					<Text
-						id="srfm-skip-question"
-						size={ 14 }
-						weight={ 600 }
-						color="primary"
-					>
-						{ __(
-							'No problem. What brings you here today?',
-							'sureforms'
-						) }
-					</Text>
-					<div className="flex flex-wrap gap-2">
-						{ SKIP_REASONS.map( ( { value, label } ) => (
-							<Button
-								key={ value }
-								size="sm"
-								variant="outline"
-								disabled={ !! leaving }
-								onClick={ () => skip( value ) }
-							>
-								{ label }
-							</Button>
-						) ) }
-						<Button
-							size="sm"
-							variant="ghost"
-							disabled={ !! leaving }
-							onClick={ () => skip( '' ) }
-						>
-							{ __( 'Skip without answering', 'sureforms' ) }
-						</Button>
-					</div>
-				</div>
-			) : (
-				<NavigationButtons
-					backProps={ { onClick: navigateToPreviousRoute } }
-					skipProps={ {
-						onClick: () => setAskSkip( true ),
-						text: __( 'Skip setup', 'sureforms' ),
-					} }
+			<NavigationButtons
+				backProps={ { onClick: navigateToPreviousRoute } }
+			/>
+
+			{ previewTemplate && (
+				<TemplatePreview
+					template={ previewTemplate }
+					browseList={ templates }
+					onNavigate={ setPreviewId }
+					isCreating={ !! leaving }
+					onUse={ pickTemplate }
+					onClose={ () => setPreviewId( '' ) }
+					presets={ presets }
+					editMessages
 				/>
 			) }
 		</div>

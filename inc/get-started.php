@@ -89,7 +89,7 @@ class Get_Started {
 	 *
 	 * @since x.x.x
 	 */
-	public const CONFIRMABLE_ITEMS = [ 'cache' ];
+	public const CONFIRMABLE_ITEMS = [ 'cache', 'mail' ];
 
 	/**
 	 * Constructor.
@@ -103,6 +103,17 @@ class Get_Started {
 	}
 
 	/**
+	 * Whether this page is open in the editor's after-publish popup.
+	 *
+	 * @since x.x.x
+	 * @return bool
+	 */
+	public static function is_popup_view() {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Display only: it hides chrome for an admin, nothing is saved.
+		return ! empty( $_GET['srfm_popup'] ) && current_user_can( 'manage_options' );
+	}
+
+	/**
 	 * Pages the editor's after-publish panel opens in its popup (`srfm_popup`):
 	 * the live form, or an email delivery screen. The block editor runs
 	 * isolated (Document-Isolation-Policy), so it cannot reach into the frame;
@@ -112,8 +123,7 @@ class Get_Started {
 	 * @return void
 	 */
 	public function popup_view() {
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Display only: it hides chrome for an admin, nothing is saved.
-		if ( empty( $_GET['srfm_popup'] ) || ! current_user_can( 'manage_options' ) ) {
+		if ( ! self::is_popup_view() ) {
 			return;
 		}
 
@@ -316,17 +326,38 @@ class Get_Started {
 	public function register_routes( $endpoints ) {
 		$endpoints = is_array( $endpoints ) ? $endpoints : [];
 
-		$endpoints['get-started/editor']  = [
+		$endpoints['get-started/editor']   = [
 			'methods'             => 'GET',
 			'callback'            => [ $this, 'rest_editor_data' ],
 			'permission_callback' => [ Helper::class, 'get_items_permissions_check' ],
 		];
-		$endpoints['get-started/hide']    = [
+		$endpoints['get-started/state']    = [
+			'methods'             => 'GET',
+			'callback'            => [ $this, 'rest_state' ],
+			'permission_callback' => [ Helper::class, 'get_items_permissions_check' ],
+		];
+		$endpoints['get-started/hide']     = [
 			'methods'             => 'POST',
 			'callback'            => [ $this, 'rest_hide' ],
 			'permission_callback' => [ Helper::class, 'get_items_permissions_check' ],
 		];
-		$endpoints['get-started/confirm'] = [
+		$endpoints['get-started/minimize'] = [
+			'methods'             => 'POST',
+			'callback'            => [ $this, 'rest_minimize' ],
+			'permission_callback' => [ Helper::class, 'get_items_permissions_check' ],
+			'args'                => [
+				'minimized' => [
+					'required' => true,
+					'type'     => 'boolean',
+				],
+			],
+		];
+		$endpoints['get-started/show']     = [
+			'methods'             => 'POST',
+			'callback'            => [ $this, 'rest_show' ],
+			'permission_callback' => [ Helper::class, 'get_items_permissions_check' ],
+		];
+		$endpoints['get-started/confirm']  = [
 			'methods'             => 'POST',
 			'callback'            => [ $this, 'rest_confirm' ],
 			'permission_callback' => [ Helper::class, 'get_items_permissions_check' ],
@@ -338,7 +369,7 @@ class Get_Started {
 				],
 			],
 		];
-		$endpoints['get-started/mood']    = [
+		$endpoints['get-started/mood']     = [
 			'methods'             => 'POST',
 			'callback'            => [ $this, 'rest_mood' ],
 			'permission_callback' => [ Helper::class, 'get_items_permissions_check' ],
@@ -390,6 +421,62 @@ class Get_Started {
 
 		$saved           = $this->get_saved();
 		$saved['hidden'] = true;
+		Helper::update_srfm_option( self::OPTION_KEY, $saved );
+
+		return new WP_REST_Response( [ 'success' => true ], 200 );
+	}
+
+	/**
+	 * REST: the list as the dashboard shows it, read again when the owner
+	 * comes back from a step opened in another tab.
+	 *
+	 * @since x.x.x
+	 * @return WP_REST_Response
+	 */
+	public function rest_state() {
+		return new WP_REST_Response( $this->get_state(), 200 );
+	}
+
+	/**
+	 * REST: fold the list to one line, or open it again. Kept per site.
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @since x.x.x
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public function rest_minimize( $request ) {
+		$denied = $this->verify_nonce( $request );
+		if ( $denied ) {
+			return $denied;
+		}
+
+		$saved = $this->get_saved();
+		if ( rest_sanitize_boolean( $request->get_param( 'minimized' ) ) ) {
+			$saved['minimized'] = true;
+		} else {
+			unset( $saved['minimized'] );
+		}
+		Helper::update_srfm_option( self::OPTION_KEY, $saved );
+
+		return new WP_REST_Response( [ 'success' => true ], 200 );
+	}
+
+	/**
+	 * REST: bring a hidden list back. Lists are minimized now rather than
+	 * hidden; this is for those hidden before.
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @since x.x.x
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public function rest_show( $request ) {
+		$denied = $this->verify_nonce( $request );
+		if ( $denied ) {
+			return $denied;
+		}
+
+		$saved = $this->get_saved();
+		unset( $saved['hidden'] );
 		Helper::update_srfm_option( self::OPTION_KEY, $saved );
 
 		return new WP_REST_Response( [ 'success' => true ], 200 );
@@ -632,6 +719,11 @@ class Get_Started {
 
 		return [
 			'show'          => empty( $saved['hidden'] ) && ! empty( $required_open ),
+			// Folded to one line by the owner.
+			'minimized'     => ! empty( $saved['minimized'] ),
+			// Hidden (before lists could be minimized) with work left: Quick
+			// Access offers to bring it back.
+			'can_restore'   => ! empty( $saved['hidden'] ) && ! empty( $required_open ),
 			'items'         => $items,
 			'goal'          => $this->get_goal(),
 			// The question waits for a real entry and goes once answered.
@@ -644,10 +736,11 @@ class Get_Started {
 	/**
 	 * What the editor's after-publish panel needs.
 	 *
+	 * @param int $form_id The form being edited, 0 when not known.
 	 * @since x.x.x
 	 * @return array<string,mixed>
 	 */
-	public function get_editor_data() {
+	public function get_editor_data( $form_id = 0 ) {
 		$saved = $this->get_saved();
 		$lead  = Helper::get_array_value( Helper::get_srfm_option( 'onboarding_user_details', [] ) );
 		$user  = wp_get_current_user();
@@ -655,17 +748,24 @@ class Get_Started {
 
 		return [
 			// Email delivery and AI moved here from the setup screens.
-			'mail_ok'       => in_array( $mail['state'] ?? '', self::MAIL_OK_STATES, true ),
-			'mail_failed'   => 'attention' === ( $mail['state'] ?? '' ),
-			'mail_url'      => $this->get_mail_url( $mail ),
-			'mail_setup'    => self::email_setup_url(),
-			'ai_connected'  => ! empty( get_option( 'srfm_ai_auth_user_email' ) ),
+			'mail_ok'        => in_array( $mail['state'] ?? '', self::MAIL_OK_STATES, true ),
+			'mail_failed'    => 'attention' === ( $mail['state'] ?? '' ),
+			'mail_url'       => $this->get_mail_url( $mail ),
+			'mail_setup'     => self::email_setup_url(),
+			'ai_connected'   => ! empty( get_option( 'srfm_ai_auth_user_email' ) ),
 			// Connecting adds 10 AI generations on the free plan.
-			'ai_bonus'      => ! Helper::has_pro(),
-			'dashboard_url' => admin_url( 'admin.php?page=sureforms_menu' ),
-			'ask_mood'      => empty( $saved['mood'] ),
+			'ai_bonus'       => ! Helper::has_pro(),
+			'dashboard_url'  => admin_url( 'admin.php?page=sureforms_menu' ),
+			'entries_url'    => admin_url( 'admin.php?page=sureforms_entries' ),
+			// {admin_email} in a notification's recipients, shown as the address.
+			'admin_email'    => Helper::get_string_value( get_option( 'admin_email' ) ),
+			// The owner said the test's notification email arrived.
+			'mail_confirmed' => ! empty( $saved['mail_confirmed_at'] ),
+			// The first published page or post the form is on, for its status line.
+			'embedded_on'    => $form_id ? $this->get_embedding_page( Helper::get_integer_value( $form_id ) ) : null,
+			'ask_mood'       => empty( $saved['mood'] ),
 			// Where each "what slowed you down" answer points.
-			'mood_help'     => array_map(
+			'mood_help'      => array_map(
 				static function ( $trail ) {
 					// The helper escapes for HTML (&#038;); these go to JS as data.
 					return esc_url_raw( html_entity_decode( Helper::get_sureforms_website_url( $trail, [ 'utm_medium' => 'publish-mood' ] ), ENT_QUOTES ) );
@@ -673,13 +773,54 @@ class Get_Started {
 				self::MOOD_REASONS
 			),
 			// Asked once; a lead stored by the old setup counts too.
-			'ask_tips'      => empty( $lead['lead'] ) && empty( $lead['email'] ),
-			'lead'          => [
+			'ask_tips'       => empty( $lead['lead'] ) && empty( $lead['email'] ),
+			'lead'           => [
 				'first_name' => $user->first_name,
 				'email'      => $user->user_email,
 			],
 			// Tips go to SureForms, so its policy applies, not the site's.
-			'privacy_url'   => Helper::get_sureforms_website_url( 'privacy-policy/' ),
+			'privacy_url'    => Helper::get_sureforms_website_url( 'privacy-policy/' ),
+		];
+	}
+
+	/**
+	 * The first published page or post that shows the form, by its block or
+	 * its shortcode.
+	 *
+	 * @param int $form_id Form ID.
+	 * @since x.x.x
+	 * @return array{title:string,url:string}|null
+	 */
+	private function get_embedding_page( $form_id ) {
+		global $wpdb;
+
+		if ( $form_id <= 0 ) {
+			return null;
+		}
+
+		// The block's attributes start with the id: {"id":12} or {"id":12,…}.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- One indexed lookup on the editor screen only.
+		$page_id = $wpdb->get_var(
+			$wpdb->prepare(
+				"SELECT ID FROM {$wpdb->posts}
+				WHERE post_status = 'publish'
+				AND post_type NOT IN ( %s, 'revision' )
+				AND ( post_content LIKE %s OR post_content LIKE %s OR post_content LIKE %s )
+				ORDER BY ID ASC LIMIT 1",
+				SRFM_FORMS_POST_TYPE,
+				'%' . $wpdb->esc_like( 'wp:srfm/form {"id":' . $form_id . '}' ) . '%',
+				'%' . $wpdb->esc_like( 'wp:srfm/form {"id":' . $form_id . ',' ) . '%',
+				'%' . $wpdb->esc_like( '[sureforms id="' . $form_id . '"' ) . '%'
+			)
+		);
+
+		if ( ! $page_id ) {
+			return null;
+		}
+
+		return [
+			'title' => Helper::get_string_value( get_the_title( Helper::get_integer_value( $page_id ) ) ),
+			'url'   => Helper::get_string_value( get_permalink( Helper::get_integer_value( $page_id ) ) ),
 		];
 	}
 

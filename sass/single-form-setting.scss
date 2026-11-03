@@ -406,11 +406,12 @@ $req_err_color: #dc2625;
 	line-height: 1.45;
 	color: #111827;
 
+	// Heading, then "1 of 3 checks complete" under it: side by side, the
+	// sidebar is too narrow for both.
 	&__head {
 		display: flex;
-		align-items: baseline;
-		justify-content: space-between;
-		gap: 8px;
+		flex-direction: column;
+		gap: 2px;
 	}
 
 	&__heading {
@@ -459,6 +460,22 @@ $req_err_color: #dc2625;
 
 		&.is-done .srfm-next-steps__title {
 			color: #6b7280;
+		}
+
+		// Done and later checks: one line each.
+		&.is-compact {
+			padding: 8px 0;
+		}
+	}
+
+	&__recipient {
+		display: block;
+		margin-top: 8px;
+		font-size: 12px;
+		color: #6b7280;
+
+		a {
+			color: #d54407;
 		}
 	}
 
@@ -613,9 +630,19 @@ $req_err_color: #dc2625;
 		font-weight: 500;
 	}
 
+	// One answer per row: "Neither easy nor difficult" won't share a row in
+	// the sidebar, and three equal rows read as a scale.
 	&__moods {
 		display: flex;
+		flex-direction: column;
 		gap: 6px;
+
+		.srfm-next-steps__mood {
+			justify-content: flex-start;
+			gap: 8px;
+			padding: 7px 10px;
+			text-align: start;
+		}
 	}
 
 	&__mood {
@@ -785,4 +812,42 @@ $req_err_color: #dc2625;
 	display: flex;
 	gap: 8px;
 	margin-top: 8px;
+}
+
+// "Fill in and submit the form…" under the popup's title.
+.srfm-next-steps-popup__subtitle {
+	flex: none;
+	margin: 0;
+	padding: 0 24px 12px;
+	font-size: 13px;
+	color: #6b7280;
+}
+
+// The test response is in: the popup says so in place of the form.
+.srfm-next-steps-popup__done {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+	padding: 24px;
+	text-align: center;
+	background: #fff;
+}
+
+.srfm-next-steps-popup__done-mark {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 44px;
+	height: 44px;
+	margin-bottom: 4px;
+	border-radius: 50%;
+	background: #16a34a;
+	color: #fff;
+
+	.lucide {
+		fill: none;
+	}
 }
