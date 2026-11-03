@@ -1669,6 +1669,40 @@ class Test_Analytics extends TestCase {
 	}
 
 	/**
+	 * The first submission says whether it came through the form's own
+	 * Instant Form page or a page the form is on.
+	 *
+	 * @return void
+	 */
+	public function test_first_submission_reports_where_it_came_from() {
+		unset( $_COOKIE[ LOGGED_IN_COOKIE ] );
+		$post = $this->make_sourced_form( 'template' );
+		wp_update_post(
+			[
+				'ID'          => $post->ID,
+				'post_status' => 'publish',
+				'post_name'   => 'quote-request',
+			]
+		);
+
+		$_SERVER['HTTP_REFERER'] = home_url( '/?' . SRFM_FORMS_POST_TYPE . '=quote-request' );
+		Analytics::get_instance()->track_first_submission( 3, $post->ID );
+		$this->assertSame( 'instant_form', $this->pending_event( 'first_submission_received' )['properties']['source'] );
+
+		Analytics::events()->flush_pending();
+		Analytics::events()->flush_pushed();
+		$_SERVER['HTTP_REFERER'] = home_url( '/contact/' );
+		Analytics::get_instance()->track_first_submission( 4, $post->ID );
+		$this->assertSame( 'page', $this->pending_event( 'first_submission_received' )['properties']['source'] );
+
+		Analytics::events()->flush_pending();
+		Analytics::events()->flush_pushed();
+		unset( $_SERVER['HTTP_REFERER'] );
+		Analytics::get_instance()->track_first_submission( 5, $post->ID );
+		$this->assertSame( 'unknown', $this->pending_event( 'first_submission_received' )['properties']['source'] );
+	}
+
+	/**
 	 * A logged-in admin submitting their own form is a test, and must not use
 	 * up first_submission_received.
 	 *

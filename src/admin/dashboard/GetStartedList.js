@@ -1,10 +1,10 @@
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { useEffect, useRef, useState } from '@wordpress/element';
 import apiFetch from '@wordpress/api-fetch';
-import { useCopyToClipboard } from '@wordpress/compose';
 import { Button, Container, Label, Title } from '@bsf/force-ui';
 import { Check, ChevronDown, ChevronUp } from 'lucide-react';
 import { cn } from '@Utils/Helpers';
+import ShareForm from '@Admin/components/share-form/ShareForm';
 
 /**
  * Copy for each item the server reports (Get_Started::get_state()).
@@ -208,17 +208,17 @@ const GetStartedList = () => {
 	}, [] );
 	const [ minimized, setMinimized ] = useState( !! state.minimized );
 	const [ showDone, setShowDone ] = useState( false );
-	// "Link copied" for a moment after the form's link is copied.
-	const [ linkCopied, setLinkCopied ] = useState( false );
-	// Read before the early return below: hooks run on every render.
-	const entryUrl =
-		( Array.isArray( state.items ) ? state.items : [] ).find(
-			( item ) => 'entry' === item.id
-		)?.url || '';
-	const copyLinkRef = useCopyToClipboard( entryUrl, () => {
-		setLinkCopied( true );
-		setTimeout( () => setLinkCopied( false ), 2000 );
-	} );
+	// Instant Form for the form to share, switched from the first-response
+	// prompt: null until switched here, then what the site now has.
+	const [ instant, setInstant ] = useState( null );
+	const toggleInstant = ( formId, enabled ) =>
+		apiFetch( {
+			path: '/sureforms/v1/get-started/instant-form',
+			method: 'POST',
+			data: { form_id: formId, enabled, surface: 'dashboard' },
+		} )
+			.then( ( res ) => setInstant( !! res?.enabled ) )
+			.catch( () => {} );
 	// SureMail and a free SureContact account, set up on the setup's own
 	// email screen (#/email-setup) rather than in SureMail's settings.
 	// Opens in a new tab, like every step here, so the dashboard stays put.
@@ -477,33 +477,22 @@ const GetStartedList = () => {
 					</p>
 					<p className="m-0 text-xs text-text-secondary">
 						{ __(
-							'Add your form to the page visitors use, or share its public link.',
+							'Put your form where visitors can reach it: on its own page, inside one of your pages, or anywhere with a shortcode.',
 							'sureforms'
 						) }
 					</p>
-					{ entry.url && (
-						<div className="mt-2 flex flex-wrap gap-2">
-							<Button
-								size="sm"
-								variant="primary"
-								icon={ linkCopied ? <Check /> : null }
-								ref={ copyLinkRef }
-							>
-								{ linkCopied
-									? __( 'Link copied', 'sureforms' )
-									: __( 'Copy form link', 'sureforms' ) }
-							</Button>
-							<Button
-								size="sm"
-								variant="outline"
-								tag="a"
-								className="no-underline hover:no-underline focus:no-underline"
-								href={ entry.url }
-								target="_blank"
-								rel="noopener noreferrer"
-							>
-								{ __( 'View form', 'sureforms' ) }
-							</Button>
+					{ !! entry.form_id && (
+						<div className="mt-3 rounded-md bg-background-primary p-4">
+							<ShareForm
+								formId={ entry.form_id }
+								formTitle={ entry.title }
+								url={ entry.url }
+								instant={ null === instant ? !! entry.instant : instant }
+								onToggleInstant={ ( enabled ) =>
+									toggleInstant( entry.form_id, enabled )
+								}
+								surface="dashboard"
+							/>
 						</div>
 					) }
 				</div>

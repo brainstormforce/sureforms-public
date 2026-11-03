@@ -1,11 +1,5 @@
 import { registerPlugin } from '@wordpress/plugins';
 
-import {
-	ClipboardButton,
-	PanelRow,
-	BaseControl,
-	TextControl,
-} from '@wordpress/components';
 import { __ } from '@wordpress/i18n';
 import { useState, useEffect, createRoot } from '@wordpress/element';
 
@@ -57,7 +51,6 @@ const _learnUrlSource = new URLSearchParams( window.location.search ).get(
 );
 
 const SureformsFormSpecificSettings = () => {
-	const [ hasCopied, setHasCopied ] = useState( false );
 	const [ enableQuickActionSidebar, setEnableQuickActionSidebar ] =
 		useState( 'enabled' );
 
@@ -768,36 +761,8 @@ const SureformsFormSpecificSettings = () => {
 				</InspectorTabs>
 			</PluginDocumentSettingPanel>
 			{ /* Outside Form Options: that panel unmounts while a block is selected, and its fills go with it. */ }
-			{ /* The checklist first: status and the next check outrank sharing options. */ }
 			<PluginPostPublishPanel>
 				<PublishNextSteps formId={ postId } />
-				<PanelRow>
-					<BaseControl
-						id="srfm-form-shortcode"
-						label={ __( 'Form Shortcode', 'sureforms' ) }
-						help={ __(
-							'Add this shortcode to a page or post to display your form.',
-							'sureforms'
-						) }
-					>
-						<div className="srfm-shortcode">
-							<TextControl
-								__next40pxDefaultSize
-								value={ `[sureforms id="${ postId }"]` }
-								disabled
-							/>
-							<ClipboardButton
-								onCopy={ () => setHasCopied( true ) }
-								onFinishCopy={ () => setHasCopied( false ) }
-								icon={ hasCopied ? 'yes' : 'admin-page' }
-								text={ `[sureforms id="${ postId }"]` }
-								style={ {
-									marginTop: '5px',
-								} }
-							/>
-						</div>
-					</BaseControl>
-				</PanelRow>
 			</PluginPostPublishPanel>
 		</>
 	);
