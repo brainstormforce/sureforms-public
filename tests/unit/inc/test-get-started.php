@@ -25,6 +25,20 @@ class Test_Get_Started extends WP_UnitTestCase {
 	public function set_up() {
 		parent::set_up();
 		Helper::update_srfm_option( Get_Started::OPTION_KEY, [] );
+		// Forms and an import map left by other test classes would count as the
+		// owner's first form, or switch the list to import mode.
+		delete_option( 'srfm_imported_forms_map' );
+		$leftover = get_posts(
+			[
+				'post_type'   => SRFM_FORMS_POST_TYPE,
+				'post_status' => 'any',
+				'numberposts' => -1,
+				'fields'      => 'ids',
+			]
+		);
+		foreach ( $leftover as $form_id ) {
+			wp_delete_post( $form_id, true );
+		}
 		Analytics::events()->flush_pending();
 		Analytics::events()->flush_pushed();
 	}

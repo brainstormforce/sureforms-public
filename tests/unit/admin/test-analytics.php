@@ -1866,6 +1866,259 @@ class Test_Analytics extends TestCase {
 	}
 
 	/**
+	 * The goal picked before leaving setup is reported with onboarding_abandoned.
+	 *
+	 * @return void
+	 */
+	public function test_onboarding_abandoned_reports_the_goal() {
+		$old   = time() - 2 * DAY_IN_SECONDS;
+		$event = $this->detect_onboarding_abandoned(
+			[
+				'steps'     => [ 'welcome', 'goal' ],
+				'last_step' => 'goal',
+				'started'   => $old,
+				'last_seen' => $old,
+				'goal'      => 'booking',
+			]
+		);
+
+		$this->assertNotNull( $event );
+		$this->assertSame( 'booking', $event['properties']['goal'] );
+
+		Analytics::events()->flush_pending();
+		Analytics::events()->flush_pushed();
+
+		$event = $this->detect_onboarding_abandoned(
+			[
+				'steps'     => [ 'welcome' ],
+				'last_step' => 'welcome',
+				'started'   => $old,
+				'last_seen' => $old,
+			]
+		);
+		$this->assertArrayNotHasKey( 'goal', $event['properties'] );
+	}
+
+	/**
+	 * record_step() saves the goal when one is sent, clears it on '', and
+	 * keeps it when none is sent.
+	 *
+	 * @return void
+	 */
+	public function test_onboarding_record_step_keeps_the_goal() {
+		$backup     = Helper::get_srfm_option( Onboarding::PROGRESS_KEY, [] );
+		$onboarding = Onboarding::get_instance();
+		Helper::update_srfm_option( Onboarding::PROGRESS_KEY, [] );
+
+		$onboarding->record_step( 'goal', 'Contact<b>' );
+		$picked = $onboarding->get_progress()['goal'];
+		$onboarding->record_step( 'ready' );
+		$kept = $onboarding->get_progress()['goal'];
+		$onboarding->record_step( 'goal', '' );
+		$cleared = $onboarding->get_progress()['goal'];
+
+		Helper::update_srfm_option( Onboarding::PROGRESS_KEY, $backup );
+
+		$this->assertSame( 'contactb', $picked );
+		$this->assertSame( 'contactb', $kept );
+		$this->assertSame( '', $cleared );
+	}
+
+	/**
+	 * retrack() lets a one-time event go again, whether it was sent or is
+	 * still waiting.
+	 *
+	 * @return void
+	 */
+	public function test_retrack_rearms_a_sent_or_waiting_event() {
+		Analytics::events()->track( 'onboarding_completed', '', [ 'completed' => 'no' ] );
+		Analytics::events()->track( 'learn', '0' );
+		Analytics::retrack( 'onboarding_completed' );
+
+		$this->assertNull( $this->pending_event( 'onboarding_completed' ) );
+		$this->assertNotNull( $this->pending_event( 'learn' ), 'Other waiting events stay.' );
+
+		Analytics::events()->track( 'onboarding_completed', '', [ 'completed' => 'no' ] );
+		Analytics::events()->flush_pending();
+		$this->assertTrue( Analytics::events()->is_tracked( 'onboarding_completed' ) );
+
+		Analytics::retrack( 'onboarding_completed' );
+		Analytics::events()->track( 'onboarding_completed', '', [ 'completed' => 'yes' ] );
+
+		$this->assertSame( 'yes', $this->pending_event( 'onboarding_completed' )['properties']['completed'] );
+	}
+
+	/**
+	 * Finishing setup after an Exit re-sends onboarding_completed with the
+	 * real outcome, marked resumed; a first finish is not marked.
+	 *
+	 * @return void
+	 */
+	public function test_setup_finished_after_exit_is_sent_again() {
+		$this->onboarding_options_backup = [
+			'onboarding_completed'        => Helper::get_srfm_option( 'onboarding_completed', 'no' ),
+			'onboarding_analytics'        => Helper::get_srfm_option( 'onboarding_analytics', [] ),
+			'onboarding_event_v2_flushed' => Helper::get_srfm_option( 'onboarding_event_v2_flushed', false ),
+		];
+		Helper::update_srfm_option( 'onboarding_event_v2_flushed', true );
+		Helper::update_srfm_option( 'onboarding_analytics', [] );
+
+		$admin_id = $this->create_admin();
+		wp_set_current_user( $admin_id );
+		$finish = static function ( array $blob ) {
+			$request = new \WP_REST_Request( 'POST', '/sureforms/v1/onboarding/set-status' );
+			$request->set_header( 'X-WP-Nonce', wp_create_nonce( 'wp_rest' ) );
+			$request->set_param( 'analyticsData', $blob );
+			\SRFM\Inc\Rest_Api::get_instance()->set_onboarding_status( $request );
+		};
+		$detect = new \ReflectionMethod( Analytics::class, 'detect_state_events' );
+		$detect->setAccessible( true );
+
+		$finish( [ 'completed' => false, 'exitedEarly' => true, 'exitReason' => 'later' ] );
+		$detect->invoke( Analytics::get_instance() );
+		$first = $this->pending_event( 'onboarding_completed' );
+		Analytics::events()->flush_pending();
+
+		$finish( [ 'completed' => true, 'exitedEarly' => false, 'goal' => 'booking', 'setupChoice' => 'goal_template' ] );
+		$detect->invoke( Analytics::get_instance() );
+		$second = $this->pending_event( 'onboarding_completed' );
+
+		wp_set_current_user( 0 );
+		wp_delete_user( $admin_id );
+
+		$this->assertSame( 'no', $first['properties']['completed'] );
+		$this->assertArrayNotHasKey( 'resumed', $first['properties'] );
+		$this->assertNotNull( $second, 'The real finish must be queued again.' );
+		$this->assertSame( 'yes', $second['properties']['completed'] );
+		$this->assertSame( 'yes', $second['properties']['resumed'] );
+		$this->assertSame( 'booking', $second['properties']['goal'] );
+		$this->assertSame( 'goal_template', $second['properties']['setup_choice'] );
+	}
+
+	/**
+	 * A form imported as a draft counts as the owner's own once they publish
+	 * it; one imported straight to published does not.
+	 *
+	 * @return void
+	 */
+	public function test_first_user_form_published_counts_imports_the_owner_publishes() {
+		$post = $this->make_sourced_form( 'import' );
+
+		Analytics::get_instance()->track_first_form_published( 'publish', 'new', $post );
+		$this->assertNotNull( $this->pending_event( 'first_form_published' ) );
+		$this->assertNull( $this->pending_event( 'first_user_form_published' ) );
+
+		Helper::update_srfm_option( 'usage_events_pending', [] );
+		Analytics::get_instance()->track_first_form_published( 'publish', 'draft', $post );
+
+		$event = $this->pending_event( 'first_user_form_published' );
+		$this->assertNotNull( $event );
+		$this->assertSame( 'import', $event['properties']['created_via'] );
+	}
+
+	/**
+	 * Payment forms are labelled on the publish and submission events, with
+	 * whether a gateway can take the money.
+	 *
+	 * @return void
+	 */
+	public function test_payment_forms_are_labelled() {
+		unset( $_COOKIE[ LOGGED_IN_COOKIE ] );
+		$plain   = $this->make_sourced_form( 'template' );
+		$payment = $this->make_sourced_form( 'template' );
+		wp_update_post(
+			[
+				'ID'           => $payment->ID,
+				'post_content' => '<!-- wp:srfm/payment {"block_id":"p1"} /-->',
+			]
+		);
+
+		Analytics::get_instance()->track_first_form_published( 'publish', 'draft', $plain );
+		$this->assertSame( 'no', $this->pending_event( 'first_form_published' )['properties']['has_payment'] );
+		$this->assertArrayNotHasKey( 'stripe_connected', $this->pending_event( 'first_form_published' )['properties'] );
+
+		Analytics::get_instance()->track_first_submission( 5, $payment->ID );
+		$props = $this->pending_event( 'first_submission_received' )['properties'];
+		$this->assertSame( 'yes', $props['has_payment'] );
+		$this->assertSame( 'no', $props['stripe_connected'] );
+	}
+
+	/**
+	 * first_form_published says how setup ended before it.
+	 *
+	 * @return void
+	 */
+	public function test_first_form_published_reports_setup_outcome() {
+		$this->onboarding_options_backup = [
+			'onboarding_completed' => Helper::get_srfm_option( 'onboarding_completed', 'no' ),
+			'onboarding_analytics' => Helper::get_srfm_option( 'onboarding_analytics', [] ),
+		];
+		$cases = [
+			[ 'no', [], 'not_finished' ],
+			[ 'yes', [ 'exitedEarly' => true ], 'exited' ],
+			[ 'yes', [ 'setupChoice' => 'add_new' ], 'add_new' ],
+			[ 'yes', [ 'setupChoice' => 'teleport' ], 'completed' ],
+		];
+
+		foreach ( $cases as [ $status, $blob, $expected ] ) {
+			Helper::update_srfm_option( 'usage_events_pending', [] );
+			Onboarding::get_instance()->set_onboarding_status( $status );
+			Helper::update_srfm_option( 'onboarding_analytics', $blob );
+
+			Analytics::get_instance()->track_first_form_published( 'publish', 'draft', $this->make_sourced_form( 'scratch' ) );
+
+			$this->assertSame( $expected, $this->pending_event( 'first_form_published' )['properties']['setup_outcome'] );
+		}
+	}
+
+	/**
+	 * The first import sends the source and counts, never field labels.
+	 *
+	 * @return void
+	 */
+	public function test_first_forms_imported_sends_counts() {
+		Analytics::get_instance()->track_forms_imported(
+			'cf7',
+			[
+				'imported'           => [ [ 'srfm_id' => 1 ], [ 'srfm_id' => 2 ] ],
+				'failed'             => [ 'Broken form' ],
+				'skipped'            => [],
+				'unsupported_fields' => [ 'Secret label' ],
+			]
+		);
+
+		$event = $this->pending_event( 'first_forms_imported' );
+		$this->assertNotNull( $event );
+		$this->assertSame( 'cf7', $event['event_value'] );
+		$this->assertSame( '2', $event['properties']['imported'] );
+		$this->assertSame( '1', $event['properties']['failed'] );
+		$this->assertSame( '0', $event['properties']['skipped'] );
+		$this->assertSame( '1', $event['properties']['unsupported_fields'] );
+		$this->assertStringNotContainsString( 'Secret label', wp_json_encode( $event ) );
+	}
+
+	/**
+	 * A notification outcome makes the next admin load check the email
+	 * delivery status again.
+	 *
+	 * @return void
+	 */
+	public function test_notification_outcome_rechecks_email_status() {
+		set_transient( 'srfm_email_delivery_state_checked', 1, DAY_IN_SECONDS );
+
+		$saved = get_option( \SRFM\Inc\Email_Delivery\Status::OUTCOMES_OPTION, null );
+		\SRFM\Inc\Email_Delivery\Status::record_outcome( false, 7, 'refused' );
+		$checked = get_transient( 'srfm_email_delivery_state_checked' );
+
+		null === $saved
+			? delete_option( \SRFM\Inc\Email_Delivery\Status::OUTCOMES_OPTION )
+			: update_option( \SRFM\Inc\Email_Delivery\Status::OUTCOMES_OPTION, $saved, false );
+		delete_transient( 'srfm_email_delivery_state_checked' );
+
+		$this->assertFalse( $checked );
+	}
+
+	/**
 	 * The one-screen setup reports which way out was taken and the skip
 	 * reason; values outside the closed lists are dropped.
 	 *

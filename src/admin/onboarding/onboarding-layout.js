@@ -40,12 +40,13 @@ const EXIT_REASONS = [
  * in the way of setup.
  *
  * @param {string} step Step slug, the last path segment.
+ * @param {string} goal Goal picked so far, '' for none.
  */
-const recordStep = ( step ) => {
+const recordStep = ( step, goal ) => {
 	apiFetch( {
 		path: '/sureforms/v1/onboarding/step',
 		method: 'POST',
-		data: { step },
+		data: { step, goal: goal || '' },
 	} ).catch( () => {} );
 };
 
@@ -227,7 +228,7 @@ const NavigationGuard = () => {
 // Inner component that uses onboarding state
 const OnboardingContent = () => {
 	const location = useLocation();
-	const [ , actions ] = useOnboardingState();
+	const [ onboardingState, actions ] = useOnboardingState();
 
 	// Add body class for onboarding-specific styles
 	useEffect( () => {
@@ -271,13 +272,16 @@ const OnboardingContent = () => {
 	// It is also saved on the server straight away: the analytics blob is only
 	// written on Finish or Exit, and this is what still records where an owner
 	// stopped when they close the tab instead (onboarding_abandoned).
+	// The goal goes with it, and again whenever it changes, so an owner who
+	// picks one and leaves is still reported with it.
+	const goal = onboardingState.analytics?.goal || '';
 	useEffect( () => {
 		const step =
 			location.pathname.replace( /^\/onboarding\/?/, '' ) || 'welcome';
 		actions.markStepViewed( step );
-		recordStep( step );
+		recordStep( step, goal );
 		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [ location.pathname ] );
+	}, [ location.pathname, goal ] );
 
 	// Clear when on the done page
 	useEffect( () => {

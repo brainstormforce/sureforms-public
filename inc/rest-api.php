@@ -7,6 +7,7 @@
 
 namespace SRFM\Inc;
 
+use SRFM\Admin\Analytics;
 use SRFM\Inc\AI_Form_Builder\AI_Auth;
 use SRFM\Inc\AI_Form_Builder\AI_Form_Builder;
 use SRFM\Inc\AI_Form_Builder\Field_Mapping;
@@ -360,6 +361,18 @@ class Rest_Api {
 
 		// Save analytics data if provided.
 		if ( $analytics_data ) {
+			$analytics_data = is_array( $analytics_data ) ? $analytics_data : [];
+			$previous       = Helper::get_srfm_option( 'onboarding_analytics', [] );
+
+			// Setup finished after an earlier Exit or Skip: onboarding_completed
+			// was already sent with completed=no, so it goes again with this
+			// outcome. Without this the owner reads as "left setup" for good.
+			if ( is_array( $previous ) && ! empty( $previous )
+				&& empty( $previous['completed'] ) && ! empty( $analytics_data['completed'] ) ) {
+				$analytics_data['resumed'] = true;
+				Analytics::retrack( 'onboarding_completed' );
+			}
+
 			// Use Helper::update_srfm_option instead of update_option.
 			Helper::update_srfm_option( 'onboarding_analytics', $analytics_data );
 		}

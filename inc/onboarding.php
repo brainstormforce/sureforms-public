@@ -140,6 +140,10 @@ class Onboarding {
 					'type'     => 'string',
 					'enum'     => self::STEPS,
 				],
+				'goal' => [
+					'required' => false,
+					'type'     => 'string',
+				],
 			],
 		];
 		return $endpoints;
@@ -163,7 +167,10 @@ class Onboarding {
 			);
 		}
 
-		$this->record_step( Helper::get_string_value( $request->get_param( 'step' ) ) );
+		$this->record_step(
+			Helper::get_string_value( $request->get_param( 'step' ) ),
+			$request->has_param( 'goal' ) ? Helper::get_string_value( $request->get_param( 'goal' ) ) : null
+		);
 
 		return new WP_REST_Response( [ 'success' => true ], 200 );
 	}
@@ -176,10 +183,11 @@ class Onboarding {
 	 *
 	 * @since x.x.x
 	 *
-	 * @param string $step Step slug, one of self::STEPS.
+	 * @param string      $step Step slug, one of self::STEPS.
+	 * @param string|null $goal Goal picked so far ('' when cleared), or null to keep the saved one.
 	 * @return void
 	 */
-	public function record_step( $step ) {
+	public function record_step( $step, $goal = null ) {
 		if ( ! in_array( $step, self::STEPS, true ) ) {
 			return;
 		}
@@ -194,6 +202,12 @@ class Onboarding {
 		$progress['started']   = $progress['started'] ? $progress['started'] : $now;
 		$progress['last_seen'] = $now;
 
+		// Kept for onboarding_abandoned: the goal otherwise only lives in the
+		// browser until setup is finished.
+		if ( null !== $goal ) {
+			$progress['goal'] = substr( sanitize_key( $goal ), 0, 32 );
+		}
+
 		Helper::update_srfm_option( self::PROGRESS_KEY, $progress );
 	}
 
@@ -202,7 +216,7 @@ class Onboarding {
 	 *
 	 * @since x.x.x
 	 *
-	 * @return array{steps: array<int,string>, last_step: string, started: int, last_seen: int}
+	 * @return array{steps: array<int,string>, last_step: string, started: int, last_seen: int, goal: string}
 	 */
 	public function get_progress() {
 		$saved = Helper::get_srfm_option( self::PROGRESS_KEY, [] );
@@ -214,6 +228,7 @@ class Onboarding {
 			'last_step' => isset( $saved['last_step'] ) && in_array( $saved['last_step'], self::STEPS, true ) ? $saved['last_step'] : '',
 			'started'   => isset( $saved['started'] ) ? Helper::get_integer_value( $saved['started'] ) : 0,
 			'last_seen' => isset( $saved['last_seen'] ) ? Helper::get_integer_value( $saved['last_seen'] ) : 0,
+			'goal'      => isset( $saved['goal'] ) ? sanitize_key( Helper::get_string_value( $saved['goal'] ) ) : '',
 		];
 	}
 

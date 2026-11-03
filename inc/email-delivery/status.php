@@ -511,7 +511,7 @@ class Status {
 	 */
 	private static function track_suremail_connection( array &$outcomes, $connections, $at = null ) {
 		$seen  = ! empty( $outcomes['suremail_connected_at'] );
-		$known = (int) $outcomes['suremail_connections'];
+		$known = Helper::get_integer_value( $outcomes['suremail_connections'] );
 
 		if ( $connections > 0 ) {
 			// A first connection, one restored after being lost, or one more than
