@@ -3,6 +3,7 @@ import {
 	createInterpolateElement,
 	createPortal,
 	useEffect,
+	useLayoutEffect,
 	useRef,
 	useState,
 } from '@wordpress/element';
@@ -1483,6 +1484,56 @@ const PublishNextSteps = ( { formId } ) => {
 			</div>
 		</div>
 	);
+};
+
+/*
+ * The post-publish panel unmounts its content while the form saves (switching
+ * Instant Form on saves it). So the steps are mounted once, into a node kept
+ * for the whole editor session, and the panel only holds the place they show
+ * in: open popups, the test and the email results survive a save.
+ */
+const stepsNode = document.createElement( 'div' );
+const shownListeners = new Set();
+let stepsShown = false;
+
+/**
+ * Where the steps show: inside the post-publish panel.
+ *
+ * @since x.x.x
+ */
+export const PublishNextStepsSlot = () => {
+	const slot = useRef( null );
+	useLayoutEffect( () => {
+		slot.current?.appendChild( stepsNode );
+		if ( ! stepsShown ) {
+			stepsShown = true;
+			shownListeners.forEach( ( listener ) => listener() );
+		}
+		return () => stepsNode.remove();
+	}, [] );
+	return <div ref={ slot } />;
+};
+
+/**
+ * Keeps the steps mounted from the first time the panel shows them.
+ *
+ * @since x.x.x
+ * @param {Object} props        Props.
+ * @param {number} props.formId Form ID.
+ */
+export const PublishNextStepsHost = ( { formId } ) => {
+	const [ shown, setShown ] = useState( stepsShown );
+	useEffect( () => {
+		const listener = () => setShown( true );
+		shownListeners.add( listener );
+		if ( stepsShown ) {
+			setShown( true );
+		}
+		return () => shownListeners.delete( listener );
+	}, [] );
+	return shown
+		? createPortal( <PublishNextSteps formId={ formId } />, stepsNode )
+		: null;
 };
 
 export default PublishNextSteps;

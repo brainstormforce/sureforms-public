@@ -40,7 +40,10 @@ import useSubmitButton from './components/useSubmitButton.js';
 import SureFormsDescription from './components/SureFormsDescription.js';
 import { closeWelcomeGuide, defaultKeys, forcePanel } from './utils.js';
 import InstantForm from './InstantForm.js';
-import PublishNextSteps from './components/PublishNextSteps.js';
+import {
+	PublishNextStepsHost,
+	PublishNextStepsSlot,
+} from './components/PublishNextSteps.js';
 import useContainerDynamicClass from './components/useContainerDynamicClass.js';
 import { useShouldIframe } from '@Utils/Helpers';
 
@@ -762,8 +765,9 @@ const SureformsFormSpecificSettings = () => {
 			</PluginDocumentSettingPanel>
 			{ /* Outside Form Options: that panel unmounts while a block is selected, and its fills go with it. */ }
 			<PluginPostPublishPanel>
-				<PublishNextSteps formId={ postId } />
+				<PublishNextStepsSlot />
 			</PluginPostPublishPanel>
+			<PublishNextStepsHost formId={ postId } />
 		</>
 	);
 };

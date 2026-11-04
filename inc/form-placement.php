@@ -32,6 +32,13 @@ class Form_Placement {
 	private const SCAN_LIMIT = 2000;
 
 	/**
+	 * How many candidate posts a single form's lookup reads at most.
+	 *
+	 * @since x.x.x
+	 */
+	private const FIND_LIMIT = 50;
+
+	/**
 	 * The first published page (or post) that shows a form.
 	 *
 	 * @param int $form_id Form ID.
@@ -48,24 +55,38 @@ class Form_Placement {
 
 		$found = [];
 
-		// The block's attributes start with the id: {"id":12} or {"id":12,…}.
+		// Candidates only: the block's attributes can come in any order
+		// ({"blockId":"…","id":12}), so each one is read before it counts.
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- One indexed lookup on the editor screen only.
-		$row = $wpdb->get_row(
+		$rows = $wpdb->get_results(
 			$wpdb->prepare(
 				"SELECT ID, post_content FROM {$wpdb->posts}
 				WHERE post_status = 'publish'
 				AND post_type NOT IN ( %s, 'revision' )
-				AND ( post_content LIKE %s OR post_content LIKE %s OR post_content LIKE %s OR post_content LIKE %s )
-				ORDER BY ID ASC LIMIT 1",
+				AND (
+					( post_content LIKE %s AND ( post_content LIKE %s OR post_content LIKE %s ) )
+					OR post_content LIKE %s OR post_content LIKE %s
+				)
+				ORDER BY ID ASC LIMIT %d",
 				SRFM_FORMS_POST_TYPE,
-				'%' . $wpdb->esc_like( 'wp:srfm/form {"id":' . $form_id . '}' ) . '%',
-				'%' . $wpdb->esc_like( 'wp:srfm/form {"id":' . $form_id . ',' ) . '%',
+				'%' . $wpdb->esc_like( 'wp:srfm/form' ) . '%',
+				'%' . $wpdb->esc_like( '"id":' . $form_id . '}' ) . '%',
+				'%' . $wpdb->esc_like( '"id":' . $form_id . ',' ) . '%',
 				'%' . $wpdb->esc_like( '[sureforms id="' . $form_id . '"' ) . '%',
-				'%' . $wpdb->esc_like( "[sureforms id='" . $form_id . "'" ) . '%'
+				'%' . $wpdb->esc_like( "[sureforms id='" . $form_id . "'" ) . '%',
+				self::FIND_LIMIT
 			)
 		);
-		if ( $row ) {
-			$found[] = [ absint( $row->ID ), false !== strpos( Helper::get_string_value( $row->post_content ), 'wp:srfm/form' ) ? 'block' : 'shortcode' ];
+		foreach ( is_array( $rows ) ? $rows : [] as $row ) {
+			$content = Helper::get_string_value( $row->post_content );
+			if ( in_array( $form_id, self::block_ids( $content ), true ) ) {
+				$found[] = [ absint( $row->ID ), 'block' ];
+				break;
+			}
+			if ( in_array( $form_id, self::shortcode_ids( $content ), true ) ) {
+				$found[] = [ absint( $row->ID ), 'shortcode' ];
+				break;
+			}
 		}
 
 		foreach ( self::meta_patterns( $form_id ) as $method => $pattern ) {
@@ -255,15 +276,11 @@ class Form_Placement {
 		);
 		foreach ( $contents as $content ) {
 			$content = Helper::get_string_value( $content );
-			if ( preg_match_all( '/wp:srfm\/form\s+\{"id":(\d+)/', $content, $blocks ) ) {
-				foreach ( $blocks[1] as $form_id ) {
-					$add( $form_id, 'block' );
-				}
+			foreach ( self::block_ids( $content ) as $form_id ) {
+				$add( $form_id, 'block' );
 			}
-			if ( preg_match_all( '/\[sureforms\s+id=["\'](\d+)["\']/', $content, $codes ) ) {
-				foreach ( $codes[1] as $form_id ) {
-					$add( $form_id, 'shortcode' );
-				}
+			foreach ( self::shortcode_ids( $content ) as $form_id ) {
+				$add( $form_id, 'shortcode' );
 			}
 		}
 
@@ -307,9 +324,44 @@ class Form_Placement {
 	 * @return int[]
 	 */
 	private static function ids_in_content( $content ) {
+		return array_values( array_unique( array_merge( self::block_ids( $content ), self::shortcode_ids( $content ) ) ) );
+	}
+
+	/**
+	 * Form IDs of the SureForms blocks in a page's content.
+	 *
+	 * The id can be anywhere in the attributes: the block editor saves
+	 * {"blockId":"…","id":12}. Attribute strings never hold "--" (the editor
+	 * escapes it), so the attributes end at the first "} -->" or "} /-->".
+	 *
+	 * @param string $content Post content.
+	 * @since x.x.x
+	 * @return int[]
+	 */
+	private static function block_ids( $content ) {
 		$ids = [];
-		if ( preg_match_all( '/wp:srfm\/form\s+\{"id":(\d+)|\[sureforms\s+id=["\'](\d+)["\']/', $content, $matches ) ) {
-			$ids = array_map( 'absint', array_filter( array_merge( $matches[1], $matches[2] ) ) );
+		if ( preg_match_all( '/<!--\s+wp:srfm\/form\s+(\{.*?\})\s+\/?-->/s', $content, $matches ) ) {
+			foreach ( $matches[1] as $json ) {
+				$attrs = json_decode( $json, true );
+				if ( is_array( $attrs ) && isset( $attrs['id'] ) && is_numeric( $attrs['id'] ) && absint( $attrs['id'] ) ) {
+					$ids[] = absint( $attrs['id'] );
+				}
+			}
+		}
+		return array_values( array_unique( $ids ) );
+	}
+
+	/**
+	 * Form IDs of the [sureforms] shortcodes in a page's content.
+	 *
+	 * @param string $content Post content.
+	 * @since x.x.x
+	 * @return int[]
+	 */
+	private static function shortcode_ids( $content ) {
+		$ids = [];
+		if ( preg_match_all( '/\[sureforms\s+id=["\'](\d+)["\']/', $content, $matches ) ) {
+			$ids = array_filter( array_map( 'absint', $matches[1] ) );
 		}
 		return array_values( array_unique( $ids ) );
 	}
