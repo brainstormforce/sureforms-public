@@ -424,14 +424,19 @@ class Get_Started {
 			'callback'            => [ $this, 'rest_confirm' ],
 			'permission_callback' => [ Helper::class, 'get_items_permissions_check' ],
 			'args'                => [
-				'item' => [
+				'item'    => [
 					'required' => true,
 					'type'     => 'string',
 					'enum'     => self::CONFIRMABLE_ITEMS,
 				],
+				// The form whose test notification arrived, for `mail`.
+				'form_id' => [
+					'type'              => 'integer',
+					'sanitize_callback' => 'absint',
+				],
 			],
 		];
-		$endpoints['get-started/mood']           = [
+		$endpoints['get-started/mood'] = [
 			'methods'             => 'POST',
 			'callback'            => [ $this, 'rest_mood' ],
 			'permission_callback' => [ Helper::class, 'get_items_permissions_check' ],
@@ -733,6 +738,17 @@ class Get_Started {
 		$saved = $this->get_saved();
 
 		$saved[ $item . '_confirmed_at' ] = time();
+
+		// The notification check is also kept per form: one form's test does
+		// not vouch for another form's recipients, and a form checked once
+		// is not asked again.
+		$form_id = absint( $request->get_param( 'form_id' ) );
+		if ( 'mail' === $item && $form_id && SRFM_FORMS_POST_TYPE === get_post_type( $form_id ) && current_user_can( 'edit_post', $form_id ) ) {
+			$forms                         = Helper::get_array_value( $saved['mail_confirmed_forms'] ?? [] );
+			$forms[ $form_id ]             = time();
+			$saved['mail_confirmed_forms'] = $forms;
+		}
+
 		Helper::update_srfm_option( self::OPTION_KEY, $saved );
 
 		return new WP_REST_Response( [ 'success' => true ], 200 );
@@ -1133,30 +1149,32 @@ class Get_Started {
 
 		return [
 			// Email delivery and AI moved here from the setup screens.
-			'mail_ok'        => in_array( $mail['state'] ?? '', self::MAIL_OK_STATES, true ),
-			'mail_failed'    => 'attention' === ( $mail['state'] ?? '' ),
-			'mail_url'       => $this->get_mail_url( $mail ),
-			'mail_setup'     => self::email_setup_url(),
-			'ai_connected'   => ! empty( get_option( 'srfm_ai_auth_user_email' ) ),
+			'mail_ok'             => in_array( $mail['state'] ?? '', self::MAIL_OK_STATES, true ),
+			'mail_failed'         => 'attention' === ( $mail['state'] ?? '' ),
+			'mail_url'            => $this->get_mail_url( $mail ),
+			'mail_setup'          => self::email_setup_url(),
+			'ai_connected'        => ! empty( get_option( 'srfm_ai_auth_user_email' ) ),
 			// Connecting adds 10 AI generations on the free plan.
-			'ai_bonus'       => ! Helper::has_pro(),
-			'dashboard_url'  => admin_url( 'admin.php?page=sureforms_menu' ),
-			'entries_url'    => admin_url( 'admin.php?page=sureforms_entries' ),
+			'ai_bonus'            => ! Helper::has_pro(),
+			'dashboard_url'       => admin_url( 'admin.php?page=sureforms_menu' ),
+			'entries_url'         => admin_url( 'admin.php?page=sureforms_entries' ),
 			// {admin_email} in a notification's recipients, shown as the address.
-			'admin_email'    => Helper::get_string_value( get_option( 'admin_email' ) ),
-			// The owner said the test's notification email arrived.
-			'mail_confirmed' => ! empty( $saved['mail_confirmed_at'] ),
+			'admin_email'         => Helper::get_string_value( get_option( 'admin_email' ) ),
+			// The owner said the test's notification email arrived: on any
+			// form, and on this one.
+			'mail_confirmed'      => ! empty( $saved['mail_confirmed_at'] ),
+			'mail_confirmed_form' => $form_id && ! empty( Helper::get_array_value( $saved['mail_confirmed_forms'] ?? [] )[ $form_id ] ),
 			// The first published page or post the form is on, for its status line.
-			'embedded_on'    => $form_id ? Form_Placement::find( Helper::get_integer_value( $form_id ) ) : null,
+			'embedded_on'         => $form_id ? Form_Placement::find( Helper::get_integer_value( $form_id ) ) : null,
 			// Asked once per form.
-			'ask_mood'       => $form_id && empty( $this->get_form_mood( $saved, Helper::get_integer_value( $form_id ) )['mood'] ),
+			'ask_mood'            => $form_id && empty( $this->get_form_mood( $saved, Helper::get_integer_value( $form_id ) )['mood'] ),
 			// For the popup after an "Easy" answer. Premium is offered only
 			// while it is not installed, active or not.
-			'review_url'     => 'https://wordpress.org/support/plugin/sureforms/reviews/?rate=5#new-post',
-			'has_pro'        => Helper::has_pro() || file_exists( WP_PLUGIN_DIR . '/sureforms-pro/sureforms-pro.php' ),
-			'pricing_url'    => esc_url_raw( html_entity_decode( Helper::get_sureforms_website_url( 'pricing', [ 'utm_medium' => 'publish-praise' ] ), ENT_QUOTES ) ),
+			'review_url'          => 'https://wordpress.org/support/plugin/sureforms/reviews/?rate=5#new-post',
+			'has_pro'             => Helper::has_pro() || file_exists( WP_PLUGIN_DIR . '/sureforms-pro/sureforms-pro.php' ),
+			'pricing_url'         => esc_url_raw( html_entity_decode( Helper::get_sureforms_website_url( 'pricing', [ 'utm_medium' => 'publish-praise' ] ), ENT_QUOTES ) ),
 			// Where each "what slowed you down" answer points.
-			'mood_help'      => array_map(
+			'mood_help'           => array_map(
 				static function ( $trail ) {
 					// The helper escapes for HTML (&#038;); these go to JS as data.
 					return esc_url_raw( html_entity_decode( Helper::get_sureforms_website_url( $trail, [ 'utm_medium' => 'publish-mood' ] ), ENT_QUOTES ) );
@@ -1164,13 +1182,13 @@ class Get_Started {
 				self::MOOD_REASONS
 			),
 			// Asked once; a lead stored by the old setup counts too.
-			'ask_tips'       => empty( $lead['lead'] ) && empty( $lead['email'] ),
-			'lead'           => [
+			'ask_tips'            => empty( $lead['lead'] ) && empty( $lead['email'] ),
+			'lead'                => [
 				'first_name' => $user->first_name,
 				'email'      => $user->user_email,
 			],
 			// Tips go to SureForms, so its policy applies, not the site's.
-			'privacy_url'    => Helper::get_sureforms_website_url( 'privacy-policy/' ),
+			'privacy_url'         => Helper::get_sureforms_website_url( 'privacy-policy/' ),
 		];
 	}
 

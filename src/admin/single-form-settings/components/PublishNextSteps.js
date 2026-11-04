@@ -392,9 +392,10 @@ const FramePopup = ( { title, subtitle, url, onClose, toolbar, children } ) => {
 
 /**
  * After publishing: a short checklist for this form, driven by its state. It
- * is published; submit a test response (optional); email delivery, shown only
- * when there is something to do (set it up, fix it, or check this form's test
- * notification); add it to the site, whose action always shows. Then
+ * is published; submit a test response (in sequence, not counted); email
+ * delivery, shown only when there is something to do (set it up, fix it, or
+ * check this form's test notification); add it to the site, whose action
+ * always shows. Then
  * AI, a one-tap "how easy was it", tips by email, and a link to the
  * dashboard's Get started list, which holds the rest.
  *
@@ -528,16 +529,18 @@ const PublishNextSteps = ( { formId } ) => {
 		}
 	} )();
 
-	// The owner checked the inbox for this form's test notification. An
-	// earlier "I received it" (site-wide) was for another form's test, so it
-	// does not tick this one.
-	const [ mailConfirmed, setMailConfirmed ] = useState( false );
+	// The owner checked the inbox for this form's test notification. Kept per
+	// form: another form's "I received it" does not tick this one, and this
+	// one is not asked again.
+	const [ mailConfirmed, setMailConfirmed ] = useState(
+		!! data.mail_confirmed_form
+	);
 	const confirmMail = () => {
 		setMailConfirmed( true );
 		apiFetch( {
 			path: '/sureforms/v1/get-started/confirm',
 			method: 'POST',
-			data: { item: 'mail' },
+			data: { item: 'mail', form_id: formId },
 		} ).catch( () => {} );
 	};
 
@@ -915,9 +918,10 @@ const PublishNextSteps = ( { formId } ) => {
 				'sureforms'
 			  ) );
 
+	// The test response keeps its place in the list but not in the count: many
+	// owners skip it, and the list should still read as complete.
 	const required = [
 		'done',
-		testState,
 		...( showMail ? [ mailState ] : [] ),
 		siteState,
 	];

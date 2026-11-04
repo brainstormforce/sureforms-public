@@ -351,6 +351,18 @@ class Test_Get_Started extends WP_UnitTestCase {
 		$this->assertTrue( Get_Started::get_instance()->get_editor_data()['mail_confirmed'] );
 	}
 
+	public function test_notification_email_is_confirmed_per_form() {
+		$checked = $this->make_form( 'publish', 'template' );
+		$other   = $this->make_form( 'publish', 'template' );
+
+		$this->assertFalse( Get_Started::get_instance()->get_editor_data( $checked )['mail_confirmed_form'] );
+		$this->assertSame( 200, $this->post( 'get-started/confirm', [ 'item' => 'mail', 'form_id' => $checked ] )->get_status() );
+
+		$this->assertTrue( Get_Started::get_instance()->get_editor_data( $checked )['mail_confirmed_form'] );
+		$this->assertFalse( Get_Started::get_instance()->get_editor_data( $other )['mail_confirmed_form'], 'One form\'s test does not vouch for another.' );
+		$this->assertTrue( Get_Started::get_instance()->get_editor_data( $other )['mail_confirmed'], 'Site-wide, it is still confirmed.' );
+	}
+
 	public function test_stripe_item_shows_for_a_payments_goal_or_a_payment_form() {
 		$this->assertArrayNotHasKey( 'stripe', $this->items() );
 
