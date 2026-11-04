@@ -392,8 +392,9 @@ const FramePopup = ( { title, subtitle, url, onClose, toolbar, children } ) => {
 
 /**
  * After publishing: a short checklist for this form, driven by its state. It
- * is published (and where visitors can reach it); submit a test response;
- * check the notification email arrived. Only the next check is expanded. Then
+ * is published; submit a test response (optional); email delivery, shown only
+ * when there is something to do (set it up, fix it, or check this form's test
+ * notification); add it to the site, whose action always shows. Then
  * AI, a one-tap "how easy was it", tips by email, and a link to the
  * dashboard's Get started list, which holds the rest.
  *
@@ -527,10 +528,10 @@ const PublishNextSteps = ( { formId } ) => {
 		}
 	} )();
 
-	// The owner checked the inbox: the notification email arrived.
-	const [ mailConfirmed, setMailConfirmed ] = useState(
-		!! data.mail_confirmed
-	);
+	// The owner checked the inbox for this form's test notification. An
+	// earlier "I received it" (site-wide) was for another form's test, so it
+	// does not tick this one.
+	const [ mailConfirmed, setMailConfirmed ] = useState( false );
 	const confirmMail = () => {
 		setMailConfirmed( true );
 		apiFetch( {
@@ -850,25 +851,23 @@ const PublishNextSteps = ( { formId } ) => {
 		);
 	}
 
-	// Once the test response is in, its notification is what to look for.
-	const mailCheckDetail =
-		'received' === test
-			? sprintf(
-				/* translators: %s: email addresses. */
-				__(
-					'Your test response sent a notification to %s. Check that inbox.',
-					'sureforms'
-				),
-				testRecipient
-			  )
-			: sprintf(
-				/* translators: %s: email addresses. */
-				__(
-					'Notifications are sent to %s. Submit a test response, then check that inbox.',
-					'sureforms'
-				),
-				testRecipient
-			  );
+	// The test response's notification is what to look for.
+	const mailCheckDetail = sprintf(
+		/* translators: %s: email addresses. */
+		__(
+			'Your test response sent a notification to %s. Check that inbox.',
+			'sureforms'
+		),
+		testRecipient
+	);
+	// Shown only when there is something to do: email delivery to set up or
+	// fix, or this form's test notification to check. A row with nothing to
+	// do, or ticked before the owner did anything, says nothing.
+	const showMail =
+		'warning' === mailState ||
+		! mailOk ||
+		'received' === test ||
+		mailConfirmed;
 
 	// Visitors can reach the form: it is on a published page, or its own
 	// Instant Form page is on.
@@ -916,15 +915,13 @@ const PublishNextSteps = ( { formId } ) => {
 				'sureforms'
 			  ) );
 
-	const required = [ 'done', testState, mailState, siteState ];
-	const doneCount = required.filter( ( state ) => 'done' === state ).length;
-	// The row to do now: the first one not done. The test comes first, as
-	// the email check needs its response.
-	const current = [ 'test', 'mail', 'site' ][
-		[ testState, mailState, siteState ].findIndex(
-			( state ) => 'done' !== state
-		)
+	const required = [
+		'done',
+		testState,
+		...( showMail ? [ mailState ] : [] ),
+		siteState,
 	];
+	const doneCount = required.filter( ( state ) => 'done' === state ).length;
 
 	return (
 		// Tailwind, and so Force UI, styles apply inside #srfm-next-steps.
@@ -969,7 +966,7 @@ const PublishNextSteps = ( { formId } ) => {
 							state={ testState }
 							title={ __( 'Submit a test response', 'sureforms' ) }
 							detail={ testDetail }
-							expanded={ 'test' === current }
+							expanded={ 'done' !== testState }
 						>
 							{ permalink && (
 								<Button size="sm" variant="outline" onClick={ openTest }>
@@ -994,64 +991,62 @@ const PublishNextSteps = ( { formId } ) => {
 							</Text>
 						</Step>
 
-						<Step
-							state={ mailState }
-							title={ mailTitle }
-							detail={ mailCheck ? mailCheckDetail : mailDetail }
-							// A problem is never folded away behind the test.
-							expanded={ 'mail' === current || 'warning' === mailState }
-						>
-							{ mailCheck ? (
-								<>
-									<Button size="sm" variant="outline" onClick={ confirmMail }>
-										{ __( 'I received the email', 'sureforms' ) }
-									</Button>
-									{ mailFixUrl && (
+						{ showMail && (
+							<Step
+								state={ mailState }
+								title={ mailTitle }
+								detail={ mailCheck ? mailCheckDetail : mailDetail }
+								// Its action shows until it is done: never folded away
+								// behind the test.
+								expanded={ 'done' !== mailState }
+							>
+								{ mailCheck ? (
+									<>
+										<Button size="sm" variant="outline" onClick={ confirmMail }>
+											{ __( 'I received the email', 'sureforms' ) }
+										</Button>
+										{ mailFixUrl && (
+											<Button
+												size="sm"
+												variant="link"
+												onClick={ () => setPopup( 'mail' ) }
+											>
+												{ __( "I didn't receive it", 'sureforms' ) }
+											</Button>
+										) }
 										<Button
 											size="sm"
 											variant="link"
+											tag="a"
+											href={ notificationsUrl }
+											className="no-underline hover:no-underline focus:no-underline"
+										>
+											{ __( 'Edit notification settings', 'sureforms' ) }
+										</Button>
+									</>
+								) : (
+									mailFixUrl && (
+										<Button
+											size="sm"
+											variant="outline"
 											onClick={ () => setPopup( 'mail' ) }
 										>
-											{ __( "I didn't receive it", 'sureforms' ) }
-										</Button>
-									) }
-									<Button
-										size="sm"
-										variant="link"
-										tag="a"
-										href={ notificationsUrl }
-										className="no-underline hover:no-underline focus:no-underline"
-									>
-										{ __( 'Edit notification settings', 'sureforms' ) }
-									</Button>
-								</>
-							) : (
-								mailFixUrl && (
-									<Button
-										size="sm"
-										variant="outline"
-										onClick={ () => setPopup( 'mail' ) }
-									>
-										{ mailFixLabel ||
+											{ mailFixLabel ||
 										( 'warning' === mailState
 											? __( 'Fix email delivery', 'sureforms' )
 											: __( 'Set up email delivery', 'sureforms' ) ) }
-									</Button>
-								)
-							) }
-						</Step>
+										</Button>
+									)
+								) }
+							</Step>
+						) }
 
 						<Step
 							state={ siteState }
 							title={ __( 'Add your form to your site', 'sureforms' ) }
 							detail={ siteDetail }
-							// Waits for no email check: it is what brings the first
-							// response, so it opens once the test is in.
-							expanded={
-								'site' === current ||
-								'done' === siteState ||
-								'done' === testState
-							}
+							// Always open: a test response is optional, getting the
+							// form in front of visitors is not.
 							keepAction
 						>
 							<Button
