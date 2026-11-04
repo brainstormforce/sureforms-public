@@ -4,7 +4,7 @@ import apiFetch from '@wordpress/api-fetch';
 import { Button, Container, Label, Title } from '@bsf/force-ui';
 import { Check, ChevronDown, ChevronUp } from 'lucide-react';
 import { cn } from '@Utils/Helpers';
-import ShareForm from '@Admin/components/share-form/ShareForm';
+import AddToSiteDialog from '@Admin/components/share-form/AddToSiteDialog';
 
 /**
  * Copy for each item the server reports (Get_Started::get_state()).
@@ -132,6 +132,15 @@ const describe = ( item ) => {
 					? __( 'Fix it', 'sureforms' )
 					: __( 'Check', 'sureforms' ),
 			};
+		case 'site':
+			return {
+				title: __( 'Add your form to your site', 'sureforms' ),
+				text: __(
+					'On a page, or on its own Instant Form page, so visitors can reach it',
+					'sureforms'
+				),
+				action: __( 'Add to your site', 'sureforms' ),
+			};
 		case 'cache':
 			return {
 				title: sprintf(
@@ -208,8 +217,9 @@ const GetStartedList = () => {
 	}, [] );
 	const [ minimized, setMinimized ] = useState( !! state.minimized );
 	const [ showDone, setShowDone ] = useState( false );
-	// Instant Form for the form to share, switched from the first-response
-	// prompt: null until switched here, then what the site now has.
+	// "Add your form to your site", opened from its step. Instant Form is
+	// null until switched there, then what the site now has.
+	const [ siteOpen, setSiteOpen ] = useState( false );
 	const [ instant, setInstant ] = useState( null );
 	const toggleInstant = ( formId, enabled ) =>
 		apiFetch( {
@@ -241,6 +251,7 @@ const GetStartedList = () => {
 		return null;
 	}
 	const entry = allItems.find( ( item ) => 'entry' === item.id );
+	const site = allItems.find( ( item ) => 'site' === item.id );
 	const items = allItems.filter( ( item ) => 'entry' !== item.id );
 	const open = items.filter( ( item ) => ! item.done );
 	const completed = items.filter( ( item ) => item.done );
@@ -395,7 +406,16 @@ const GetStartedList = () => {
 						{ __( 'Set up with SureMail (free)', 'sureforms' ) }
 					</Button>
 				) }
-				{ showAction && ! item.install && (
+				{ ! item.done && 'site' === item.id && (
+					<Button
+						size="sm"
+						variant={ isCurrent ? 'primary' : 'outline' }
+						onClick={ () => setSiteOpen( true ) }
+					>
+						{ copy.action }
+					</Button>
+				) }
+				{ showAction && ! item.install && 'site' !== item.id && (
 					<Button
 						size="sm"
 						variant={ isCurrent ? 'primary' : 'outline' }
@@ -477,24 +497,10 @@ const GetStartedList = () => {
 					</p>
 					<p className="m-0 text-xs text-text-secondary">
 						{ __(
-							'Put your form where visitors can reach it: on its own page, inside one of your pages, or anywhere with a shortcode.',
+							'Share the page your form is on, or its link, with a visitor or customer.',
 							'sureforms'
 						) }
 					</p>
-					{ !! entry.form_id && (
-						<div className="mt-3 rounded-md bg-background-primary p-4">
-							<ShareForm
-								formId={ entry.form_id }
-								formTitle={ entry.title }
-								url={ entry.url }
-								instant={ null === instant ? !! entry.instant : instant }
-								onToggleInstant={ ( enabled ) =>
-									toggleInstant( entry.form_id, enabled )
-								}
-								surface="dashboard"
-							/>
-						</div>
-					) }
 				</div>
 			) }
 
@@ -527,6 +533,27 @@ const GetStartedList = () => {
 				</div>
 			) }
 
+			{ siteOpen && site && (
+				<AddToSiteDialog
+					formId={ site.form_id }
+					formTitle={ site.title }
+					url={ site.url }
+					instant={ null === instant ? !! site.instant : instant }
+					onToggleInstant={ ( enabled ) =>
+						toggleInstant( site.form_id, enabled )
+					}
+					surface="dashboard"
+					placement={ site.placed_on ? { title: site.placed_on } : null }
+					onClose={ () => {
+						setSiteOpen( false );
+						// What changed in the dialog, or in a page opened from it.
+						stepOpened.current = true;
+						apiFetch( { path: '/sureforms/v1/get-started/state' } )
+							.then( ( next ) => next?.items && setState( next ) )
+							.catch( () => {} );
+					} }
+				/>
+			) }
 		</Container>
 	);
 };

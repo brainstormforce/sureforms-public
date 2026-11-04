@@ -26,7 +26,8 @@ import {
 	ExternalLink,
 	Sparkles,
 } from 'lucide-react';
-import ShareForm from '@Admin/components/share-form/ShareForm';
+import AddToSiteDialog from '@Admin/components/share-form/AddToSiteDialog';
+import PraiseDialog from './PraiseDialog';
 import { trackShare, useDialogRoot } from '@Admin/components/share-form/utils';
 import { cn } from '@Utils/Helpers';
 
@@ -133,14 +134,22 @@ const StepMark = ( { state } ) => {
  * One checklist row: a mark and a title. Only the row to do now is expanded,
  * with its help and its action; done and later rows stay one line.
  *
- * @param {Object}      props          Props.
- * @param {string}      props.state    done, open, waiting or warning.
- * @param {string}      props.title    What to do.
- * @param {string}      props.detail   Help, or the outcome.
- * @param {boolean}     props.expanded Show the help and the action.
- * @param {JSX.Element} props.children The row's action.
+ * @param {Object}      props            Props.
+ * @param {string}      props.state      done, open, waiting or warning.
+ * @param {string}      props.title      What to do.
+ * @param {string}      props.detail     Help, or the outcome.
+ * @param {boolean}     props.expanded   Show the help and the action.
+ * @param {boolean}     props.keepAction Show the action on a done row too.
+ * @param {JSX.Element} props.children   The row's action.
  */
-const Step = ( { state, title, detail, expanded = true, children } ) => (
+const Step = ( {
+	state,
+	title,
+	detail,
+	expanded = true,
+	keepAction = false,
+	children,
+} ) => (
 	<li className="m-0 flex gap-2.5 border-0 border-t border-solid border-border-subtle py-2.5 first:border-t-0 first:pt-0 last:pb-0">
 		<StepMark state={ state } />
 		<div className="flex min-w-0 flex-1 flex-col gap-1">
@@ -156,7 +165,7 @@ const Step = ( { state, title, detail, expanded = true, children } ) => (
 					{ detail }
 				</Text>
 			) }
-			{ expanded && children && 'done' !== state && (
+			{ expanded && children && ( keepAction || 'done' !== state ) && (
 				<div className="mt-1 flex flex-col items-start gap-2">
 					{ children }
 				</div>
@@ -425,6 +434,28 @@ const PublishNextSteps = ( { formId } ) => {
 		trackShare( enabled ? 'instant_on' : 'instant_off', 'editor' );
 		return savePost();
 	};
+	// Where visitors find the form. Read again when the owner comes back from
+	// a page opened from "Add your form to your site": they may have updated it.
+	const [ placement, setPlacement ] = useState( data.embedded_on || null );
+	const siteOpened = useRef( false );
+	useEffect( () => {
+		const refresh = () => {
+			if ( ! siteOpened.current ) {
+				return;
+			}
+			apiFetch( {
+				path: `/sureforms/v1/get-started/editor?form_id=${ formId }`,
+			} )
+				.then( ( res ) => setPlacement( res?.embedded_on || null ) )
+				.catch( () => {} );
+		};
+		window.addEventListener( 'focus', refresh );
+		return () => window.removeEventListener( 'focus', refresh );
+	}, [ formId ] );
+	const openSite = () => {
+		siteOpened.current = true;
+		setPopup( 'site' );
+	};
 	// The header's Instant Form button opens its design settings.
 	const customizeInstant = () =>
 		document.querySelector( '.srfm-instant-form-button' )?.click();
@@ -515,7 +546,7 @@ const PublishNextSteps = ( { formId } ) => {
 	const [ entryId, setEntryId ] = useState( 0 );
 	// Live email delivery status; until it is read, the page-load data stands.
 	const [ mail, setMail ] = useState( null );
-	// Which popup is open: 'test', 'mail' or none.
+	// Which popup is open: 'test', 'mail', 'site' or none.
 	const [ popup, setPopup ] = useState( '' );
 	const polls = useRef( 0 );
 
@@ -645,8 +676,9 @@ const PublishNextSteps = ( { formId } ) => {
 		} ).catch( () => {} );
 	};
 
-	// How was it? Asked once per site. "Easy" thanks and goes; "okay" or
-	// "hard" asks what slowed the owner down and points to help for it.
+	// How was it? Asked once per form. "Easy" opens a congratulations popup
+	// with a review ask; "okay" or "hard" asks what slowed the owner down and
+	// points to help for it.
 	const [ mood, setMood ] = useState( data.ask_mood ? '' : 'given' );
 	const [ moodReason, setMoodReason ] = useState( '' );
 	const sendMood = ( value, reason = '' ) => {
@@ -664,14 +696,6 @@ const PublishNextSteps = ( { formId } ) => {
 		setMoodReason( reason );
 		sendMood( mood, reason );
 	};
-	// "Easy": a thank-you, then the question goes so the panel stays short.
-	useEffect( () => {
-		if ( 'easy' !== mood ) {
-			return;
-		}
-		const timer = setTimeout( () => setMood( 'given' ), 4000 );
-		return () => clearTimeout( timer );
-	}, [ mood ] );
 	const reasonReply = MOOD_REASONS.find( ( [ key ] ) => key === moodReason );
 
 	// AI sign-in runs on another site, so it gets a popup window rather than
@@ -845,20 +869,22 @@ const PublishNextSteps = ( { formId } ) => {
 				testRecipient
 			  );
 
-	// The publish row says how visitors can reach the form now.
-	let publishDetail = __(
-		'Your form is available to add to a page.',
+	// Visitors can reach the form: it is on a published page, or its own
+	// Instant Form page is on.
+	const siteState = placement || instantForm ? 'done' : 'open';
+	let siteDetail = __(
+		'Put it on a page, or turn on its own Instant Form page, so visitors can reach it.',
 		'sureforms'
 	);
-	if ( data.embedded_on?.title ) {
-		publishDetail = sprintf(
+	if ( placement?.title ) {
+		siteDetail = sprintf(
 			/* translators: %s: title of the page the form is on. */
-			__( 'Visitors can use it on %s.', 'sureforms' ),
-			data.embedded_on.title
+			__( 'On %s. Visitors can use it there.', 'sureforms' ),
+			placement.title
 		);
 	} else if ( instantForm ) {
-		publishDetail = __(
-			'Anyone with the form link can open it directly.',
+		siteDetail = __(
+			'Instant Form is on: anyone with the link can open it.',
 			'sureforms'
 		);
 	}
@@ -889,12 +915,14 @@ const PublishNextSteps = ( { formId } ) => {
 				'sureforms'
 			  ) );
 
-	const required = [ 'done', testState, mailState ];
+	const required = [ 'done', testState, mailState, siteState ];
 	const doneCount = required.filter( ( state ) => 'done' === state ).length;
 	// The row to do now: the first one not done. The test comes first, as
 	// the email check needs its response.
-	const current = [ 'test', 'mail' ][
-		[ testState, mailState ].findIndex( ( state ) => 'done' !== state )
+	const current = [ 'test', 'mail', 'site' ][
+		[ testState, mailState, siteState ].findIndex(
+			( state ) => 'done' !== state
+		)
 	];
 
 	return (
@@ -933,8 +961,7 @@ const PublishNextSteps = ( { formId } ) => {
 						<Step
 							state="done"
 							title={ __( 'Form published', 'sureforms' ) }
-							detail={ publishDetail }
-							expanded
+							expanded={ false }
 						/>
 
 						<Step
@@ -1012,25 +1039,31 @@ const PublishNextSteps = ( { formId } ) => {
 								)
 							) }
 						</Step>
-					</ul>
-				</Card>
 
-				<Card>
-					<Title
-						tag="h3"
-						size="xs"
-						title={ __( 'Share your form', 'sureforms' ) }
-					/>
-					<ShareForm
-						formId={ formId }
-						formTitle={ formTitle }
-						url={ permalink }
-						instant={ instantForm }
-						onToggleInstant={ toggleInstant }
-						surface="editor"
-						embeddedOn={ data.embedded_on }
-						onCustomize={ customizeInstant }
-					/>
+						<Step
+							state={ siteState }
+							title={ __( 'Add your form to your site', 'sureforms' ) }
+							detail={ siteDetail }
+							// Waits for no email check: it is what brings the first
+							// response, so it opens once the test is in.
+							expanded={
+								'site' === current ||
+								'done' === siteState ||
+								'done' === testState
+							}
+							keepAction
+						>
+							<Button
+								size="sm"
+								variant={ 'done' === siteState ? 'link' : 'outline' }
+								onClick={ openSite }
+							>
+								{ 'done' === siteState
+									? __( 'More ways to share', 'sureforms' )
+									: __( 'Add to your site', 'sureforms' ) }
+							</Button>
+						</Step>
+					</ul>
 				</Card>
 
 				{ /* Not a checklist row: a bonus offer, gone once AI is connected. */ }
@@ -1099,9 +1132,13 @@ const PublishNextSteps = ( { formId } ) => {
 				{ 'given' !== mood && (
 					<div className="flex flex-col gap-2" aria-live="polite">
 						{ 'easy' === mood && (
-							<Text size={ 14 } weight={ 600 } color="primary">
-								{ __( 'Thanks for your feedback.', 'sureforms' ) }
-							</Text>
+							<PraiseDialog
+								formId={ formId }
+								reviewUrl={ data.review_url }
+								pricingUrl={ data.has_pro ? '' : data.pricing_url }
+								// The question goes with it, so the panel stays short.
+								onClose={ () => setMood( 'given' ) }
+							/>
 						) }
 						{ [ 'okay', 'hard' ].includes( mood ) && ! reasonReply && (
 							<>
@@ -1408,6 +1445,19 @@ const PublishNextSteps = ( { formId } ) => {
 							</div>
 						) }
 					</FramePopup>
+				) }
+				{ 'site' === popup && (
+					<AddToSiteDialog
+						formId={ formId }
+						formTitle={ formTitle }
+						url={ permalink }
+						instant={ instantForm }
+						onToggleInstant={ toggleInstant }
+						surface="editor"
+						placement={ placement }
+						onCustomize={ customizeInstant }
+						onClose={ () => setPopup( '' ) }
+					/>
 				) }
 				{ 'mail' === popup && (
 					<FramePopup

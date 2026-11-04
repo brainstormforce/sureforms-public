@@ -49,6 +49,13 @@ class Get_Started {
 	public const MOODS = [ 'easy', 'okay', 'hard' ];
 
 	/**
+	 * What the owner did in the popup that thanks an "Easy" answer.
+	 *
+	 * @since x.x.x
+	 */
+	public const PRAISE_ACTIONS = [ 'review', 'upgrade' ];
+
+	/**
 	 * What slowed the owner down, asked after an "okay" or "hard" answer, with
 	 * the help each one is pointed to.
 	 *
@@ -108,7 +115,7 @@ class Get_Started {
 	 *
 	 * @since x.x.x
 	 */
-	public const SHARE_ACTIONS  = [ 'instant_on', 'instant_off', 'link_copied', 'live_viewed', 'shortcode_copied' ];
+	public const SHARE_ACTIONS  = [ 'opened', 'instant_on', 'instant_off', 'link_copied', 'live_viewed', 'shortcode_copied' ];
 	public const SHARE_SURFACES = [ 'editor', 'dashboard' ];
 
 	/**
@@ -440,8 +447,24 @@ class Get_Started {
 					'enum' => array_keys( self::MOOD_REASONS ),
 				],
 				'form_id' => [
-					'type'    => 'integer',
-					'default' => 0,
+					'required' => true,
+					'type'     => 'integer',
+				],
+			],
+		];
+		$endpoints['get-started/praise']         = [
+			'methods'             => 'POST',
+			'callback'            => [ $this, 'rest_praise' ],
+			'permission_callback' => [ Helper::class, 'get_items_permissions_check' ],
+			'args'                => [
+				'praise'  => [
+					'required' => true,
+					'type'     => 'string',
+					'enum'     => self::PRAISE_ACTIONS,
+				],
+				'form_id' => [
+					'required' => true,
+					'type'     => 'integer',
 				],
 			],
 		];
@@ -492,6 +515,21 @@ class Get_Started {
 					'type'    => 'string',
 					'enum'    => self::SHARE_SURFACES,
 					'default' => 'dashboard',
+				],
+			],
+		];
+		$endpoints['get-started/pages']        = [
+			'methods'             => 'GET',
+			'callback'            => [ $this, 'rest_pages' ],
+			'permission_callback' => [ Helper::class, 'get_items_permissions_check' ],
+			'args'                => [
+				'form_id' => [
+					'required' => true,
+					'type'     => 'integer',
+				],
+				'search'  => [
+					'type'    => 'string',
+					'default' => '',
 				],
 			],
 		];
@@ -704,15 +742,19 @@ class Get_Started {
 	 * The editor panel's data, read again after a popup closes (the AI
 	 * sign-in window can lose its link back to the editor on the way).
 	 *
+	 * @param WP_REST_Request $request Request.
 	 * @since x.x.x
 	 * @return WP_REST_Response
 	 */
-	public function rest_editor_data() {
-		return new WP_REST_Response( $this->get_editor_data(), 200 );
+	public function rest_editor_data( $request ) {
+		// With a form, its own state too: the page it is on may have changed.
+		$form_id = absint( $request->get_param( 'form_id' ) );
+		return new WP_REST_Response( $this->get_editor_data( $form_id && current_user_can( 'edit_post', $form_id ) ? $form_id : 0 ), 200 );
 	}
 
 	/**
-	 * REST: answer to "How was building this form?". Asked once per site.
+	 * REST: answer to "How was building this form?". Asked once per form, so
+	 * each new form gets its own answer.
 	 *
 	 * @param WP_REST_Request $request Request.
 	 * @since x.x.x
@@ -727,26 +769,81 @@ class Get_Started {
 		$mood    = Helper::get_string_value( $request->get_param( 'mood' ) );
 		$reason  = Helper::get_string_value( $request->get_param( 'reason' ) );
 		$form_id = absint( $request->get_param( 'form_id' ) );
-		$saved   = $this->get_saved();
-
-		if ( '' !== $reason ) {
-			return $this->save_mood_reason( $saved, $reason, $form_id );
+		$denied  = $this->check_form( $form_id );
+		if ( $denied ) {
+			return $denied;
 		}
 
-		if ( ! empty( $saved['mood'] ) ) {
+		$saved  = $this->get_saved();
+		$answer = $this->get_form_mood( $saved, $form_id );
+
+		if ( '' !== $reason ) {
+			return $this->save_mood_reason( $saved, $answer, $reason, $form_id );
+		}
+
+		if ( ! empty( $answer['mood'] ) ) {
 			return new WP_REST_Response( [ 'success' => true ], 200 );
 		}
 
-		$saved['mood'] = $mood;
-		Helper::update_srfm_option( self::OPTION_KEY, $saved );
+		$answer['mood'] = $mood;
+		$this->save_form_mood( $saved, $form_id, $answer );
 
+		$created_via = Helper::get_string_value( get_post_meta( $form_id, '_srfm_created_via', true ) );
+
+		// The site's first answer, as before.
 		Analytics::events()->track(
 			'publish_mood',
 			$mood,
 			[
-				'created_via' => $form_id ? Helper::get_string_value( get_post_meta( $form_id, '_srfm_created_via', true ) ) : '',
+				'created_via' => $created_via,
 				'goal'        => $this->get_goal(),
 			]
+		);
+		$this->track_mood_totals( $mood, $created_via );
+
+		return new WP_REST_Response( [ 'success' => true ], 200 );
+	}
+
+	/**
+	 * REST: the owner opened the review page or the Premium page from the
+	 * popup that thanks an "Easy" answer. Each counts once per form.
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @since x.x.x
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public function rest_praise( $request ) {
+		$denied = $this->verify_nonce( $request );
+		if ( $denied ) {
+			return $denied;
+		}
+
+		$action  = Helper::get_string_value( $request->get_param( 'praise' ) );
+		$form_id = absint( $request->get_param( 'form_id' ) );
+		$saved   = $this->get_saved();
+		$answer  = $this->get_form_mood( $saved, $form_id );
+		$done    = Helper::get_array_value( $answer['praise'] ?? [] );
+		if ( ! in_array( $action, self::PRAISE_ACTIONS, true ) || 'easy' !== ( $answer['mood'] ?? '' ) || ! empty( $done[ $action ] ) ) {
+			return new WP_REST_Response( [ 'success' => true ], 200 );
+		}
+
+		$done[ $action ]  = true;
+		$answer['praise'] = $done;
+		$this->save_form_mood( $saved, $form_id, $answer );
+
+		$counts            = $this->count_moods( 'praise' );
+		$counts[ $action ] = absint( $counts[ $action ] ?? 0 ) + 1;
+		Helper::update_srfm_option( 'publish_praise_counts', $counts );
+
+		// $force = true: the latest totals replace any queued copy.
+		Analytics::events()->track(
+			'publish_praise',
+			(string) array_sum( $counts ),
+			array_merge(
+				array_map( 'strval', $counts ),
+				[ 'has_pro' => Helper::has_pro() ? 'yes' : 'no' ]
+			),
+			true
 		);
 
 		return new WP_REST_Response( [ 'success' => true ], 200 );
@@ -754,34 +851,106 @@ class Get_Started {
 
 	/**
 	 * The follow-up to an "okay" or "hard" answer: what slowed the owner down.
-	 * Saved once, and only after such an answer.
+	 * Saved once per form, and only after such an answer.
 	 *
 	 * @param array<string,mixed> $saved   Saved Get started data.
+	 * @param array<string,mixed> $answer  This form's answer.
 	 * @param string              $reason  One of MOOD_REASONS.
 	 * @param int                 $form_id Form ID.
 	 * @since x.x.x
 	 * @return WP_REST_Response
 	 */
-	private function save_mood_reason( $saved, $reason, $form_id ) {
-		$mood = Helper::get_string_value( $saved['mood'] ?? '' );
-		if ( ! in_array( $mood, [ 'okay', 'hard' ], true ) || ! empty( $saved['mood_reason'] ) ) {
+	private function save_mood_reason( $saved, $answer, $reason, $form_id ) {
+		$mood = Helper::get_string_value( $answer['mood'] ?? '' );
+		if ( ! in_array( $mood, [ 'okay', 'hard' ], true ) || ! empty( $answer['reason'] ) ) {
 			return new WP_REST_Response( [ 'success' => true ], 200 );
 		}
 
-		$saved['mood_reason'] = $reason;
-		Helper::update_srfm_option( self::OPTION_KEY, $saved );
+		$answer['reason'] = $reason;
+		$this->save_form_mood( $saved, $form_id, $answer );
+
+		$created_via = Helper::get_string_value( get_post_meta( $form_id, '_srfm_created_via', true ) );
 
 		Analytics::events()->track(
 			'publish_mood_reason',
 			$reason,
 			[
 				'mood'        => $mood,
-				'created_via' => $form_id ? Helper::get_string_value( get_post_meta( $form_id, '_srfm_created_via', true ) ) : '',
+				'created_via' => $created_via,
 				'goal'        => $this->get_goal(),
 			]
 		);
+		$this->track_mood_totals( 'reason_' . $reason, $created_via );
 
 		return new WP_REST_Response( [ 'success' => true ], 200 );
+	}
+
+	/**
+	 * One form's answer to "How was building this form?".
+	 *
+	 * @param array<string,mixed> $saved   Saved Get started data.
+	 * @param int                 $form_id Form ID.
+	 * @since x.x.x
+	 * @return array<string,mixed> mood, reason and praise, each when given.
+	 */
+	private function get_form_mood( $saved, $form_id ) {
+		$moods = Helper::get_array_value( $saved['moods'] ?? [] );
+		return Helper::get_array_value( $moods[ $form_id ] ?? [] );
+	}
+
+	/**
+	 * Save one form's answer. Kept in the site's option, not the form's meta,
+	 * so a duplicated form is asked again.
+	 *
+	 * @param array<string,mixed> $saved   Saved Get started data.
+	 * @param int                 $form_id Form ID.
+	 * @param array<string,mixed> $answer  The answer.
+	 * @since x.x.x
+	 * @return void
+	 */
+	private function save_form_mood( $saved, $form_id, $answer ) {
+		$moods             = Helper::get_array_value( $saved['moods'] ?? [] );
+		$moods[ $form_id ] = $answer;
+		$saved['moods']    = $moods;
+		Helper::update_srfm_option( self::OPTION_KEY, $saved );
+	}
+
+	/**
+	 * Saved totals: answers per mood and reason, or praise clicks.
+	 *
+	 * @param string $which mood or praise.
+	 * @since x.x.x
+	 * @return array<string,int>
+	 */
+	private function count_moods( $which ) {
+		$counts = Helper::get_srfm_option( 'praise' === $which ? 'publish_praise_counts' : 'publish_mood_counts', [] );
+		return is_array( $counts ) ? array_map( 'absint', $counts ) : [];
+	}
+
+	/**
+	 * Add one answer to the site's totals and send them. The one-time
+	 * publish_mood event only holds the first answer.
+	 *
+	 * @param string $key         easy, okay, hard or reason_<reason>.
+	 * @param string $created_via How the form was started.
+	 * @since x.x.x
+	 * @return void
+	 */
+	private function track_mood_totals( $key, $created_via ) {
+		$counts         = $this->count_moods( 'mood' );
+		$counts[ $key ] = absint( $counts[ $key ] ?? 0 ) + 1;
+		if ( '' !== $created_via && in_array( $key, self::MOODS, true ) ) {
+			$counts[ $key . '_' . $created_via ] = absint( $counts[ $key . '_' . $created_via ] ?? 0 ) + 1;
+		}
+		Helper::update_srfm_option( 'publish_mood_counts', $counts );
+
+		$answers = 0;
+		foreach ( self::MOODS as $mood ) {
+			$answers += $counts[ $mood ] ?? 0;
+		}
+
+		// $force = true: the latest totals replace any queued copy.
+		Analytics::events()->track( 'publish_moods', (string) $answers, array_map( 'strval', $counts ), true );
 	}
 
 	/**
@@ -865,6 +1034,21 @@ class Get_Started {
 				],
 			]
 		);
+
+		// Visitors can reach the form: it is on a published page, or its own
+		// Instant Form page is on. An imported form's swap step covers this.
+		if ( ! $import_mode ) {
+			$placement = $published ? Form_Placement::find( $published ) : null;
+			$items[]   = [
+				'id'        => 'site',
+				'done'      => $published && ( $placement || self::is_instant_form( $published ) ),
+				'url'       => $published ? get_permalink( $published ) : '',
+				'form_id'   => $published,
+				'title'     => $published ? Helper::get_string_value( get_the_title( $published ) ) : '',
+				'instant'   => $published && self::is_instant_form( $published ),
+				'placed_on' => $placement ? $placement['title'] : '',
+			];
+		}
 
 		// Only when a caching plugin is active: a cached page serves an old
 		// security token and submissions fail, so the form pages need excluding.
@@ -963,8 +1147,14 @@ class Get_Started {
 			// The owner said the test's notification email arrived.
 			'mail_confirmed' => ! empty( $saved['mail_confirmed_at'] ),
 			// The first published page or post the form is on, for its status line.
-			'embedded_on'    => $form_id ? $this->get_embedding_page( Helper::get_integer_value( $form_id ) ) : null,
-			'ask_mood'       => empty( $saved['mood'] ),
+			'embedded_on'    => $form_id ? Form_Placement::find( Helper::get_integer_value( $form_id ) ) : null,
+			// Asked once per form.
+			'ask_mood'       => $form_id && empty( $this->get_form_mood( $saved, Helper::get_integer_value( $form_id ) )['mood'] ),
+			// For the popup after an "Easy" answer. Premium is offered only
+			// while it is not installed, active or not.
+			'review_url'     => 'https://wordpress.org/support/plugin/sureforms/reviews/?rate=5#new-post',
+			'has_pro'        => Helper::has_pro() || file_exists( WP_PLUGIN_DIR . '/sureforms-pro/sureforms-pro.php' ),
+			'pricing_url'    => esc_url_raw( html_entity_decode( Helper::get_sureforms_website_url( 'pricing', [ 'utm_medium' => 'publish-praise' ] ), ENT_QUOTES ) ),
 			// Where each "what slowed you down" answer points.
 			'mood_help'      => array_map(
 				static function ( $trail ) {
@@ -981,47 +1171,6 @@ class Get_Started {
 			],
 			// Tips go to SureForms, so its policy applies, not the site's.
 			'privacy_url'    => Helper::get_sureforms_website_url( 'privacy-policy/' ),
-		];
-	}
-
-	/**
-	 * The first published page or post that shows the form, by its block or
-	 * its shortcode.
-	 *
-	 * @param int $form_id Form ID.
-	 * @since x.x.x
-	 * @return array{title:string,url:string}|null
-	 */
-	private function get_embedding_page( $form_id ) {
-		global $wpdb;
-
-		if ( $form_id <= 0 ) {
-			return null;
-		}
-
-		// The block's attributes start with the id: {"id":12} or {"id":12,…}.
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- One indexed lookup on the editor screen only.
-		$page_id = $wpdb->get_var(
-			$wpdb->prepare(
-				"SELECT ID FROM {$wpdb->posts}
-				WHERE post_status = 'publish'
-				AND post_type NOT IN ( %s, 'revision' )
-				AND ( post_content LIKE %s OR post_content LIKE %s OR post_content LIKE %s )
-				ORDER BY ID ASC LIMIT 1",
-				SRFM_FORMS_POST_TYPE,
-				'%' . $wpdb->esc_like( 'wp:srfm/form {"id":' . $form_id . '}' ) . '%',
-				'%' . $wpdb->esc_like( 'wp:srfm/form {"id":' . $form_id . ',' ) . '%',
-				'%' . $wpdb->esc_like( '[sureforms id="' . $form_id . '"' ) . '%'
-			)
-		);
-
-		if ( ! $page_id ) {
-			return null;
-		}
-
-		return [
-			'title' => Helper::get_string_value( get_the_title( Helper::get_integer_value( $page_id ) ) ),
-			'url'   => Helper::get_string_value( get_permalink( Helper::get_integer_value( $page_id ) ) ),
 		];
 	}
 
@@ -1391,6 +1540,50 @@ class Get_Started {
 	}
 
 	/**
+	 * REST: pages to add a form to, newest first, with how each is built and
+	 * whether it already shows the form.
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @since x.x.x
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public function rest_pages( $request ) {
+		$form_id = absint( $request->get_param( 'form_id' ) );
+		$denied  = $this->check_form( $form_id );
+		if ( $denied ) {
+			return $denied;
+		}
+
+		$query = new \WP_Query(
+			[
+				'post_type'      => 'page',
+				'post_status'    => [ 'publish', 'draft', 'pending', 'private', 'future' ],
+				's'              => sanitize_text_field( Helper::get_string_value( $request->get_param( 'search' ) ) ),
+				'posts_per_page' => 20,
+				'orderby'        => 'modified',
+				'order'          => 'DESC',
+				'no_found_rows'  => true,
+			]
+		);
+
+		$pages = [];
+		foreach ( $query->posts as $page ) {
+			if ( ! $page instanceof \WP_Post || ! current_user_can( 'edit_post', $page->ID ) ) {
+				continue;
+			}
+			$pages[] = [
+				'id'       => $page->ID,
+				'title'    => html_entity_decode( get_the_title( $page ), ENT_QUOTES ),
+				'status'   => $page->post_status,
+				'builder'  => Form_Placement::page_builder( $page->ID ),
+				'has_form' => Form_Placement::page_has_form( $page->ID, $form_id ),
+			];
+		}
+
+		return new WP_REST_Response( $pages, 200 );
+	}
+
+	/**
 	 * REST: put a form on a page. A new page is made as a draft with the form
 	 * in it; an existing page is only opened with the form added in the editor
 	 * (ADD_FORM_PARAM), so nothing changes on a live page until the owner
@@ -1422,11 +1615,16 @@ class Get_Started {
 
 			Analytics::track_share_action( 'page_existing', $surface );
 
+			// A page builder keeps its own layout: there the owner adds the form with
+			// its SureForms widget. The block editor adds it itself.
+			$builder = Form_Placement::page_builder( $page_id );
+
 			return new WP_REST_Response(
 				[
 					'success'  => true,
 					'page_id'  => $page_id,
-					'edit_url' => add_query_arg( self::ADD_FORM_PARAM, $form_id, Helper::get_string_value( get_edit_post_link( $page_id, 'raw' ) ) ),
+					'builder'  => $builder,
+					'edit_url' => '' === $builder ? add_query_arg( self::ADD_FORM_PARAM, $form_id, Form_Placement::edit_url( $page_id ) ) : Form_Placement::edit_url( $page_id ),
 				],
 				200
 			);
