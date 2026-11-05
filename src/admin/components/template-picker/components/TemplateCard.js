@@ -201,12 +201,13 @@ const cardClass =
 	'group relative flex flex-col bg-background-primary border border-solid border-[#E5E7EB] rounded-[10px] transition-[border-color,box-shadow] duration-150 ease-out hover:border-[#D1D5DB] hover:shadow-[0_2px_8px_rgba(17,24,39,.06)] motion-reduce:transition-none';
 
 /**
- * Title and one-line description under the tile.
+ * Title and description under the tile: one line, or all of it.
  *
- * @param {Object} props          Props.
- * @param {Object} props.template Template.
+ * @param {Object}  props                 Props.
+ * @param {Object}  props.template        Template.
+ * @param {boolean} props.fullDescription Show up to two lines of description.
  */
-const CardBody = ( { template } ) => (
+const CardBody = ( { template, fullDescription = false } ) => (
 	<span className="flex flex-col gap-[5px] pt-[15px] px-4 pb-4 text-start leading-[1.45] border-0 border-t border-solid border-[#E5E7EB]">
 		<span
 			id={ `srfm-template-title-${ template.id }` }
@@ -216,7 +217,12 @@ const CardBody = ( { template } ) => (
 		</span>
 		<span
 			id={ `srfm-template-description-${ template.id }` }
-			className="text-[13px] text-[#6B7280] truncate"
+			// Two lines kept for the full description, so a row of cards
+			// stays one height whether it runs to one line or two.
+			className={ cn(
+				'text-[13px] text-[#6B7280]',
+				fullDescription ? 'line-clamp-2 min-h-[2.9em]' : 'truncate'
+			) }
 		>
 			{ template.description }
 		</span>
@@ -267,13 +273,22 @@ export const getUnlockLabel = ( template ) =>
  * It carries the crown, and hovering or focusing it shows "Premium" and
  * "See plans".
  *
- * @param {Object}   props          Props.
- * @param {Object}   props.template Template.
- * @param {Array}    props.presets  Style presets; defaults to the admin page's.
- * @param {boolean}  props.hidden   Filtered out.
- * @param {Function} props.onSelect Open the template's preview.
+ * @param {Object}   props                 Props.
+ * @param {Object}   props.template        Template.
+ * @param {Array}    props.presets         Style presets; defaults to the admin page's.
+ * @param {boolean}  props.hidden          Filtered out.
+ * @param {Function} props.onSelect        Open the template's preview.
+ * @param {boolean}  props.fullDescription Show up to two lines of description, not one.
+ * @param {string}   props.hoverLabel      Text on the tile on hover; "Use this template" by default.
  */
-const TemplateCard = ( { template, presets, hidden, onSelect } ) => {
+const TemplateCard = ( {
+	template,
+	presets,
+	hidden,
+	onSelect,
+	fullDescription = false,
+	hoverLabel,
+} ) => {
 	// The look the form starts with: the tile is its page, the drawing its form.
 	const look = resolveLook(
 		{},
@@ -376,11 +391,11 @@ const TemplateCard = ( { template, presets, hidden, onSelect } ) => {
 					aria-hidden="true"
 				>
 					<span className="inline-flex items-center h-9 px-[13px] text-[13px] font-semibold text-white bg-[#D54407] rounded-md">
-						{ __( 'Use this template', 'sureforms' ) }
+						{ hoverLabel || __( 'Use this template', 'sureforms' ) }
 					</span>
 				</span>
 			</span>
-			<CardBody template={ template } />
+			<CardBody template={ template } fullDescription={ fullDescription } />
 		</button>
 	);
 };

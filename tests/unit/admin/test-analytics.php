@@ -1712,6 +1712,39 @@ class Test_Analytics extends TestCase {
 	}
 
 	/**
+	 * The comment typed under "Something else" is sent cleaned and trimmed to
+	 * 200 characters.
+	 *
+	 * @return void
+	 */
+	public function test_onboarding_completed_reports_the_exit_comment() {
+		$props = $this->detect_onboarding_completed_props(
+			[
+				'onboardingV2' => true,
+				'exitedEarly'  => true,
+				'exitReason'   => 'other',
+				'exitComment'  => '<b>Too many</b> steps ' . str_repeat( 'x', 300 ),
+			]
+		);
+
+		$this->assertSame( 'other', $props['exit_reason'] );
+		$this->assertStringStartsWith( 'Too many steps x', $props['exit_comment'] );
+		$this->assertSame( 200, mb_strlen( $props['exit_comment'] ) );
+
+		Analytics::events()->flush_pending();
+		Analytics::events()->flush_pushed();
+
+		$props = $this->detect_onboarding_completed_props(
+			[
+				'onboardingV2' => true,
+				'exitedEarly'  => true,
+				'exitComment'  => [ 'not', 'a', 'string' ],
+			]
+		);
+		$this->assertArrayNotHasKey( 'exit_comment', $props );
+	}
+
+	/**
 	 * The answer picked in the Exit menu is reported; anything outside the
 	 * closed list is dropped.
 	 *

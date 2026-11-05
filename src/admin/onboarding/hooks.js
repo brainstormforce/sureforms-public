@@ -196,8 +196,29 @@ export const useOnboardingNavigation = () => {
 			return 1;
 		}
 
-		// Routes carry their own number: Import and Goal share step 2.
-		return visibleRoutes[ currentIndex ]?.step || currentIndex + 1;
+		// Routes carry their own number: Welcome is 0, Import and Goal share 1.
+		return visibleRoutes[ currentIndex ]?.step ?? currentIndex + 1;
+	};
+
+	/**
+	 * Labels under the progress bar, one per step. A step shared by two
+	 * routes takes the label of the one on screen, else the last visible one,
+	 * so Import shows "Import" and Goal (where Import leads) shows "Goal".
+	 *
+	 * @since x.x.x
+	 * @return {string[]} Labels for steps 1 to getTotalSteps().
+	 */
+	const getStepLabels = () => {
+		const visibleRoutes = getVisibleRoutes();
+		return Array.from( { length: getTotalSteps() }, ( _, index ) => {
+			const routes = visibleRoutes.filter(
+				( route ) => route.step === index + 1
+			);
+			const current = routes.find(
+				( route ) => route.url === currentRoute
+			);
+			return ( current || routes[ routes.length - 1 ] )?.label || '';
+		} );
 	};
 
 	/**
@@ -275,6 +296,7 @@ export const useOnboardingNavigation = () => {
 		navigateToPreviousRoute,
 		getCurrentStepNumber,
 		getTotalSteps,
+		getStepLabels,
 		checkRequiredStep,
 		isUserConnected,
 	};

@@ -1,6 +1,7 @@
 import GetStarted from './GetStarted';
 import GetStartedList from './GetStartedList';
 import FirstEntryQuestion from './FirstEntryQuestion';
+import ResumeSetup from './ResumeSetup';
 
 import { Container } from '@bsf/force-ui';
 import ExtendTab from './ExtendTab';
@@ -29,6 +30,7 @@ export default () => {
 
 	const leftSidebar = (
 		<>
+			<ResumeSetup />
 			<FirstEntryQuestion />
 			{ showGetStartedList ? <GetStartedList /> : <GetStarted /> }
 			<FormsOverview />

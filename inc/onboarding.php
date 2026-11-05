@@ -71,8 +71,9 @@ class Onboarding {
 	 *
 	 * @since x.x.x
 	 */
-	// no_account is no longer offered; kept so older answers still validate.
-	public const EXIT_REASONS = [ 'later', 'build_now', 'no_account', 'other' ];
+	// build_now and no_account are no longer offered; kept so older answers
+	// still validate.
+	public const EXIT_REASONS = [ 'explore', 'later', 'build_now', 'no_account', 'other' ];
 
 	/**
 	 * Ways out of the setup: a template picked for the goal, AI, a blank form,

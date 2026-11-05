@@ -768,13 +768,15 @@ const SureformsFormSpecificSettings = () => {
 				</InspectorTabs>
 			</PluginDocumentSettingPanel>
 			{ /* Outside Form Options: that panel unmounts while a block is selected, and its fills go with it. */ }
+			{ /* The checklist first: status and the next check outrank sharing options. */ }
 			<PluginPostPublishPanel>
+				<PublishNextSteps formId={ postId } />
 				<PanelRow>
 					<BaseControl
 						id="srfm-form-shortcode"
 						label={ __( 'Form Shortcode', 'sureforms' ) }
 						help={ __(
-							'Paste this shortcode on the page or post to render this form.',
+							'Add this shortcode to a page or post to display your form.',
 							'sureforms'
 						) }
 					>
@@ -796,7 +798,6 @@ const SureformsFormSpecificSettings = () => {
 						</div>
 					</BaseControl>
 				</PanelRow>
-				<PublishNextSteps formId={ postId } />
 			</PluginPostPublishPanel>
 		</>
 	);

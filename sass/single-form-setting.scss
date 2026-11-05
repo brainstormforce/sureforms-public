@@ -406,11 +406,12 @@ $req_err_color: #dc2625;
 	line-height: 1.45;
 	color: #111827;
 
+	// Heading, then "1 of 3 checks complete" under it: side by side, the
+	// sidebar is too narrow for both.
 	&__head {
 		display: flex;
-		align-items: baseline;
-		justify-content: space-between;
-		gap: 8px;
+		flex-direction: column;
+		gap: 2px;
 	}
 
 	&__heading {
@@ -459,6 +460,22 @@ $req_err_color: #dc2625;
 
 		&.is-done .srfm-next-steps__title {
 			color: #6b7280;
+		}
+
+		// Done and later checks: one line each.
+		&.is-compact {
+			padding: 8px 0;
+		}
+	}
+
+	&__recipient {
+		display: block;
+		margin-top: 8px;
+		font-size: 12px;
+		color: #6b7280;
+
+		a {
+			color: #d54407;
 		}
 	}
 
@@ -613,9 +630,19 @@ $req_err_color: #dc2625;
 		font-weight: 500;
 	}
 
+	// One answer per row: "Neither easy nor difficult" won't share a row in
+	// the sidebar, and three equal rows read as a scale.
 	&__moods {
 		display: flex;
+		flex-direction: column;
 		gap: 6px;
+
+		.srfm-next-steps__mood {
+			justify-content: flex-start;
+			gap: 8px;
+			padding: 7px 10px;
+			text-align: start;
+		}
 	}
 
 	&__mood {
@@ -687,6 +714,13 @@ $req_err_color: #dc2625;
 		display: flex;
 		flex-wrap: wrap;
 		gap: 8px;
+
+		// One action per line, left edges aligned.
+		&.is-stacked {
+			flex-direction: column;
+			align-items: flex-start;
+			gap: 10px;
+		}
 	}
 
 	.srfm-next-steps__link.components-button.is-link {
@@ -785,4 +819,109 @@ $req_err_color: #dc2625;
 	display: flex;
 	gap: 8px;
 	margin-top: 8px;
+}
+
+// "Fill in and submit the form…" under the popup's title.
+.srfm-next-steps-popup__subtitle {
+	flex: none;
+	margin: 0;
+	padding: 0 24px 12px;
+	font-size: 13px;
+	color: #6b7280;
+}
+
+// The test response is in: the popup says so in place of the form.
+.srfm-next-steps-popup__done {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+	padding: 24px;
+	text-align: center;
+	background: #fff;
+}
+
+.srfm-next-steps-popup__done-mark {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 44px;
+	height: 44px;
+	margin-bottom: 4px;
+	border-radius: 50%;
+	background: #16a34a;
+	color: #fff;
+
+	.lucide {
+		fill: none;
+	}
+}
+
+// "The test notification goes to …  Change": the recipient for this test only.
+// Editing: label, then the field and its buttons on one 40px row, then help.
+.srfm-next-steps-popup__recipient {
+	display: flex;
+	flex: none;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px 12px;
+	padding: 0 24px 12px;
+	font-size: 13px;
+	color: #374151;
+
+	.components-button.is-link {
+		font-weight: 500;
+		text-decoration: none;
+
+		&:hover {
+			text-decoration: underline;
+		}
+	}
+}
+
+.srfm-next-steps-popup__recipient-label {
+	flex-basis: 100%;
+	font-size: 12px;
+	font-weight: 500;
+	color: #1e1e1e;
+}
+
+.srfm-next-steps-popup__recipient-row {
+	display: flex;
+	flex-basis: 100%;
+	align-items: center;
+	gap: 8px;
+
+	.components-base-control {
+		flex: 0 1 360px;
+	}
+}
+
+.srfm-next-steps-popup__recipient-help {
+	flex-basis: 100%;
+	font-size: 12px;
+	color: #6b7280;
+
+	&.is-error {
+		color: #cc1818;
+	}
+}
+
+// The after-publish panel and its popups use the brand accent, not the
+// WordPress admin colour: buttons, links and focus rings in them come out
+// orange, the core "is now live" block above the checklist included.
+.editor-post-publish-panel,
+.srfm-next-steps,
+.srfm-next-steps-popup {
+	--wp-admin-theme-color: #{$primary_color};
+	--wp-admin-theme-color--rgb: 213, 68, 7;
+	--wp-admin-theme-color-darker-10: #b83a06;
+	--wp-admin-theme-color-darker-10--rgb: 184, 58, 6;
+	--wp-admin-theme-color-darker-20: #9c3105;
+	--wp-admin-theme-color-darker-20--rgb: 156, 49, 5;
+	--wp-components-color-accent: #{$primary_color};
+	--wp-components-color-accent-darker-10: #b83a06;
+	--wp-components-color-accent-darker-20: #9c3105;
 }

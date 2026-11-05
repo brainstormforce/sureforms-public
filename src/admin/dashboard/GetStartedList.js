@@ -1,15 +1,16 @@
 import { __, _n, sprintf } from '@wordpress/i18n';
-import { useState } from '@wordpress/element';
+import { useEffect, useRef, useState } from '@wordpress/element';
 import apiFetch from '@wordpress/api-fetch';
+import { useCopyToClipboard } from '@wordpress/compose';
 import { Button, Container, Label, Title } from '@bsf/force-ui';
-import { Check } from 'lucide-react';
+import { Check, ChevronDown, ChevronUp } from 'lucide-react';
 import { cn } from '@Utils/Helpers';
 
 /**
  * Copy for each item the server reports (Get_Started::get_state()).
  *
  * @param {Object} item One item: id, done, url, failed.
- * @return {Object} title, text, action label and whether it opens a new tab.
+ * @return {Object} title, text and action label.
  */
 const describe = ( item ) => {
 	switch ( item.id ) {
@@ -111,7 +112,6 @@ const describe = ( item ) => {
 					'sureforms'
 				),
 				action: __( 'Open form', 'sureforms' ),
-				newTab: true,
 			};
 		case 'mail':
 			return {
@@ -144,7 +144,6 @@ const describe = ( item ) => {
 					'sureforms'
 				),
 				action: __( 'View guide', 'sureforms' ),
-				newTab: true,
 			};
 		case 'stripe':
 			return {
@@ -183,31 +182,78 @@ const describe = ( item ) => {
  * reopen on every dashboard visit: what is left to do sits here instead,
  * and the list hides itself once every required item is done.
  *
+ * Open steps come first, the current one highlighted; done ones fold under
+ * "Show completed steps". The first real entry is not a step: once the rest
+ * is done it shows as its own prompt. Minimize folds the list to one line
+ * that keeps the next step in view; the site remembers it.
+ *
  * @since x.x.x
  */
 const GetStartedList = () => {
-	const state = srfm_admin?.get_started || {};
-	const [ hidden, setHidden ] = useState( false );
+	const [ state, setState ] = useState( srfm_admin?.get_started || {} );
+	// A step was opened in another tab: read the list again on the way back.
+	const stepOpened = useRef( false );
+	useEffect( () => {
+		const refresh = () => {
+			if ( ! stepOpened.current ) {
+				return;
+			}
+			stepOpened.current = false;
+			apiFetch( { path: '/sureforms/v1/get-started/state' } )
+				.then( ( next ) => next?.items && setState( next ) )
+				.catch( () => {} );
+		};
+		window.addEventListener( 'focus', refresh );
+		return () => window.removeEventListener( 'focus', refresh );
+	}, [] );
+	const [ minimized, setMinimized ] = useState( !! state.minimized );
+	const [ showDone, setShowDone ] = useState( false );
+	// "Link copied" for a moment after the form's link is copied.
+	const [ linkCopied, setLinkCopied ] = useState( false );
+	// Read before the early return below: hooks run on every render.
+	const entryUrl =
+		( Array.isArray( state.items ) ? state.items : [] ).find(
+			( item ) => 'entry' === item.id
+		)?.url || '';
+	const copyLinkRef = useCopyToClipboard( entryUrl, () => {
+		setLinkCopied( true );
+		setTimeout( () => setLinkCopied( false ), 2000 );
+	} );
 	// SureMail and a free SureContact account, set up on the setup's own
 	// email screen (#/email-setup) rather than in SureMail's settings.
+	// Opens in a new tab, like every step here, so the dashboard stays put.
 	const setUpSureMail = () => {
-		window.location.hash = '#/email-setup';
+		stepOpened.current = true;
+		window.open(
+			`${ srfm_admin?.sureforms_dashboard_url }#/email-setup`,
+			'_blank',
+			'noopener'
+		);
 	};
 	// Items the owner ticked off here, before the next page load reports them.
 	const [ confirmed, setConfirmed ] = useState( [] );
-	const items = ( Array.isArray( state.items ) ? state.items : [] ).map(
+	const allItems = ( Array.isArray( state.items ) ? state.items : [] ).map(
 		( item ) =>
 			confirmed.includes( item.id ) ? { ...item, done: true } : item
 	);
-	const done = items.filter( ( item ) => item.done ).length;
 
-	if ( hidden || ! items.length ) {
+	if ( ! allItems.length ) {
 		return null;
 	}
+	const entry = allItems.find( ( item ) => 'entry' === item.id );
+	const items = allItems.filter( ( item ) => 'entry' !== item.id );
+	const open = items.filter( ( item ) => ! item.done );
+	const completed = items.filter( ( item ) => item.done );
+	const current =
+		open.find( ( item ) => ! item.optional ) || open[ 0 ] || null;
+	// The setup is done once every required step is: then the first real
+	// entry is what is left.
+	const setupDone = ! open.some( ( item ) => ! item.optional );
+	const showEntryPrompt = setupDone && entry && ! entry.done;
 
 	// For an item nothing on the site can detect, such as a cache exclusion.
 	const confirm = ( id ) => {
-		setConfirmed( ( current ) => [ ...current, id ] );
+		setConfirmed( ( now ) => [ ...now, id ] );
 		apiFetch( {
 			path: '/sureforms/v1/get-started/confirm',
 			method: 'POST',
@@ -215,12 +261,168 @@ const GetStartedList = () => {
 		} ).catch( () => {} );
 	};
 
-	const hide = () => {
-		setHidden( true );
+	const toggleMinimized = () => {
+		const next = ! minimized;
+		setMinimized( next );
 		apiFetch( {
-			path: '/sureforms/v1/get-started/hide',
+			path: '/sureforms/v1/get-started/minimize',
 			method: 'POST',
+			data: { minimized: next },
 		} ).catch( () => {} );
+	};
+
+	const count = sprintf(
+		/* translators: 1: items done, 2: all items. */
+		__( '%1$d of %2$d done', 'sureforms' ),
+		completed.length,
+		items.length
+	);
+
+	// One line: the progress and what is next, with a way to open it again.
+	if ( minimized ) {
+		let next = '';
+		if ( current ) {
+			next = describe( current ).title;
+		} else if ( showEntryPrompt ) {
+			next = __( 'Get your first response', 'sureforms' );
+		}
+		return (
+			<Container
+				align="center"
+				className="w-full gap-3 rounded-xl border-0.5 border-solid border-border-subtle bg-background-primary px-6 py-4 shadow-sm-blur-1"
+			>
+				<Title
+					size="sm"
+					tag="h3"
+					title={ __( 'Get started', 'sureforms' ) }
+				/>
+				<Label size="sm" variant="neutral" className="font-normal">
+					{ count }
+				</Label>
+				{ next && (
+					<Label
+						size="sm"
+						variant="neutral"
+						className="min-w-0 flex-1 truncate font-normal text-text-secondary"
+					>
+						{ sprintf(
+							/* translators: %s: the next step, e.g. "Publish it". */
+							__( 'Next: %s', 'sureforms' ),
+							next
+						) }
+					</Label>
+				) }
+				<Button
+					size="xs"
+					variant="outline"
+					className="ml-auto"
+					icon={ <ChevronDown /> }
+					iconPosition="right"
+					aria-expanded={ false }
+					onClick={ toggleMinimized }
+				>
+					{ __( 'Show', 'sureforms' ) }
+				</Button>
+			</Container>
+		);
+	}
+
+	const renderItem = ( item ) => {
+		const copy = describe( item );
+		const isCurrent = current?.id === item.id;
+		const showAction = ! item.done && copy.action && item.url;
+		return (
+			<li
+				key={ item.id }
+				className={ cn(
+					'm-0 flex items-center gap-3 border-0 border-t border-solid border-border-subtle first:border-t-0',
+					item.done ? 'py-2' : 'py-3',
+					// The step to do now stands out from the rest.
+					isCurrent &&
+						'-mx-3 rounded-lg border-t-0 bg-brand-background-50 px-3 [&+li]:border-t-0'
+				) }
+			>
+				<span
+					className={ cn(
+						'flex size-6 shrink-0 items-center justify-center rounded-full border border-solid',
+						item.done
+							? 'border-support-success bg-support-success text-text-on-color'
+							: 'border-border-strong'
+					) }
+					aria-hidden="true"
+				>
+					{ item.done && <Check className="size-3.5" /> }
+				</span>
+				<div className="min-w-0 flex-1">
+					<p
+						className={ cn(
+							'm-0 text-sm',
+							item.done
+								? 'font-medium text-text-secondary'
+								: 'font-semibold text-text-primary'
+						) }
+					>
+						{ copy.title }
+					</p>
+					{ ! item.done && (
+						<p
+							className={ cn(
+								'm-0 text-xs',
+								item.failed
+									? 'text-support-error'
+									: 'text-text-secondary'
+							) }
+						>
+							{ copy.text }
+						</p>
+					) }
+				</div>
+				{ item.done && (
+					<Label
+						size="xs"
+						variant="neutral"
+						className="font-normal text-support-success"
+					>
+						{ __( 'Complete', 'sureforms' ) }
+					</Label>
+				) }
+				{ ! item.done && item.install && (
+					<Button
+						size="sm"
+						variant={ isCurrent ? 'primary' : 'outline' }
+						onClick={ setUpSureMail }
+					>
+						{ __( 'Set up with SureMail (free)', 'sureforms' ) }
+					</Button>
+				) }
+				{ showAction && ! item.install && (
+					<Button
+						size="sm"
+						variant={ isCurrent ? 'primary' : 'outline' }
+						tag="a"
+						className="no-underline hover:no-underline focus:no-underline"
+						href={ item.url }
+						// A new tab, so the owner keeps the list and their place.
+						target="_blank"
+						rel="noopener noreferrer"
+						onClick={ () => {
+							stepOpened.current = true;
+						} }
+					>
+						{ copy.action }
+					</Button>
+				) }
+				{ ! item.done && item.confirm && (
+					<Button
+						size="sm"
+						variant="ghost"
+						onClick={ () => confirm( item.id ) }
+					>
+						{ __( 'Done', 'sureforms' ) }
+					</Button>
+				) }
+			</li>
+		);
 	};
 
 	return (
@@ -234,125 +436,108 @@ const GetStartedList = () => {
 					tag="h3"
 					title={ __( 'Get started', 'sureforms' ) }
 				/>
-				<Label size="sm" variant="neutral" className="font-normal">
-					{ sprintf(
-						/* translators: 1: items done, 2: all items. */
-						__( '%1$d of %2$d done', 'sureforms' ),
-						done,
-						items.length
-					) }
-				</Label>
+				<Container align="center" className="gap-3">
+					<Label size="sm" variant="neutral" className="font-normal">
+						{ count }
+					</Label>
+					<Button
+						size="xs"
+						variant="ghost"
+						icon={ <ChevronUp /> }
+						iconPosition="right"
+						aria-expanded={ true }
+						onClick={ toggleMinimized }
+					>
+						{ __( 'Minimize', 'sureforms' ) }
+					</Button>
+				</Container>
 			</Container>
 			<div
 				className="h-2 w-full overflow-hidden rounded-full bg-background-secondary"
 				role="progressbar"
 				aria-valuemin={ 0 }
 				aria-valuemax={ items.length }
-				aria-valuenow={ done }
+				aria-valuenow={ completed.length }
 				aria-label={ __( 'Get started progress', 'sureforms' ) }
 			>
 				<div
 					className="h-full rounded-full bg-brand-primary-600"
-					style={ { width: `${ ( 100 * done ) / items.length }%` } }
+					style={ {
+						width: `${
+							( 100 * completed.length ) / ( items.length || 1 )
+						}%`,
+					} }
 				/>
 			</div>
-			<ul className="m-0 list-none p-0">
-				{ items.map( ( item ) => {
-					const copy = describe( item );
-					const showAction = ! item.done && copy.action && item.url;
-					return (
-						<li
-							key={ item.id }
-							className="m-0 flex items-center gap-3 border-0 border-t border-solid border-border-subtle py-3 first:border-t-0"
-						>
-							<span
-								className={ cn(
-									'flex size-6 shrink-0 items-center justify-center rounded-full border border-solid',
-									item.done
-										? 'border-support-success bg-support-success text-text-on-color'
-										: 'border-border-strong'
-								) }
-								aria-hidden="true"
+
+			{ showEntryPrompt && (
+				<div className="flex flex-col gap-1 rounded-lg bg-brand-background-50 p-4">
+					<p className="m-0 text-sm font-semibold text-text-primary">
+						{ __( 'Ready for your first response?', 'sureforms' ) }
+					</p>
+					<p className="m-0 text-xs text-text-secondary">
+						{ __(
+							'Add your form to the page visitors use, or share its public link.',
+							'sureforms'
+						) }
+					</p>
+					{ entry.url && (
+						<div className="mt-2 flex flex-wrap gap-2">
+							<Button
+								size="sm"
+								variant="primary"
+								icon={ linkCopied ? <Check /> : null }
+								ref={ copyLinkRef }
 							>
-								{ item.done && <Check className="size-3.5" /> }
-							</span>
-							<div className="min-w-0 flex-1">
-								<p
-									className={ cn(
-										'm-0 text-sm font-semibold',
-										item.done
-											? 'text-text-tertiary line-through'
-											: 'text-text-primary'
-									) }
-								>
-									{ copy.title }
-								</p>
-								<p
-									className={ cn(
-										'm-0 text-xs',
-										item.failed && ! item.done
-											? 'text-support-error'
-											: 'text-text-secondary'
-									) }
-								>
-									{ copy.text }
-								</p>
-							</div>
-							{ ! item.done && item.install && (
-								<Button
-									size="sm"
-									variant="outline"
-									onClick={ setUpSureMail }
-								>
-									{ __( 'Set up with SureMail (free)', 'sureforms' ) }
-								</Button>
-							) }
-							{ showAction && ! item.install && (
-								<Button
-									size="sm"
-									variant="outline"
-									tag="a"
-									href={ item.url }
-									target={
-										copy.newTab ? '_blank' : undefined
-									}
-									rel={
-										copy.newTab
-											? 'noopener noreferrer'
-											: undefined
-									}
-								>
-									{ copy.action }
-								</Button>
-							) }
-							{ ! item.done && item.confirm && (
-								<Button
-									size="sm"
-									variant="ghost"
-									onClick={ () => confirm( item.id ) }
-								>
-									{ __( 'Done', 'sureforms' ) }
-								</Button>
-							) }
-						</li>
-					);
-				} ) }
-			</ul>
-			<Container justify="between" align="center" className="gap-3">
-				<Label
-					size="xs"
-					variant="neutral"
-					className="font-normal text-text-tertiary"
-				>
-					{ __(
-						'This list goes away once everything is done.',
-						'sureforms'
+								{ linkCopied
+									? __( 'Link copied', 'sureforms' )
+									: __( 'Copy form link', 'sureforms' ) }
+							</Button>
+							<Button
+								size="sm"
+								variant="outline"
+								tag="a"
+								className="no-underline hover:no-underline focus:no-underline"
+								href={ entry.url }
+								target="_blank"
+								rel="noopener noreferrer"
+							>
+								{ __( 'View form', 'sureforms' ) }
+							</Button>
+						</div>
 					) }
-				</Label>
-				<Button size="xs" variant="ghost" onClick={ hide }>
-					{ __( 'Hide this list', 'sureforms' ) }
-				</Button>
-			</Container>
+				</div>
+			) }
+
+			{ open.length > 0 && (
+				<ul className="m-0 list-none p-0">{ open.map( renderItem ) }</ul>
+			) }
+
+			{ completed.length > 0 && (
+				<div className="flex flex-col">
+					<Button
+						size="xs"
+						variant="ghost"
+						className="self-start"
+						aria-expanded={ showDone }
+						onClick={ () => setShowDone( ( now ) => ! now ) }
+					>
+						{ showDone
+							? __( 'Hide completed steps', 'sureforms' )
+							: sprintf(
+								/* translators: %d: number of completed steps. */
+								__( 'Show completed steps (%d)', 'sureforms' ),
+								completed.length
+							  ) }
+					</Button>
+					{ showDone && (
+						<ul className="m-0 mt-1 list-none p-0">
+							{ completed.map( renderItem ) }
+						</ul>
+					) }
+				</div>
+			) }
+
 		</Container>
 	);
 };

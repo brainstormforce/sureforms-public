@@ -156,6 +156,63 @@ class Test_Get_Started extends WP_UnitTestCase {
 		$this->assertFalse( Get_Started::get_instance()->get_state()['show'] );
 	}
 
+	public function test_state_route_returns_the_list() {
+		wp_set_current_user( self::factory()->user->create( [ 'role' => 'administrator' ] ) );
+		do_action( 'rest_api_init' );
+		$response = rest_do_request( new WP_REST_Request( 'GET', '/sureforms/v1/get-started/state' ) );
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertSame( Get_Started::get_instance()->get_state(), $response->get_data() );
+	}
+
+	public function test_a_test_recipient_replaces_only_the_owner_copy_of_that_form() {
+		$form_id = $this->make_form( 'publish', 'template' );
+		$other   = $this->make_form( 'publish', 'template' );
+
+		$this->assertSame( 400, $this->post( 'get-started/test-recipient', [ 'form_id' => $form_id, 'email' => 'not-an-email' ] )->get_status() );
+		$response = $this->post( 'get-started/test-recipient', [ 'form_id' => $form_id, 'email' => 'tester@example.com' ] );
+		$this->assertSame( 200, $response->get_status() );
+		$token = $response->get_data()['token'];
+
+		$owner   = [ 'email_to' => '{admin_email}' ];
+		$visitor = [ 'email_to' => '{form:email}' ];
+		$parsed  = [ 'to' => 'admin@example.org' ];
+		$started = Get_Started::get_instance();
+
+		// No token: a real visitor's submission.
+		$this->assertSame( $parsed, $started->use_test_recipient( $parsed, [], $owner, [ 'form-id' => $form_id ] ) );
+
+		$_COOKIE[ Get_Started::TEST_RECIPIENT_COOKIE ] = $token;
+		$this->assertSame( 'tester@example.com', $started->use_test_recipient( $parsed, [], $owner, [ 'form-id' => $form_id ] )['to'] );
+		// The visitor's own copy and other forms keep their recipients.
+		$this->assertSame( $parsed, $started->use_test_recipient( $parsed, [], $visitor, [ 'form-id' => $form_id ] ) );
+		$this->assertSame( $parsed, $started->use_test_recipient( $parsed, [], $owner, [ 'form-id' => $other ] ) );
+
+		// An unknown or expired token does nothing.
+		$_COOKIE[ Get_Started::TEST_RECIPIENT_COOKIE ] = 'nope';
+		$this->assertSame( $parsed, $started->use_test_recipient( $parsed, [], $owner, [ 'form-id' => $form_id ] ) );
+		unset( $_COOKIE[ Get_Started::TEST_RECIPIENT_COOKIE ] );
+	}
+
+	public function test_the_list_can_be_minimized_and_opened_again() {
+		$this->assertFalse( Get_Started::get_instance()->get_state()['minimized'] );
+
+		$this->assertSame( 200, $this->post( 'get-started/minimize', [ 'minimized' => true ] )->get_status() );
+		$this->assertTrue( Get_Started::get_instance()->get_state()['minimized'] );
+
+		$this->assertSame( 200, $this->post( 'get-started/minimize', [ 'minimized' => false ] )->get_status() );
+		$this->assertFalse( Get_Started::get_instance()->get_state()['minimized'] );
+	}
+
+	public function test_a_hidden_list_can_be_brought_back() {
+		Helper::update_srfm_option( Get_Started::OPTION_KEY, [ 'hidden' => true ] );
+		$this->assertTrue( Get_Started::get_instance()->get_state()['can_restore'] );
+
+		$this->assertSame( 200, $this->post( 'get-started/show', [] )->get_status() );
+		$state = Get_Started::get_instance()->get_state();
+		$this->assertTrue( $state['show'] );
+		$this->assertFalse( $state['can_restore'] );
+	}
+
 	/**
 	 * Run a REST route as an admin with a valid nonce.
 	 *
@@ -203,6 +260,49 @@ class Test_Get_Started extends WP_UnitTestCase {
 		$this->assertSame( 400, $this->post( 'get-started/confirm', [ 'item' => 'stripe' ] )->get_status() );
 
 		update_option( 'active_plugins', $active );
+	}
+
+	public function test_editor_panel_knows_the_page_the_form_is_on() {
+		$form_id = $this->make_form( 'publish', 'template' );
+		$data    = Get_Started::get_instance()->get_editor_data( $form_id );
+		$this->assertNull( $data['embedded_on'] );
+		$this->assertSame( get_option( 'admin_email' ), $data['admin_email'] );
+
+		// A page with form 1{id} must not count for this form.
+		self::factory()->post->create(
+			[
+				'post_type'    => 'page',
+				'post_status'  => 'publish',
+				'post_content' => '<!-- wp:srfm/form {"id":' . $form_id . '9} /-->',
+			]
+		);
+		$this->assertNull( Get_Started::get_instance()->get_editor_data( $form_id )['embedded_on'] );
+
+		$page_id = self::factory()->post->create(
+			[
+				'post_type'    => 'page',
+				'post_status'  => 'publish',
+				'post_title'   => 'Contact',
+				'post_content' => '<!-- wp:srfm/form {"id":' . $form_id . ',"formTitle":"x"} /-->',
+			]
+		);
+		$on = Get_Started::get_instance()->get_editor_data( $form_id )['embedded_on'];
+		$this->assertSame( 'Contact', $on['title'] );
+		$this->assertSame( get_permalink( $page_id ), $on['url'] );
+
+		wp_update_post(
+			[
+				'ID'           => $page_id,
+				'post_content' => '[sureforms id="' . $form_id . '"]',
+			]
+		);
+		$this->assertSame( 'Contact', Get_Started::get_instance()->get_editor_data( $form_id )['embedded_on']['title'] );
+	}
+
+	public function test_notification_email_is_confirmed_by_hand() {
+		$this->assertFalse( Get_Started::get_instance()->get_editor_data()['mail_confirmed'] );
+		$this->assertSame( 200, $this->post( 'get-started/confirm', [ 'item' => 'mail' ] )->get_status() );
+		$this->assertTrue( Get_Started::get_instance()->get_editor_data()['mail_confirmed'] );
 	}
 
 	public function test_stripe_item_shows_for_a_payments_goal_or_a_payment_form() {
