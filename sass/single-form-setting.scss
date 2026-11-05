@@ -390,3 +390,272 @@ $req_err_color: #dc2625;
 		}
 	}
 }
+
+// After-publish checklist in the editor's post-publish panel (PublishNextSteps.js).
+.srfm-next-steps-row {
+	display: block;
+}
+
+.srfm-next-steps {
+	width: 100%;
+	padding: 14px;
+	border: 1px solid #e5e7eb;
+	border-radius: 8px;
+	background: #fff;
+	font-size: 13px;
+	line-height: 1.45;
+	color: #111827;
+
+	&__head {
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: 8px;
+	}
+
+	&__heading {
+		font-size: 14px;
+		font-weight: 600;
+	}
+
+	&__count {
+		flex: none;
+		font-size: 12px;
+		color: #6b7280;
+	}
+
+	&__bar {
+		height: 6px;
+		margin: 10px 0 4px;
+		overflow: hidden;
+		border-radius: 999px;
+		background: #f3f4f6;
+
+		span {
+			display: block;
+			height: 100%;
+			border-radius: inherit;
+			background: #d54407;
+			transition: width 0.3s ease;
+		}
+	}
+
+	&__list {
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	&__step {
+		display: flex;
+		gap: 10px;
+		margin: 0;
+		padding: 12px 0;
+		border-bottom: 1px solid #f3f4f6;
+
+		&:last-child {
+			border-bottom: 0;
+		}
+
+		&.is-done .srfm-next-steps__title {
+			color: #6b7280;
+		}
+	}
+
+	&__mark {
+		display: inline-flex;
+		flex: none;
+		align-items: center;
+		justify-content: center;
+		width: 20px;
+		height: 20px;
+		margin-top: 1px;
+		border: 1.5px solid #d1d5db;
+		border-radius: 50%;
+		color: #fff;
+		box-sizing: border-box;
+
+		&.is-done {
+			border-color: #16a34a;
+			background: #16a34a;
+		}
+
+		&.is-warning {
+			border-color: #f59e0b;
+			background: #fffbeb;
+			color: #b45309;
+		}
+
+		&.is-waiting {
+			border: 0;
+
+			.components-spinner {
+				width: 18px;
+				height: 18px;
+				margin: 0;
+			}
+		}
+	}
+
+	&__body {
+		display: flex;
+		flex-direction: column;
+		gap: 3px;
+		min-width: 0;
+	}
+
+	&__title {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 6px;
+		font-weight: 500;
+	}
+
+	&__tag {
+		padding: 0 6px;
+		border-radius: 999px;
+		background: #f3f4f6;
+		font-size: 11px;
+		font-weight: 500;
+		line-height: 18px;
+		color: #4b5563;
+	}
+
+	&__detail {
+		font-size: 12px;
+		color: #6b7280;
+	}
+
+	&__action {
+		margin-top: 6px;
+
+		.components-button {
+			gap: 4px;
+		}
+	}
+
+	// Line icons: WordPress buttons fill their SVGs, which blots these out.
+	.lucide {
+		fill: none;
+	}
+
+	&__extra {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+		margin-top: 4px;
+		padding-top: 12px;
+		border-top: 1px solid #e5e7eb;
+	}
+
+	&__extra-title {
+		font-weight: 500;
+	}
+
+	&__moods {
+		display: flex;
+		gap: 6px;
+	}
+
+	&__mood {
+		display: inline-flex;
+		flex: 1;
+		align-items: center;
+		justify-content: center;
+		gap: 4px;
+		padding: 6px 4px;
+		border: 1px solid #e5e7eb;
+		border-radius: 6px;
+		background: #fff;
+		font-size: 12px;
+		color: #374151;
+		cursor: pointer;
+
+		&:hover {
+			border-color: #d54407;
+			color: #d54407;
+		}
+
+		&:focus-visible {
+			outline: 2px solid #d54407;
+			outline-offset: 1px;
+		}
+	}
+
+	&__buttons {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px;
+	}
+
+	.srfm-next-steps__link.components-button.is-link {
+		align-self: flex-start;
+		font-size: 13px;
+		color: #d54407;
+	}
+
+	&__footer {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		margin: 12px -14px -14px;
+		padding: 10px 14px;
+		border-top: 1px solid #e5e7eb;
+		border-radius: 0 0 8px 8px;
+		background: #f9fafb;
+		font-weight: 500;
+		color: #d54407;
+		text-decoration: none;
+
+		&:hover,
+		&:focus {
+			color: #b83a06;
+		}
+	}
+}
+
+// Popup over the editor for the after-publish steps: the live form for a test
+// entry, or an email delivery screen.
+.srfm-next-steps-popup.components-modal__frame {
+	width: min(960px, calc(100vw - 32px));
+	max-width: none;
+	height: min(820px, calc(100vh - 64px));
+	max-height: none;
+
+	.components-modal__content {
+		display: flex;
+		flex-direction: column;
+		padding: 0;
+		overflow: hidden;
+	}
+
+	// Holds the frame; positioned so the spinner covers just the frame area.
+	.components-modal__children-container {
+		position: relative;
+		display: flex;
+		flex: 1;
+		flex-direction: column;
+		min-height: 0;
+	}
+}
+
+.srfm-next-steps-popup__frame {
+	flex: 1;
+	width: 100%;
+	min-height: 0;
+	border: 0;
+	background: #fff;
+
+	&.is-loading {
+		visibility: hidden;
+	}
+}
+
+.srfm-next-steps-popup__loading {
+	position: absolute;
+	inset: 0;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+}

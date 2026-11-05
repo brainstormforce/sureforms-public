@@ -1,21 +1,25 @@
-import { __ } from '@wordpress/i18n';
-import { useEffect, useRef, useState } from '@wordpress/element';
+import { __, sprintf } from '@wordpress/i18n';
+import {
+	createInterpolateElement,
+	useEffect,
+	useRef,
+	useState,
+} from '@wordpress/element';
 import { useSelect } from '@wordpress/data';
 import apiFetch from '@wordpress/api-fetch';
-import { initiateAuth } from '@Utils/Helpers';
 import {
 	Button,
 	CheckboxControl,
-	ExternalLink,
-	Notice,
+	Modal,
 	PanelRow,
+	Spinner,
 	TextControl,
 } from '@wordpress/components';
+import { AlertTriangle, ArrowRight, Check } from 'lucide-react';
 
-const POLL_MS = 4000;
-const STEP_STYLE = { display: 'grid', gap: '8px', width: '100%' };
-const ROW_STYLE = { display: 'flex', flexWrap: 'wrap', gap: '8px' };
-const POLL_LIMIT = 150; // About ten minutes.
+const POLL_MS = 3000;
+const POLL_LIMIT = 200; // About ten minutes.
+const OK_MAIL_STATES = [ 'ready', 'other_mailer' ];
 
 /**
  * True when the last notification email failed after the last one that went
@@ -40,11 +44,121 @@ const MOODS = [
 ];
 
 /**
- * After publishing: the jobs the old setup wizard did before a form existed,
- * now done with the form in hand. Send a test entry (and learn whether the
- * notification email went out), make sure emails arrive, connect AI, sign up
- * for tips, and say how building it went. Ends with a link to the dashboard's
- * Get started list, which holds the rest.
+ * The mark at the start of a checklist row.
+ *
+ * @param {Object} props       Props.
+ * @param {string} props.state done, open, waiting or warning.
+ */
+const StepMark = ( { state } ) => {
+	if ( 'waiting' === state ) {
+		return (
+			<span className="srfm-next-steps__mark is-waiting">
+				<Spinner />
+			</span>
+		);
+	}
+	return (
+		<span className={ `srfm-next-steps__mark is-${ state }` }>
+			{ 'done' === state && <Check size={ 12 } strokeWidth={ 3 } /> }
+			{ 'warning' === state && (
+				<AlertTriangle size={ 12 } strokeWidth={ 2.5 } />
+			) }
+		</span>
+	);
+};
+
+/**
+ * One checklist row: a mark, a title, and while it is open a line of help and
+ * its action.
+ *
+ * @param {Object}      props          Props.
+ * @param {string}      props.state    done, open, waiting or warning.
+ * @param {string}      props.title    What to do.
+ * @param {string}      props.detail   One line of help, or the outcome.
+ * @param {boolean}     props.optional Shows an "Optional" tag.
+ * @param {JSX.Element} props.children The row's action.
+ */
+const Step = ( { state, title, detail, optional, children } ) => (
+	<li className={ `srfm-next-steps__step is-${ state }` }>
+		<StepMark state={ state } />
+		<div className="srfm-next-steps__body">
+			<span className="srfm-next-steps__title">
+				{ title }
+				{ optional && (
+					<span className="srfm-next-steps__tag">
+						{ __( 'Optional', 'sureforms' ) }
+					</span>
+				) }
+			</span>
+			{ detail && (
+				<span className="srfm-next-steps__detail">{ detail }</span>
+			) }
+			{ children && 'done' !== state && (
+				<span className="srfm-next-steps__action">{ children }</span>
+			) }
+		</div>
+	</li>
+);
+
+/**
+ * The popup's address for a page: `srfm_popup` has the page drop the admin bar
+ * and menu itself. The editor runs isolated (Document-Isolation-Policy), so it
+ * cannot reach into the frame to do that.
+ *
+ * @param {string} url Same-site page.
+ * @return {string} Address with the flag, before any #route.
+ */
+const popupUrl = ( url ) => {
+	try {
+		const next = new URL( url, window.location.href );
+		next.searchParams.set( 'srfm_popup', '1' );
+		return next.toString();
+	} catch ( e ) {
+		return url;
+	}
+};
+
+/**
+ * A page of this site in a modal over the editor: the live form for a test
+ * entry, or an email delivery screen.
+ *
+ * @param {Object}   props         Props.
+ * @param {string}   props.title   Modal title.
+ * @param {string}   props.url     Same-site page to show.
+ * @param {Function} props.onClose Called when the modal closes.
+ */
+const FramePopup = ( { title, url, onClose } ) => {
+	const [ loaded, setLoaded ] = useState( false );
+
+	return (
+		<Modal
+			title={ title }
+			onRequestClose={ onClose }
+			className="srfm-next-steps-popup"
+			overlayClassName="srfm-next-steps-popup-overlay"
+		>
+			{ ! loaded && (
+				<div className="srfm-next-steps-popup__loading">
+					<Spinner />
+				</div>
+			) }
+			<iframe
+				src={ popupUrl( url ) }
+				title={ title }
+				onLoad={ () => setLoaded( true ) }
+				className={ `srfm-next-steps-popup__frame${
+					loaded ? '' : ' is-loading'
+				}` }
+			/>
+		</Modal>
+	);
+};
+
+/**
+ * After publishing: a short checklist for this form. It is live; send a test
+ * entry (and learn whether the notification email went out); make sure emails
+ * arrive; connect AI. Then a one-tap "how was it", tips by email, and a link to
+ * the dashboard's Get started list, which holds the rest.
  *
  * @since x.x.x
  * @param {Object} props        Props.
@@ -57,10 +171,83 @@ const PublishNextSteps = ( { formId } ) => {
 		[]
 	);
 
-	// Test entry: idle → waiting → received.
-	const [ test, setTest ] = useState( data.test_done ? 'received' : 'idle' );
+	// Test entry for this form: idle → waiting (form open in the popup) → received.
+	const [ test, setTest ] = useState( 'idle' );
+	// Live email delivery status; until it is read, the page-load data stands.
 	const [ mail, setMail ] = useState( null );
+	// Which popup is open: 'test', 'mail' or none.
+	const [ popup, setPopup ] = useState( '' );
 	const polls = useRef( 0 );
+
+	const entriesPath = `/sureforms/v1/entries/list?form_id=${ formId }&status=all&per_page=1`;
+	const readMail = () =>
+		apiFetch( { path: '/sureforms/v1/email-delivery/status' } )
+			.then( setMail )
+			.catch( () => {} );
+
+	const checkEntries = () =>
+		apiFetch( { path: entriesPath } )
+			.then( ( res ) => {
+				if ( Number( res?.total ) > 0 ) {
+					setTest( 'received' );
+					// Done: the popup closes itself so the result shows.
+					setPopup( ( now ) => ( 'test' === now ? '' : now ) );
+					return readMail();
+				}
+			} )
+			.catch( () => {} );
+
+	const openTest = () => {
+		polls.current = 0;
+		setTest( 'waiting' );
+		setPopup( 'test' );
+	};
+
+	// Closed before an entry came in: check once more, else back to the start.
+	const closeTest = () => {
+		setPopup( '' );
+		apiFetch( { path: entriesPath } )
+			.then( ( res ) => {
+				if ( Number( res?.total ) > 0 ) {
+					setTest( 'received' );
+					return readMail();
+				}
+				setTest( ( now ) => ( 'waiting' === now ? 'idle' : now ) );
+			} )
+			.catch( () => setTest( 'idle' ) );
+	};
+
+	// The form in the popup posts this with its success message (not on a
+	// redirect): look now rather than at the next poll.
+	useEffect( () => {
+		const onMessage = ( event ) => {
+			if (
+				event.origin === window.location.origin &&
+				'srfm-test-submitted' === event.data?.type
+			) {
+				setTimeout( checkEntries, 800 );
+			}
+		};
+		window.addEventListener( 'message', onMessage );
+		return () => window.removeEventListener( 'message', onMessage );
+		// eslint-disable-next-line react-hooks/exhaustive-deps -- checkEntries only reads entriesPath.
+	}, [ entriesPath ] );
+
+	const closeMail = () => {
+		setPopup( '' );
+		readMail();
+	};
+
+	// A form that already has an entry has been tried out.
+	useEffect( () => {
+		apiFetch( { path: entriesPath } )
+			.then( ( res ) => {
+				if ( Number( res?.total ) > 0 ) {
+					setTest( ( now ) => ( 'idle' === now ? 'received' : now ) );
+				}
+			} )
+			.catch( () => {} );
+	}, [ entriesPath ] );
 
 	useEffect( () => {
 		if ( 'waiting' !== test ) {
@@ -71,26 +258,16 @@ const PublishNextSteps = ( { formId } ) => {
 			if ( polls.current > POLL_LIMIT ) {
 				clearInterval( timer );
 				setTest( 'idle' );
+				setPopup( '' );
 				return;
 			}
-			apiFetch( {
-				path: `/sureforms/v1/entries/list?form_id=${ formId }&status=all&per_page=1`,
-			} )
-				.then( ( res ) => {
-					if ( Number( res?.total ) > 0 ) {
-						clearInterval( timer );
-						setTest( 'received' );
-						return apiFetch( {
-							path: '/sureforms/v1/email-delivery/status',
-						} ).then( setMail );
-					}
-				} )
-				.catch( () => {} );
+			checkEntries();
 		}, POLL_MS );
 		return () => clearInterval( timer );
-	}, [ test, formId ] );
+		// eslint-disable-next-line react-hooks/exhaustive-deps -- checkEntries only reads entriesPath.
+	}, [ test, entriesPath ] );
 
-	// Tips by email.
+	// Tips by email: a link that opens the form.
 	const [ tips, setTips ] = useState( data.ask_tips ? 'ask' : 'done' );
 	const [ firstName, setFirstName ] = useState( data.lead?.first_name || '' );
 	const [ email, setEmail ] = useState( data.lead?.email || '' );
@@ -116,148 +293,313 @@ const PublishNextSteps = ( { formId } ) => {
 		} ).catch( () => {} );
 	};
 
-	const [ connecting, setConnecting ] = useState( false );
+	// AI sign-in runs on another site, so it gets a popup window rather than
+	// the modal. The dashboard page it returns to posts back and closes it.
+	const [ ai, setAi ] = useState( data.ai_connected ? 'done' : 'open' );
+	const aiWindow = useRef( null );
+
+	useEffect( () => {
+		const onMessage = ( event ) => {
+			if (
+				event.origin !== window.location.origin ||
+				'srfm-ai-connected' !== event.data?.type
+			) {
+				return;
+			}
+			setAi( event.data.success ? 'done' : 'failed' );
+		};
+		window.addEventListener( 'message', onMessage );
+		return () => window.removeEventListener( 'message', onMessage );
+	}, [] );
+
+	// The window looks closed: closed by hand, or the sign-in (Google) cut its
+	// link back to this page, so no message comes. Free the button at once, and
+	// quietly ask the site for two minutes whether the sign-in went through.
+	useEffect( () => {
+		if ( 'connecting' !== ai ) {
+			return;
+		}
+		const timer = setInterval( () => {
+			if ( aiWindow.current?.closed ) {
+				setAi( 'checking' );
+			}
+		}, 1000 );
+		return () => clearInterval( timer );
+	}, [ ai ] );
+
+	useEffect( () => {
+		if ( 'checking' !== ai ) {
+			return;
+		}
+		let checks = 0;
+		const check = () => {
+			checks += 1;
+			apiFetch( { path: '/sureforms/v1/get-started/editor' } )
+				.then( ( res ) => {
+					if ( res?.ai_connected ) {
+						setAi( 'done' );
+					} else if ( checks >= 30 ) {
+						setAi( ( now ) => ( 'checking' === now ? 'open' : now ) );
+					}
+				} )
+				.catch( () => {} );
+		};
+		check();
+		const timer = setInterval( check, 4000 );
+		return () => clearInterval( timer );
+	}, [ ai ] );
+
 	const connectAi = () => {
-		setConnecting( true );
-		// Sends the page to the AI account sign-in; it returns to the dashboard.
-		initiateAuth( 'dashboard' ).catch( () => setConnecting( false ) );
+		// Opened in the click itself so popup blockers allow it.
+		const win = window.open(
+			'',
+			'srfm-ai-connect',
+			'popup,width=520,height=720'
+		);
+		aiWindow.current = win;
+		setAi( 'connecting' );
+		apiFetch( {
+			path: '/sureforms/v1/initiate-auth?source=popup',
+			method: 'GET',
+		} )
+			.then( ( response ) => {
+				if ( ! response?.success ) {
+					throw response;
+				}
+				if ( win ) {
+					win.location.href = response.data;
+				} else {
+					// Popups blocked: sign in in this tab instead.
+					window.location.href = response.data;
+				}
+			} )
+			.catch( () => {
+				win?.close();
+				setAi( 'failed' );
+			} );
 	};
 
-	const mailFailed = mail && lastMailFailed( mail );
-	const mailFixUrl = mail?.action?.url || mail?.links?.setup;
+	const mailFailed = !! mail && lastMailFailed( mail );
+	const mailFixUrl = mail?.action?.url || mail?.links?.setup || data.mail_url;
+	const mailFixLabel = mail?.action?.label;
+
+	// Test entry row.
+	let testState = 'open';
+	let testDetail = __(
+		'Fill in your form once to see what you and your visitors get.',
+		'sureforms'
+	);
+	if ( 'waiting' === test ) {
+		testState = 'waiting';
+		testDetail = __(
+			'Fill in and submit the form. This updates on its own.',
+			'sureforms'
+		);
+	} else if ( 'received' === test && mailFailed ) {
+		// The entry arrived; the email is the next row's job.
+		testState = 'done';
+		testDetail = __(
+			'Entry received, but the notification email did not go out. Fix it below.',
+			'sureforms'
+		);
+	} else if ( 'received' === test ) {
+		testState = 'done';
+		testDetail = mail
+			? __( 'Entry received and the email went out.', 'sureforms' )
+			: __( 'Entry received.', 'sureforms' );
+	}
+
+	// Email row, from the live status once it has been read.
+	const mailOk = mail
+		? OK_MAIL_STATES.includes( mail.state ) && ! mailFailed
+		: data.mail_ok;
+	let mailState = 'open';
+	if ( mailOk ) {
+		mailState = 'done';
+	} else if ( mail ? mailFailed : data.mail_failed ) {
+		mailState = 'warning';
+	}
+
+	const aiDetail =
+		{
+			done: __( 'Connected.', 'sureforms' ),
+			connecting: __(
+				'Finish signing in in the window that opened.',
+				'sureforms'
+			),
+			failed: __( 'That did not connect. Please try again.', 'sureforms' ),
+		}[ ai ] ||
+		__( 'Build your next form by describing it in a sentence.', 'sureforms' );
+
+	const required = [ 'done', testState, mailState ];
+	const doneCount = required.filter( ( state ) => 'done' === state ).length;
 
 	return (
-		<>
-			<PanelRow>
-				<div style={ STEP_STYLE }>
-					<strong>
-						{ __( 'Send yourself a test entry', 'sureforms' ) }
-					</strong>
-					{ 'idle' === test && (
-						<>
-							<p>
-								{ __(
-									'Open your form, fill it in once and submit it. We will check the notification email went out.',
-									'sureforms'
-								) }
-							</p>
+		<PanelRow className="srfm-next-steps-row">
+			<div className="srfm-next-steps">
+				<div className="srfm-next-steps__head">
+					<span className="srfm-next-steps__heading">
+						{ __( 'Finish setting up this form', 'sureforms' ) }
+					</span>
+					<span className="srfm-next-steps__count">
+						{ sprintf(
+							/* translators: 1: steps done, 2: steps in all. */
+							__( '%1$d of %2$d', 'sureforms' ),
+							doneCount,
+							required.length
+						) }
+					</span>
+				</div>
+				<div
+					className="srfm-next-steps__bar"
+					role="progressbar"
+					aria-valuemin={ 0 }
+					aria-valuemax={ required.length }
+					aria-valuenow={ doneCount }
+					aria-label={ __( 'Setup progress', 'sureforms' ) }
+				>
+					<span
+						style={ {
+							width: `${
+								( doneCount / required.length ) * 100
+							}%`,
+						} }
+					/>
+				</div>
+
+				<ul className="srfm-next-steps__list">
+					<Step
+						state="done"
+						title={ __( 'Publish your form', 'sureforms' ) }
+						detail={ __(
+							'It is live. Add it to any page with the SureForms block.',
+							'sureforms'
+						) }
+					/>
+
+					<Step
+						state={ testState }
+						title={ __(
+							'Send yourself a test entry',
+							'sureforms'
+						) }
+						detail={ testDetail }
+					>
+						{ 'done' !== testState && permalink && (
 							<Button
 								variant="secondary"
-								href={ permalink }
-								target="_blank"
-								rel="noopener noreferrer"
-								onClick={ () => {
-									polls.current = 0;
-									setTest( 'waiting' );
-								} }
+								size="compact"
+								onClick={ openTest }
 							>
-								{ __( 'Open my form', 'sureforms' ) }
+								{ 'waiting' === test
+									? __( 'Open my form again', 'sureforms' )
+									: __( 'Try my form', 'sureforms' ) }
 							</Button>
-						</>
-					) }
-					{ 'waiting' === test && (
-						<p>
-							{ __(
-								'Waiting for your test entry. Submit the form in the other tab.',
-								'sureforms'
-							) }
-						</p>
-					) }
-					{ 'received' === test && ! mailFailed && (
-						<p>
-							{ mail
-								? __(
-									'Entry received, and the notification email went out.',
-									'sureforms'
-								  )
-								: __( 'Test entry received.', 'sureforms' ) }
-						</p>
-					) }
-					{ 'received' === test && mailFailed && (
-						<Notice status="warning" isDismissible={ false }>
-							<p>
-								{ __(
-									'Entry saved, but your site could not send the notification email. Many hosts block WordPress mail.',
-									'sureforms'
-								) }
-							</p>
-							{ mailFixUrl && (
-								<ExternalLink href={ mailFixUrl }>
-									{ mail?.action?.label ||
-										__(
-											'Fix email delivery',
-											'sureforms'
-										) }
-								</ExternalLink>
-							) }
-						</Notice>
-					) }
-				</div>
-			</PanelRow>
+						) }
+					</Step>
 
-			{ ! data.mail_ok && ! mailFailed && (
-				<PanelRow>
-					<div style={ STEP_STYLE }>
-						<strong>
-							{ __(
-								'Make sure notification emails arrive',
-								'sureforms'
-							) }
-						</strong>
-						<p>
-							{ data.mail_failed
+					<Step
+						state={ mailState }
+						title={ __(
+							'Make sure notification emails arrive',
+							'sureforms'
+						) }
+						detail={
+							'done' === mailState
 								? __(
-									'Your site could not send the last notification email.',
+									'An email service is sending your notifications.',
 									'sureforms'
 								  )
 								: __(
-									'Many hosts block WordPress email. Check yours is set up so you hear about every entry.',
+									'Many hosts block WordPress email. Set up a sender so you hear about every entry.',
 									'sureforms'
-								  ) }
-						</p>
-						{ data.mail_url && (
-							<ExternalLink href={ data.mail_url }>
-								{ data.mail_failed
-									? __( 'Fix email delivery', 'sureforms' )
-									: __( 'Check email delivery', 'sureforms' ) }
-							</ExternalLink>
-						) }
-					</div>
-				</PanelRow>
-			) }
-
-			{ ! data.ai_connected && (
-				<PanelRow>
-					<div style={ STEP_STYLE }>
-						<strong>
-							{ __( 'Connect AI (free)', 'sureforms' ) }
-						</strong>
-						<p>
-							{ __(
-								'Build your next form by describing it in a sentence.',
-								'sureforms'
-							) }
-						</p>
-						<div style={ ROW_STYLE }>
+								  )
+						}
+					>
+						{ mailFixUrl && (
 							<Button
 								variant="secondary"
-								onClick={ connectAi }
-								isBusy={ connecting }
-								disabled={ connecting }
+								size="compact"
+								onClick={ () => setPopup( 'mail' ) }
 							>
-								{ __( 'Connect AI', 'sureforms' ) }
+								{ mailFixLabel ||
+									( 'warning' === mailState
+										? __( 'Fix email delivery', 'sureforms' )
+										: __( 'Set up email delivery', 'sureforms' ) ) }
 							</Button>
-						</div>
-					</div>
-				</PanelRow>
-			) }
+						) }
+					</Step>
 
-			{ 'ask' === tips && (
-				<PanelRow>
-					<div style={ STEP_STYLE }>
-						<strong>
+					<Step
+						state={ 'done' === ai ? 'done' : 'open' }
+						optional
+						title={ __( 'Connect AI (free)', 'sureforms' ) }
+						detail={ aiDetail }
+					>
+						<Button
+							variant="secondary"
+							size="compact"
+							onClick={ connectAi }
+							isBusy={ 'connecting' === ai }
+							disabled={ 'connecting' === ai }
+						>
+							{ 'failed' === ai
+								? __( 'Try again', 'sureforms' )
+								: __( 'Connect AI', 'sureforms' ) }
+						</Button>
+					</Step>
+				</ul>
+
+				{ 'given' !== mood && (
+					<div className="srfm-next-steps__extra">
+						<span className="srfm-next-steps__extra-title">
+							{ __( 'How was building this form?', 'sureforms' ) }
+						</span>
+						{ mood ? (
+							<span className="srfm-next-steps__detail">
+								{ __( 'Thanks for telling us.', 'sureforms' ) }
+							</span>
+						) : (
+							<div
+								className="srfm-next-steps__moods"
+								role="group"
+								aria-label={ __(
+									'How was building this form?',
+									'sureforms'
+								) }
+							>
+								{ MOODS.map( ( [ value, face, label ] ) => (
+									<button
+										key={ value }
+										type="button"
+										className="srfm-next-steps__mood"
+										onClick={ () => sendMood( value ) }
+									>
+										<span aria-hidden="true">{ face }</span>
+										{ label }
+									</button>
+								) ) }
+							</div>
+						) }
+					</div>
+				) }
+
+				{ 'ask' === tips && (
+					<div className="srfm-next-steps__extra">
+						<Button
+							variant="link"
+							className="srfm-next-steps__link"
+							onClick={ () => setTips( 'open' ) }
+						>
 							{ __( 'Get form tips by email', 'sureforms' ) }
-						</strong>
+						</Button>
+					</div>
+				) }
+				{ 'open' === tips && (
+					<div className="srfm-next-steps__extra srfm-next-steps__tips">
+						<span className="srfm-next-steps__extra-title">
+							{ __( 'Get form tips by email', 'sureforms' ) }
+						</span>
 						<TextControl
 							__next40pxDefaultSize
 							__nextHasNoMarginBottom
@@ -282,9 +624,30 @@ const PublishNextSteps = ( { formId } ) => {
 							checked={ consent }
 							onChange={ setConsent }
 						/>
-						<div style={ ROW_STYLE }>
+						{ data.privacy_url && (
+							<span className="srfm-next-steps__detail">
+								{ createInterpolateElement(
+									__(
+										'We only use your name and email to send tips. <a>Privacy Policy</a>',
+										'sureforms'
+									),
+									{
+										a: (
+											// eslint-disable-next-line jsx-a11y/anchor-has-content -- Text comes from the translation.
+											<a
+												href={ data.privacy_url }
+												target="_blank"
+												rel="noopener noreferrer"
+											/>
+										),
+									}
+								) }
+							</span>
+						) }
+						<div className="srfm-next-steps__buttons">
 							<Button
 								variant="secondary"
+								size="compact"
 								disabled={ ! consent || ! email || ! firstName }
 								onClick={ sendTips }
 							>
@@ -292,78 +655,48 @@ const PublishNextSteps = ( { formId } ) => {
 							</Button>
 							<Button
 								variant="tertiary"
+								size="compact"
 								onClick={ () => setTips( 'done' ) }
 							>
 								{ __( 'No thanks', 'sureforms' ) }
 							</Button>
 						</div>
 					</div>
-				</PanelRow>
-			) }
-			{ 'sent' === tips && (
-				<PanelRow>
-					<p>{ __( "You're on the list. Thanks!", 'sureforms' ) }</p>
-				</PanelRow>
-			) }
+				) }
+				{ 'sent' === tips && (
+					<div className="srfm-next-steps__extra">
+						<span className="srfm-next-steps__detail">
+							{ __( "You're on the list. Thanks!", 'sureforms' ) }
+						</span>
+					</div>
+				) }
 
-			{ 'given' !== mood && (
-				<PanelRow>
-					<div style={ STEP_STYLE }>
-						<strong>
-							{ __( 'How was building this form?', 'sureforms' ) }
-						</strong>
-						{ mood ? (
-							<p>
-								{ __( 'Thanks for telling us.', 'sureforms' ) }
-							</p>
-						) : (
-							<div
-								style={ ROW_STYLE }
-								role="group"
-								aria-label={ __(
-									'How was building this form?',
-									'sureforms'
-								) }
-							>
-								{ MOODS.map( ( [ value, face, label ] ) => (
-									<Button
-										key={ value }
-										variant="secondary"
-										onClick={ () => sendMood( value ) }
-									>
-										<span aria-hidden="true">{ face }</span>
-										&nbsp;{ label }
-									</Button>
-								) ) }
-							</div>
-						) }
-					</div>
-				</PanelRow>
-			) }
-			{ data.dashboard_url && (
-				<PanelRow>
-					<div style={ STEP_STYLE }>
-						<p>
-							{ __(
-								'Your SureForms dashboard has a short checklist for the rest.',
-								'sureforms'
-							) }
-						</p>
-						<div style={ ROW_STYLE }>
-							<Button
-								variant="link"
-								href={ data.dashboard_url }
-							>
-								{ __(
-									'See your setup checklist',
-									'sureforms'
-								) }
-							</Button>
-						</div>
-					</div>
-				</PanelRow>
-			) }
-		</>
+				{ 'test' === popup && (
+					<FramePopup
+						title={ __( 'Send a test entry', 'sureforms' ) }
+						url={ permalink }
+						onClose={ closeTest }
+					/>
+				) }
+				{ 'mail' === popup && (
+					<FramePopup
+						title={ __( 'Email delivery', 'sureforms' ) }
+						url={ mailFixUrl }
+						onClose={ closeMail }
+					/>
+				) }
+
+				{ data.dashboard_url && (
+					<a
+						className="srfm-next-steps__footer"
+						href={ data.dashboard_url }
+					>
+						{ __( 'See your full setup checklist', 'sureforms' ) }
+						<ArrowRight size={ 14 } aria-hidden="true" />
+					</a>
+				) }
+			</div>
+		</PanelRow>
 	);
 };
 

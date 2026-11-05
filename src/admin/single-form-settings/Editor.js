@@ -766,37 +766,38 @@ const SureformsFormSpecificSettings = () => {
 						) }
 					</InspectorTab>
 				</InspectorTabs>
-				<PluginPostPublishPanel>
-					<PanelRow>
-						<BaseControl
-							id="srfm-form-shortcode"
-							label={ __( 'Form Shortcode', 'sureforms' ) }
-							help={ __(
-								'Paste this shortcode on the page or post to render this form.',
-								'sureforms'
-							) }
-						>
-							<div className="srfm-shortcode">
-								<TextControl
-									__next40pxDefaultSize
-									value={ `[sureforms id="${ postId }"]` }
-									disabled
-								/>
-								<ClipboardButton
-									onCopy={ () => setHasCopied( true ) }
-									onFinishCopy={ () => setHasCopied( false ) }
-									icon={ hasCopied ? 'yes' : 'admin-page' }
-									text={ `[sureforms id="${ postId }"]` }
-									style={ {
-										marginTop: '5px',
-									} }
-								/>
-							</div>
-						</BaseControl>
-					</PanelRow>
-					<PublishNextSteps formId={ postId } />
-				</PluginPostPublishPanel>
 			</PluginDocumentSettingPanel>
+			{ /* Outside Form Options: that panel unmounts while a block is selected, and its fills go with it. */ }
+			<PluginPostPublishPanel>
+				<PanelRow>
+					<BaseControl
+						id="srfm-form-shortcode"
+						label={ __( 'Form Shortcode', 'sureforms' ) }
+						help={ __(
+							'Paste this shortcode on the page or post to render this form.',
+							'sureforms'
+						) }
+					>
+						<div className="srfm-shortcode">
+							<TextControl
+								__next40pxDefaultSize
+								value={ `[sureforms id="${ postId }"]` }
+								disabled
+							/>
+							<ClipboardButton
+								onCopy={ () => setHasCopied( true ) }
+								onFinishCopy={ () => setHasCopied( false ) }
+								icon={ hasCopied ? 'yes' : 'admin-page' }
+								text={ `[sureforms id="${ postId }"]` }
+								style={ {
+									marginTop: '5px',
+								} }
+							/>
+						</div>
+					</BaseControl>
+				</PanelRow>
+				<PublishNextSteps formId={ postId } />
+			</PluginPostPublishPanel>
 		</>
 	);
 };
