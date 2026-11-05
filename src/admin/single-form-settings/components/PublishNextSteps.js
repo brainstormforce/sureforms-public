@@ -169,12 +169,22 @@ const popupUrl = ( url ) => {
  * @param {Function} props.onClose Called when the modal closes.
  */
 const FramePopup = ( { title, url, onClose } ) => {
-	const [ loaded, setLoaded ] = useState( false );
+	// 'loading' until the page says it is ready, 'failed' if it never does.
+	const [ status, setStatus ] = useState( 'loading' );
+	// Bumped by "Try again" to load the frame afresh.
+	const [ attempt, setAttempt ] = useState( 0 );
 	const frame = useRef( null );
+	const settle = useRef( null );
+	// Pages the frame has loaded, and how many of them said they were ready. A
+	// good page says so before its `load`, so one left short is an error page,
+	// whether the first page or one the popup moved on to (SureMail's screens).
+	const loads = useRef( 0 );
+	const readies = useRef( 0 );
 
 	// Shown once the page says it is ready (Get_Started::print_popup_ready_script),
-	// not on `load`: that waits for every image and font, and a cross-site one
-	// can hold it back for good. The timer is the last resort.
+	// never on `load` alone: the browser fires `load` for its own error page too
+	// (a request that failed or timed out), which would show the owner a broken
+	// page. A `load` with no "ready" soon after is that error page.
 	useEffect( () => {
 		const onMessage = ( event ) => {
 			if (
@@ -182,16 +192,40 @@ const FramePopup = ( { title, url, onClose } ) => {
 				event.source === frame.current?.contentWindow &&
 				'srfm-popup-ready' === event.data?.type
 			) {
-				setLoaded( true );
+				readies.current += 1;
+				clearTimeout( settle.current );
+				setStatus( 'ready' );
 			}
 		};
 		window.addEventListener( 'message', onMessage );
-		const timer = setTimeout( () => setLoaded( true ), 8000 );
+		// Nothing at all after this long: give the owner a way on.
+		const giveUp = setTimeout(
+			() => setStatus( ( now ) => ( 'loading' === now ? 'failed' : now ) ),
+			20000
+		);
 		return () => {
 			window.removeEventListener( 'message', onMessage );
-			clearTimeout( timer );
+			clearTimeout( giveUp );
+			clearTimeout( settle.current );
 		};
-	}, [] );
+	}, [ attempt ] );
+
+	const onFrameLoad = () => {
+		loads.current += 1;
+		clearTimeout( settle.current );
+		settle.current = setTimeout( () => {
+			if ( readies.current < loads.current ) {
+				setStatus( 'failed' );
+			}
+		}, 3000 );
+	};
+
+	const retry = () => {
+		loads.current = 0;
+		readies.current = 0;
+		setStatus( 'loading' );
+		setAttempt( ( n ) => n + 1 );
+	};
 
 	return (
 		<Modal
@@ -200,18 +234,45 @@ const FramePopup = ( { title, url, onClose } ) => {
 			className="srfm-next-steps-popup"
 			overlayClassName="srfm-next-steps-popup-overlay"
 		>
-			{ ! loaded && (
+			{ 'loading' === status && (
 				<div className="srfm-next-steps-popup__loading">
 					<Spinner />
 				</div>
 			) }
+			{ 'failed' === status && (
+				<div className="srfm-next-steps-popup__loading srfm-next-steps-popup__failed" role="alert">
+					<span className="srfm-next-steps-popup__failed-title">
+						{ __( 'This did not load', 'sureforms' ) }
+					</span>
+					<span className="srfm-next-steps-popup__failed-text">
+						{ __(
+							'The page could not be reached just now. Try again, or open it in a new tab.',
+							'sureforms'
+						) }
+					</span>
+					<span className="srfm-next-steps-popup__failed-actions">
+						<Button variant="primary" onClick={ retry }>
+							{ __( 'Try again', 'sureforms' ) }
+						</Button>
+						<Button
+							variant="secondary"
+							href={ url }
+							target="_blank"
+							rel="noopener noreferrer"
+						>
+							{ __( 'Open in a new tab', 'sureforms' ) }
+						</Button>
+					</span>
+				</div>
+			) }
 			<iframe
+				key={ attempt }
 				ref={ frame }
 				src={ popupUrl( url ) }
 				title={ title }
-				onLoad={ () => setLoaded( true ) }
+				onLoad={ onFrameLoad }
 				className={ `srfm-next-steps-popup__frame${
-					loaded ? '' : ' is-loading'
+					'ready' === status ? '' : ' is-loading'
 				}` }
 			/>
 		</Modal>
