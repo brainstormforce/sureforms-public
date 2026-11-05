@@ -229,7 +229,9 @@ abstract class Base_Migrator {
 			if ( $existing_id && 'create' !== $action ) {
 				$post_id = $this->update_form_post( $existing_id, $form, $markup, $metas );
 			} else {
-				// Marks the form as the owner's own for first_user_form_published.
+				// Marks a migrated form. Not one of USER_BUILT_SOURCES: it counts
+				// for first_user_form_published only once the owner publishes it
+				// (it is saved as a draft), and never ticks "Build" in Get started.
 				$metas[ Form_Templates::CREATED_VIA_META ] = 'import';
 				$post_id                                   = $this->insert_form_post( $form, $markup, $metas, $post_status );
 			}

@@ -42,6 +42,15 @@ class Get_Started {
 	public const OPTION_KEY = 'get_started';
 
 	/**
+	 * Option holding what is kept per form: the answer to "How was building
+	 * this form?" and the notification check. Its own row, not autoloaded,
+	 * so it does not grow the srfm_options row read on every request.
+	 *
+	 * @since x.x.x
+	 */
+	public const FORMS_OPTION = 'srfm_get_started_forms';
+
+	/**
 	 * Answers to "How was building this form?" after the first publish.
 	 *
 	 * @since x.x.x
@@ -136,6 +145,7 @@ class Get_Started {
 		add_filter( 'srfm_rest_api_endpoints', [ $this, 'register_routes' ] );
 		add_action( 'init', [ $this, 'popup_view' ] );
 		add_filter( 'srfm_email_notification', [ $this, 'use_test_recipient' ], 10, 4 );
+		add_action( 'deleted_post', [ $this, 'forget_form' ] );
 	}
 
 	/**
@@ -744,9 +754,7 @@ class Get_Started {
 		// is not asked again.
 		$form_id = absint( $request->get_param( 'form_id' ) );
 		if ( 'mail' === $item && $form_id && SRFM_FORMS_POST_TYPE === get_post_type( $form_id ) && current_user_can( 'edit_post', $form_id ) ) {
-			$forms                         = Helper::get_array_value( $saved['mail_confirmed_forms'] ?? [] );
-			$forms[ $form_id ]             = time();
-			$saved['mail_confirmed_forms'] = $forms;
+			$this->update_form_data( $form_id, [ 'mail_confirmed' => time() ] );
 		}
 
 		Helper::update_srfm_option( self::OPTION_KEY, $saved );
@@ -790,11 +798,10 @@ class Get_Started {
 			return $denied;
 		}
 
-		$saved  = $this->get_saved();
-		$answer = $this->get_form_mood( $saved, $form_id );
+		$answer = $this->get_form_mood( $form_id );
 
 		if ( '' !== $reason ) {
-			return $this->save_mood_reason( $saved, $answer, $reason, $form_id );
+			return $this->save_mood_reason( $answer, $reason, $form_id );
 		}
 
 		if ( ! empty( $answer['mood'] ) ) {
@@ -802,7 +809,7 @@ class Get_Started {
 		}
 
 		$answer['mood'] = $mood;
-		$this->save_form_mood( $saved, $form_id, $answer );
+		$this->save_form_mood( $form_id, $answer );
 
 		$created_via = Helper::get_string_value( get_post_meta( $form_id, '_srfm_created_via', true ) );
 
@@ -836,16 +843,20 @@ class Get_Started {
 
 		$action  = Helper::get_string_value( $request->get_param( 'praise' ) );
 		$form_id = absint( $request->get_param( 'form_id' ) );
-		$saved   = $this->get_saved();
-		$answer  = $this->get_form_mood( $saved, $form_id );
-		$done    = Helper::get_array_value( $answer['praise'] ?? [] );
+		$denied  = $this->check_form( $form_id );
+		if ( $denied ) {
+			return $denied;
+		}
+
+		$answer = $this->get_form_mood( $form_id );
+		$done   = Helper::get_array_value( $answer['praise'] ?? [] );
 		if ( ! in_array( $action, self::PRAISE_ACTIONS, true ) || 'easy' !== ( $answer['mood'] ?? '' ) || ! empty( $done[ $action ] ) ) {
 			return new WP_REST_Response( [ 'success' => true ], 200 );
 		}
 
 		$done[ $action ]  = true;
 		$answer['praise'] = $done;
-		$this->save_form_mood( $saved, $form_id, $answer );
+		$this->save_form_mood( $form_id, $answer );
 
 		$counts            = $this->count_moods( 'praise' );
 		$counts[ $action ] = absint( $counts[ $action ] ?? 0 ) + 1;
@@ -869,21 +880,20 @@ class Get_Started {
 	 * The follow-up to an "okay" or "hard" answer: what slowed the owner down.
 	 * Saved once per form, and only after such an answer.
 	 *
-	 * @param array<string,mixed> $saved   Saved Get started data.
 	 * @param array<string,mixed> $answer  This form's answer.
 	 * @param string              $reason  One of MOOD_REASONS.
 	 * @param int                 $form_id Form ID.
 	 * @since x.x.x
 	 * @return WP_REST_Response
 	 */
-	private function save_mood_reason( $saved, $answer, $reason, $form_id ) {
+	private function save_mood_reason( $answer, $reason, $form_id ) {
 		$mood = Helper::get_string_value( $answer['mood'] ?? '' );
 		if ( ! in_array( $mood, [ 'okay', 'hard' ], true ) || ! empty( $answer['reason'] ) ) {
 			return new WP_REST_Response( [ 'success' => true ], 200 );
 		}
 
 		$answer['reason'] = $reason;
-		$this->save_form_mood( $saved, $form_id, $answer );
+		$this->save_form_mood( $form_id, $answer );
 
 		$created_via = Helper::get_string_value( get_post_meta( $form_id, '_srfm_created_via', true ) );
 
@@ -904,31 +914,73 @@ class Get_Started {
 	/**
 	 * One form's answer to "How was building this form?".
 	 *
-	 * @param array<string,mixed> $saved   Saved Get started data.
-	 * @param int                 $form_id Form ID.
+	 * @param int $form_id Form ID.
 	 * @since x.x.x
 	 * @return array<string,mixed> mood, reason and praise, each when given.
 	 */
-	private function get_form_mood( $saved, $form_id ) {
-		$moods = Helper::get_array_value( $saved['moods'] ?? [] );
-		return Helper::get_array_value( $moods[ $form_id ] ?? [] );
+	private function get_form_mood( $form_id ) {
+		return Helper::get_array_value( $this->get_form_data( $form_id )['mood'] ?? [] );
 	}
 
 	/**
-	 * Save one form's answer. Kept in the site's option, not the form's meta,
-	 * so a duplicated form is asked again.
+	 * Save one form's answer. Kept by form ID in FORMS_OPTION, not in the
+	 * form's meta, so a duplicated form is asked again.
 	 *
-	 * @param array<string,mixed> $saved   Saved Get started data.
 	 * @param int                 $form_id Form ID.
 	 * @param array<string,mixed> $answer  The answer.
 	 * @since x.x.x
 	 * @return void
 	 */
-	private function save_form_mood( $saved, $form_id, $answer ) {
-		$moods             = Helper::get_array_value( $saved['moods'] ?? [] );
-		$moods[ $form_id ] = $answer;
-		$saved['moods']    = $moods;
-		Helper::update_srfm_option( self::OPTION_KEY, $saved );
+	private function save_form_mood( $form_id, $answer ) {
+		$this->update_form_data( $form_id, [ 'mood' => $answer ] );
+	}
+
+	/**
+	 * What is kept for one form (see FORMS_OPTION).
+	 *
+	 * @param int $form_id Form ID.
+	 * @since x.x.x
+	 * @return array<string,mixed>
+	 */
+	private function get_form_data( $form_id ) {
+		$forms = get_option( self::FORMS_OPTION, [] );
+		return is_array( $forms ) ? Helper::get_array_value( $forms[ $form_id ] ?? [] ) : [];
+	}
+
+	/**
+	 * Merge values into what is kept for one form. Read fresh just before the
+	 * write, so another form's answer saved meanwhile is kept.
+	 *
+	 * @param int                 $form_id Form ID.
+	 * @param array<string,mixed> $values  Values to set.
+	 * @since x.x.x
+	 * @return void
+	 */
+	private function update_form_data( $form_id, $values ) {
+		wp_cache_delete( self::FORMS_OPTION, 'options' );
+		$forms = get_option( self::FORMS_OPTION, [] );
+		$forms = is_array( $forms ) ? $forms : [];
+
+		$forms[ $form_id ] = array_merge( Helper::get_array_value( $forms[ $form_id ] ?? [] ), $values );
+
+		// autoload = false: read only by the editor panel and these routes.
+		update_option( self::FORMS_OPTION, $forms, false );
+	}
+
+	/**
+	 * Drop a deleted form's answers, so the option only holds live forms.
+	 *
+	 * @param int $post_id Deleted post ID.
+	 * @since x.x.x
+	 * @return void
+	 */
+	public function forget_form( $post_id ) {
+		$forms = get_option( self::FORMS_OPTION, [] );
+		if ( ! is_array( $forms ) || ! isset( $forms[ $post_id ] ) ) {
+			return;
+		}
+		unset( $forms[ $post_id ] );
+		update_option( self::FORMS_OPTION, $forms, false );
 	}
 
 	/**
@@ -1137,21 +1189,35 @@ class Get_Started {
 	/**
 	 * What the editor's after-publish panel needs.
 	 *
-	 * @param int $form_id The form being edited, 0 when not known.
+	 * The editor prints it on every load, before anything is published, so
+	 * that copy leaves out the parts that cost queries (email delivery status,
+	 * the page the form is on): the panel reads them from the
+	 * get-started/editor route when it opens.
+	 *
+	 * @param int  $form_id The form being edited, 0 when not known.
+	 * @param bool $full    False for the page-load copy without the queried parts.
 	 * @since x.x.x
 	 * @return array<string,mixed>
 	 */
-	public function get_editor_data( $form_id = 0 ) {
+	public function get_editor_data( $form_id = 0, $full = true ) {
 		$saved = $this->get_saved();
 		$lead  = Helper::get_array_value( Helper::get_srfm_option( 'onboarding_user_details', [] ) );
 		$user  = wp_get_current_user();
-		$mail  = Email_Delivery_Status::get_status();
 
-		return [
-			// Email delivery and AI moved here from the setup screens.
-			'mail_ok'             => in_array( $mail['state'] ?? '', self::MAIL_OK_STATES, true ),
-			'mail_failed'         => 'attention' === ( $mail['state'] ?? '' ),
-			'mail_url'            => $this->get_mail_url( $mail ),
+		$queried = [];
+		if ( $full ) {
+			$mail    = Email_Delivery_Status::get_status();
+			$queried = [
+				// Email delivery and AI moved here from the setup screens.
+				'mail_ok'     => in_array( $mail['state'] ?? '', self::MAIL_OK_STATES, true ),
+				'mail_failed' => 'attention' === ( $mail['state'] ?? '' ),
+				'mail_url'    => $this->get_mail_url( $mail ),
+				// The first published page or post the form is on, for its status line.
+				'embedded_on' => $form_id ? Form_Placement::find( Helper::get_integer_value( $form_id ) ) : null,
+			];
+		}
+
+		return $queried + [
 			'mail_setup'          => self::email_setup_url(),
 			'ai_connected'        => ! empty( get_option( 'srfm_ai_auth_user_email' ) ),
 			// Connecting adds 10 AI generations on the free plan.
@@ -1163,11 +1229,9 @@ class Get_Started {
 			// The owner said the test's notification email arrived: on any
 			// form, and on this one.
 			'mail_confirmed'      => ! empty( $saved['mail_confirmed_at'] ),
-			'mail_confirmed_form' => $form_id && ! empty( Helper::get_array_value( $saved['mail_confirmed_forms'] ?? [] )[ $form_id ] ),
-			// The first published page or post the form is on, for its status line.
-			'embedded_on'         => $form_id ? Form_Placement::find( Helper::get_integer_value( $form_id ) ) : null,
+			'mail_confirmed_form' => $form_id && ! empty( $this->get_form_data( Helper::get_integer_value( $form_id ) )['mail_confirmed'] ),
 			// Asked once per form.
-			'ask_mood'            => $form_id && empty( $this->get_form_mood( $saved, Helper::get_integer_value( $form_id ) )['mood'] ),
+			'ask_mood'            => $form_id && empty( $this->get_form_mood( Helper::get_integer_value( $form_id ) )['mood'] ),
 			// For the popup after an "Easy" answer. Premium is offered only
 			// while it is not installed, active or not.
 			'review_url'          => 'https://wordpress.org/support/plugin/sureforms/reviews/?rate=5#new-post',
@@ -1440,8 +1504,9 @@ class Get_Started {
 	/**
 	 * The oldest form the owner built themselves (AI, template or scratch).
 	 *
-	 * Imported forms (Starter Templates, migrations) carry no such marker, so
-	 * a site that arrived with forms still starts the list at "Build".
+	 * Starter Templates forms (no marker) and migrated forms (`import`) are
+	 * left out, so a site that arrived with forms still starts the list at
+	 * "Build"; migrated forms have their own import steps.
 	 *
 	 * @param string $status Post status to look for; any non-trashed one by default.
 	 * @since x.x.x

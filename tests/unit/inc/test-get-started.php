@@ -26,6 +26,7 @@ class Test_Get_Started extends WP_UnitTestCase {
 		parent::set_up();
 		Helper::update_srfm_option( Get_Started::OPTION_KEY, [] );
 		Helper::update_srfm_option( 'share_actions', [] );
+		delete_option( Get_Started::FORMS_OPTION );
 		// Forms and an import map left by other test classes would count as the
 		// owner's first form, or switch the list to import mode.
 		delete_option( 'srfm_imported_forms_map' );
@@ -51,6 +52,7 @@ class Test_Get_Started extends WP_UnitTestCase {
 		$this->form_ids = [];
 		Helper::update_srfm_option( Get_Started::OPTION_KEY, [] );
 		Helper::update_srfm_option( 'share_actions', [] );
+		delete_option( Get_Started::FORMS_OPTION );
 		Analytics::events()->flush_pending();
 		Analytics::events()->flush_pushed();
 		wp_set_current_user( 0 );
@@ -233,6 +235,62 @@ class Test_Get_Started extends WP_UnitTestCase {
 		return rest_do_request( $request );
 	}
 
+	/**
+	 * Every route as a user who is not an administrator, and every write
+	 * without a nonce: all refused.
+	 */
+	public function test_routes_refuse_non_admins_and_writes_without_a_nonce() {
+		$form   = $this->make_form( 'publish', 'template' );
+		$routes = [
+			[ 'GET', 'get-started/editor' ],
+			[ 'GET', 'get-started/state' ],
+			[ 'POST', 'get-started/test-recipient' ],
+			[ 'POST', 'get-started/hide' ],
+			[ 'POST', 'get-started/minimize' ],
+			[ 'POST', 'get-started/show' ],
+			[ 'POST', 'get-started/confirm' ],
+			[ 'POST', 'get-started/mood' ],
+			[ 'POST', 'get-started/praise' ],
+		];
+		do_action( 'rest_api_init' );
+
+		wp_set_current_user( self::factory()->user->create( [ 'role' => 'editor' ] ) );
+		foreach ( $routes as [ $method, $route ] ) {
+			$request = new WP_REST_Request( $method, '/sureforms/v1/' . $route );
+			$request->set_header( 'X-WP-Nonce', wp_create_nonce( 'wp_rest' ) );
+			$request->set_param( 'form_id', $form );
+			// 400 is a refusal too: argument checks run before the permission check.
+			$this->assertContains( rest_do_request( $request )->get_status(), [ 400, 401, 403 ], "$route lets in a non-admin." );
+		}
+
+		wp_set_current_user( self::factory()->user->create( [ 'role' => 'administrator' ] ) );
+		foreach ( $routes as [ $method, $route ] ) {
+			if ( 'POST' !== $method ) {
+				continue;
+			}
+			$request = new WP_REST_Request( $method, '/sureforms/v1/' . $route );
+			$request->set_param( 'form_id', $form );
+			$request->set_param( 'mood', 'easy' );
+			$request->set_param( 'item', 'mail' );
+			$this->assertContains( rest_do_request( $request )->get_status(), [ 400, 403 ], "$route accepts a write without a nonce." );
+		}
+		$this->assertSame( [], get_option( Get_Started::FORMS_OPTION, [] ), 'Nothing was saved.' );
+	}
+
+	/**
+	 * Per-form answers only go to forms: another post's ID is refused and
+	 * nothing is kept for it. (Editing any form needs manage_options: the
+	 * form post type maps edit_post to it, with no per-post rule.)
+	 */
+	public function test_per_form_routes_refuse_an_id_that_is_not_a_form() {
+		$page = self::factory()->post->create( [ 'post_type' => 'page' ] );
+
+		$this->assertSame( 404, $this->post( 'get-started/mood', [ 'mood' => 'easy', 'form_id' => $page ] )->get_status() );
+		$this->assertSame( 404, $this->post( 'get-started/praise', [ 'praise' => 'review', 'form_id' => $page ] )->get_status() );
+		$this->post( 'get-started/confirm', [ 'item' => 'mail', 'form_id' => $page ] );
+		$this->assertSame( [], get_option( Get_Started::FORMS_OPTION, [] ), 'Nothing kept for a page.' );
+	}
+
 	public function test_mood_is_asked_once_per_form_and_totals_are_tracked() {
 		$form  = $this->make_form( 'publish', 'ai' );
 		$other = $this->make_form( 'publish', 'template' );
@@ -345,6 +403,20 @@ class Test_Get_Started extends WP_UnitTestCase {
 		$this->assertSame( 'Contact', Get_Started::get_instance()->get_editor_data( $form_id )['embedded_on']['title'] );
 	}
 
+	public function test_page_load_copy_leaves_out_the_queried_parts() {
+		$form    = $this->make_form( 'publish', 'template' );
+		$started = Get_Started::get_instance();
+
+		$light = $started->get_editor_data( $form, false );
+		$this->assertArrayNotHasKey( 'mail_ok', $light );
+		$this->assertArrayNotHasKey( 'embedded_on', $light );
+		$this->assertArrayHasKey( 'ask_mood', $light );
+
+		$full = $started->get_editor_data( $form );
+		$this->assertArrayHasKey( 'mail_ok', $full );
+		$this->assertArrayHasKey( 'embedded_on', $full );
+	}
+
 	public function test_notification_email_is_confirmed_by_hand() {
 		$this->assertFalse( Get_Started::get_instance()->get_editor_data()['mail_confirmed'] );
 		$this->assertSame( 200, $this->post( 'get-started/confirm', [ 'item' => 'mail' ] )->get_status() );
@@ -361,6 +433,23 @@ class Test_Get_Started extends WP_UnitTestCase {
 		$this->assertTrue( Get_Started::get_instance()->get_editor_data( $checked )['mail_confirmed_form'] );
 		$this->assertFalse( Get_Started::get_instance()->get_editor_data( $other )['mail_confirmed_form'], 'One form\'s test does not vouch for another.' );
 		$this->assertTrue( Get_Started::get_instance()->get_editor_data( $other )['mail_confirmed'], 'Site-wide, it is still confirmed.' );
+	}
+
+	public function test_per_form_answers_live_outside_srfm_options_and_go_with_the_form() {
+		$form = $this->make_form( 'publish', 'template' );
+		$this->post( 'get-started/mood', [ 'mood' => 'easy', 'form_id' => $form ] );
+		$this->post( 'get-started/confirm', [ 'item' => 'mail', 'form_id' => $form ] );
+
+		$saved = Helper::get_srfm_option( Get_Started::OPTION_KEY, [] );
+		$this->assertArrayNotHasKey( 'moods', $saved );
+		$this->assertArrayNotHasKey( 'mail_confirmed_forms', $saved );
+
+		global $wpdb;
+		$autoload = $wpdb->get_var( $wpdb->prepare( "SELECT autoload FROM {$wpdb->options} WHERE option_name = %s", Get_Started::FORMS_OPTION ) );
+		$this->assertContains( $autoload, [ 'no', 'off' ], 'Not loaded on every request.' );
+
+		wp_delete_post( $form, true );
+		$this->assertArrayNotHasKey( $form, get_option( Get_Started::FORMS_OPTION, [] ), 'A deleted form leaves nothing behind.' );
 	}
 
 	public function test_stripe_item_shows_for_a_payments_goal_or_a_payment_form() {
