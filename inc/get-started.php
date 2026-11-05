@@ -849,7 +849,7 @@ class Get_Started {
 		}
 
 		$answer = $this->get_form_mood( $form_id );
-		$done    = Helper::get_array_value( $answer['praise'] ?? [] );
+		$done   = Helper::get_array_value( $answer['praise'] ?? [] );
 		if ( ! in_array( $action, self::PRAISE_ACTIONS, true ) || 'easy' !== ( $answer['mood'] ?? '' ) || ! empty( $done[ $action ] ) ) {
 			return new WP_REST_Response( [ 'success' => true ], 200 );
 		}
