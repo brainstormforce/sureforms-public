@@ -2102,6 +2102,8 @@ class Helper {
 		// it earlier would write back its old copy, undoing any key another
 		// request saved since (setup finishing while a step was being recorded
 		// lost onboarding_completed). Read the row fresh, right before writing.
+		// This narrows the race to the moment between that read and the write;
+		// two requests writing at that same moment can still lose one key.
 		global $wpdb;
 		$fresh   = $wpdb->get_var( $wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s LIMIT 1", 'srfm_options' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Must bypass the options cache, which holds the copy loaded at the start of the request.
 		$options = null === $fresh ? get_option( 'srfm_options', [] ) : maybe_unserialize( $fresh );

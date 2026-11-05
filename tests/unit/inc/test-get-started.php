@@ -235,6 +235,62 @@ class Test_Get_Started extends WP_UnitTestCase {
 		return rest_do_request( $request );
 	}
 
+	/**
+	 * Every route as a user who is not an administrator, and every write
+	 * without a nonce: all refused.
+	 */
+	public function test_routes_refuse_non_admins_and_writes_without_a_nonce() {
+		$form   = $this->make_form( 'publish', 'template' );
+		$routes = [
+			[ 'GET', 'get-started/editor' ],
+			[ 'GET', 'get-started/state' ],
+			[ 'POST', 'get-started/test-recipient' ],
+			[ 'POST', 'get-started/hide' ],
+			[ 'POST', 'get-started/minimize' ],
+			[ 'POST', 'get-started/show' ],
+			[ 'POST', 'get-started/confirm' ],
+			[ 'POST', 'get-started/mood' ],
+			[ 'POST', 'get-started/praise' ],
+		];
+		do_action( 'rest_api_init' );
+
+		wp_set_current_user( self::factory()->user->create( [ 'role' => 'editor' ] ) );
+		foreach ( $routes as [ $method, $route ] ) {
+			$request = new WP_REST_Request( $method, '/sureforms/v1/' . $route );
+			$request->set_header( 'X-WP-Nonce', wp_create_nonce( 'wp_rest' ) );
+			$request->set_param( 'form_id', $form );
+			// 400 is a refusal too: argument checks run before the permission check.
+			$this->assertContains( rest_do_request( $request )->get_status(), [ 400, 401, 403 ], "$route lets in a non-admin." );
+		}
+
+		wp_set_current_user( self::factory()->user->create( [ 'role' => 'administrator' ] ) );
+		foreach ( $routes as [ $method, $route ] ) {
+			if ( 'POST' !== $method ) {
+				continue;
+			}
+			$request = new WP_REST_Request( $method, '/sureforms/v1/' . $route );
+			$request->set_param( 'form_id', $form );
+			$request->set_param( 'mood', 'easy' );
+			$request->set_param( 'item', 'mail' );
+			$this->assertContains( rest_do_request( $request )->get_status(), [ 400, 403 ], "$route accepts a write without a nonce." );
+		}
+		$this->assertSame( [], get_option( Get_Started::FORMS_OPTION, [] ), 'Nothing was saved.' );
+	}
+
+	/**
+	 * Per-form answers only go to forms: another post's ID is refused and
+	 * nothing is kept for it. (Editing any form needs manage_options: the
+	 * form post type maps edit_post to it, with no per-post rule.)
+	 */
+	public function test_per_form_routes_refuse_an_id_that_is_not_a_form() {
+		$page = self::factory()->post->create( [ 'post_type' => 'page' ] );
+
+		$this->assertSame( 404, $this->post( 'get-started/mood', [ 'mood' => 'easy', 'form_id' => $page ] )->get_status() );
+		$this->assertSame( 404, $this->post( 'get-started/praise', [ 'praise' => 'review', 'form_id' => $page ] )->get_status() );
+		$this->post( 'get-started/confirm', [ 'item' => 'mail', 'form_id' => $page ] );
+		$this->assertSame( [], get_option( Get_Started::FORMS_OPTION, [] ), 'Nothing kept for a page.' );
+	}
+
 	public function test_mood_is_asked_once_per_form_and_totals_are_tracked() {
 		$form  = $this->make_form( 'publish', 'ai' );
 		$other = $this->make_form( 'publish', 'template' );

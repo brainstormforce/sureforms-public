@@ -843,7 +843,12 @@ class Get_Started {
 
 		$action  = Helper::get_string_value( $request->get_param( 'praise' ) );
 		$form_id = absint( $request->get_param( 'form_id' ) );
-		$answer  = $this->get_form_mood( $form_id );
+		$denied  = $this->check_form( $form_id );
+		if ( $denied ) {
+			return $denied;
+		}
+
+		$answer = $this->get_form_mood( $form_id );
 		$done    = Helper::get_array_value( $answer['praise'] ?? [] );
 		if ( ! in_array( $action, self::PRAISE_ACTIONS, true ) || 'easy' !== ( $answer['mood'] ?? '' ) || ! empty( $done[ $action ] ) ) {
 			return new WP_REST_Response( [ 'success' => true ], 200 );
