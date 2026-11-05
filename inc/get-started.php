@@ -106,7 +106,35 @@ class Get_Started {
 
 		add_filter( 'show_admin_bar', '__return_false' );
 		add_action( 'admin_head', [ $this, 'print_popup_admin_styles' ] );
+		add_action( 'admin_bar_menu', [ $this, 'remove_popup_account_menu' ], 999 );
+		add_action( 'admin_footer', [ $this, 'print_popup_ready_script' ] );
+		add_action( 'wp_footer', [ $this, 'print_popup_ready_script' ] );
 		add_action( 'wp_footer', [ $this, 'print_popup_form_script' ] );
+	}
+
+	/**
+	 * The hidden admin bar's account menu loads Gravatar images. In the isolated
+	 * editor's frame those cross-site images never finish, so the page never
+	 * fires `load`; the popup has no use for the menu.
+	 *
+	 * @since x.x.x
+	 * @param \WP_Admin_Bar $bar Admin bar.
+	 * @return void
+	 */
+	public function remove_popup_account_menu( $bar ) {
+		$bar->remove_node( 'my-account' );
+	}
+
+	/**
+	 * Tells the editor the page in its popup is ready to show, once the DOM is
+	 * built. The popup's `load` event is not enough: it waits for every image
+	 * and font, and a cross-site one can hold it back for good.
+	 *
+	 * @since x.x.x
+	 * @return void
+	 */
+	public function print_popup_ready_script() {
+		echo "<script id=\"srfm-popup-ready\">(function(){function r(){window.parent.postMessage({type:'srfm-popup-ready'},window.location.origin);}if('loading'===document.readyState){document.addEventListener('DOMContentLoaded',r);}else{r();}})();</script>";
 	}
 
 	/**
