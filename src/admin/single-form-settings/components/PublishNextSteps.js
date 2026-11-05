@@ -625,6 +625,7 @@ const PublishNextSteps = ( { formId } ) => {
 		apiFetch( { path: entriesPath } )
 			.then( ( res ) => {
 				if ( Number( res?.total ) > 0 ) {
+					setEntryId( Number( res?.entries?.[ 0 ]?.ID ) || 0 );
 					setTest( 'received' );
 					return readMail();
 				}
@@ -681,6 +682,7 @@ const PublishNextSteps = ( { formId } ) => {
 		apiFetch( { path: entriesPath } )
 			.then( ( res ) => {
 				if ( Number( res?.total ) > 0 ) {
+					setEntryId( Number( res?.entries?.[ 0 ]?.ID ) || 0 );
 					setTest( ( now ) => ( 'idle' === now ? 'received' : now ) );
 				}
 			} )
@@ -1472,7 +1474,12 @@ const PublishNextSteps = ( { formId } ) => {
 									<Button
 										variant="outline"
 										tag="a"
-										href={ `${ data.entries_url }#/entry/${ entryId || '' }` }
+										// Without an ID, the entries list rather than an empty entry.
+										href={
+											entryId
+												? `${ data.entries_url }#/entry/${ entryId }`
+												: data.entries_url
+										}
 										target="_blank"
 										rel="noopener noreferrer"
 										className="no-underline hover:no-underline focus:no-underline"
