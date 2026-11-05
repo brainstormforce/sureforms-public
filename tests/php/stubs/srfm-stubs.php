@@ -226,6 +226,17 @@ class Analytics
     {
     }
     /**
+     * Track how owners share a form once it is published.
+     *
+     * @param string $action  One of Get_Started::SHARE_ACTIONS, `page_new` or `page_existing`.
+     * @param string $surface One of Get_Started::SHARE_SURFACES.
+     * @since x.x.x
+     * @return void
+     */
+    public static function track_share_action($action, $surface)
+    {
+    }
+    /**
      * Track forms started from a prebuilt template.
      *
      * @param mixed  $template_id Template id (sanitized here).

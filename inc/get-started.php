@@ -102,6 +102,24 @@ class Get_Started {
 	public const TEST_RECIPIENT_TTL    = 30 * MINUTE_IN_SECONDS;
 
 	/**
+	 * Ways an owner shares a form once it is published, and where they did it
+	 * (Analytics::track_share_action). Adding to a page is recorded by its own
+	 * route, so it is not sent from the browser.
+	 *
+	 * @since x.x.x
+	 */
+	public const SHARE_ACTIONS  = [ 'instant_on', 'instant_off', 'link_copied', 'live_viewed', 'shortcode_copied' ];
+	public const SHARE_SURFACES = [ 'editor', 'dashboard' ];
+
+	/**
+	 * Query parameter that has the block editor add a form to the page it
+	 * opens (src/blocks/add-form-from-url.js).
+	 *
+	 * @since x.x.x
+	 */
+	public const ADD_FORM_PARAM = 'srfm_add_form';
+
+	/**
 	 * Constructor.
 	 *
 	 * @since x.x.x
@@ -436,6 +454,69 @@ class Get_Started {
 					'required' => true,
 					'type'     => 'string',
 					'enum'     => self::ENTRY_ANSWERS,
+				],
+			],
+		];
+
+		$endpoints['get-started/share']        = [
+			'methods'             => 'POST',
+			'callback'            => [ $this, 'rest_share' ],
+			'permission_callback' => [ Helper::class, 'get_items_permissions_check' ],
+			'args'                => [
+				'share'   => [
+					'required' => true,
+					'type'     => 'string',
+					'enum'     => self::SHARE_ACTIONS,
+				],
+				'surface' => [
+					'required' => true,
+					'type'     => 'string',
+					'enum'     => self::SHARE_SURFACES,
+				],
+			],
+		];
+		$endpoints['get-started/instant-form'] = [
+			'methods'             => 'POST',
+			'callback'            => [ $this, 'rest_instant_form' ],
+			'permission_callback' => [ Helper::class, 'get_items_permissions_check' ],
+			'args'                => [
+				'form_id' => [
+					'required' => true,
+					'type'     => 'integer',
+				],
+				'enabled' => [
+					'required' => true,
+					'type'     => 'boolean',
+				],
+				'surface' => [
+					'type'    => 'string',
+					'enum'    => self::SHARE_SURFACES,
+					'default' => 'dashboard',
+				],
+			],
+		];
+		$endpoints['get-started/add-to-page']  = [
+			'methods'             => 'POST',
+			'callback'            => [ $this, 'rest_add_to_page' ],
+			'permission_callback' => [ Helper::class, 'get_items_permissions_check' ],
+			'args'                => [
+				'form_id' => [
+					'required' => true,
+					'type'     => 'integer',
+				],
+				// An existing page, or 0 for a new one called `title`.
+				'page_id' => [
+					'type'    => 'integer',
+					'default' => 0,
+				],
+				'title'   => [
+					'type'    => 'string',
+					'default' => '',
+				],
+				'surface' => [
+					'type'    => 'string',
+					'enum'    => self::SHARE_SURFACES,
+					'default' => 'editor',
 				],
 			],
 		];
@@ -812,9 +893,14 @@ class Get_Started {
 			$items,
 			[
 				[
-					'id'   => 'entry',
-					'done' => $real_done,
-					'url'  => $published ? get_permalink( $published ) : '',
+					'id'      => 'entry',
+					'done'    => $real_done,
+					'url'     => $published ? get_permalink( $published ) : '',
+					// What the dashboard needs to share the form: its link only
+					// works for visitors while Instant Form is on.
+					'form_id' => $published ? $published : 0,
+					'title'   => $published ? Helper::get_string_value( get_the_title( $published ) ) : '',
+					'instant' => $published && self::is_instant_form( $published ),
 				],
 				[
 					'id'       => 'ai',
@@ -1242,6 +1328,177 @@ class Get_Started {
 	private function get_goal() {
 		$blob = Helper::get_srfm_option( 'onboarding_analytics', [] );
 		return is_array( $blob ) && ! empty( $blob['goal'] ) && is_scalar( $blob['goal'] ) ? sanitize_key( (string) $blob['goal'] ) : '';
+	}
+
+	/**
+	 * REST: the owner shared a form one of the ways the browser sees: copied
+	 * its link or shortcode, opened the live form, or switched Instant Form
+	 * from the editor (which saves it there).
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @since x.x.x
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public function rest_share( $request ) {
+		$denied = $this->verify_nonce( $request );
+		if ( $denied ) {
+			return $denied;
+		}
+
+		Analytics::track_share_action(
+			Helper::get_string_value( $request->get_param( 'share' ) ),
+			Helper::get_string_value( $request->get_param( 'surface' ) )
+		);
+
+		return new WP_REST_Response( [ 'success' => true ], 200 );
+	}
+
+	/**
+	 * REST: switch a form's Instant Form page on or off from the dashboard.
+	 * The editor saves the form itself instead, so its own state stays right.
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @since x.x.x
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public function rest_instant_form( $request ) {
+		$denied = $this->verify_nonce( $request );
+		if ( $denied ) {
+			return $denied;
+		}
+
+		$form_id = absint( $request->get_param( 'form_id' ) );
+		$enabled = (bool) $request->get_param( 'enabled' );
+		$denied  = $this->check_form( $form_id );
+		if ( $denied ) {
+			return $denied;
+		}
+
+		$settings                        = Helper::get_array_value( get_post_meta( $form_id, '_srfm_instant_form_settings', true ) );
+		$settings['enable_instant_form'] = $enabled;
+		update_post_meta( $form_id, '_srfm_instant_form_settings', $settings );
+
+		Analytics::track_share_action( $enabled ? 'instant_on' : 'instant_off', Helper::get_string_value( $request->get_param( 'surface' ) ) );
+
+		return new WP_REST_Response(
+			[
+				'success' => true,
+				'enabled' => $enabled,
+				'url'     => Helper::get_string_value( get_permalink( $form_id ) ),
+			],
+			200
+		);
+	}
+
+	/**
+	 * REST: put a form on a page. A new page is made as a draft with the form
+	 * in it; an existing page is only opened with the form added in the editor
+	 * (ADD_FORM_PARAM), so nothing changes on a live page until the owner
+	 * updates it. Either way the page opens in the block editor.
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @since x.x.x
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public function rest_add_to_page( $request ) {
+		$denied = $this->verify_nonce( $request );
+		if ( $denied ) {
+			return $denied;
+		}
+
+		$form_id = absint( $request->get_param( 'form_id' ) );
+		$page_id = absint( $request->get_param( 'page_id' ) );
+		$surface = Helper::get_string_value( $request->get_param( 'surface' ) );
+		$denied  = $this->check_form( $form_id );
+		if ( $denied ) {
+			return $denied;
+		}
+
+		if ( $page_id ) {
+			$page = get_post( $page_id );
+			if ( ! $page || 'page' !== $page->post_type || 'trash' === $page->post_status || ! current_user_can( 'edit_post', $page_id ) ) {
+				return new WP_Error( 'srfm_invalid_page', __( 'That page could not be opened.', 'sureforms' ), [ 'status' => 404 ] );
+			}
+
+			Analytics::track_share_action( 'page_existing', $surface );
+
+			return new WP_REST_Response(
+				[
+					'success'  => true,
+					'page_id'  => $page_id,
+					'edit_url' => add_query_arg( self::ADD_FORM_PARAM, $form_id, Helper::get_string_value( get_edit_post_link( $page_id, 'raw' ) ) ),
+				],
+				200
+			);
+		}
+
+		if ( ! current_user_can( 'edit_pages' ) ) {
+			return new WP_Error( 'srfm_cannot_create_page', __( 'You cannot create pages on this site.', 'sureforms' ), [ 'status' => 403 ] );
+		}
+
+		$title   = sanitize_text_field( Helper::get_string_value( $request->get_param( 'title' ) ) );
+		$page_id = wp_insert_post(
+			[
+				'post_type'    => 'page',
+				'post_status'  => 'draft',
+				'post_title'   => '' !== $title ? $title : get_the_title( $form_id ),
+				'post_content' => self::form_block( $form_id ),
+			],
+			true
+		);
+		if ( is_wp_error( $page_id ) ) {
+			return new WP_Error( 'srfm_page_not_created', __( 'The page could not be created. Please try again.', 'sureforms' ), [ 'status' => 500 ] );
+		}
+
+		Analytics::track_share_action( 'page_new', $surface );
+
+		return new WP_REST_Response(
+			[
+				'success'  => true,
+				'page_id'  => $page_id,
+				'edit_url' => Helper::get_string_value( get_edit_post_link( $page_id, 'raw' ) ),
+			],
+			200
+		);
+	}
+
+	/**
+	 * The block that shows a form on a page.
+	 *
+	 * @param int $form_id Form ID.
+	 * @since x.x.x
+	 * @return string Block markup.
+	 */
+	public static function form_block( $form_id ) {
+		return '<!-- wp:srfm/form ' . wp_json_encode( [ 'id' => absint( $form_id ) ] ) . ' /-->';
+	}
+
+	/**
+	 * Whether a form's own page (its link) is open to visitors. When it is
+	 * off, visitors who open the link are sent to the home page.
+	 *
+	 * @param int $form_id Form ID.
+	 * @since x.x.x
+	 * @return bool
+	 */
+	public static function is_instant_form( $form_id ) {
+		$settings = Helper::get_array_value( get_post_meta( absint( $form_id ), '_srfm_instant_form_settings', true ) );
+		return ! empty( $settings['enable_instant_form'] );
+	}
+
+	/**
+	 * Refuse a form that is not a SureForms form the user can edit.
+	 *
+	 * @param int $form_id Form ID.
+	 * @since x.x.x
+	 * @return WP_Error|null
+	 */
+	private function check_form( $form_id ) {
+		$form = $form_id ? get_post( $form_id ) : null;
+		if ( $form && SRFM_FORMS_POST_TYPE === $form->post_type && current_user_can( 'edit_post', $form_id ) ) {
+			return null;
+		}
+		return new WP_Error( 'srfm_invalid_form', __( 'That form could not be found.', 'sureforms' ), [ 'status' => 404 ] );
 	}
 
 	/**

@@ -14,6 +14,7 @@ import * as inlineButton from '@Blocks/inline-button';
 import * as payment from '@Blocks/payment';
 import * as paymentHistory from '@Blocks/payment-history';
 import { registerBlocks } from '@Blocks/register-block';
+import './add-form-from-url';
 import { createHigherOrderComponent } from '@wordpress/compose';
 import { addFilter, applyFilters } from '@wordpress/hooks';
 import SlugControl from '@Components/slug-control';

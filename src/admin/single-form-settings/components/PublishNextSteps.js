@@ -1,20 +1,24 @@
 import { __, sprintf } from '@wordpress/i18n';
 import {
 	createInterpolateElement,
+	createPortal,
 	useEffect,
 	useRef,
 	useState,
 } from '@wordpress/element';
-import { useSelect } from '@wordpress/data';
+import { select as selectStore, useDispatch, useSelect } from '@wordpress/data';
 import apiFetch from '@wordpress/api-fetch';
 import {
 	Button,
-	CheckboxControl,
-	Modal,
-	PanelRow,
-	Spinner,
-	TextControl,
-} from '@wordpress/components';
+	Checkbox,
+	Dialog,
+	Input,
+	Label,
+	Loader,
+	ProgressBar,
+	Text,
+	Title,
+} from '@bsf/force-ui';
 import {
 	AlertTriangle,
 	ArrowRight,
@@ -22,6 +26,9 @@ import {
 	ExternalLink,
 	Sparkles,
 } from 'lucide-react';
+import ShareForm from '@Admin/components/share-form/ShareForm';
+import { trackShare, useDialogRoot } from '@Admin/components/share-form/utils';
+import { cn } from '@Utils/Helpers';
 
 const POLL_MS = 3000;
 const POLL_LIMIT = 200; // About ten minutes.
@@ -94,16 +101,29 @@ const MOOD_REASONS = [
 const StepMark = ( { state } ) => {
 	if ( 'waiting' === state ) {
 		return (
-			<span className="srfm-next-steps__mark is-waiting">
-				<Spinner />
+			<span className="flex size-5 shrink-0 items-center justify-center">
+				<Loader size="sm" />
+			</span>
+		);
+	}
+	if ( 'warning' === state ) {
+		return (
+			<span className="flex size-5 shrink-0 items-center justify-center text-icon-interactive">
+				<AlertTriangle className="size-4" aria-hidden="true" />
 			</span>
 		);
 	}
 	return (
-		<span className={ `srfm-next-steps__mark is-${ state }` }>
-			{ 'done' === state && <Check size={ 12 } strokeWidth={ 3 } /> }
-			{ 'warning' === state && (
-				<AlertTriangle size={ 12 } strokeWidth={ 2.5 } />
+		<span
+			className={ cn(
+				'flex size-5 shrink-0 items-center justify-center rounded-full',
+				'done' === state
+					? 'bg-support-success text-text-on-color'
+					: 'border border-solid border-border-strong bg-background-primary'
+			) }
+		>
+			{ 'done' === state && (
+				<Check className="size-3" strokeWidth={ 3 } aria-hidden="true" />
 			) }
 		</span>
 	);
@@ -117,34 +137,51 @@ const StepMark = ( { state } ) => {
  * @param {string}      props.state    done, open, waiting or warning.
  * @param {string}      props.title    What to do.
  * @param {string}      props.detail   Help, or the outcome.
- * @param {boolean}     props.optional Shows an "Optional" tag.
  * @param {boolean}     props.expanded Show the help and the action.
  * @param {JSX.Element} props.children The row's action.
  */
-const Step = ( { state, title, detail, optional, expanded = true, children } ) => (
-	<li
-		className={ `srfm-next-steps__step is-${ state }${
-			expanded ? '' : ' is-compact'
-		}` }
-	>
+const Step = ( { state, title, detail, expanded = true, children } ) => (
+	<li className="m-0 flex gap-2.5 border-0 border-t border-solid border-border-subtle py-2.5 first:border-t-0 first:pt-0 last:pb-0">
 		<StepMark state={ state } />
-		<div className="srfm-next-steps__body">
-			<span className="srfm-next-steps__title">
+		<div className="flex min-w-0 flex-1 flex-col gap-1">
+			<Text
+				size={ 14 }
+				weight={ expanded && 'done' !== state ? 600 : 500 }
+				color={ 'done' === state ? 'secondary' : 'primary' }
+			>
 				{ title }
-				{ optional && (
-					<span className="srfm-next-steps__tag">
-						{ __( 'Optional', 'sureforms' ) }
-					</span>
-				) }
-			</span>
+			</Text>
 			{ expanded && detail && (
-				<span className="srfm-next-steps__detail">{ detail }</span>
+				<Text size={ 12 } color="secondary">
+					{ detail }
+				</Text>
 			) }
 			{ expanded && children && 'done' !== state && (
-				<span className="srfm-next-steps__action">{ children }</span>
+				<div className="mt-1 flex flex-col items-start gap-2">
+					{ children }
+				</div>
 			) }
 		</div>
 	</li>
+);
+
+/**
+ * A titled block of the panel.
+ *
+ * @param {Object}      props           Props.
+ * @param {string}      props.className Extra classes.
+ * @param {JSX.Element} props.children  Content.
+ */
+const Card = ( { className, children, ...props } ) => (
+	<div
+		className={ cn(
+			'flex flex-col gap-3 rounded-lg border border-solid border-border-subtle bg-background-primary p-4',
+			className
+		) }
+		{ ...props }
+	>
+		{ children }
+	</div>
 );
 
 /**
@@ -187,19 +224,20 @@ const popupUrl = ( url ) => {
 };
 
 /**
- * A page of this site in a modal over the editor: the live form for a test
+ * A page of this site in a dialog over the editor: the live form for a test
  * entry, or an email delivery screen.
  *
  * @param {Object}      props          Props.
- * @param {string}      props.title    Modal title.
+ * @param {string}      props.title    Dialog title.
  * @param {string}      props.subtitle Line under the title.
  * @param {string}      props.url      Same-site page to show.
- * @param {Function}    props.onClose  Called when the modal closes.
+ * @param {Function}    props.onClose  Called when the dialog closes.
  * @param {JSX.Element} props.toolbar  Shown under the subtitle, above the page.
  * @param {JSX.Element} props.children Shown in place of the page, e.g. once
  *                                     the test response is in.
  */
 const FramePopup = ( { title, subtitle, url, onClose, toolbar, children } ) => {
+	const root = useDialogRoot();
 	// 'loading' until the page says it is ready, 'failed' if it never does.
 	const [ status, setStatus ] = useState( 'loading' );
 	// Bumped by "Try again" to load the frame afresh.
@@ -258,61 +296,87 @@ const FramePopup = ( { title, subtitle, url, onClose, toolbar, children } ) => {
 		setAttempt( ( n ) => n + 1 );
 	};
 
-	return (
-		<Modal
-			title={ title }
-			onRequestClose={ onClose }
-			className="srfm-next-steps-popup"
-			overlayClassName="srfm-next-steps-popup-overlay"
+	if ( ! root ) {
+		return null;
+	}
+
+	return createPortal(
+		<Dialog
+			design="simple"
+			exitOnEsc
+			scrollLock
+			open
+			setOpen={ ( open ) => ! open && onClose() }
+			className="z-999999"
 		>
-			{ subtitle && (
-				<p className="srfm-next-steps-popup__subtitle">{ subtitle }</p>
-			) }
-			{ toolbar }
-			{ children }
-			{ ! children && 'loading' === status && (
-				<div className="srfm-next-steps-popup__loading">
-					<Spinner />
-				</div>
-			) }
-			{ ! children && 'failed' === status && (
-				<div className="srfm-next-steps-popup__loading srfm-next-steps-popup__failed" role="alert">
-					<span className="srfm-next-steps-popup__failed-title">
-						{ __( 'This did not load', 'sureforms' ) }
-					</span>
-					<span className="srfm-next-steps-popup__failed-text">
-						{ __(
-							'The page could not be reached just now. Try again, or open it in a new tab.',
-							'sureforms'
-						) }
-					</span>
-					<span className="srfm-next-steps-popup__failed-actions">
-						<Button variant="primary" onClick={ retry }>
-							{ __( 'Try again', 'sureforms' ) }
-						</Button>
-						<Button
-							variant="secondary"
-							href={ url }
-							target="_blank"
-							rel="noopener noreferrer"
+			<Dialog.Backdrop />
+			<Dialog.Panel className="h-[min(820px,calc(100vh-64px))] w-[min(960px,calc(100vw-32px))] max-w-none gap-0">
+				<Dialog.Header>
+					<div className="flex items-center justify-between">
+						<Dialog.Title>{ title }</Dialog.Title>
+						<Dialog.CloseButton onClick={ onClose } />
+					</div>
+					{ subtitle && (
+						<Dialog.Description>{ subtitle }</Dialog.Description>
+					) }
+					{ toolbar }
+				</Dialog.Header>
+				<Dialog.Body className="relative flex min-h-0 flex-1 flex-col p-0">
+					{ children }
+					{ ! children && 'loading' === status && (
+						<div className="absolute inset-0 flex items-center justify-center">
+							<Loader size="lg" />
+						</div>
+					) }
+					{ ! children && 'failed' === status && (
+						<div
+							className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-background-primary p-6 text-center"
+							role="alert"
 						>
-							{ __( 'Open in a new tab', 'sureforms' ) }
-						</Button>
-					</span>
-				</div>
-			) }
-			<iframe
-				hidden={ !! children }
-				key={ attempt }
-				ref={ frame }
-				src={ popupUrl( url ) }
-				title={ title }
-				onLoad={ onFrameLoad }
-				className={ `srfm-next-steps-popup__frame${
-					'ready' === status ? '' : ' is-loading'
-				}` }
-			/>
-		</Modal>
+							<Text size={ 16 } weight={ 600 } color="primary">
+								{ __( 'This did not load', 'sureforms' ) }
+							</Text>
+							<Text size={ 14 } color="secondary">
+								{ __(
+									'The page could not be reached just now. Try again, or open it in a new tab.',
+									'sureforms'
+								) }
+							</Text>
+							<div className="mt-2 flex gap-2">
+								<Button variant="primary" onClick={ retry }>
+									{ __( 'Try again', 'sureforms' ) }
+								</Button>
+								<Button
+									variant="outline"
+									tag="a"
+									href={ url }
+									target="_blank"
+									rel="noopener noreferrer"
+									className="no-underline hover:no-underline focus:no-underline"
+								>
+									{ __( 'Open in a new tab', 'sureforms' ) }
+								</Button>
+							</div>
+						</div>
+					) }
+					<iframe
+						hidden={ !! children }
+						key={ attempt }
+						ref={ frame }
+						src={ popupUrl( url ) }
+						title={ title }
+						onLoad={ onFrameLoad }
+						className={ cn(
+							// `hidden` alone loses to the display class.
+							children ? 'hidden' : 'block',
+							'min-h-0 w-full flex-1 border-0 transition-opacity',
+							'ready' === status ? 'opacity-100' : 'opacity-0'
+						) }
+					/>
+				</Dialog.Body>
+			</Dialog.Panel>
+		</Dialog>,
+		root
 	);
 };
 
@@ -329,7 +393,7 @@ const FramePopup = ( { title, subtitle, url, onClose, toolbar, children } ) => {
  */
 const PublishNextSteps = ( { formId } ) => {
 	const data = window.srfmPublishSteps || {};
-	const { permalink, notifications, instantForm } = useSelect(
+	const { permalink, notifications, instantForm, formTitle } = useSelect(
 		( select ) => {
 			const editor = select( 'core/editor' );
 			const meta = editor.getEditedPostAttribute( 'meta' ) || {};
@@ -338,10 +402,32 @@ const PublishNextSteps = ( { formId } ) => {
 				notifications: meta._srfm_email_notification,
 				instantForm: !! meta._srfm_instant_form_settings
 					?.enable_instant_form,
+				formTitle: editor.getEditedPostAttribute( 'title' ),
 			};
 		},
 		[]
 	);
+
+	// Instant Form, switched from here: saved at once, like the header's
+	// switch would be once the form is updated, so the link works right away.
+	const { editPost, savePost } = useDispatch( 'core/editor' );
+	const toggleInstant = ( enabled ) => {
+		const meta =
+			selectStore( 'core/editor' ).getEditedPostAttribute( 'meta' ) || {};
+		editPost( {
+			meta: {
+				_srfm_instant_form_settings: {
+					...( meta._srfm_instant_form_settings || {} ),
+					enable_instant_form: enabled,
+				},
+			},
+		} );
+		trackShare( enabled ? 'instant_on' : 'instant_off', 'editor' );
+		return savePost();
+	};
+	// The header's Instant Form button opens its design settings.
+	const customizeInstant = () =>
+		document.querySelector( '.srfm-instant-form-button' )?.click();
 
 	// Who this form's notifications go to: the switched-on notifications'
 	// recipients, with {admin_email} shown as the address. Other smart tags
@@ -812,232 +898,245 @@ const PublishNextSteps = ( { formId } ) => {
 	];
 
 	return (
-		<PanelRow className="srfm-next-steps-row">
-			<div className="srfm-next-steps">
-				<div className="srfm-next-steps__head">
-					<span className="srfm-next-steps__heading">
-						{ __( 'Check your form works', 'sureforms' ) }
-					</span>
-					<span className="srfm-next-steps__count">
-						{ sprintf(
+		// Tailwind, and so Force UI, styles apply inside #srfm-next-steps.
+		<div id="srfm-next-steps">
+			<div className="flex w-full flex-col gap-4">
+				<Card>
+					<div className="flex flex-col gap-0.5">
+						<Title
+							tag="h3"
+							size="xs"
+							title={ __( 'Check your form works', 'sureforms' ) }
+						/>
+						<Text size={ 12 } color="secondary">
+							{ sprintf(
 							/* translators: 1: checks done, 2: checks in all. */
-							__( '%1$d of %2$d checks complete', 'sureforms' ),
-							doneCount,
-							required.length
-						) }
-					</span>
-				</div>
-				<div
-					className="srfm-next-steps__bar"
-					role="progressbar"
-					aria-valuemin={ 0 }
-					aria-valuemax={ required.length }
-					aria-valuenow={ doneCount }
-					aria-label={ __( 'Setup progress', 'sureforms' ) }
-				>
-					<span
-						style={ {
-							width: `${
-								( doneCount / required.length ) * 100
-							}%`,
-						} }
-					/>
-				</div>
-
-				<ul className="srfm-next-steps__list">
-					<Step
-						state="done"
-						title={ __( 'Form published', 'sureforms' ) }
-						detail={ publishDetail }
-						expanded
-					/>
-
-					<Step
-						state={ testState }
-						title={ __( 'Submit a test response', 'sureforms' ) }
-						detail={ testDetail }
-						expanded={ 'test' === current }
+								__( '%1$d of %2$d checks complete', 'sureforms' ),
+								doneCount,
+								required.length
+							) }
+						</Text>
+					</div>
+					<div
+						role="progressbar"
+						aria-valuemin={ 0 }
+						aria-valuemax={ required.length }
+						aria-valuenow={ doneCount }
+						aria-label={ __( 'Setup progress', 'sureforms' ) }
 					>
-						{ permalink && (
-							<Button
-								variant="secondary"
-								size="compact"
-								onClick={ openTest }
-							>
-								{ {
-									waiting: __( 'Open form again', 'sureforms' ),
-									missed: __( 'Try again', 'sureforms' ),
-								}[ test ] ||
-									__( 'Open form to test', 'sureforms' ) }
-							</Button>
-						) }
-						{ /* Said before the test, so the owner checks the right inbox. */ }
-						<span className="srfm-next-steps__recipient">
-							{ testEmail || recipients
-								? sprintf(
-									/* translators: %s: email addresses. */
-									__( 'Notifications go to %s.', 'sureforms' ),
-									testEmail || recipients
-								  )
-								: __(
-									'This form sends no notification email.',
-									'sureforms'
-								  ) }
-						</span>
-					</Step>
+						<ProgressBar
+							progress={ ( doneCount / required.length ) * 100 }
+						/>
+					</div>
 
-					<Step
-						state={ mailState }
-						title={ mailTitle }
-						detail={
-							mailCheck ? mailCheckDetail : mailDetail
-						}
-						// A problem is never folded away behind the test.
-						expanded={
-							'mail' === current || 'warning' === mailState
-						}
-					>
-						{ mailCheck ? (
-							<span className="srfm-next-steps__buttons is-stacked">
-								<Button
-									variant="secondary"
-									size="compact"
-									onClick={ confirmMail }
-								>
-									{ __( 'I received the email', 'sureforms' ) }
+					<ul className="m-0 list-none p-0">
+						<Step
+							state="done"
+							title={ __( 'Form published', 'sureforms' ) }
+							detail={ publishDetail }
+							expanded
+						/>
+
+						<Step
+							state={ testState }
+							title={ __( 'Submit a test response', 'sureforms' ) }
+							detail={ testDetail }
+							expanded={ 'test' === current }
+						>
+							{ permalink && (
+								<Button size="sm" variant="outline" onClick={ openTest }>
+									{ {
+										waiting: __( 'Open form again', 'sureforms' ),
+										missed: __( 'Try again', 'sureforms' ),
+									}[ test ] || __( 'Open form to test', 'sureforms' ) }
 								</Button>
-								{ mailFixUrl && (
+							) }
+							{ /* Said before the test, so the owner checks the right inbox. */ }
+							<Text size={ 12 } color="tertiary">
+								{ testEmail || recipients
+									? sprintf(
+									/* translators: %s: email addresses. */
+										__( 'Notifications go to %s.', 'sureforms' ),
+										testEmail || recipients
+								  )
+									: __(
+										'This form sends no notification email.',
+										'sureforms'
+								  ) }
+							</Text>
+						</Step>
+
+						<Step
+							state={ mailState }
+							title={ mailTitle }
+							detail={ mailCheck ? mailCheckDetail : mailDetail }
+							// A problem is never folded away behind the test.
+							expanded={ 'mail' === current || 'warning' === mailState }
+						>
+							{ mailCheck ? (
+								<>
+									<Button size="sm" variant="outline" onClick={ confirmMail }>
+										{ __( 'I received the email', 'sureforms' ) }
+									</Button>
+									{ mailFixUrl && (
+										<Button
+											size="sm"
+											variant="link"
+											onClick={ () => setPopup( 'mail' ) }
+										>
+											{ __( "I didn't receive it", 'sureforms' ) }
+										</Button>
+									) }
 									<Button
+										size="sm"
 										variant="link"
-										className="srfm-next-steps__link"
+										tag="a"
+										href={ notificationsUrl }
+										className="no-underline hover:no-underline focus:no-underline"
+									>
+										{ __( 'Edit notification settings', 'sureforms' ) }
+									</Button>
+								</>
+							) : (
+								mailFixUrl && (
+									<Button
+										size="sm"
+										variant="outline"
 										onClick={ () => setPopup( 'mail' ) }
 									>
-										{ __( "I didn't receive it", 'sureforms' ) }
-									</Button>
-								) }
-								<a
-									className="srfm-next-steps__help"
-									href={ notificationsUrl }
-								>
-									{ __( 'Edit notification settings', 'sureforms' ) }
-								</a>
-							</span>
-						) : (
-							mailFixUrl && (
-								<Button
-									variant="secondary"
-									size="compact"
-									onClick={ () => setPopup( 'mail' ) }
-								>
-									{ mailFixLabel ||
+										{ mailFixLabel ||
 										( 'warning' === mailState
 											? __( 'Fix email delivery', 'sureforms' )
 											: __( 'Set up email delivery', 'sureforms' ) ) }
-								</Button>
-							)
-						) }
-					</Step>
-				</ul>
+									</Button>
+								)
+							) }
+						</Step>
+					</ul>
+				</Card>
+
+				<Card>
+					<Title
+						tag="h3"
+						size="xs"
+						title={ __( 'Share your form', 'sureforms' ) }
+					/>
+					<ShareForm
+						formId={ formId }
+						formTitle={ formTitle }
+						url={ permalink }
+						instant={ instantForm }
+						onToggleInstant={ toggleInstant }
+						surface="editor"
+						embeddedOn={ data.embedded_on }
+						onCustomize={ customizeInstant }
+					/>
+				</Card>
 
 				{ /* Not a checklist row: a bonus offer, gone once AI is connected. */ }
 				{ ! aiGone && (
-					<div
-						className={ `srfm-next-steps__ai is-${ ai }` }
+					<Card
+						className={ cn(
+							'flex-row items-start border-brand-200 bg-gradient-to-br from-brand-background-50 to-background-primary',
+							'done' === ai && 'border-badge-border-green from-badge-background-green'
+						) }
 						role="group"
 						aria-labelledby="srfm-next-steps-ai-title"
 					>
-						<span className="srfm-next-steps__ai-icon" aria-hidden="true">
+						<span
+							className={ cn(
+								'flex size-7 shrink-0 items-center justify-center rounded-full text-text-on-color',
+								'done' === ai ? 'bg-support-success' : 'bg-brand-800'
+							) }
+							aria-hidden="true"
+						>
 							{ 'done' === ai ? (
-								<Check size={ 16 } strokeWidth={ 3 } />
+								<Check className="size-4" strokeWidth={ 3 } />
 							) : (
-								<Sparkles size={ 16 } />
+								<Sparkles className="size-4" />
 							) }
 						</span>
-						<div className="srfm-next-steps__body">
-							<span className="srfm-next-steps__ai-tag">
+						<div className="flex min-w-0 flex-1 flex-col gap-1">
+							<Text size={ 12 } weight={ 600 } className="text-brand-800">
 								{ __( 'Free bonus', 'sureforms' ) }
-							</span>
-							<span
+							</Text>
+							<Text
 								id="srfm-next-steps-ai-title"
-								className="srfm-next-steps__title"
+								size={ 14 }
+								weight={ 600 }
+								color="primary"
 							>
 								{ aiBonus
 									? __( 'Get 10 more AI forms, free', 'sureforms' )
-									: __(
-										'Build forms by describing them',
-										'sureforms'
-									  ) }
-							</span>
-							<span
-								className="srfm-next-steps__detail"
+									: __( 'Build forms by describing them', 'sureforms' ) }
+							</Text>
+							<Text
+								size={ 12 }
+								color="secondary"
 								role={ 'done' === ai ? 'status' : undefined }
 							>
 								{ aiDetail }
-							</span>
+							</Text>
 							{ 'done' !== ai && (
-								<span className="srfm-next-steps__action">
-									<Button
-										variant="primary"
-										size="compact"
-										onClick={ connectAi }
-										isBusy={ 'connecting' === ai }
-										disabled={ 'connecting' === ai }
-									>
-										{ {
-											failed: __( 'Try again', 'sureforms' ),
-											connecting: __(
-												'Waiting for sign-in…',
-												'sureforms'
-											),
-										}[ ai ] ||
-											__( 'Connect for free', 'sureforms' ) }
-									</Button>
-								</span>
+								<Button
+									size="sm"
+									variant="primary"
+									className="mt-1 self-start"
+									onClick={ connectAi }
+									loading={ 'connecting' === ai }
+									disabled={ 'connecting' === ai }
+								>
+									{ {
+										failed: __( 'Try again', 'sureforms' ),
+										connecting: __( 'Waiting for sign-in…', 'sureforms' ),
+									}[ ai ] || __( 'Connect for free', 'sureforms' ) }
+								</Button>
 							) }
 						</div>
-					</div>
+					</Card>
 				) }
 
 				{ 'given' !== mood && (
-					<div className="srfm-next-steps__extra" aria-live="polite">
+					<div className="flex flex-col gap-2" aria-live="polite">
 						{ 'easy' === mood && (
-							<span className="srfm-next-steps__extra-title">
+							<Text size={ 14 } weight={ 600 } color="primary">
 								{ __( 'Thanks for your feedback.', 'sureforms' ) }
-							</span>
+							</Text>
 						) }
 						{ [ 'okay', 'hard' ].includes( mood ) && ! reasonReply && (
 							<>
-								<span
+								<Text
 									id="srfm-next-steps-reason-title"
-									className="srfm-next-steps__extra-title"
+									size={ 14 }
+									weight={ 600 }
+									color="primary"
 								>
 									{ __( 'Thanks for your feedback.', 'sureforms' ) }
-								</span>
-								<span className="srfm-next-steps__detail">
-									{ __(
-										'Anything we could improve? (Optional)',
-										'sureforms'
-									) }
-								</span>
+								</Text>
+								<Text size={ 12 } color="secondary">
+									{ __( 'Anything we could improve? (Optional)', 'sureforms' ) }
+								</Text>
 								<div
-									className="srfm-next-steps__reasons"
+									className="flex flex-col gap-2"
 									role="group"
 									aria-labelledby="srfm-next-steps-reason-title"
 								>
 									{ MOOD_REASONS.map( ( [ key, label ] ) => (
-										<button
+										<Button
 											key={ key }
-											type="button"
-											className="srfm-next-steps__mood"
+											size="sm"
+											variant="outline"
+											className="w-full justify-start"
 											onClick={ () => pickReason( key ) }
 										>
 											{ label }
-										</button>
+										</Button>
 									) ) }
 								</div>
 								<Button
+									size="sm"
 									variant="link"
-									className="srfm-next-steps__skip"
+									className="self-start text-text-secondary"
 									onClick={ () => setMood( 'given' ) }
 								>
 									{ __( 'Skip', 'sureforms' ) }
@@ -1046,109 +1145,104 @@ const PublishNextSteps = ( { formId } ) => {
 						) }
 						{ reasonReply && (
 							<>
-								<span className="srfm-next-steps__extra-title">
+								<Text size={ 14 } weight={ 600 } color="primary">
 									{ __( 'Thanks, that helps us improve.', 'sureforms' ) }
-								</span>
-								<span className="srfm-next-steps__detail">
+								</Text>
+								<Text size={ 12 } color="secondary">
 									{ reasonReply[ 2 ] }
-								</span>
+								</Text>
 								{ data.mood_help?.[ moodReason ] && (
-									<a
-										className="srfm-next-steps__help"
+									<Button
+										size="sm"
+										variant="link"
+										tag="a"
 										href={ data.mood_help[ moodReason ] }
 										target="_blank"
 										rel="noopener noreferrer"
+										icon={ <ExternalLink aria-hidden="true" /> }
+										iconPosition="right"
+										className="self-start no-underline hover:no-underline focus:no-underline"
 									>
 										{ reasonReply[ 3 ] }
-										<ExternalLink size={ 12 } aria-hidden="true" />
-									</a>
+									</Button>
 								) }
 							</>
 						) }
 						{ ! mood && (
-							<span className="srfm-next-steps__extra-title">
-								{ __(
-									'How easy was it to create your form?',
-									'sureforms'
-								) }
-							</span>
-						) }
-						{ mood ? null : (
-							<div
-								className="srfm-next-steps__moods"
-								role="group"
-								aria-label={ __(
-									'How easy was it to create your form?',
-									'sureforms'
-								) }
-							>
-								{ MOODS.map( ( [ value, face, label ] ) => (
-									<button
-										key={ value }
-										type="button"
-										className="srfm-next-steps__mood"
-										onClick={ () => pickMood( value ) }
-									>
-										<span aria-hidden="true">{ face }</span>
-										{ label }
-									</button>
-								) ) }
-							</div>
+							<>
+								<Text size={ 14 } weight={ 600 } color="primary">
+									{ __( 'How easy was it to create your form?', 'sureforms' ) }
+								</Text>
+								<div
+									className="flex flex-col gap-2"
+									role="group"
+									aria-label={ __(
+										'How easy was it to create your form?',
+										'sureforms'
+									) }
+								>
+									{ MOODS.map( ( [ value, face, label ] ) => (
+										<Button
+											key={ value }
+											size="sm"
+											variant="outline"
+											className="w-full justify-start"
+											icon={ <span aria-hidden="true">{ face }</span> }
+											onClick={ () => pickMood( value ) }
+										>
+											{ label }
+										</Button>
+									) ) }
+								</div>
+							</>
 						) }
 					</div>
 				) }
 
 				{ 'ask' === tips && (
-					<div className="srfm-next-steps__extra">
-						<span className="srfm-next-steps__extra-title">
+					<div className="flex flex-col items-start gap-1">
+						<Text size={ 14 } weight={ 600 } color="primary">
 							{ __( 'Want help with your next form?', 'sureforms' ) }
-						</span>
-						<span className="srfm-next-steps__detail">
-							{ __(
-								'Get practical SureForms tips by email.',
-								'sureforms'
-							) }
-						</span>
-						<Button
-							variant="link"
-							className="srfm-next-steps__link"
-							onClick={ () => setTips( 'open' ) }
-						>
+						</Text>
+						<Text size={ 12 } color="secondary">
+							{ __( 'Get practical SureForms tips by email.', 'sureforms' ) }
+						</Text>
+						<Button size="sm" variant="link" onClick={ () => setTips( 'open' ) }>
 							{ __( 'Get email tips', 'sureforms' ) }
 						</Button>
 					</div>
 				) }
 				{ 'open' === tips && (
-					<div className="srfm-next-steps__extra srfm-next-steps__tips">
-						<span className="srfm-next-steps__extra-title">
+					<Card>
+						<Text size={ 14 } weight={ 600 } color="primary">
 							{ __( 'Get form tips by email', 'sureforms' ) }
-						</span>
-						<TextControl
-							__next40pxDefaultSize
-							__nextHasNoMarginBottom
+						</Text>
+						<Input
+							size="md"
 							label={ __( 'First name', 'sureforms' ) }
 							value={ firstName }
 							onChange={ setFirstName }
 						/>
-						<TextControl
-							__next40pxDefaultSize
-							__nextHasNoMarginBottom
+						<Input
+							size="md"
 							type="email"
 							label={ __( 'Email', 'sureforms' ) }
 							value={ email }
 							onChange={ setEmail }
 						/>
-						<CheckboxControl
-							__nextHasNoMarginBottom
-							label={ __(
-								'Send me SureForms tips and product news. Unsubscribe any time.',
-								'sureforms'
-							) }
+						<Checkbox
+							size="sm"
 							checked={ consent }
 							onChange={ setConsent }
+							label={ {
+								description: __(
+									'Send me SureForms tips and product news. Unsubscribe any time.',
+									'sureforms'
+								),
+							} }
 						/>
 						{ data.privacy_url && (
-							<span className="srfm-next-steps__detail">
+							<Text size={ 12 } color="secondary">
 								{ createInterpolateElement(
 									__(
 										'We only use your name and email to send tips. <a>Privacy Policy</a>',
@@ -1156,8 +1250,9 @@ const PublishNextSteps = ( { formId } ) => {
 									),
 									{
 										a: (
-											// eslint-disable-next-line jsx-a11y/anchor-has-content -- Text comes from the translation.
+										// eslint-disable-next-line jsx-a11y/anchor-has-content -- Text comes from the translation.
 											<a
+												className="text-link-primary"
 												href={ data.privacy_url }
 												target="_blank"
 												rel="noopener noreferrer"
@@ -1165,33 +1260,27 @@ const PublishNextSteps = ( { formId } ) => {
 										),
 									}
 								) }
-							</span>
+							</Text>
 						) }
-						<div className="srfm-next-steps__buttons">
+						<div className="flex gap-2">
 							<Button
-								variant="secondary"
-								size="compact"
+								size="sm"
+								variant="primary"
 								disabled={ ! consent || ! email || ! firstName }
 								onClick={ sendTips }
 							>
 								{ __( 'Send me tips', 'sureforms' ) }
 							</Button>
-							<Button
-								variant="tertiary"
-								size="compact"
-								onClick={ () => setTips( 'done' ) }
-							>
+							<Button size="sm" variant="outline" onClick={ () => setTips( 'done' ) }>
 								{ __( 'No thanks', 'sureforms' ) }
 							</Button>
 						</div>
-					</div>
+					</Card>
 				) }
 				{ 'sent' === tips && (
-					<div className="srfm-next-steps__extra">
-						<span className="srfm-next-steps__detail">
-							{ __( "You're on the list. Thanks!", 'sureforms' ) }
-						</span>
-					</div>
+					<Text size={ 12 } color="secondary">
+						{ __( "You're on the list. Thanks!", 'sureforms' ) }
+					</Text>
 				) }
 
 				{ 'test' === popup && (
@@ -1203,75 +1292,60 @@ const PublishNextSteps = ( { formId } ) => {
 								: __(
 									'Fill in and submit the form, then check that the response appears in Entries.',
 									'sureforms'
-								  )
+							  )
 						}
 						url={ testUrl }
 						onClose={ closeTest }
 						toolbar={
 							'received' !== test && (
-								<div className="srfm-next-steps-popup__recipient">
+								<div className="mt-3 flex flex-col gap-1.5 rounded-md bg-background-secondary p-3">
 									{ null === recipientDraft ? (
-										<>
-											<span>
+										<div className="flex flex-wrap items-center gap-x-2">
+											<Text size={ 14 } color="secondary">
 												{ sprintf(
-													/* translators: %s: email address. */
-													__(
-														'The test notification goes to %s.',
-														'sureforms'
-													),
+												/* translators: %s: email address. */
+													__( 'The test notification goes to %s.', 'sureforms' ),
 													testRecipient
 												) }
-											</span>
+											</Text>
 											<Button
+												size="sm"
 												variant="link"
 												onClick={ () =>
-													setRecipientDraft(
-														testEmail ||
-															testRecipient
-													)
+													setRecipientDraft( testEmail || testRecipient )
 												}
 											>
 												{ __( 'Change', 'sureforms' ) }
 											</Button>
-										</>
+										</div>
 									) : (
 										<>
-											<label
-												className="srfm-next-steps-popup__recipient-label"
-												htmlFor="srfm-test-recipient"
-											>
-												{ __(
-													'Send the test notification to',
-													'sureforms'
-												) }
-											</label>
-											<span className="srfm-next-steps-popup__recipient-row">
-												<TextControl
-													__next40pxDefaultSize
-													__nextHasNoMarginBottom
-													id="srfm-test-recipient"
-													type="email"
-													hideLabelFromVision
-													label={ __(
-														'Send the test notification to',
-														'sureforms'
-													) }
-													value={ recipientDraft }
-													onChange={ setRecipientDraft }
-												/>
+											<Label size="sm" htmlFor="srfm-test-recipient">
+												{ __( 'Send the test notification to', 'sureforms' ) }
+											</Label>
+											<div className="flex items-center gap-2">
+												<div className="w-80 max-w-full">
+													<Input
+														id="srfm-test-recipient"
+														size="md"
+														type="email"
+														className="w-full"
+														value={ recipientDraft }
+														onChange={ setRecipientDraft }
+														error={ !! recipientError }
+													/>
+												</div>
 												<Button
-													__next40pxDefaultSize
+													size="md"
 													variant="primary"
 													onClick={ saveTestRecipient }
-													disabled={
-														! recipientDraft.trim()
-													}
+													disabled={ ! recipientDraft.trim() }
 												>
 													{ __( 'Use this address', 'sureforms' ) }
 												</Button>
 												<Button
-													__next40pxDefaultSize
-													variant="tertiary"
+													size="md"
+													variant="outline"
 													onClick={ () => {
 														setRecipientDraft( null );
 														setRecipientError( '' );
@@ -1279,21 +1353,18 @@ const PublishNextSteps = ( { formId } ) => {
 												>
 													{ __( 'Cancel', 'sureforms' ) }
 												</Button>
-											</span>
-											<span
-												className={ `srfm-next-steps-popup__recipient-help${
-													recipientError ? ' is-error' : ''
-												}` }
-												role={
-													recipientError ? 'alert' : undefined
-												}
+											</div>
+											<Text
+												size={ 12 }
+												color={ recipientError ? 'error' : 'tertiary' }
+												role={ recipientError ? 'alert' : undefined }
 											>
 												{ recipientError ||
-													__(
-														'For this test only. Your notification settings stay the same.',
-														'sureforms'
-													) }
-											</span>
+												__(
+													'For this test only. Your notification settings stay the same.',
+													'sureforms'
+												) }
+											</Text>
 										</>
 									) }
 								</div>
@@ -1302,50 +1373,38 @@ const PublishNextSteps = ( { formId } ) => {
 					>
 						{ 'received' === test && (
 							<div
-								className="srfm-next-steps-popup__done"
+								className="flex flex-1 flex-col items-center justify-center gap-2 p-6 text-center"
 								role="status"
 							>
-								<span className="srfm-next-steps-popup__done-mark">
-									<Check size={ 22 } strokeWidth={ 3 } />
+								<span className="mb-2 flex size-12 items-center justify-center rounded-full bg-support-success text-text-on-color">
+									<Check className="size-6" strokeWidth={ 3 } aria-hidden="true" />
 								</span>
-								<span className="srfm-next-steps-popup__failed-title">
-									{ __(
-										'Your test response was saved',
-										'sureforms'
-									) }
-								</span>
-								<span className="srfm-next-steps-popup__failed-text">
+								<Text size={ 16 } weight={ 600 } color="primary">
+									{ __( 'Your test response was saved', 'sureforms' ) }
+								</Text>
+								<Text size={ 14 } color="secondary">
 									{ __(
 										'Open it in Entries to see where new responses appear.',
 										'sureforms'
 									) }
-								</span>
-								<span className="srfm-next-steps-popup__failed-actions">
+								</Text>
+								<div className="mt-2 flex gap-2">
 									<Button
-										variant="secondary"
-										href={ `${
-											data.entries_url
-										}#/entry/${ entryId || '' }` }
+										variant="outline"
+										tag="a"
+										href={ `${ data.entries_url }#/entry/${ entryId || '' }` }
 										target="_blank"
 										rel="noopener noreferrer"
+										className="no-underline hover:no-underline focus:no-underline"
 									>
 										{ __( 'View test response', 'sureforms' ) }
 									</Button>
-									<Button
-										variant="primary"
-										onClick={ closeTest }
-									>
+									<Button variant="primary" onClick={ closeTest }>
 										{ 'warning' === mailState
-											? __(
-												'Next: fix email delivery',
-												'sureforms'
-											  )
-											: __(
-												'Next: check your notification email',
-												'sureforms'
-											  ) }
+											? __( 'Next: fix email delivery', 'sureforms' )
+											: __( 'Next: check your notification email', 'sureforms' ) }
 									</Button>
-								</span>
+								</div>
 							</div>
 						) }
 					</FramePopup>
@@ -1359,16 +1418,20 @@ const PublishNextSteps = ( { formId } ) => {
 				) }
 
 				{ data.dashboard_url && (
-					<a
-						className="srfm-next-steps__footer"
+					<Button
+						tag="a"
 						href={ data.dashboard_url }
+						size="sm"
+						variant="ghost"
+						icon={ <ArrowRight aria-hidden="true" /> }
+						iconPosition="right"
+						className="justify-between no-underline hover:no-underline focus:no-underline"
 					>
 						{ __( 'View setup progress on dashboard', 'sureforms' ) }
-						<ArrowRight size={ 14 } aria-hidden="true" />
-					</a>
+					</Button>
 				) }
 			</div>
-		</PanelRow>
+		</div>
 	);
 };
 

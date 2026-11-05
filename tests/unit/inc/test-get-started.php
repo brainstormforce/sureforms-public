@@ -25,6 +25,7 @@ class Test_Get_Started extends WP_UnitTestCase {
 	public function set_up() {
 		parent::set_up();
 		Helper::update_srfm_option( Get_Started::OPTION_KEY, [] );
+		Helper::update_srfm_option( 'share_actions', [] );
 		// Forms and an import map left by other test classes would count as the
 		// owner's first form, or switch the list to import mode.
 		delete_option( 'srfm_imported_forms_map' );
@@ -49,6 +50,7 @@ class Test_Get_Started extends WP_UnitTestCase {
 		}
 		$this->form_ids = [];
 		Helper::update_srfm_option( Get_Started::OPTION_KEY, [] );
+		Helper::update_srfm_option( 'share_actions', [] );
 		Analytics::events()->flush_pending();
 		Analytics::events()->flush_pushed();
 		wp_set_current_user( 0 );
@@ -337,5 +339,95 @@ class Test_Get_Started extends WP_UnitTestCase {
 		$event = $this->pending_event( 'first_entry_feedback' );
 		$this->assertSame( 'partly', $event['event_value'] );
 		$this->assertSame( 'contact', $event['properties']['goal'] );
+	}
+
+	public function test_sharing_is_counted_per_way_and_place() {
+		$this->post( 'get-started/share', [ 'share' => 'link_copied', 'surface' => 'editor' ] );
+		$this->post( 'get-started/share', [ 'share' => 'link_copied', 'surface' => 'editor' ] );
+		$this->post( 'get-started/share', [ 'share' => 'shortcode_copied', 'surface' => 'dashboard' ] );
+
+		$event = $this->pending_event( 'form_share_actions' );
+		$this->assertSame( '3', $event['event_value'] );
+		$this->assertSame( '2', $event['properties']['link_copied_editor'] );
+		$this->assertSame( '1', $event['properties']['shortcode_copied_dashboard'] );
+
+		$first = $this->pending_event( 'first_form_shared' );
+		$this->assertSame( 'link_copied', $first['event_value'], 'The first way the owner shared is kept.' );
+		$this->assertSame( 'editor', $first['properties']['surface'] );
+	}
+
+	public function test_switching_instant_form_off_is_not_a_first_share() {
+		$this->post( 'get-started/share', [ 'share' => 'instant_off', 'surface' => 'editor' ] );
+
+		$this->assertNotNull( $this->pending_event( 'form_share_actions' ) );
+		$this->assertNull( $this->pending_event( 'first_form_shared' ) );
+	}
+
+	public function test_unknown_share_actions_are_refused() {
+		$this->assertSame( 400, $this->post( 'get-started/share', [ 'share' => 'tweeted', 'surface' => 'editor' ] )->get_status() );
+		$this->assertSame( 400, $this->post( 'get-started/share', [ 'share' => 'link_copied', 'surface' => 'email' ] )->get_status() );
+		$this->assertNull( $this->pending_event( 'form_share_actions' ) );
+	}
+
+	public function test_instant_form_is_switched_from_the_dashboard() {
+		$form = $this->make_form( 'publish', 'template' );
+		update_post_meta( $form, '_srfm_instant_form_settings', [ 'site_logo' => 'https://example.com/logo.png' ] );
+
+		$response = $this->post( 'get-started/instant-form', [ 'form_id' => $form, 'enabled' => true ] );
+
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertTrue( Get_Started::is_instant_form( $form ) );
+		$this->assertSame( 'https://example.com/logo.png', get_post_meta( $form, '_srfm_instant_form_settings', true )['site_logo'], 'The rest of the design stays.' );
+		$this->assertTrue( $this->items()['entry']['instant'] );
+		$this->assertSame( '1', $this->pending_event( 'form_share_actions' )['properties']['instant_on_dashboard'] );
+
+		$this->post( 'get-started/instant-form', [ 'form_id' => $form, 'enabled' => false ] );
+		$this->assertFalse( Get_Started::is_instant_form( $form ) );
+	}
+
+	public function test_instant_form_needs_a_form() {
+		$page = self::factory()->post->create( [ 'post_type' => 'page' ] );
+
+		$this->assertSame( 404, $this->post( 'get-started/instant-form', [ 'form_id' => $page, 'enabled' => true ] )->get_status() );
+		$this->assertSame( '', get_post_meta( $page, '_srfm_instant_form_settings', true ) );
+	}
+
+	public function test_a_new_page_is_a_draft_with_the_form_on_it() {
+		$form = $this->make_form( 'publish', 'template' );
+
+		$response = $this->post( 'get-started/add-to-page', [ 'form_id' => $form, 'title' => 'Get a quote' ] );
+		$page     = get_post( $response->get_data()['page_id'] );
+
+		$this->assertSame( 'page', $page->post_type );
+		$this->assertSame( 'draft', $page->post_status, 'Nothing goes live until the owner publishes it.' );
+		$this->assertSame( 'Get a quote', $page->post_title );
+		$this->assertStringContainsString( Get_Started::form_block( $form ), $page->post_content );
+		$this->assertSame( '1', $this->pending_event( 'form_share_actions' )['properties']['page_new_editor'] );
+	}
+
+	public function test_an_existing_page_is_opened_with_the_form_to_add_and_left_unchanged() {
+		$form    = $this->make_form( 'publish', 'template' );
+		$page_id = self::factory()->post->create(
+			[
+				'post_type'    => 'page',
+				'post_status'  => 'publish',
+				'post_content' => '<!-- wp:paragraph --><p>Hello</p><!-- /wp:paragraph -->',
+			]
+		);
+
+		$response = $this->post( 'get-started/add-to-page', [ 'form_id' => $form, 'page_id' => $page_id, 'surface' => 'dashboard' ] );
+
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertStringContainsString( Get_Started::ADD_FORM_PARAM . '=' . $form, $response->get_data()['edit_url'] );
+		$this->assertStringNotContainsString( 'srfm/form', get_post_field( 'post_content', $page_id ), 'The live page changes only when the owner updates it.' );
+		$this->assertSame( '1', $this->pending_event( 'form_share_actions' )['properties']['page_existing_dashboard'] );
+	}
+
+	public function test_adding_to_a_page_needs_a_page() {
+		$form  = $this->make_form( 'publish', 'template' );
+		$other = $this->make_form( 'publish', 'template' );
+
+		$this->assertSame( 404, $this->post( 'get-started/add-to-page', [ 'form_id' => $form, 'page_id' => $other ] )->get_status() );
+		$this->assertNull( $this->pending_event( 'form_share_actions' ) );
 	}
 }

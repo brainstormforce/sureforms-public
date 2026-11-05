@@ -14,6 +14,7 @@ use SRFM\Inc\Email_Delivery\Status as Email_Delivery_Status;
 use SRFM\Inc\Form_Start;
 use SRFM\Inc\Form_Templates;
 use SRFM\Inc\Form_Views;
+use SRFM\Inc\Get_Started;
 use SRFM\Inc\Helper;
 use SRFM\Inc\Learn;
 use SRFM\Inc\Traits\Get_Instance;
@@ -945,6 +946,7 @@ class Analytics {
 				'days_since_install' => (string) self::days_since_install(),
 				'created_via'        => Helper::get_string_value( get_post_meta( $form_id, '_srfm_created_via', true ) ),
 				'entry_stored'       => $entry_id ? 'yes' : 'no',
+				'source'             => self::submission_source( $form_id ),
 			] + self::payment_properties( Helper::get_string_value( get_post_field( 'post_content', $form_id ) ) )
 		);
 	}
@@ -1034,6 +1036,78 @@ class Analytics {
 		$install_time = Helper::get_integer_value( get_site_option( 'sureforms_usage_installed_time', 0 ) );
 
 		return $install_time > 0 ? (int) floor( ( time() - $install_time ) / DAY_IN_SECONDS ) : 0;
+	}
+
+	/**
+	 * Track how owners share a form once it is published: Instant Form on or
+	 * off, link copied, live form viewed, new page, existing page, shortcode
+	 * copied, each split by where it was done (editor or dashboard).
+	 *
+	 * Keeps cumulative counters in srfm_options and queues the latest totals as
+	 * `form_share_actions` each time, like `ai_starter_usage`. The first share
+	 * also sends `first_form_shared` once, with how it was done. Only counts and
+	 * labels are sent: never a link, page or title.
+	 *
+	 * @param string $action  One of Get_Started::SHARE_ACTIONS, `page_new` or `page_existing`.
+	 * @param string $surface One of Get_Started::SHARE_SURFACES.
+	 * @since x.x.x
+	 * @return void
+	 */
+	public static function track_share_action( $action, $surface ) {
+		$actions = array_merge( Get_Started::SHARE_ACTIONS, [ 'page_new', 'page_existing' ] );
+		if ( ! in_array( $action, $actions, true ) || ! in_array( $surface, Get_Started::SHARE_SURFACES, true ) ) {
+			return;
+		}
+
+		$key    = $action . '_' . $surface;
+		$counts = Helper::get_srfm_option( 'share_actions', [] );
+		$counts = is_array( $counts ) ? array_map( 'absint', $counts ) : [];
+
+		$counts[ $key ] = absint( $counts[ $key ] ?? 0 ) + 1;
+		Helper::update_srfm_option( 'share_actions', $counts );
+
+		$properties = array_map( 'strval', $counts );
+
+		// $force = true: the next flush sends these totals, replacing any queued copy.
+		self::events()->track( 'form_share_actions', (string) array_sum( $counts ), $properties, true );
+
+		// Switching Instant Form off shares nothing.
+		if ( 'instant_off' !== $action && ! self::events()->is_tracked( 'first_form_shared' ) ) {
+			self::events()->track(
+				'first_form_shared',
+				$action,
+				[
+					'surface'            => $surface,
+					'days_since_install' => (string) self::days_since_install(),
+				]
+			);
+		}
+	}
+
+	/**
+	 * Where a submission came from: the form's own Instant Form page, or a
+	 * page the form is on. Read from the submit request's Referer.
+	 *
+	 * @param int $form_id Form ID.
+	 * @since x.x.x
+	 * @return string `instant_form`, `page` or `unknown`.
+	 */
+	private static function submission_source( $form_id ) {
+		$referer = isset( $_SERVER['HTTP_REFERER'] ) ? esc_url_raw( wp_unslash( $_SERVER['HTTP_REFERER'] ) ) : '';
+		if ( '' === $referer ) {
+			return 'unknown';
+		}
+		$form_id = absint( $form_id );
+		if ( absint( url_to_postid( $referer ) ) === $form_id ) {
+			return 'instant_form';
+		}
+
+		// Plain permalinks: the form's own page is ?sureforms_form=<slug>.
+		$query = [];
+		wp_parse_str( Helper::get_string_value( wp_parse_url( $referer, PHP_URL_QUERY ) ), $query );
+		$slug = isset( $query[ SRFM_FORMS_POST_TYPE ] ) && is_string( $query[ SRFM_FORMS_POST_TYPE ] ) ? $query[ SRFM_FORMS_POST_TYPE ] : '';
+
+		return '' !== $slug && get_post_field( 'post_name', $form_id ) === $slug ? 'instant_form' : 'page';
 	}
 
 	/**
