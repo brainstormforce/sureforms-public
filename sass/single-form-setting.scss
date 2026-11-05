@@ -540,6 +540,66 @@ $req_err_color: #dc2625;
 		fill: none;
 	}
 
+	// Connect AI: a bonus offer under the checklist, not a row in it.
+	&__ai {
+		display: flex;
+		gap: 10px;
+		margin: 4px 0 12px;
+		padding: 12px;
+		border: 1px solid #fed7c3;
+		border-radius: 8px;
+		background: linear-gradient(135deg, #fff7f2 0%, #fdf2ff 100%);
+
+		&.is-done {
+			border-color: #bbf7d0;
+			background: #f0fdf4;
+		}
+
+		.components-button.is-primary {
+			background: #d54407;
+			color: #fff;
+
+			&:hover:not(:disabled) {
+				background: #b83a06;
+			}
+
+			// WordPress paints a busy button in the admin colour; keep it orange.
+			&.is-busy,
+			&.is-busy:disabled {
+				background-color: #d54407;
+				background-image: linear-gradient(-45deg, #d54407 33%, #b83a06 33%, #b83a06 70%, #d54407 70%);
+				color: #fff;
+			}
+		}
+	}
+
+	&__ai-icon {
+		display: inline-flex;
+		flex: none;
+		align-items: center;
+		justify-content: center;
+		width: 28px;
+		height: 28px;
+		border-radius: 50%;
+		background: linear-gradient(135deg, #d54407 0%, #db2777 100%);
+		color: #fff;
+
+		.is-done & {
+			background: #16a34a;
+		}
+	}
+
+	&__ai-tag {
+		align-self: flex-start;
+		padding: 0 6px;
+		border-radius: 999px;
+		background: #fff;
+		font-size: 11px;
+		font-weight: 600;
+		line-height: 18px;
+		color: #b83a06;
+	}
+
 	&__extra {
 		display: flex;
 		flex-direction: column;

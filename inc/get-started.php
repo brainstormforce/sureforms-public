@@ -552,6 +552,8 @@ class Get_Started {
 			'mail_url'      => $this->get_mail_url( $mail ),
 			'mail_setup'    => self::email_setup_url(),
 			'ai_connected'  => ! empty( get_option( 'srfm_ai_auth_user_email' ) ),
+			// Connecting adds 10 AI generations on the free plan.
+			'ai_bonus'      => ! Helper::has_pro(),
 			'dashboard_url' => admin_url( 'admin.php?page=sureforms_menu' ),
 			'ask_mood'      => empty( $saved['mood'] ),
 			// Asked once; a lead stored by the old setup counts too.
