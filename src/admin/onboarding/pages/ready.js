@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from '@wordpress/element';
 import apiFetch from '@wordpress/api-fetch';
 import { Navigate } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, Sparkles } from 'lucide-react';
-import { Button, Container, Loader, Text, TextArea } from '@bsf/force-ui';
+import { Button, Container, Skeleton, Text, TextArea } from '@bsf/force-ui';
 import { cn } from '@Utils/Helpers';
 import { reloadAddNewForm, setStartChoice } from '@Utils/form-start';
 import TemplateCard from '@Admin/components/template-picker/components/TemplateCard.js';
@@ -96,6 +96,102 @@ const getPrompt = ( goal, site ) => {
 };
 
 /**
+ * The template library, asked for once per page: the Goal step starts the
+ * request so the Ready step usually has it by the time it opens.
+ *
+ * @since x.x.x
+ */
+let templatesRequest = null;
+export const loadTemplates = () => {
+	if ( ! templatesRequest ) {
+		templatesRequest = apiFetch( {
+			path: '/sureforms/v1/form-templates',
+		} ).catch( ( e ) => {
+			templatesRequest = null;
+			throw e;
+		} );
+	}
+	return templatesRequest;
+};
+
+/**
+ * Every template for a goal this site can use: the free ones, and the Premium
+ * ones once Premium is active.
+ *
+ * @param {Object} res  Library response.
+ * @param {string} goal Goal id.
+ * @return {Array} Templates.
+ */
+const getGoalTemplates = ( res, goal ) =>
+	( Array.isArray( res?.templates ) ? res.templates : [] ).filter(
+		( template ) => template.category === goal && ! template.is_locked
+	);
+
+/**
+ * Loads the pictures of the cards in view first (two), so the cards replace
+ * their placeholders whole instead of drawing in piece by piece. Gives up
+ * after `wait` ms; a slow picture then loads in place.
+ *
+ * @param {Array}  list Templates.
+ * @param {number} wait Most ms to wait.
+ * @return {Promise} Resolves when they are in or the wait is over.
+ */
+const preloadPictures = ( list, wait = 2000 ) =>
+	Promise.race( [
+		Promise.all(
+			list
+				.slice( 0, 2 )
+				.filter( ( template ) => template.thumbnail )
+				.map(
+					( template ) =>
+						new Promise( ( resolve ) => {
+							const img = new window.Image();
+							img.onload = resolve;
+							img.onerror = resolve;
+							img.src = template.thumbnail;
+						} )
+				)
+		),
+		new Promise( ( resolve ) => setTimeout( resolve, wait ) ),
+	] );
+
+/**
+ * Starts loading a goal's templates and first pictures as soon as it is picked.
+ *
+ * @since x.x.x
+ * @param {string} goal Goal id.
+ */
+export const prefetchGoal = ( goal ) => {
+	loadTemplates()
+		.then( ( res ) => preloadPictures( getGoalTemplates( res, goal ) ) )
+		.catch( () => {} );
+};
+
+// Card sizes in the template row: one card wide on phones, two from sm up.
+const slotClass = 'shrink-0 min-w-0 w-full sm:w-[calc(50%-0.5rem)]';
+
+/**
+ * Stand-in for a template card while the row loads, the same size as
+ * TemplateCard (260px picture, title and description lines) so nothing moves
+ * when the cards arrive.
+ */
+const CardPlaceholder = () => (
+	<div className={ slotClass } aria-hidden="true">
+		<div className="flex flex-col overflow-hidden bg-background-primary border border-solid border-[#E5E7EB] rounded-[10px]">
+			<Skeleton className="h-[260px] w-full rounded-none" />
+			<div className="flex flex-col gap-[5px] pt-[15px] px-4 pb-4 border-0 border-t border-solid border-[#E5E7EB]">
+				<div className="flex items-center h-[21.75px]">
+					<Skeleton className="h-3.5 w-1/2" />
+				</div>
+				<div className="flex items-center h-[18.85px]">
+					<Skeleton className="h-3 w-4/5" />
+				</div>
+			</div>
+		</div>
+	</div>
+);
+
+/**
  * Guided setup, last step: templates for the goal picked on the step before,
  * or the AI builder with a request for this site filled in. Picking either closes the setup
  * and opens the new form in the editor.
@@ -154,24 +250,22 @@ const Ready = () => {
 		if ( ! goal ) {
 			return;
 		}
-		apiFetch( { path: '/sureforms/v1/form-templates' } )
+		let live = true;
+		loadTemplates()
 			.then( ( res ) => {
-				const list = Array.isArray( res?.templates )
-					? res.templates
-					: [];
-				// The library's styles, so each card draws in its own colours.
-				setPresets( res?.themes );
-				// Every template for the goal this site can use: the free
-				// ones, and the Premium ones once Premium is active.
-				setTemplates(
-					list.filter(
-						( template ) =>
-							template.category === goal.id &&
-							! template.is_locked
-					)
-				);
+				const list = getGoalTemplates( res, goal.id );
+				return preloadPictures( list ).then( () => {
+					if ( live ) {
+						// The library's styles, so each card draws in its own colours.
+						setPresets( res?.themes );
+						setTemplates( list );
+					}
+				} );
 			} )
-			.catch( () => setTemplates( [] ) );
+			.catch( () => live && setTemplates( [] ) );
+		return () => {
+			live = false;
+		};
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [ goal?.id ] );
 
@@ -270,9 +364,13 @@ const Ready = () => {
 			/>
 
 			{ null === templates && (
-				<Container justify="center" className="py-10">
-					<Loader variant="secondary" />
-				</Container>
+				<div className="flex gap-4 overflow-hidden" aria-busy="true">
+					<span className="sr-only">
+						{ __( 'Loading templates…', 'sureforms' ) }
+					</span>
+					<CardPlaceholder />
+					<CardPlaceholder />
+				</div>
 			) }
 
 			{ templates && templates.length > 0 && (
@@ -290,7 +388,7 @@ const Ready = () => {
 						{ templates.map( ( template ) => (
 							<div
 								key={ template.id }
-								className="shrink-0 snap-start min-w-0 overflow-hidden w-full sm:w-[calc(50%-0.5rem)]"
+								className={ cn( slotClass, 'snap-start overflow-hidden' ) }
 							>
 								<TemplateCard
 									template={ template }
@@ -332,7 +430,8 @@ const Ready = () => {
 				</Text>
 			) }
 
-			{ ! showAiBox && null !== templates && (
+			{ /* Shown while the cards load too, so the page below them holds still. */ }
+			{ ! showAiBox && (
 				<div className="flex justify-center">
 					<Button
 						variant="link"
