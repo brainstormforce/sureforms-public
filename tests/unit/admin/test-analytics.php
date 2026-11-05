@@ -1669,6 +1669,38 @@ class Test_Analytics extends TestCase {
 	}
 
 	/**
+	 * How the site's forms reach visitors is sent once a day, and only when it
+	 * changed since the last send.
+	 *
+	 * @return void
+	 */
+	public function test_form_display_is_sent_when_it_changes() {
+		delete_transient( 'srfm_form_display_checked' );
+		\SRFM\Inc\Helper::update_srfm_option( 'form_display_tracked', '' );
+		$post = $this->make_sourced_form( 'template' );
+		wp_update_post(
+			[
+				'ID'          => $post->ID,
+				'post_status' => 'publish',
+			]
+		);
+		update_post_meta( $post->ID, '_srfm_instant_form_settings', [ 'enable_instant_form' => true ] );
+
+		Analytics::get_instance()->track_form_display();
+		$event = $this->pending_event( 'form_display' );
+		$this->assertNotNull( $event );
+		$this->assertSame( '1', $event['properties']['instant'] );
+		$this->assertArrayHasKey( 'elementor', $event['properties'] );
+
+		Analytics::events()->flush_pending();
+		Analytics::events()->flush_pushed();
+		delete_transient( 'srfm_form_display_checked' );
+		Analytics::get_instance()->track_form_display();
+		$this->assertNull( $this->pending_event( 'form_display' ), 'Nothing changed, so nothing is sent again.' );
+		delete_transient( 'srfm_form_display_checked' );
+	}
+
+	/**
 	 * The first submission says whether it came through the form's own
 	 * Instant Form page or a page the form is on.
 	 *

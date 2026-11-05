@@ -233,17 +233,61 @@ class Test_Get_Started extends WP_UnitTestCase {
 		return rest_do_request( $request );
 	}
 
-	public function test_mood_is_saved_once_and_tracked() {
-		$form = $this->make_form( 'publish', 'ai' );
+	public function test_mood_is_asked_once_per_form_and_totals_are_tracked() {
+		$form  = $this->make_form( 'publish', 'ai' );
+		$other = $this->make_form( 'publish', 'template' );
 
 		$this->assertSame( 200, $this->post( 'get-started/mood', [ 'mood' => 'hard', 'form_id' => $form ] )->get_status() );
 		$this->post( 'get-started/mood', [ 'mood' => 'easy', 'form_id' => $form ] );
+		$this->post( 'get-started/mood', [ 'mood' => 'hard', 'form_id' => $form, 'reason' => 'fields' ] );
 
-		$this->assertSame( 'hard', Helper::get_srfm_option( Get_Started::OPTION_KEY )['mood'] );
-		$event = $this->pending_event( 'publish_mood' );
-		$this->assertSame( 'hard', $event['event_value'] );
-		$this->assertSame( 'ai', $event['properties']['created_via'] );
-		$this->assertFalse( Get_Started::get_instance()->get_editor_data()['ask_mood'] );
+		$started = Get_Started::get_instance();
+		$this->assertFalse( $started->get_editor_data( $form )['ask_mood'], 'Answered for this form.' );
+		$this->assertTrue( $started->get_editor_data( $other )['ask_mood'], 'Another form is asked again.' );
+		$this->assertFalse( $started->get_editor_data()['ask_mood'], 'No form, no question.' );
+
+		$this->post( 'get-started/mood', [ 'mood' => 'easy', 'form_id' => $other ] );
+		$this->assertFalse( $started->get_editor_data( $other )['ask_mood'] );
+
+		// The one-time event keeps the site's first answer; the totals hold every form's.
+		$this->assertSame( 'hard', $this->pending_event( 'publish_mood' )['event_value'] );
+		$totals = $this->pending_event( 'publish_moods' );
+		$this->assertSame( '2', $totals['event_value'] );
+		$this->assertSame( '1', $totals['properties']['hard'] );
+		$this->assertSame( '1', $totals['properties']['easy_template'] );
+		$this->assertSame( '1', $totals['properties']['reason_fields'] );
+
+		$this->assertSame( 404, $this->post( 'get-started/mood', [ 'mood' => 'easy', 'form_id' => 999999 ] )->get_status() );
+	}
+
+	public function test_praise_clicks_count_once_per_form_after_an_easy_answer() {
+		$easy  = $this->make_form( 'publish', 'ai' );
+		$hard  = $this->make_form( 'publish', 'ai' );
+		$again = $this->make_form( 'publish', 'ai' );
+		$this->post( 'get-started/mood', [ 'mood' => 'easy', 'form_id' => $easy ] );
+		$this->post( 'get-started/mood', [ 'mood' => 'hard', 'form_id' => $hard ] );
+		$this->post( 'get-started/mood', [ 'mood' => 'easy', 'form_id' => $again ] );
+
+		// Only an "Easy" answer shows the popup.
+		$this->post( 'get-started/praise', [ 'praise' => 'review', 'form_id' => $hard ] );
+		$this->assertNull( $this->pending_event( 'publish_praise' ) );
+
+		$this->assertSame( 200, $this->post( 'get-started/praise', [ 'praise' => 'review', 'form_id' => $easy ] )->get_status() );
+		$this->post( 'get-started/praise', [ 'praise' => 'review', 'form_id' => $easy ] );
+		$this->post( 'get-started/praise', [ 'praise' => 'review', 'form_id' => $again ] );
+		$this->post( 'get-started/praise', [ 'praise' => 'upgrade', 'form_id' => $again ] );
+
+		$event = $this->pending_event( 'publish_praise' );
+		$this->assertSame( '3', $event['event_value'] );
+		$this->assertSame( '2', $event['properties']['review'] );
+		$this->assertSame( '1', $event['properties']['upgrade'] );
+		$this->assertSame( 'no', $event['properties']['has_pro'] );
+		$this->assertSame( 400, $this->post( 'get-started/praise', [ 'praise' => 'share', 'form_id' => $easy ] )->get_status() );
+
+		$data = Get_Started::get_instance()->get_editor_data( $easy );
+		$this->assertFalse( $data['has_pro'] );
+		$this->assertStringContainsString( 'reviews/?rate=5', $data['review_url'] );
+		$this->assertStringContainsString( 'utm_medium=publish-praise', $data['pricing_url'] );
 	}
 
 	public function test_cache_item_shows_only_with_a_caching_plugin_and_is_ticked_by_hand() {
@@ -429,5 +473,70 @@ class Test_Get_Started extends WP_UnitTestCase {
 
 		$this->assertSame( 404, $this->post( 'get-started/add-to-page', [ 'form_id' => $form, 'page_id' => $other ] )->get_status() );
 		$this->assertNull( $this->pending_event( 'form_share_actions' ) );
+	}
+
+	public function test_the_site_step_is_done_once_visitors_can_reach_the_form() {
+		$form = $this->make_form( 'publish', 'template' );
+		$this->assertFalse( $this->items()['site']['done'] );
+
+		update_post_meta( $form, '_srfm_instant_form_settings', [ 'enable_instant_form' => true ] );
+		$this->assertTrue( $this->items()['site']['done'], 'Its own Instant Form page counts.' );
+
+		update_post_meta( $form, '_srfm_instant_form_settings', [ 'enable_instant_form' => false ] );
+		self::factory()->post->create(
+			[
+				'post_type'    => 'page',
+				'post_status'  => 'publish',
+				'post_title'   => 'Contact',
+				'post_content' => '<!-- wp:srfm/form {"id":' . $form . '} /-->',
+			]
+		);
+		$site = $this->items()['site'];
+		$this->assertTrue( $site['done'], 'So does a published page.' );
+		$this->assertSame( 'Contact', $site['placed_on'] );
+	}
+
+	public function test_pages_list_says_which_already_show_the_form() {
+		$form = $this->make_form( 'publish', 'template' );
+		$with = self::factory()->post->create(
+			[
+				'post_type'    => 'page',
+				'post_title'   => 'Contact',
+				'post_content' => '[sureforms id="' . $form . '"]',
+			]
+		);
+		self::factory()->post->create(
+			[
+				'post_type'   => 'page',
+				'post_title'  => 'About',
+				'post_status' => 'draft',
+			]
+		);
+
+		wp_set_current_user( self::factory()->user->create( [ 'role' => 'administrator' ] ) );
+		$request = new WP_REST_Request( 'GET', '/sureforms/v1/get-started/pages' );
+		$request->set_param( 'form_id', $form );
+		$pages = array_column( rest_do_request( $request )->get_data(), null, 'id' );
+
+		$this->assertCount( 2, $pages, 'Drafts are listed too.' );
+		$this->assertTrue( $pages[ $with ]['has_form'] );
+		$this->assertSame( '', $pages[ $with ]['builder'] );
+	}
+
+	public function test_opening_the_dialog_is_counted_but_is_not_a_share() {
+		$this->post( 'get-started/share', [ 'share' => 'opened', 'surface' => 'editor' ] );
+
+		$this->assertSame( '1', $this->pending_event( 'form_share_actions' )['properties']['opened_editor'] );
+		$this->assertNull( $this->pending_event( 'first_form_shared' ) );
+	}
+
+	public function test_a_block_editor_page_opens_with_the_form_to_add() {
+		$form = $this->make_form( 'publish', 'template' );
+		$page = self::factory()->post->create( [ 'post_type' => 'page' ] );
+
+		$data = $this->post( 'get-started/add-to-page', [ 'form_id' => $form, 'page_id' => $page ] )->get_data();
+
+		$this->assertSame( '', $data['builder'] );
+		$this->assertStringContainsString( 'action=edit', $data['edit_url'] );
 	}
 }

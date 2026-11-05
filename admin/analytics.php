@@ -13,6 +13,7 @@ use SRFM\Inc\Database\Tables\Entries;
 use SRFM\Inc\Email_Delivery\Status as Email_Delivery_Status;
 use SRFM\Inc\Form_Start;
 use SRFM\Inc\Form_Templates;
+use SRFM\Inc\Form_Placement;
 use SRFM\Inc\Form_Views;
 use SRFM\Inc\Get_Started;
 use SRFM\Inc\Helper;
@@ -112,6 +113,7 @@ class Analytics {
 		add_action( 'srfm_submission_accepted', [ $this, 'track_first_submission' ], 10, 2 );
 		add_action( 'save_post', [ $this, 'track_embed_styling_configured' ], 10, 2 );
 		add_action( 'admin_init', [ $this, 'track_email_delivery_status' ] );
+		add_action( 'admin_init', [ $this, 'track_form_display' ] );
 		add_action( 'srfm_forms_imported', [ $this, 'track_forms_imported' ], 10, 2 );
 
 		// A notification outcome or a mailer change can change the delivery
@@ -1039,9 +1041,10 @@ class Analytics {
 	}
 
 	/**
-	 * Track how owners share a form once it is published: Instant Form on or
-	 * off, link copied, live form viewed, new page, existing page, shortcode
-	 * copied, each split by where it was done (editor or dashboard).
+	 * Track how owners share a form once it is published: the "Add your form
+	 * to your site" dialog opened, Instant Form on or off, link copied, live
+	 * form viewed, new page, existing page, shortcode copied, each split by
+	 * where it was done (editor or dashboard).
 	 *
 	 * Keeps cumulative counters in srfm_options and queues the latest totals as
 	 * `form_share_actions` each time, like `ai_starter_usage`. The first share
@@ -1071,8 +1074,8 @@ class Analytics {
 		// $force = true: the next flush sends these totals, replacing any queued copy.
 		self::events()->track( 'form_share_actions', (string) array_sum( $counts ), $properties, true );
 
-		// Switching Instant Form off shares nothing.
-		if ( 'instant_off' !== $action && ! self::events()->is_tracked( 'first_form_shared' ) ) {
+		// Opening the dialog or switching Instant Form off shares nothing.
+		if ( ! in_array( $action, [ 'opened', 'instant_off' ], true ) && ! self::events()->is_tracked( 'first_form_shared' ) ) {
 			self::events()->track(
 				'first_form_shared',
 				$action,
@@ -1735,6 +1738,39 @@ class Analytics {
 	 */
 	public static function recheck_email_delivery_status() {
 		delete_transient( 'srfm_email_delivery_state_checked' );
+	}
+
+	/**
+	 * Track how the site's published forms reach visitors: on their own
+	 * Instant Form page, on a page of the site (block, shortcode, Elementor,
+	 * Bricks), both, or neither yet (Form_Placement::summary()).
+	 *
+	 * A state, so it is re-sent (forced) whenever the counts change, and read
+	 * at most daily: it scans the site's pages. Counts only, never a page or
+	 * form.
+	 *
+	 * @since x.x.x
+	 * @return void
+	 */
+	public function track_form_display() {
+		if ( false !== get_transient( 'srfm_form_display_checked' ) ) {
+			return;
+		}
+
+		set_transient( 'srfm_form_display_checked', 1, DAY_IN_SECONDS );
+
+		$summary = Form_Placement::summary();
+		if ( empty( $summary['published'] ) ) {
+			return;
+		}
+
+		$properties  = array_map( 'strval', $summary );
+		$fingerprint = implode( '|', $properties );
+
+		if ( Helper::get_srfm_option( 'form_display_tracked', '' ) !== $fingerprint ) {
+			self::events()->track( 'form_display', (string) $summary['published'], $properties, true );
+			Helper::update_srfm_option( 'form_display_tracked', $fingerprint );
+		}
 	}
 
 	/**
