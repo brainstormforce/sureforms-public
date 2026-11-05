@@ -44,7 +44,7 @@ import { useDeviceType } from '@Controls/getPreviewType';
 import ProPanel from './components/pro-panel/index.js';
 import useSubmitButton from './components/useSubmitButton.js';
 import SureFormsDescription from './components/SureFormsDescription.js';
-import { defaultKeys, forcePanel } from './utils.js';
+import { closeWelcomeGuide, defaultKeys, forcePanel } from './utils.js';
 import InstantForm from './InstantForm.js';
 import useContainerDynamicClass from './components/useContainerDynamicClass.js';
 import { useShouldIframe } from '@Utils/Helpers';
@@ -805,6 +805,7 @@ registerPlugin( 'srfm-form-specific-settings', {
 } );
 
 wp.domReady( () => {
+	closeWelcomeGuide();
 	forcePanel();
 
 	// Add the header center container.

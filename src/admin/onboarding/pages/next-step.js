@@ -18,11 +18,11 @@ export const GOALS = [
 	},
 	{
 		id: 'signup',
-		label: __( 'Registration or application', 'sureforms' ),
+		label: __( 'Sign-up or application', 'sureforms' ),
 	},
 	{
 		id: 'booking',
-		label: __( 'Booking or event form', 'sureforms' ),
+		label: __( 'Booking, event or registration', 'sureforms' ),
 	},
 	{
 		id: 'feedback',
@@ -63,15 +63,17 @@ export const getAvailableGoals = ( usableCounts ) => {
  * regular Add New Form screen.
  *
  * @since x.x.x
- * @param {Object}  analytics     Onboarding analytics state.
- * @param {boolean} isPremiumSite Whether a paid plan is active; free sites open on free templates.
- * @param {Object}  usableCounts  Usable templates per category, as for getAvailableGoals().
- * @return {{text: string, description: string, path: string}} Next step.
+ * @param {Object}  analytics       Onboarding analytics state.
+ * @param {boolean} isPremiumSite   Whether a paid plan is active; free sites open on free templates.
+ * @param {Object}  usableCounts    Usable templates per category, as for getAvailableGoals().
+ * @param {boolean} stripeConnected Whether Stripe is connected; payment forms need it to take money.
+ * @return {{text: string, description: string, path: string, fromSetup: (boolean|undefined)}} Next step; `fromSetup` when the form starts straight from the setup.
  */
 export const getNextStep = (
 	analytics,
 	isPremiumSite = false,
-	usableCounts = undefined
+	usableCounts = undefined,
+	stripeConnected = true
 ) => {
 	if ( analytics?.migrationResult?.imported > 0 ) {
 		return {
@@ -88,17 +90,27 @@ export const getNextStep = (
 		( { id } ) => id === analytics?.goal && 'other' !== id
 	);
 	if ( goal ) {
+		// Payment templates can't take money until Stripe is connected; say
+		// so now rather than after the form is built.
+		let description = __(
+			'SureForms is set up. Pick a ready-made template to start from, then change anything you like.',
+			'sureforms'
+		);
+		if ( 'payments' === goal.id && ! stripeConnected ) {
+			description = __(
+				'SureForms is set up. Pick a payment template to start from. To take real payments, connect Stripe; the form shows you how once it is built.',
+				'sureforms'
+			);
+		}
 		return {
 			text: __( 'Choose a Starting Template', 'sureforms' ),
-			description: __(
-				'SureForms is set up. Pick a ready-made template to start from, then change anything you like.',
-				'sureforms'
-			),
+			description,
 			// A free site opens on its free templates only, so the first
 			// thing it sees is something it can use.
 			path: `admin.php?page=add-new-form&view=templates&category=${
 				goal.id
 			}${ isPremiumSite ? '' : '&plan=free' }`,
+			fromSetup: true,
 		};
 	}
 

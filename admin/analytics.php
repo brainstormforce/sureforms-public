@@ -1215,7 +1215,8 @@ class Analytics {
 		if ( 'view' === $action ) {
 			$funnel['views'] = Helper::get_integer_value( $funnel['views'] ?? 0 ) + 1;
 		} elseif ( 'choose' === $action ) {
-			if ( '' === $choice ) {
+			// `setup` tags forms from the guided setup; it is never picked on the start screen.
+			if ( '' === $choice || 'setup' === $choice ) {
 				return false;
 			}
 			$funnel[ 'choice_' . $choice ] = Helper::get_integer_value( $funnel[ 'choice_' . $choice ] ?? 0 ) + 1;
@@ -1232,7 +1233,10 @@ class Analytics {
 				$funnel['first_choice'] = $choice;
 			}
 		} elseif ( in_array( $action, Form_Start::STEPS, true ) ) {
-			$funnel[ 'step_' . $action ] = Helper::get_integer_value( $funnel[ 'step_' . $action ] ?? 0 ) + 1;
+			// Steps after the guided setup are kept apart, so they don't
+			// inflate the start screen's own step counts.
+			$key            = 'setup' === $choice ? 'step_setup_' . $action : 'step_' . $action;
+			$funnel[ $key ] = Helper::get_integer_value( $funnel[ $key ] ?? 0 ) + 1;
 		} else {
 			return false;
 		}
