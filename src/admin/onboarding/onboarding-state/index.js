@@ -57,6 +57,11 @@ const initialState = {
 		// Migration step state. Captured for telemetry on /done.
 		migrationSourceKey: null,
 		migrationResult: null,
+		// Steps shown, in the order they were first reached, and the latest
+		// one. Mapped to steps_viewed / last_step in admin/analytics.php so
+		// drop-off can be read per step.
+		stepsViewed: [],
+		lastStep: '',
 	},
 };
 
@@ -75,6 +80,7 @@ const ACTIONS = {
 	SET_EXITED_EARLY: 'SET_EXITED_EARLY',
 	SET_MIGRATION_SOURCES: 'SET_MIGRATION_SOURCES',
 	SET_MIGRATION_RESULT: 'SET_MIGRATION_RESULT',
+	MARK_STEP_VIEWED: 'MARK_STEP_VIEWED',
 	RESET_STATE: 'RESET_STATE',
 };
 
@@ -224,6 +230,22 @@ const onboardingReducer = ( state, action ) => {
 					migrationResult: action.payload?.result ?? null,
 				},
 			};
+		case ACTIONS.MARK_STEP_VIEWED:
+			if ( ! action.payload || state.analytics.lastStep === action.payload ) {
+				return state;
+			}
+			return {
+				...state,
+				analytics: {
+					...state.analytics,
+					stepsViewed: state.analytics.stepsViewed.includes(
+						action.payload
+					)
+						? state.analytics.stepsViewed
+						: [ ...state.analytics.stepsViewed, action.payload ],
+					lastStep: action.payload,
+				},
+			};
 		case ACTIONS.RESET_STATE:
 			return initialState;
 		default:
@@ -315,6 +337,11 @@ export const OnboardingProvider = ( { children } ) => {
 			dispatch( {
 				type: ACTIONS.SET_MIGRATION_RESULT,
 				payload: { sourceKey, result },
+			} ),
+		markStepViewed: ( stepName ) =>
+			dispatch( {
+				type: ACTIONS.MARK_STEP_VIEWED,
+				payload: stepName,
 			} ),
 		resetState: () => dispatch( { type: ACTIONS.RESET_STATE } ),
 		clearStorage: clearOnboardingStorage,

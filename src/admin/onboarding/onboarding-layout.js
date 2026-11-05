@@ -174,6 +174,15 @@ const OnboardingContent = () => {
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [] );
 
+	// Record each step as it is reached, for the steps_viewed / last_step
+	// analytics properties. The step name is the last path segment.
+	useEffect( () => {
+		actions.markStepViewed(
+			location.pathname.replace( /^\/onboarding\/?/, '' ) || 'welcome'
+		);
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [ location.pathname ] );
+
 	// Clear when on the done page
 	useEffect( () => {
 		if ( location.pathname === '/onboarding/done' ) {
