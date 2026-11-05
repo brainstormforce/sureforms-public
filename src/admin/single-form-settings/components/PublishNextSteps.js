@@ -404,7 +404,10 @@ const FramePopup = ( { title, subtitle, url, onClose, toolbar, children } ) => {
  * @param {number} props.formId Form ID.
  */
 const PublishNextSteps = ( { formId } ) => {
-	const data = window.srfmPublishSteps || {};
+	// The page-load copy leaves out email delivery and the page the form is
+	// on (they cost queries on every editor load); they are read here, once
+	// the panel opens.
+	const [ data, setData ] = useState( window.srfmPublishSteps || {} );
 	const { permalink, notifications, instantForm, formTitle } = useSelect(
 		( select ) => {
 			const editor = select( 'core/editor' );
@@ -441,6 +444,19 @@ const PublishNextSteps = ( { formId } ) => {
 	// a page opened from "Add your form to your site": they may have updated it.
 	const [ placement, setPlacement ] = useState( data.embedded_on || null );
 	const siteOpened = useRef( false );
+	useEffect( () => {
+		apiFetch( {
+			path: `/sureforms/v1/get-started/editor?form_id=${ formId }`,
+		} )
+			.then( ( res ) => {
+				if ( ! res ) {
+					return;
+				}
+				setData( ( now ) => ( { ...now, ...res } ) );
+				setPlacement( res.embedded_on || null );
+			} )
+			.catch( () => {} );
+	}, [ formId ] );
 	useEffect( () => {
 		const refresh = () => {
 			if ( ! siteOpened.current ) {
@@ -866,11 +882,15 @@ const PublishNextSteps = ( { formId } ) => {
 	// Shown only when there is something to do: email delivery to set up or
 	// fix, or this form's test notification to check. A row with nothing to
 	// do, or ticked before the owner did anything, says nothing.
+	// Until delivery is known (read when the panel opens), the row waits
+	// rather than flash "Set up email delivery" on a site where it works.
+	const mailKnown = !! mail || undefined !== data.mail_ok;
 	const showMail =
-		'warning' === mailState ||
-		! mailOk ||
-		'received' === test ||
-		mailConfirmed;
+		mailKnown &&
+		( 'warning' === mailState ||
+			! mailOk ||
+			'received' === test ||
+			mailConfirmed );
 
 	// Visitors can reach the form: it is on a published page, or its own
 	// Instant Form page is on.
@@ -926,7 +946,7 @@ const PublishNextSteps = ( { formId } ) => {
 	// Once counted it stays counted, done when delivery works, so fixing it
 	// moves the bar forward instead of dropping the step.
 	const mailNeededSetup = useRef( false );
-	if ( ! mailOk ) {
+	if ( mailKnown && ! mailOk ) {
 		mailNeededSetup.current = true;
 	}
 	const required = [

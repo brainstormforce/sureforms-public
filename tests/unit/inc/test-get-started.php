@@ -347,6 +347,20 @@ class Test_Get_Started extends WP_UnitTestCase {
 		$this->assertSame( 'Contact', Get_Started::get_instance()->get_editor_data( $form_id )['embedded_on']['title'] );
 	}
 
+	public function test_page_load_copy_leaves_out_the_queried_parts() {
+		$form    = $this->make_form( 'publish', 'template' );
+		$started = Get_Started::get_instance();
+
+		$light = $started->get_editor_data( $form, false );
+		$this->assertArrayNotHasKey( 'mail_ok', $light );
+		$this->assertArrayNotHasKey( 'embedded_on', $light );
+		$this->assertArrayHasKey( 'ask_mood', $light );
+
+		$full = $started->get_editor_data( $form );
+		$this->assertArrayHasKey( 'mail_ok', $full );
+		$this->assertArrayHasKey( 'embedded_on', $full );
+	}
+
 	public function test_notification_email_is_confirmed_by_hand() {
 		$this->assertFalse( Get_Started::get_instance()->get_editor_data()['mail_confirmed'] );
 		$this->assertSame( 200, $this->post( 'get-started/confirm', [ 'item' => 'mail' ] )->get_status() );

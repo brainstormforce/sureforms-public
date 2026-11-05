@@ -1184,21 +1184,35 @@ class Get_Started {
 	/**
 	 * What the editor's after-publish panel needs.
 	 *
-	 * @param int $form_id The form being edited, 0 when not known.
+	 * The editor prints it on every load, before anything is published, so
+	 * that copy leaves out the parts that cost queries (email delivery status,
+	 * the page the form is on): the panel reads them from the
+	 * get-started/editor route when it opens.
+	 *
+	 * @param int  $form_id The form being edited, 0 when not known.
+	 * @param bool $full    False for the page-load copy without the queried parts.
 	 * @since x.x.x
 	 * @return array<string,mixed>
 	 */
-	public function get_editor_data( $form_id = 0 ) {
+	public function get_editor_data( $form_id = 0, $full = true ) {
 		$saved = $this->get_saved();
 		$lead  = Helper::get_array_value( Helper::get_srfm_option( 'onboarding_user_details', [] ) );
 		$user  = wp_get_current_user();
-		$mail  = Email_Delivery_Status::get_status();
 
-		return [
-			// Email delivery and AI moved here from the setup screens.
-			'mail_ok'             => in_array( $mail['state'] ?? '', self::MAIL_OK_STATES, true ),
-			'mail_failed'         => 'attention' === ( $mail['state'] ?? '' ),
-			'mail_url'            => $this->get_mail_url( $mail ),
+		$queried = [];
+		if ( $full ) {
+			$mail    = Email_Delivery_Status::get_status();
+			$queried = [
+				// Email delivery and AI moved here from the setup screens.
+				'mail_ok'     => in_array( $mail['state'] ?? '', self::MAIL_OK_STATES, true ),
+				'mail_failed' => 'attention' === ( $mail['state'] ?? '' ),
+				'mail_url'    => $this->get_mail_url( $mail ),
+				// The first published page or post the form is on, for its status line.
+				'embedded_on' => $form_id ? Form_Placement::find( Helper::get_integer_value( $form_id ) ) : null,
+			];
+		}
+
+		return $queried + [
 			'mail_setup'          => self::email_setup_url(),
 			'ai_connected'        => ! empty( get_option( 'srfm_ai_auth_user_email' ) ),
 			// Connecting adds 10 AI generations on the free plan.
@@ -1211,8 +1225,6 @@ class Get_Started {
 			// form, and on this one.
 			'mail_confirmed'      => ! empty( $saved['mail_confirmed_at'] ),
 			'mail_confirmed_form' => $form_id && ! empty( $this->get_form_data( Helper::get_integer_value( $form_id ) )['mail_confirmed'] ),
-			// The first published page or post the form is on, for its status line.
-			'embedded_on'         => $form_id ? Form_Placement::find( Helper::get_integer_value( $form_id ) ) : null,
 			// Asked once per form.
 			'ask_mood'            => $form_id && empty( $this->get_form_mood( Helper::get_integer_value( $form_id ) )['mood'] ),
 			// For the popup after an "Easy" answer. Premium is offered only
