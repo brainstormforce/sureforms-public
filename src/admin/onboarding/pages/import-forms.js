@@ -19,7 +19,7 @@
 
 import { Container, Text, Loader, Alert } from '@bsf/force-ui';
 import { __, _n, sprintf } from '@wordpress/i18n';
-import { useState, useMemo, useEffect } from '@wordpress/element';
+import { useState, useMemo, useEffect, useRef } from '@wordpress/element';
 import { CheckCircle2 } from 'lucide-react';
 import { Divider, Header } from '../components';
 import NavigationButtons from '../components/navigation-buttons';
@@ -128,6 +128,9 @@ const ImportForms = () => {
 		);
 	}, [ selectedSource, selectedFormCount ] );
 
+	// The setup-finish request started when an import succeeds.
+	const finished = useRef( Promise.resolve() );
+
 	const handleImport = async () => {
 		if ( ! selectedSource || status === 'importing' ) {
 			return;
@@ -153,6 +156,12 @@ const ImportForms = () => {
 			);
 			setResult( res );
 			setStatus( 'success' );
+			// Setup is done once the forms are in, however the owner leaves
+			// this screen; otherwise the dashboard would reopen the setup.
+			finished.current = finishSetup( onboardingState.analytics, {
+				goal: '',
+				setupChoice: 'import',
+			} ).catch( () => {} );
 			actions.setMigrationResult( selectedSource.key, {
 				imported: ( res?.imported || [] ).length,
 				failed: ( res?.failed || [] ).length,
@@ -179,18 +188,19 @@ const ImportForms = () => {
 		navigateToNextRoute();
 	};
 
-	// After an import: close the setup and open the imported forms.
+	// After an import: one form opens in the editor to review and publish
+	// (its after-publish checklist follows); several open the forms list.
 	const [ opening, setOpening ] = useState( false );
+	const importedForms = result?.imported || [];
 	const openImportedForms = () => {
 		setOpening( true );
-		finishSetup( onboardingState.analytics, {
-			goal: '',
-			setupChoice: 'import',
-		} )
-			.catch( () => {} )
-			.then( () => {
-				window.location.href = `${ srfm_admin.site_url }/wp-admin/admin.php?page=sureforms_forms`;
-			} );
+		const single =
+			1 === importedForms.length ? importedForms[ 0 ]?.edit_url : '';
+		finished.current.then( () => {
+			window.location.href =
+				single ||
+				`${ srfm_admin.site_url }/wp-admin/admin.php?page=sureforms_forms`;
+		} );
 	};
 
 	const handleRetry = () => {
@@ -314,7 +324,10 @@ const ImportForms = () => {
 				<NavigationButtons
 					continueProps={ {
 						onClick: openImportedForms,
-						text: __( 'Open your imported forms', 'sureforms' ),
+						text:
+							1 === importedForms.length
+								? __( 'Review and publish it', 'sureforms' )
+								: __( 'Open your imported forms', 'sureforms' ),
 						disabled: opening,
 					} }
 				/>
