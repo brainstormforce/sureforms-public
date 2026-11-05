@@ -74,6 +74,21 @@ class Test_Form_Placement extends WP_UnitTestCase {
 		$this->assertSame( 'shortcode', Form_Placement::find( $single )['method'] );
 	}
 
+	public function test_a_block_is_found_whatever_the_order_of_its_attributes() {
+		$form  = $this->form();
+		$other = $this->form();
+		// As the block editor saves it: blockId first, and nested in a group.
+		$page = $this->page( '<!-- wp:group --><div class="wp-block-group"><!-- wp:srfm/form {"blockId":"b2ef493f","id":' . $form . '} /--></div><!-- /wp:group -->' );
+		// Another form's block, with this form's id only in a title.
+		$this->page( wp_slash( '<!-- wp:srfm/form {"formTitle":"Copy of \\"id\\":' . $form . '}","id":' . $other . '} /-->' ) );
+
+		$this->assertSame( $page, Form_Placement::find( $form )['page_id'] );
+		$this->assertSame( 'block', Form_Placement::find( $form )['method'] );
+		$this->assertTrue( Form_Placement::page_has_form( $page, $form ) );
+		$this->assertFalse( Form_Placement::page_has_form( $page, $other ) );
+		$this->assertSame( 2, Form_Placement::summary()['block'], 'Both forms are on a page as a block.' );
+	}
+
 	public function test_a_form_is_found_in_elementor_and_bricks_pages() {
 		$elementor = $this->form();
 		$bricks    = $this->form();
