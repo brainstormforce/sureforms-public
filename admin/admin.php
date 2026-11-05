@@ -1152,6 +1152,29 @@ JS;
 	}
 
 	/**
+	 * Guided setup steps to leave out.
+	 *
+	 * Email delivery and the add-ons upsell no longer run before the first form:
+	 * the dashboard and the editor offer email delivery once there is a form to
+	 * send from, and upgrades are offered once the free plugin has shown its
+	 * value. The filter brings either step back without a code change.
+	 *
+	 * @since x.x.x
+	 * @return array<int, string> Step slugs, as in `/onboarding/<slug>`.
+	 */
+	public static function get_onboarding_hidden_steps() {
+		/**
+		 * Filters which guided setup steps are hidden.
+		 *
+		 * @since x.x.x
+		 * @param array<int, string> $steps Step slugs: `email-delivery`, `premium-features`.
+		 */
+		$steps = apply_filters( 'srfm_onboarding_hidden_steps', [ 'email-delivery', 'premium-features' ] );
+
+		return array_values( array_filter( array_map( 'sanitize_key', is_array( $steps ) ? array_filter( $steps, 'is_string' ) : [] ) ) );
+	}
+
+	/**
 	 * Show action on plugin page.
 	 *
 	 * @param  array $links links.
@@ -1880,6 +1903,9 @@ JS;
 			'migration_banner_dismissed'   => method_exists( $onboarding_instance, 'is_migration_banner_dismissed' ) ? $onboarding_instance->is_migration_banner_dismissed() : false,
 			'migration_settings_url'       => admin_url( 'admin.php?page=sureforms_form_settings&tab=migration-settings' ),
 			'onboarding_redirect'          => isset( $_GET['srfm-activation-redirect'] ), // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce is not required for the activation redirection.
+			'onboarding_hidden_steps'      => self::get_onboarding_hidden_steps(),
+			// Usable templates per category: the goal step only offers goals this site can start from.
+			'onboarding_goal_templates'    => Form_Templates::get_usable_counts(),
 			'pointer_nonce'                => wp_create_nonce( 'sureforms_pointer_action' ),
 			'general_settings_url'         => admin_url( '/options-general.php' ),
 			'additional_header_nav_items'  => [],

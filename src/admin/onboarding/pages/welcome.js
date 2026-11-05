@@ -43,7 +43,7 @@ const Welcome = () => {
 					) }
 					<br />
 					{ __(
-						'Get started in less than a minute.',
+						'A few quick steps, then you build your first form.',
 						'sureforms'
 					) }
 				</Text>

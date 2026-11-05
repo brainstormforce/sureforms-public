@@ -1,7 +1,7 @@
-import { __ } from '@wordpress/i18n';
+import { __, sprintf } from '@wordpress/i18n';
 import { useEffect, useLayoutEffect, useState } from '@wordpress/element';
 import { useLocation, useNavigate, Outlet } from 'react-router-dom';
-import { Topbar, ProgressSteps, Button } from '@bsf/force-ui';
+import { Topbar, ProgressSteps, Button, Text } from '@bsf/force-ui';
 import { XIcon } from 'lucide-react';
 import { useOnboardingNavigation } from './hooks';
 import {
@@ -94,6 +94,18 @@ const NavBar = () => {
 								<ProgressSteps.Step key={ index } size="md" />
 							) ) }
 						</ProgressSteps>
+					</Topbar.Item>
+				) }
+				{ showProgress && (
+					<Topbar.Item>
+						<Text size={ 12 } color="secondary">
+							{ sprintf(
+								/* translators: 1: current step number, 2: number of steps. */
+								__( 'Step %1$d of %2$d', 'sureforms' ),
+								getCurrentStepNumber(),
+								totalSteps
+							) }
+						</Text>
 					</Topbar.Item>
 				) }
 			</Topbar.Middle>

@@ -24,7 +24,18 @@ export const useOnboardingNavigation = () => {
 	const getVisibleRoutes = () => {
 		const userConnected = isUserConnected();
 
+		const hiddenSteps = Array.isArray( srfm_admin?.onboarding_hidden_steps )
+			? srfm_admin.onboarding_hidden_steps
+			: [];
+
 		return ONBOARDING_ROUTES_CONFIG.filter( ( route ) => {
+			// Steps switched off server side (Admin::get_onboarding_hidden_steps()).
+			if (
+				hiddenSteps.includes( route.url.replace( '/onboarding/', '' ) )
+			) {
+				return false;
+			}
+
 			if ( route.url === '/onboarding/connect' && userConnected ) {
 				return false;
 			}

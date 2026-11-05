@@ -2,28 +2,21 @@ import { __, _n, sprintf } from '@wordpress/i18n';
 import { useState } from '@wordpress/element';
 import { Gift } from 'lucide-react';
 import { Text } from '@bsf/force-ui';
-import { Divider, Header, FeatureList } from '../components';
+import { Divider, Header } from '../components';
 import NavigationButtons from '../components/navigation-buttons';
 import { useOnboardingState } from '../onboarding-state';
 import apiFetch from '@wordpress/api-fetch';
 import { getFreeEmails } from '@Utils/Helpers';
-
-const features = [
-	__( "Style your form to better match your site's design", 'sureforms' ),
-	__(
-		'Set up confirmation messages and email notifications for each submission',
-		'sureforms'
-	),
-	__( 'Add spam protection to block common bot submissions', 'sureforms' ),
-	__(
-		'Get weekly email reports with a summary of form activity',
-		'sureforms'
-	),
-];
+import { getNextStep } from './next-step';
 
 const Done = () => {
 	const [ onboardingState, actions ] = useOnboardingState();
 	const [ isCompleting, setIsCompleting ] = useState( false );
+	const nextStep = getNextStep(
+		onboardingState.analytics,
+		Boolean( srfm_admin?.is_pro_active ),
+		srfm_admin?.onboarding_goal_templates
+	);
 	// Only an account created in the email step comes with the free emails;
 	// skipping it, or choosing another provider, does not.
 	const freeEmails =
@@ -73,7 +66,7 @@ const Done = () => {
 					},
 				},
 			} ).then( () => {
-				window.location.href = `${ srfm_admin.site_url }/wp-admin/admin.php?page=add-new-form`;
+				window.location.href = `${ srfm_admin.site_url }/wp-admin/${ nextStep.path }`;
 			} );
 		}, 100 );
 	};
@@ -81,19 +74,8 @@ const Done = () => {
 	return (
 		<div className="space-y-4">
 			<Header
-				title={ __( "You're All Set! 🚀", 'sureforms' ) }
-				description={ __(
-					'Try AI if you want a quick head start or start from scratch if you have a clear idea in mind. Forms are ready to be created, shared, and connected to your audience.',
-					'sureforms'
-				) }
-			/>
-
-			<FeatureList
-				heading={ __(
-					'Final Touches That Make a Difference:',
-					'sureforms'
-				) }
-				items={ features }
+				title={ __( "You're Ready to Build 🚀", 'sureforms' ) }
+				description={ nextStep.description }
 			/>
 
 			{ freeEmails > 0 && (
@@ -123,7 +105,7 @@ const Done = () => {
 				containerProps={ { justify: 'start' } }
 				continueProps={ {
 					onClick: handleBuildForm,
-					text: __( 'Build Your First Form', 'sureforms' ),
+					text: nextStep.text,
 					disabled: isCompleting,
 				} }
 			/>
