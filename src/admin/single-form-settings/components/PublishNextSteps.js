@@ -42,6 +42,22 @@ const POLL_LIMIT = 200; // About ten minutes.
 const OK_MAIL_STATES = [ 'ready', 'other_mailer' ];
 
 /**
+ * Whether a message came from a frame on this page (the popups post to
+ * `window.parent`), not from another window or tab of the same site.
+ *
+ * @since x.x.x
+ * @param {MessageEvent} event Message event.
+ * @return {boolean} True for a frame of this window.
+ */
+const isFromOwnFrame = ( event ) => {
+	try {
+		return !! event.source && event.source.parent === window;
+	} catch ( e ) {
+		return false;
+	}
+};
+
+/**
  * True when the last notification email failed after the last one that went
  * out (Email_Delivery_Status last_outcome).
  *
@@ -623,6 +639,7 @@ const PublishNextSteps = ( { formId } ) => {
 		const onMessage = ( event ) => {
 			if (
 				event.origin === window.location.origin &&
+				isFromOwnFrame( event ) &&
 				'srfm-test-submitted' === event.data?.type
 			) {
 				setTimeout( checkEntries, 800 );
@@ -648,6 +665,7 @@ const PublishNextSteps = ( { formId } ) => {
 		const onMessage = ( event ) => {
 			if (
 				event.origin === window.location.origin &&
+				isFromOwnFrame( event ) &&
 				'srfm-mail-done' === event.data?.type
 			) {
 				closeMail();
@@ -791,7 +809,11 @@ const PublishNextSteps = ( { formId } ) => {
 	}, [ ai ] );
 
 	const connectAi = () => {
-		// Opened in the click itself so popup blockers allow it.
+		// Opened in the click itself so popup blockers allow it. `opener` is
+		// kept on purpose: the dashboard page the sign-in returns to posts
+		// `srfm-ai-connected` back through it and closes the window. The
+		// sign-in page is SureForms' own billing site, so the reverse-
+		// tabnabbing risk of an open opener is accepted here.
 		const win = window.open( '', 'srfm-ai-connect', signInWindowFeatures() );
 		aiWindow.current = win;
 		setAi( 'connecting' );
