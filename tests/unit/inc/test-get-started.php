@@ -26,6 +26,7 @@ class Test_Get_Started extends WP_UnitTestCase {
 		parent::set_up();
 		Helper::update_srfm_option( Get_Started::OPTION_KEY, [] );
 		Helper::update_srfm_option( 'share_actions', [] );
+		delete_option( Get_Started::FORMS_OPTION );
 		// Forms and an import map left by other test classes would count as the
 		// owner's first form, or switch the list to import mode.
 		delete_option( 'srfm_imported_forms_map' );
@@ -51,6 +52,7 @@ class Test_Get_Started extends WP_UnitTestCase {
 		$this->form_ids = [];
 		Helper::update_srfm_option( Get_Started::OPTION_KEY, [] );
 		Helper::update_srfm_option( 'share_actions', [] );
+		delete_option( Get_Started::FORMS_OPTION );
 		Analytics::events()->flush_pending();
 		Analytics::events()->flush_pushed();
 		wp_set_current_user( 0 );
@@ -361,6 +363,23 @@ class Test_Get_Started extends WP_UnitTestCase {
 		$this->assertTrue( Get_Started::get_instance()->get_editor_data( $checked )['mail_confirmed_form'] );
 		$this->assertFalse( Get_Started::get_instance()->get_editor_data( $other )['mail_confirmed_form'], 'One form\'s test does not vouch for another.' );
 		$this->assertTrue( Get_Started::get_instance()->get_editor_data( $other )['mail_confirmed'], 'Site-wide, it is still confirmed.' );
+	}
+
+	public function test_per_form_answers_live_outside_srfm_options_and_go_with_the_form() {
+		$form = $this->make_form( 'publish', 'template' );
+		$this->post( 'get-started/mood', [ 'mood' => 'easy', 'form_id' => $form ] );
+		$this->post( 'get-started/confirm', [ 'item' => 'mail', 'form_id' => $form ] );
+
+		$saved = Helper::get_srfm_option( Get_Started::OPTION_KEY, [] );
+		$this->assertArrayNotHasKey( 'moods', $saved );
+		$this->assertArrayNotHasKey( 'mail_confirmed_forms', $saved );
+
+		global $wpdb;
+		$autoload = $wpdb->get_var( $wpdb->prepare( "SELECT autoload FROM {$wpdb->options} WHERE option_name = %s", Get_Started::FORMS_OPTION ) );
+		$this->assertContains( $autoload, [ 'no', 'off' ], 'Not loaded on every request.' );
+
+		wp_delete_post( $form, true );
+		$this->assertArrayNotHasKey( $form, get_option( Get_Started::FORMS_OPTION, [] ), 'A deleted form leaves nothing behind.' );
 	}
 
 	public function test_stripe_item_shows_for_a_payments_goal_or_a_payment_form() {
