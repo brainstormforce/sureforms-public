@@ -354,12 +354,14 @@ const ImportForms = () => {
 				) ) }
 			</div>
 
-			<Text size={ 13 } color="secondary">
-				{ __(
-					'Importing more than one plugin? You can import additional sources later from Settings → Migration.',
+			<Alert
+				variant="info"
+				title={ __( 'Importing more than one plugin?', 'sureforms' ) }
+				content={ __(
+					'You can import additional sources later from Settings → Migration.',
 					'sureforms'
 				) }
-			</Text>
+			/>
 
 			{ status === 'error' && (
 				<Alert

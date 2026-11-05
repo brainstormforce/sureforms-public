@@ -4,7 +4,7 @@ import {
 	useEffect,
 	useRef,
 } from '@wordpress/element';
-import { Text } from '@bsf/force-ui';
+import { Alert, Text } from '@bsf/force-ui';
 import { Check, ExternalLink } from 'lucide-react';
 import apiFetch from '@wordpress/api-fetch';
 import { useOnboardingNavigation } from '../hooks';
@@ -718,12 +718,17 @@ const EmailDelivery = ( { onLeave } = {} ) => {
 			);
 			if ( false === status?.can_install ) {
 				body = (
-					<Text size={ 14 } color="secondary">
-						{ __(
-							'Your account cannot install plugins. Ask a site administrator to set up email delivery.',
+					<Alert
+						variant="warning"
+						title={ __(
+							'Your account cannot install plugins.',
 							'sureforms'
 						) }
-					</Text>
+						content={ __(
+							'Ask a site administrator to set up email delivery.',
+							'sureforms'
+						) }
+					/>
 				);
 				continueProps = {
 					onClick: () => leave( 'cannot_install', { skipped: true } ),
