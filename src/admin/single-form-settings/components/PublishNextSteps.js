@@ -31,10 +31,31 @@ import AddToSiteDialog from '@Admin/components/share-form/AddToSiteDialog';
 import PraiseDialog from './PraiseDialog';
 import { trackShare, useDialogRoot } from '@Admin/components/share-form/utils';
 import { cn } from '@Utils/Helpers';
+import {
+	mailStepCopy,
+	siteStepCopy,
+	testStepCopy,
+} from '@Admin/components/get-started/step-copy';
 
 const POLL_MS = 3000;
 const POLL_LIMIT = 200; // About ten minutes.
 const OK_MAIL_STATES = [ 'ready', 'other_mailer' ];
+
+/**
+ * Whether a message came from a frame on this page (the popups post to
+ * `window.parent`), not from another window or tab of the same site.
+ *
+ * @since x.x.x
+ * @param {MessageEvent} event Message event.
+ * @return {boolean} True for a frame of this window.
+ */
+const isFromOwnFrame = ( event ) => {
+	try {
+		return !! event.source && event.source.parent === window;
+	} catch ( e ) {
+		return false;
+	}
+};
 
 /**
  * True when the last notification email failed after the last one that went
@@ -392,8 +413,10 @@ const FramePopup = ( { title, subtitle, url, onClose, toolbar, children } ) => {
 
 /**
  * After publishing: a short checklist for this form, driven by its state. It
- * is published (and where visitors can reach it); submit a test response;
- * check the notification email arrived. Only the next check is expanded. Then
+ * is published; submit a test response (in sequence, not counted); email
+ * delivery, shown only when there is something to do (set it up, fix it, or
+ * check this form's test notification); add it to the site, whose action
+ * always shows. Then
  * AI, a one-tap "how easy was it", tips by email, and a link to the
  * dashboard's Get started list, which holds the rest.
  *
@@ -402,7 +425,10 @@ const FramePopup = ( { title, subtitle, url, onClose, toolbar, children } ) => {
  * @param {number} props.formId Form ID.
  */
 const PublishNextSteps = ( { formId } ) => {
-	const data = window.srfmPublishSteps || {};
+	// The page-load copy leaves out email delivery and the page the form is
+	// on (they cost queries on every editor load); they are read here, once
+	// the panel opens.
+	const [ data, setData ] = useState( window.srfmPublishSteps || {} );
 	const { permalink, notifications, instantForm, formTitle } = useSelect(
 		( select ) => {
 			const editor = select( 'core/editor' );
@@ -439,6 +465,19 @@ const PublishNextSteps = ( { formId } ) => {
 	// a page opened from "Add your form to your site": they may have updated it.
 	const [ placement, setPlacement ] = useState( data.embedded_on || null );
 	const siteOpened = useRef( false );
+	useEffect( () => {
+		apiFetch( {
+			path: `/sureforms/v1/get-started/editor?form_id=${ formId }`,
+		} )
+			.then( ( res ) => {
+				if ( ! res ) {
+					return;
+				}
+				setData( ( now ) => ( { ...now, ...res } ) );
+				setPlacement( res.embedded_on || null );
+			} )
+			.catch( () => {} );
+	}, [ formId ] );
 	useEffect( () => {
 		const refresh = () => {
 			if ( ! siteOpened.current ) {
@@ -527,16 +566,18 @@ const PublishNextSteps = ( { formId } ) => {
 		}
 	} )();
 
-	// The owner checked the inbox: the notification email arrived.
+	// The owner checked the inbox for this form's test notification. Kept per
+	// form: another form's "I received it" does not tick this one, and this
+	// one is not asked again.
 	const [ mailConfirmed, setMailConfirmed ] = useState(
-		!! data.mail_confirmed
+		!! data.mail_confirmed_form
 	);
 	const confirmMail = () => {
 		setMailConfirmed( true );
 		apiFetch( {
 			path: '/sureforms/v1/get-started/confirm',
 			method: 'POST',
-			data: { item: 'mail' },
+			data: { item: 'mail', form_id: formId },
 		} ).catch( () => {} );
 	};
 
@@ -584,6 +625,7 @@ const PublishNextSteps = ( { formId } ) => {
 		apiFetch( { path: entriesPath } )
 			.then( ( res ) => {
 				if ( Number( res?.total ) > 0 ) {
+					setEntryId( Number( res?.entries?.[ 0 ]?.ID ) || 0 );
 					setTest( 'received' );
 					return readMail();
 				}
@@ -598,6 +640,7 @@ const PublishNextSteps = ( { formId } ) => {
 		const onMessage = ( event ) => {
 			if (
 				event.origin === window.location.origin &&
+				isFromOwnFrame( event ) &&
 				'srfm-test-submitted' === event.data?.type
 			) {
 				setTimeout( checkEntries, 800 );
@@ -623,6 +666,7 @@ const PublishNextSteps = ( { formId } ) => {
 		const onMessage = ( event ) => {
 			if (
 				event.origin === window.location.origin &&
+				isFromOwnFrame( event ) &&
 				'srfm-mail-done' === event.data?.type
 			) {
 				closeMail();
@@ -638,6 +682,7 @@ const PublishNextSteps = ( { formId } ) => {
 		apiFetch( { path: entriesPath } )
 			.then( ( res ) => {
 				if ( Number( res?.total ) > 0 ) {
+					setEntryId( Number( res?.entries?.[ 0 ]?.ID ) || 0 );
 					setTest( ( now ) => ( 'idle' === now ? 'received' : now ) );
 				}
 			} )
@@ -766,7 +811,11 @@ const PublishNextSteps = ( { formId } ) => {
 	}, [ ai ] );
 
 	const connectAi = () => {
-		// Opened in the click itself so popup blockers allow it.
+		// Opened in the click itself so popup blockers allow it. `opener` is
+		// kept on purpose: the dashboard page the sign-in returns to posts
+		// `srfm-ai-connected` back through it and closes the window. The
+		// sign-in page is SureForms' own billing site, so the reverse-
+		// tabnabbing risk of an open opener is accepted here.
 		const win = window.open( '', 'srfm-ai-connect', signInWindowFeatures() );
 		aiWindow.current = win;
 		setAi( 'connecting' );
@@ -803,10 +852,7 @@ const PublishNextSteps = ( { formId } ) => {
 
 	// Test entry row.
 	let testState = 'open';
-	let testDetail = __(
-		'Fill in your form and check that the response is saved.',
-		'sureforms'
-	);
+	let testDetail = testStepCopy().text;
 	if ( 'waiting' === test ) {
 		testState = 'waiting';
 		testDetail = __(
@@ -835,48 +881,40 @@ const PublishNextSteps = ( { formId } ) => {
 		mailState = 'warning';
 	}
 
-	let mailTitle = __( 'Set up email delivery', 'sureforms' );
-	let mailDetail = __(
-		'Many hosts block WordPress email. Set up a sender so you hear about every response.',
-		'sureforms'
-	);
+	let mailCopy = mailStepCopy( 'setup' );
 	if ( mailCheck || 'done' === mailState ) {
-		mailTitle = __( 'Check your notification email', 'sureforms' );
+		mailCopy = mailStepCopy( 'check' );
 	} else if ( 'warning' === mailState ) {
-		mailTitle = __( 'Fix email delivery', 'sureforms' );
-		mailDetail = __(
-			'Your site could not send the last notification email. Fix it so you hear about every response.',
-			'sureforms'
-		);
+		mailCopy = mailStepCopy( 'fix' );
 	}
+	const { title: mailTitle, text: mailDetail } = mailCopy;
 
-	// Once the test response is in, its notification is what to look for.
-	const mailCheckDetail =
-		'received' === test
-			? sprintf(
-				/* translators: %s: email addresses. */
-				__(
-					'Your test response sent a notification to %s. Check that inbox.',
-					'sureforms'
-				),
-				testRecipient
-			  )
-			: sprintf(
-				/* translators: %s: email addresses. */
-				__(
-					'Notifications are sent to %s. Submit a test response, then check that inbox.',
-					'sureforms'
-				),
-				testRecipient
-			  );
+	// The test response's notification is what to look for.
+	const mailCheckDetail = sprintf(
+		/* translators: %s: email addresses. */
+		__(
+			'Your test response sent a notification to %s. Check that inbox.',
+			'sureforms'
+		),
+		testRecipient
+	);
+	// Shown only when there is something to do: email delivery to set up or
+	// fix, or this form's test notification to check. A row with nothing to
+	// do, or ticked before the owner did anything, says nothing.
+	// Until delivery is known (read when the panel opens), the row waits
+	// rather than flash "Set up email delivery" on a site where it works.
+	const mailKnown = !! mail || undefined !== data.mail_ok;
+	const showMail =
+		mailKnown &&
+		( 'warning' === mailState ||
+			! mailOk ||
+			'received' === test ||
+			mailConfirmed );
 
 	// Visitors can reach the form: it is on a published page, or its own
 	// Instant Form page is on.
 	const siteState = placement || instantForm ? 'done' : 'open';
-	let siteDetail = __(
-		'Put it on a page, or turn on its own Instant Form page, so visitors can reach it.',
-		'sureforms'
-	);
+	let siteDetail = siteStepCopy().text;
 	if ( placement?.title ) {
 		siteDetail = sprintf(
 			/* translators: %s: title of the page the form is on. */
@@ -916,15 +954,23 @@ const PublishNextSteps = ( { formId } ) => {
 				'sureforms'
 			  ) );
 
-	const required = [ 'done', testState, mailState, siteState ];
-	const doneCount = required.filter( ( state ) => 'done' === state ).length;
-	// The row to do now: the first one not done. The test comes first, as
-	// the email check needs its response.
-	const current = [ 'test', 'mail', 'site' ][
-		[ testState, mailState, siteState ].findIndex(
-			( state ) => 'done' !== state
-		)
+	// The test response keeps its place in the list but not in the count: many
+	// owners skip it, and the list should still read as complete. The inbox
+	// check that follows a test is left out with it, or sending a test would
+	// add a step and move the bar backwards ("1 of 2" to "1 of 3"). Email
+	// delivery to set up or fix is a step of its own and counts.
+	// Once counted it stays counted, done when delivery works, so fixing it
+	// moves the bar forward instead of dropping the step.
+	const mailNeededSetup = useRef( false );
+	if ( mailKnown && ! mailOk ) {
+		mailNeededSetup.current = true;
+	}
+	const required = [
+		'done',
+		...( mailNeededSetup.current ? [ mailOk ? 'done' : mailState ] : [] ),
+		siteState,
 	];
+	const doneCount = required.filter( ( state ) => 'done' === state ).length;
 
 	return (
 		// Tailwind, and so Force UI, styles apply inside #srfm-next-steps.
@@ -967,9 +1013,9 @@ const PublishNextSteps = ( { formId } ) => {
 
 						<Step
 							state={ testState }
-							title={ __( 'Submit a test response', 'sureforms' ) }
+							title={ testStepCopy().title }
 							detail={ testDetail }
-							expanded={ 'test' === current }
+							expanded={ 'done' !== testState }
 						>
 							{ permalink && (
 								<Button size="sm" variant="outline" onClick={ openTest }>
@@ -994,64 +1040,62 @@ const PublishNextSteps = ( { formId } ) => {
 							</Text>
 						</Step>
 
-						<Step
-							state={ mailState }
-							title={ mailTitle }
-							detail={ mailCheck ? mailCheckDetail : mailDetail }
-							// A problem is never folded away behind the test.
-							expanded={ 'mail' === current || 'warning' === mailState }
-						>
-							{ mailCheck ? (
-								<>
-									<Button size="sm" variant="outline" onClick={ confirmMail }>
-										{ __( 'I received the email', 'sureforms' ) }
-									</Button>
-									{ mailFixUrl && (
+						{ showMail && (
+							<Step
+								state={ mailState }
+								title={ mailTitle }
+								detail={ mailCheck ? mailCheckDetail : mailDetail }
+								// Its action shows until it is done: never folded away
+								// behind the test.
+								expanded={ 'done' !== mailState }
+							>
+								{ mailCheck ? (
+									<>
+										<Button size="sm" variant="outline" onClick={ confirmMail }>
+											{ __( 'I received the email', 'sureforms' ) }
+										</Button>
+										{ mailFixUrl && (
+											<Button
+												size="sm"
+												variant="link"
+												onClick={ () => setPopup( 'mail' ) }
+											>
+												{ __( "I didn't receive it", 'sureforms' ) }
+											</Button>
+										) }
 										<Button
 											size="sm"
 											variant="link"
+											tag="a"
+											href={ notificationsUrl }
+											className="no-underline hover:no-underline focus:no-underline"
+										>
+											{ __( 'Edit notification settings', 'sureforms' ) }
+										</Button>
+									</>
+								) : (
+									mailFixUrl && (
+										<Button
+											size="sm"
+											variant="outline"
 											onClick={ () => setPopup( 'mail' ) }
 										>
-											{ __( "I didn't receive it", 'sureforms' ) }
-										</Button>
-									) }
-									<Button
-										size="sm"
-										variant="link"
-										tag="a"
-										href={ notificationsUrl }
-										className="no-underline hover:no-underline focus:no-underline"
-									>
-										{ __( 'Edit notification settings', 'sureforms' ) }
-									</Button>
-								</>
-							) : (
-								mailFixUrl && (
-									<Button
-										size="sm"
-										variant="outline"
-										onClick={ () => setPopup( 'mail' ) }
-									>
-										{ mailFixLabel ||
+											{ mailFixLabel ||
 										( 'warning' === mailState
 											? __( 'Fix email delivery', 'sureforms' )
 											: __( 'Set up email delivery', 'sureforms' ) ) }
-									</Button>
-								)
-							) }
-						</Step>
+										</Button>
+									)
+								) }
+							</Step>
+						) }
 
 						<Step
 							state={ siteState }
-							title={ __( 'Add your form to your site', 'sureforms' ) }
+							title={ siteStepCopy().title }
 							detail={ siteDetail }
-							// Waits for no email check: it is what brings the first
-							// response, so it opens once the test is in.
-							expanded={
-								'site' === current ||
-								'done' === siteState ||
-								'done' === testState
-							}
+							// Always open: a test response is optional, getting the
+							// form in front of visitors is not.
 							keepAction
 						>
 							<Button
@@ -1061,7 +1105,7 @@ const PublishNextSteps = ( { formId } ) => {
 							>
 								{ 'done' === siteState
 									? __( 'More ways to share', 'sureforms' )
-									: __( 'Add to your site', 'sureforms' ) }
+									: siteStepCopy().action }
 							</Button>
 						</Step>
 					</ul>
@@ -1430,7 +1474,12 @@ const PublishNextSteps = ( { formId } ) => {
 									<Button
 										variant="outline"
 										tag="a"
-										href={ `${ data.entries_url }#/entry/${ entryId || '' }` }
+										// Without an ID, the entries list rather than an empty entry.
+										href={
+											entryId
+												? `${ data.entries_url }#/entry/${ entryId }`
+												: data.entries_url
+										}
 										target="_blank"
 										rel="noopener noreferrer"
 										className="no-underline hover:no-underline focus:no-underline"

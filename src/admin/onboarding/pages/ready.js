@@ -188,9 +188,9 @@ const slotClass = 'shrink-0 min-w-0 w-full sm:w-[calc(50%-0.5rem)]';
  */
 const CardPlaceholder = () => (
 	<div className={ slotClass } aria-hidden="true">
-		<div className="flex flex-col overflow-hidden bg-background-primary border border-solid border-[#E5E7EB] rounded-[10px]">
+		<div className="flex flex-col overflow-hidden bg-background-primary border border-solid border-border-subtle rounded-[10px]">
 			<Skeleton className="h-[260px] w-full rounded-none" />
-			<div className="flex flex-col gap-[5px] pt-[15px] px-4 pb-4 border-0 border-t border-solid border-[#E5E7EB]">
+			<div className="flex flex-col gap-[5px] pt-[15px] px-4 pb-4 border-0 border-t border-solid border-border-subtle">
 				<div className="flex items-center h-[21.75px]">
 					<Skeleton className="h-3.5 w-1/2" />
 				</div>
@@ -470,7 +470,8 @@ const Ready = () => {
 							'sureforms'
 						) }
 					</Text>
-					{ /* Same box as the AI form builder. */ }
+					{ /* Same box as the AI form builder, gradient included
+					     (AiFormBuilderForm.js): no token holds this brand ring. */ }
 					<div
 						className="relative rounded-lg shadow-lg p-[2px]"
 						style={ {
@@ -478,7 +479,7 @@ const Ready = () => {
 								'linear-gradient(180deg, #FF5811 0%, #8B2E16 5%, #000000 10%, #000000 100%)',
 						} }
 					>
-						<div className="relative bg-white rounded-[calc(0.5rem-1px)]">
+						<div className="relative bg-background-primary rounded-[calc(0.5rem-1px)]">
 							<TextArea
 								aria-label={ __(
 									'Describe the form you want to create',

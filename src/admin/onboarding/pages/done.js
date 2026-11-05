@@ -67,17 +67,20 @@ const Done = () => {
 						exitedEarly: false,
 					},
 				},
-			} ).then( () => {
-				const url = `${ srfm_admin.site_url }/wp-admin/${ nextStep.path }`;
-				if ( nextStep.fromSetup ) {
-					// Count the form started here as a setup form in the
-					// start funnel; it skips the start screen.
-					setStartChoice( 'setup' );
-					reloadAddNewForm( url );
-					return;
-				}
-				window.location.href = url;
-			} );
+			} )
+				// Move on even when the save fails, as finishSetup does.
+				.catch( () => {} )
+				.then( () => {
+					const url = `${ srfm_admin.site_url }/wp-admin/${ nextStep.path }`;
+					if ( nextStep.fromSetup ) {
+						// Count the form started here as a setup form in the
+						// start funnel; it skips the start screen.
+						setStartChoice( 'setup' );
+						reloadAddNewForm( url );
+						return;
+					}
+					window.location.href = url;
+				} );
 		}, 100 );
 	};
 

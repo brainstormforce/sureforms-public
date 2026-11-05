@@ -115,6 +115,10 @@ const NavBar = () => {
 					},
 				} )
 			)
+			// Leave even when the save fails (offline, expired nonce): the
+			// owner asked to go, and a stuck Exit menu is worse than a lost
+			// record.
+			.catch( () => {} )
 			.then( () => {
 				window.location.href =
 					url || srfm_admin.sureforms_dashboard_url;
@@ -215,7 +219,10 @@ const NavBar = () => {
 												}
 												className="w-full text-left bg-transparent border-0 rounded-md px-2 py-2 text-sm text-text-primary cursor-pointer hover:bg-background-secondary"
 											>
-												{ __( 'Something else', 'sureforms' ) }
+												{ __(
+													'Something else',
+													'sureforms'
+												) }
 											</button>
 										</div>
 										{ isCommenting && (
