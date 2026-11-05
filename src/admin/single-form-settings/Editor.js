@@ -46,6 +46,7 @@ import useSubmitButton from './components/useSubmitButton.js';
 import SureFormsDescription from './components/SureFormsDescription.js';
 import { closeWelcomeGuide, defaultKeys, forcePanel } from './utils.js';
 import InstantForm from './InstantForm.js';
+import PublishNextSteps from './components/PublishNextSteps.js';
 import useContainerDynamicClass from './components/useContainerDynamicClass.js';
 import { useShouldIframe } from '@Utils/Helpers';
 
@@ -793,6 +794,7 @@ const SureformsFormSpecificSettings = () => {
 							</div>
 						</BaseControl>
 					</PanelRow>
+					<PublishNextSteps formId={ postId } />
 				</PluginPostPublishPanel>
 			</PluginDocumentSettingPanel>
 		</>

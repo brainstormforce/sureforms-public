@@ -1,7 +1,13 @@
 import { __, sprintf } from '@wordpress/i18n';
 import { useEffect, useLayoutEffect, useState } from '@wordpress/element';
 import { useLocation, useNavigate, Outlet } from 'react-router-dom';
-import { Topbar, ProgressSteps, Button, Text } from '@bsf/force-ui';
+import {
+	Topbar,
+	ProgressSteps,
+	Button,
+	Text,
+	DropdownMenu,
+} from '@bsf/force-ui';
 import { XIcon } from 'lucide-react';
 import { useOnboardingNavigation } from './hooks';
 import {
@@ -13,21 +19,53 @@ import apiFetch from '@wordpress/api-fetch';
 import ICONS from '@Admin/components/template-picker/components/icons';
 import { listSources } from '@Admin/settings/migration/api';
 
+/**
+ * One-tap answers to "What made you leave?" on Exit Guided Setup. The values
+ * must match Onboarding::EXIT_REASONS in inc/onboarding.php.
+ */
+const EXIT_REASONS = [
+	{
+		value: 'later',
+		label: __( "I'll finish setting up later", 'sureforms' ),
+	},
+	{
+		value: 'build_now',
+		label: __( 'I just want to build a form', 'sureforms' ),
+	},
+	{
+		value: 'no_account',
+		label: __( "I don't want to connect an account", 'sureforms' ),
+	},
+	{ value: 'other', label: __( 'Something else', 'sureforms' ) },
+];
+
+/**
+ * Save the step on the server. Fire and forget: a failed save must never get
+ * in the way of setup.
+ *
+ * @param {string} step Step slug, the last path segment.
+ */
+const recordStep = ( step ) => {
+	apiFetch( {
+		path: '/sureforms/v1/onboarding/step',
+		method: 'POST',
+		data: { step },
+	} ).catch( () => {} );
+};
+
 const NavBar = () => {
-	const { getCurrentStepNumber, getVisibleRoutes } =
+	const { getCurrentStepNumber, getTotalSteps, getVisibleRoutes } =
 		useOnboardingNavigation();
-	const { pathname } = useLocation();
 	const [ onboardingState, actions ] = useOnboardingState();
 	const [ isExiting, setIsExiting ] = useState( false );
 
-	// Do not include the final thank-you page in progress indicators, and
-	// hide the bar entirely once the user reaches it — there is nothing left
-	// to track at that point.
-	const totalSteps = Math.max( getVisibleRoutes().length - 1, 1 );
-	const showProgress = pathname !== '/onboarding/done';
+	const totalSteps = getTotalSteps();
+	const isMultiStep = getVisibleRoutes().length > 1;
+	const showProgress = isMultiStep;
 
-	// Function to handle exit with proper state updates
-	const handleExit = () => {
+	// Function to handle exit with proper state updates. exitReason is the
+	// answer picked in the Exit menu, or null for "Just exit".
+	const handleExit = ( exitReason = null ) => {
 		// Prevent multiple clicks
 		if ( isExiting ) {
 			return;
@@ -66,6 +104,7 @@ const NavBar = () => {
 						...onboardingState.analytics,
 						exitedEarly: true,
 						completed: false,
+						exitReason,
 					},
 				},
 			} ).then( () => {
@@ -110,19 +149,64 @@ const NavBar = () => {
 				) }
 			</Topbar.Middle>
 			<Topbar.Right>
-				<Topbar.Item>
-					<Button
-						className="no-underline"
-						onClick={ handleExit }
-						icon={ <XIcon /> }
-						size="xs"
-						variant="ghost"
-						iconPosition="right"
-						disabled={ isExiting }
-					>
-						{ __( 'Exit Guided Setup', 'sureforms' ) }
-					</Button>
-				</Topbar.Item>
+				{ isMultiStep && (
+					<Topbar.Item>
+						<DropdownMenu placement="bottom-end">
+							<DropdownMenu.Trigger>
+								<Button
+									className="no-underline"
+									icon={ <XIcon /> }
+									size="xs"
+									variant="ghost"
+									iconPosition="right"
+									disabled={ isExiting }
+								>
+									{ __( 'Exit Guided Setup', 'sureforms' ) }
+								</Button>
+							</DropdownMenu.Trigger>
+							<DropdownMenu.Portal id="srfm-dialog-root">
+								<DropdownMenu.ContentWrapper>
+									<DropdownMenu.Content className="w-72">
+										<Text
+											size={ 12 }
+											color="secondary"
+											className="px-2 pt-2 pb-1"
+										>
+											{ __(
+												'Before you go, what made you leave?',
+												'sureforms'
+											) }
+										</Text>
+										<DropdownMenu.List>
+											{ EXIT_REASONS.map(
+												( { value, label } ) => (
+													<DropdownMenu.Item
+														key={ value }
+														onClick={ () =>
+															handleExit( value )
+														}
+														className="text-sm font-normal text-text-primary cursor-pointer"
+													>
+														{ label }
+													</DropdownMenu.Item>
+												)
+											) }
+											<DropdownMenu.Item
+												onClick={ () => handleExit() }
+												className="text-sm font-normal text-text-tertiary cursor-pointer"
+											>
+												{ __(
+													'Just exit',
+													'sureforms'
+												) }
+											</DropdownMenu.Item>
+										</DropdownMenu.List>
+									</DropdownMenu.Content>
+								</DropdownMenu.ContentWrapper>
+							</DropdownMenu.Portal>
+						</DropdownMenu>
+					</Topbar.Item>
+				) }
 			</Topbar.Right>
 		</Topbar>
 	);
@@ -188,10 +272,14 @@ const OnboardingContent = () => {
 
 	// Record each step as it is reached, for the steps_viewed / last_step
 	// analytics properties. The step name is the last path segment.
+	// It is also saved on the server straight away: the analytics blob is only
+	// written on Finish or Exit, and this is what still records where an owner
+	// stopped when they close the tab instead (onboarding_abandoned).
 	useEffect( () => {
-		actions.markStepViewed(
-			location.pathname.replace( /^\/onboarding\/?/, '' ) || 'welcome'
-		);
+		const step =
+			location.pathname.replace( /^\/onboarding\/?/, '' ) || 'welcome';
+		actions.markStepViewed( step );
+		recordStep( step );
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [ location.pathname ] );
 

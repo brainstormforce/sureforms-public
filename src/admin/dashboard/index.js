@@ -8,6 +8,7 @@ import {
 import Dashboard from './Dashboard';
 import {
 	OnboardingLayout,
+	Ready,
 	Welcome,
 	Goal,
 	Connect,
@@ -28,6 +29,7 @@ import '../onboarding/styles.scss';
 const ONBOARDING_ROUTES = [
 	[ 'welcome', <Welcome key="welcome" /> ],
 	[ 'goal', <Goal key="goal" /> ],
+	[ 'ready', <Ready key="ready" /> ],
 	[ 'connect', <Connect key="connect" /> ],
 	[ 'email-delivery', <EmailDelivery key="email-delivery" /> ],
 	[ 'premium-features', <PremiumFeatures key="premium-features" /> ],

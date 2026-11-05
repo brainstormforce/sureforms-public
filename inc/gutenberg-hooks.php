@@ -158,6 +158,9 @@ class Gutenberg_Hooks {
 		// global the bundle reads at evaluation time. Validated to a known allowlist.
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only deep-link hint on an authenticated editor screen; no state change.
 		$srfm_focus = isset( $_GET['srfm_focus'] ) ? sanitize_key( wp_unslash( $_GET['srfm_focus'] ) ) : '';
+		// What the after-publish panel asks for: test entry, tips, mood.
+		wp_add_inline_script( SRFM_SLUG . $form_editor_script, 'window.srfmPublishSteps = ' . wp_json_encode( Get_Started::get_instance()->get_editor_data() ) . ';', 'before' );
+
 		if ( in_array( $srfm_focus, [ 'thankyou', 'notifications' ], true ) ) {
 			wp_add_inline_script( SRFM_SLUG . $form_editor_script, 'window.srfmDeepLinkFocus = ' . wp_json_encode( $srfm_focus ) . ';', 'before' );
 		}

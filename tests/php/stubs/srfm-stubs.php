@@ -171,6 +171,21 @@ class Analytics
 {
     use \SRFM\Inc\Traits\Get_Instance;
     /**
+     * `_srfm_created_via` values for forms the site owner built themselves.
+     *
+     * @since x.x.x
+     */
+    public const USER_BUILT_SOURCES = ['ai', 'template', 'scratch'];
+    /**
+     * BSF_Analytics_Events instance for one-time event tracking.
+     *
+     * @since 2.5.1
+     * @return \BSF_Analytics_Events
+     */
+    public static function events()
+    {
+    }
+    /**
      * Class constructor.
      *
      * @return void
@@ -951,6 +966,22 @@ namespace SRFM\Inc {
     }
 }
 namespace {
+    /**
+     * One-time analytics events (inc/lib/bsf-analytics, excluded from analysis).
+     */
+    class BSF_Analytics_Events
+    {
+        /**
+         * @param string               $event_name  Event identifier.
+         * @param string               $event_value Primary value.
+         * @param array<string, mixed> $properties  Extra properties.
+         * @param bool                 $force       Retrackable.
+         * @return void
+         */
+        public function track($event_name, $event_value = '', $properties = array(), $force = false)
+        {
+        }
+    }
     /**
      * ActionScheduler Exception Interface.
      *

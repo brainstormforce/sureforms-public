@@ -196,9 +196,21 @@ export const useOnboardingNavigation = () => {
 			return 1;
 		}
 
-		const maxProgressSteps = Math.max( visibleRoutes.length - 1, 1 );
-		return Math.min( currentIndex + 1, maxProgressSteps );
+		// Routes carry their own number: Import and Goal share step 2.
+		return visibleRoutes[ currentIndex ]?.step || currentIndex + 1;
 	};
+
+	/**
+	 * Steps in the progress bar: the highest step number in the setup.
+	 *
+	 * @since x.x.x
+	 * @return {number} Number of steps.
+	 */
+	const getTotalSteps = () =>
+		Math.max(
+			1,
+			...ONBOARDING_ROUTES_CONFIG.map( ( route ) => route.step || 0 )
+		);
 
 	/**
 	 * Checks if the current step requires previous steps to be completed.
@@ -262,6 +274,7 @@ export const useOnboardingNavigation = () => {
 		navigateToNextRoute,
 		navigateToPreviousRoute,
 		getCurrentStepNumber,
+		getTotalSteps,
 		checkRequiredStep,
 		isUserConnected,
 	};
