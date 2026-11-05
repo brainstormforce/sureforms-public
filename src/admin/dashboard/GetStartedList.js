@@ -3,8 +3,7 @@ import { useState } from '@wordpress/element';
 import apiFetch from '@wordpress/api-fetch';
 import { Button, Container, Label, Title } from '@bsf/force-ui';
 import { Check } from 'lucide-react';
-import { cn, installAndActivatePlugin } from '@Utils/Helpers';
-import { installSureMail } from '@Utils/suremail-install';
+import { cn } from '@Utils/Helpers';
 
 /**
  * Copy for each item the server reports (Get_Started::get_state()).
@@ -111,28 +110,13 @@ const describe = ( item ) => {
  *
  * @since x.x.x
  */
-const fetchEmailStatus = () =>
-	apiFetch( { path: '/sureforms/v1/email-delivery/status' } );
-
 const GetStartedList = () => {
 	const state = srfm_admin?.get_started || {};
 	const [ hidden, setHidden ] = useState( false );
-	const [ installing, setInstalling ] = useState( false );
-
-	// One click: install and activate SureMail, then open its setup.
-	const setUpSureMail = async () => {
-		setInstalling( true );
-		try {
-			await installSureMail( {
-				plugin: { slug: 'suremails', path: 'suremails/suremails.php', status: 'Install' },
-				readStatus: fetchEmailStatus,
-				install: installAndActivatePlugin,
-			} );
-			const next = await fetchEmailStatus();
-			window.location.href = next?.action?.url || next?.links?.setup || window.location.href;
-		} catch ( e ) {
-			setInstalling( false );
-		}
+	// SureMail and a free SureContact account, set up on the setup's own
+	// email screen (#/email-setup) rather than in SureMail's settings.
+	const setUpSureMail = () => {
+		window.location.hash = '#/email-setup';
 	};
 	// Items the owner ticked off here, before the next page load reports them.
 	const [ confirmed, setConfirmed ] = useState( [] );
@@ -244,11 +228,8 @@ const GetStartedList = () => {
 									size="sm"
 									variant="outline"
 									onClick={ setUpSureMail }
-									disabled={ installing }
 								>
-									{ installing
-										? __( 'Setting up…', 'sureforms' )
-										: __( 'Set up with SureMail (free)', 'sureforms' ) }
+									{ __( 'Set up with SureMail (free)', 'sureforms' ) }
 								</Button>
 							) }
 							{ showAction && ! item.install && (
