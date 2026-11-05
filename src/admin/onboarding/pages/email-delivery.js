@@ -157,6 +157,26 @@ const fetchStatus = () =>
 	} );
 
 /**
+ * A SureMail address that stays in the editor's popup when this screen is in
+ * it: the `srfm_popup` flag hides the admin menu and bar there.
+ *
+ * @param {string} url SureMail admin address.
+ * @return {string} Address, with the flag when this page has it.
+ */
+const keepPopupFlag = ( url ) => {
+	if ( ! new URLSearchParams( window.location.search ).get( 'srfm_popup' ) ) {
+		return url;
+	}
+	try {
+		const next = new URL( url, window.location.href );
+		next.searchParams.set( 'srfm_popup', '1' );
+		return next.toString();
+	} catch ( e ) {
+		return url;
+	}
+};
+
+/**
  * The email delivery step: install SureMail, then a free SureContact account in
  * one click, or another SMTP plugin.
  *
@@ -524,6 +544,13 @@ const EmailDelivery = ( { onLeave } = {} ) => {
 			// for later rather than sending the owner out of the setup. The
 			// dashboard keeps reminding them until it is connected.
 			if ( 'other_smtp' === optionRef.current ) {
+				// On the standalone screen there is no next step to move on to:
+				// go straight on to connecting the provider in SureMail.
+				const setupUrl = next?.action?.url || next?.links?.setup;
+				if ( onLeave && setupUrl ) {
+					window.location.href = keepPopupFlag( setupUrl );
+					return;
+				}
 				leave( 'install_other_smtp' );
 				return;
 			}
@@ -546,13 +573,21 @@ const EmailDelivery = ( { onLeave } = {} ) => {
 		}
 	};
 
-	// window.open() straight from the click, so popup blockers allow it.
+	// window.open() straight from the click, so popup blockers allow it. On the
+	// standalone screen (the editor's popup, or #/email-setup) SureMail opens in
+	// its place instead, so the setup never leaves the popup; SureMail's screen
+	// there links back and closes the popup once email is going out
+	// (Get_Started::print_popup_suremail_script).
 	const openSureMail = ( target = '' ) => {
 		const url =
 			( 'string' === typeof target && target ) ||
 			status?.action?.url ||
 			status?.links?.setup;
 		if ( ! url ) {
+			return;
+		}
+		if ( onLeave ) {
+			window.location.href = keepPopupFlag( url );
 			return;
 		}
 		window.open( url, '_blank', 'noopener' );
@@ -855,7 +890,7 @@ const EmailDelivery = ( { onLeave } = {} ) => {
 				continueProps = {
 					onClick: openSureMail,
 					text: __( 'Set Up in SureMail', 'sureforms' ),
-					icon: <ExternalLink />,
+					icon: onLeave ? undefined : <ExternalLink />,
 				};
 			} else if ( canProvision( status ) && 'unavailable' !== provision ) {
 				continueProps = {
@@ -871,7 +906,7 @@ const EmailDelivery = ( { onLeave } = {} ) => {
 				continueProps = {
 					onClick: openSureMail,
 					text: __( 'Connect in SureMail', 'sureforms' ),
-					icon: <ExternalLink />,
+					icon: onLeave ? undefined : <ExternalLink />,
 				};
 			}
 			skipProps = {
@@ -911,7 +946,7 @@ const EmailDelivery = ( { onLeave } = {} ) => {
 				: {
 					onClick: openSureMail,
 					text: __( 'Finish in SureMail', 'sureforms' ),
-					icon: <ExternalLink />,
+					icon: onLeave ? undefined : <ExternalLink />,
 				  };
 			break;
 
@@ -928,7 +963,7 @@ const EmailDelivery = ( { onLeave } = {} ) => {
 				? {
 					onClick: openSureMail,
 					text: status.action.label,
-					icon: <ExternalLink />,
+					icon: onLeave ? undefined : <ExternalLink />,
 				  }
 				: {};
 			break;
