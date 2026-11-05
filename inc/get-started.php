@@ -1504,8 +1504,9 @@ class Get_Started {
 	/**
 	 * The oldest form the owner built themselves (AI, template or scratch).
 	 *
-	 * Imported forms (Starter Templates, migrations) carry no such marker, so
-	 * a site that arrived with forms still starts the list at "Build".
+	 * Starter Templates forms (no marker) and migrated forms (`import`) are
+	 * left out, so a site that arrived with forms still starts the list at
+	 * "Build"; migrated forms have their own import steps.
 	 *
 	 * @param string $status Post status to look for; any non-trashed one by default.
 	 * @since x.x.x

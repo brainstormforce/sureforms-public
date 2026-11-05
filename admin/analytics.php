@@ -61,8 +61,10 @@ class Analytics {
 	/**
 	 * `_srfm_created_via` values for forms the site owner built themselves.
 	 *
-	 * Imported forms (Starter Templates, migration) and duplicates carry no value
-	 * or `duplicate`, so they never count as the owner's first real form.
+	 * Starter Templates forms carry no value, duplicates `duplicate` and forms
+	 * migrated from another plugin `import`; none of them is in this list. A
+	 * migrated form still counts for first_user_form_published once the owner
+	 * publishes it (see track_first_form_published).
 	 *
 	 * @since x.x.x
 	 */
