@@ -919,10 +919,19 @@ const PublishNextSteps = ( { formId } ) => {
 			  ) );
 
 	// The test response keeps its place in the list but not in the count: many
-	// owners skip it, and the list should still read as complete.
+	// owners skip it, and the list should still read as complete. The inbox
+	// check that follows a test is left out with it, or sending a test would
+	// add a step and move the bar backwards ("1 of 2" to "1 of 3"). Email
+	// delivery to set up or fix is a step of its own and counts.
+	// Once counted it stays counted, done when delivery works, so fixing it
+	// moves the bar forward instead of dropping the step.
+	const mailNeededSetup = useRef( false );
+	if ( ! mailOk ) {
+		mailNeededSetup.current = true;
+	}
 	const required = [
 		'done',
-		...( showMail ? [ mailState ] : [] ),
+		...( mailNeededSetup.current ? [ mailOk ? 'done' : mailState ] : [] ),
 		siteState,
 	];
 	const doneCount = required.filter( ( state ) => 'done' === state ).length;
