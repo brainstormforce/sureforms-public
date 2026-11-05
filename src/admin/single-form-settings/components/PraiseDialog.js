@@ -114,7 +114,7 @@ const PraiseDialog = ( { formId, reviewUrl, pricingUrl, onClose } ) => {
 					<div className="flex flex-col gap-3 rounded-lg border border-solid border-border-subtle bg-background-secondary p-4 sm:flex-row sm:items-center sm:justify-between">
 						<div className="flex flex-col gap-1">
 							<div
-								className="flex gap-0.5 text-[#F5A623]"
+								className="flex gap-0.5 text-amber-500"
 								role="img"
 								aria-label={ __( '5 stars', 'sureforms' ) }
 							>
