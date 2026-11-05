@@ -61,8 +61,10 @@ class Analytics {
 	/**
 	 * `_srfm_created_via` values for forms the site owner built themselves.
 	 *
-	 * Imported forms (Starter Templates, migration) and duplicates carry no value
-	 * or `duplicate`, so they never count as the owner's first real form.
+	 * Starter Templates forms carry no value, duplicates `duplicate` and forms
+	 * migrated from another plugin `import`; none of them is in this list. A
+	 * migrated form still counts for first_user_form_published once the owner
+	 * publishes it (see track_first_form_published).
 	 *
 	 * @since x.x.x
 	 */
@@ -2291,10 +2293,8 @@ class Analytics {
 					$onboarding_props['exit_reason'] = $onboarding_analytics['exitReason'];
 				}
 
-				// What the owner typed under "Something else", trimmed.
-				if ( ! empty( $onboarding_analytics['exitComment'] ) && is_string( $onboarding_analytics['exitComment'] ) ) {
-					$onboarding_props['exit_comment'] = mb_substr( sanitize_text_field( $onboarding_analytics['exitComment'] ), 0, 200 );
-				}
+				// What the owner typed under "Something else" stays on the site:
+				// free text can carry a name or an email, so it is never sent.
 
 				// One-screen setup: which way out was taken, and why it was
 				// skipped. Closed lists; anything else in the blob is dropped.
