@@ -1778,35 +1778,22 @@ class Test_Analytics extends TestCase {
 	}
 
 	/**
-	 * The comment typed under "Something else" is sent cleaned and trimmed to
-	 * 200 characters.
+	 * The comment typed under "Something else" is free text, so it never
+	 * leaves the site; the closed-list reason still does.
 	 *
 	 * @return void
 	 */
-	public function test_onboarding_completed_reports_the_exit_comment() {
+	public function test_onboarding_completed_never_sends_the_exit_comment() {
 		$props = $this->detect_onboarding_completed_props(
 			[
 				'onboardingV2' => true,
 				'exitedEarly'  => true,
 				'exitReason'   => 'other',
-				'exitComment'  => '<b>Too many</b> steps ' . str_repeat( 'x', 300 ),
+				'exitComment'  => 'Call me on 555-0100, jane@example.com',
 			]
 		);
 
 		$this->assertSame( 'other', $props['exit_reason'] );
-		$this->assertStringStartsWith( 'Too many steps x', $props['exit_comment'] );
-		$this->assertSame( 200, mb_strlen( $props['exit_comment'] ) );
-
-		Analytics::events()->flush_pending();
-		Analytics::events()->flush_pushed();
-
-		$props = $this->detect_onboarding_completed_props(
-			[
-				'onboardingV2' => true,
-				'exitedEarly'  => true,
-				'exitComment'  => [ 'not', 'a', 'string' ],
-			]
-		);
 		$this->assertArrayNotHasKey( 'exit_comment', $props );
 	}
 

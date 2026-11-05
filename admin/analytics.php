@@ -2291,10 +2291,8 @@ class Analytics {
 					$onboarding_props['exit_reason'] = $onboarding_analytics['exitReason'];
 				}
 
-				// What the owner typed under "Something else", trimmed.
-				if ( ! empty( $onboarding_analytics['exitComment'] ) && is_string( $onboarding_analytics['exitComment'] ) ) {
-					$onboarding_props['exit_comment'] = mb_substr( sanitize_text_field( $onboarding_analytics['exitComment'] ), 0, 200 );
-				}
+				// What the owner typed under "Something else" stays on the site:
+				// free text can carry a name or an email, so it is never sent.
 
 				// One-screen setup: which way out was taken, and why it was
 				// skipped. Closed lists; anything else in the blob is dropped.
