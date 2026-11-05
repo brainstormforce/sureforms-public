@@ -120,6 +120,29 @@ class Test_Base_Migrator extends TestCase {
 	}
 
 	/**
+	 * A new imported form is tagged `import` for analytics, and a real import
+	 * (not a dry run) announces itself with srfm_forms_imported.
+	 *
+	 * @return void
+	 */
+	public function test_import_forms_tags_forms_and_fires_action() {
+		$post_id = $this->make_cf7( "Name\n[text* n]", 'Tag me' );
+		$fired   = [];
+		$listen  = static function ( $key, $result ) use ( &$fired ) {
+			$fired[] = [ $key, count( $result['imported'] ) ];
+		};
+		add_action( 'srfm_forms_imported', $listen, 10, 2 );
+
+		$this->make_importer()->import_forms( [ $post_id ], true );
+		$result = $this->make_importer()->import_forms( [ $post_id ], false );
+
+		remove_action( 'srfm_forms_imported', $listen, 10 );
+
+		$this->assertSame( 'import', get_post_meta( $result['imported'][0]['srfm_id'], '_srfm_created_via', true ) );
+		$this->assertSame( [ [ 'cf7', 1 ] ], $fired, 'Fires once, for the real import only.' );
+	}
+
+	/**
 	 * Base_Migrator::insert_form_post() — exercised through import_forms; it
 	 * creates a fresh sureforms_form post when no prior import is recorded.
 	 *

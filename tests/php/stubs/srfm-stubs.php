@@ -186,6 +186,16 @@ class Analytics
     {
     }
     /**
+     * Let a one-time event be tracked again with fresh values.
+     *
+     * @param string $event_name Event to re-arm.
+     * @since x.x.x
+     * @return void
+     */
+    public static function retrack($event_name)
+    {
+    }
+    /**
      * Class constructor.
      *
      * @return void

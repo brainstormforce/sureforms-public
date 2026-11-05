@@ -111,6 +111,14 @@ class Analytics {
 		add_action( 'srfm_submission_accepted', [ $this, 'track_first_submission' ], 10, 2 );
 		add_action( 'save_post', [ $this, 'track_embed_styling_configured' ], 10, 2 );
 		add_action( 'admin_init', [ $this, 'track_email_delivery_status' ] );
+		add_action( 'srfm_forms_imported', [ $this, 'track_forms_imported' ], 10, 2 );
+
+		// A notification outcome or a mailer change can change the delivery
+		// status: check it again on the next admin load, not a day later.
+		add_action( 'update_option_' . Email_Delivery_Status::OUTCOMES_OPTION, [ __CLASS__, 'recheck_email_delivery_status' ] );
+		add_action( 'add_option_' . Email_Delivery_Status::OUTCOMES_OPTION, [ __CLASS__, 'recheck_email_delivery_status' ] );
+		add_action( 'activated_plugin', [ __CLASS__, 'recheck_email_delivery_status' ] );
+		add_action( 'deactivated_plugin', [ __CLASS__, 'recheck_email_delivery_status' ] );
 
 		// Detect state-based events on admin load (dedup prevents repeat tracking).
 		$this->detect_state_events();
@@ -248,6 +256,35 @@ class Analytics {
 			);
 		}
 		return self::$events;
+	}
+
+	/**
+	 * Let a one-time event be tracked again with fresh values.
+	 *
+	 * Clears it from the sent list and drops a copy still waiting to go, so
+	 * the next track() call queues the new outcome instead of keeping the old.
+	 *
+	 * @param string $event_name Event to re-arm.
+	 * @since x.x.x
+	 * @return void
+	 */
+	public static function retrack( $event_name ) {
+		self::events()->flush_pushed( [ $event_name ] );
+
+		$pending = Helper::get_srfm_option( 'usage_events_pending', [] );
+		if ( ! is_array( $pending ) || ! in_array( $event_name, array_column( $pending, 'event_name' ), true ) ) {
+			return;
+		}
+
+		$pending = array_values(
+			array_filter(
+				$pending,
+				static function ( $event ) use ( $event_name ) {
+					return ! is_array( $event ) || ( $event['event_name'] ?? '' ) !== $event_name;
+				}
+			)
+		);
+		Helper::update_srfm_option( 'usage_events_pending', $pending );
 	}
 
 	/**
@@ -858,15 +895,21 @@ class Analytics {
 			'created_via'        => $created_via,
 			'template_id'        => Helper::get_string_value( get_post_meta( $post->ID, '_srfm_template_id', true ) ),
 			'start_choice'       => Helper::get_string_value( get_post_meta( $post->ID, Form_Start::START_CHOICE_META, true ) ),
-		];
+			// How setup ended before this form, so a form built after "Not sure
+			// yet" or outside setup is not read as a start-screen-only form.
+			'setup_outcome'      => self::setup_outcome(),
+		] + self::payment_properties( $post->post_content );
 
 		self::events()->track( 'first_form_published', (string) $post->ID, $properties );
 
 		// first_form_published also fires for forms that arrive published (a
 		// Starter Templates import, a migration), usually on install day, and
 		// then never again. This one waits for a form the owner built, so it
-		// measures real activation.
-		if ( in_array( $created_via, self::USER_BUILT_SOURCES, true ) ) {
+		// measures real activation. A form imported from another plugin counts
+		// once the owner publishes it themselves (it was saved as a draft).
+		$user_built = in_array( $created_via, self::USER_BUILT_SOURCES, true )
+			|| ( 'import' === $created_via && 'new' !== $old_status );
+		if ( $user_built ) {
 			self::events()->track( 'first_user_form_published', (string) $post->ID, $properties );
 		}
 	}
@@ -902,6 +945,81 @@ class Analytics {
 				'days_since_install' => (string) self::days_since_install(),
 				'created_via'        => Helper::get_string_value( get_post_meta( $form_id, '_srfm_created_via', true ) ),
 				'entry_stored'       => $entry_id ? 'yes' : 'no',
+			] + self::payment_properties( Helper::get_string_value( get_post_field( 'post_content', $form_id ) ) )
+		);
+	}
+
+	/**
+	 * Whether a form takes payments, and whether it can: a payment form with
+	 * no gateway connected still accepts submissions, but collects no money.
+	 *
+	 * @param string $content Form post content.
+	 * @since x.x.x
+	 * @return array<string,string> `has_payment`, plus `stripe_connected` for a payment form.
+	 */
+	private static function payment_properties( $content ) {
+		if ( false === strpos( $content, '<!-- wp:srfm/payment' ) ) {
+			return [ 'has_payment' => 'no' ];
+		}
+
+		return [
+			'has_payment'      => 'yes',
+			'stripe_connected' => class_exists( '\SRFM\Inc\Payments\Stripe\Stripe_Helper' ) && \SRFM\Inc\Payments\Stripe\Stripe_Helper::is_stripe_connected() ? 'yes' : 'no',
+		];
+	}
+
+	/**
+	 * How the setup ended, as of now.
+	 *
+	 * The way out picked (`goal_template`, `ai`, `scratch`, `add_new`,
+	 * `import`, `skip`), `exited` for Exit Guided Setup, `completed` for an
+	 * older setup that saved no choice, or `not_finished`.
+	 *
+	 * @since x.x.x
+	 * @return string
+	 */
+	private static function setup_outcome() {
+		if ( ! \SRFM\Inc\Onboarding::get_instance()->get_onboarding_status() ) {
+			return 'not_finished';
+		}
+
+		$blob = Helper::get_srfm_option( 'onboarding_analytics', [] );
+		$blob = is_array( $blob ) ? $blob : [];
+
+		if ( ! empty( $blob['exitedEarly'] ) ) {
+			return 'exited';
+		}
+
+		$choice = $blob['setupChoice'] ?? '';
+		return in_array( $choice, \SRFM\Inc\Onboarding::SETUP_CHOICES, true ) ? $choice : 'completed';
+	}
+
+	/**
+	 * Track the first import from another form plugin.
+	 *
+	 * Sends counts only; the names of unsupported fields are the owner's own
+	 * labels and stay on the site.
+	 *
+	 * @param string              $source Source key (`cf7`, `wpforms`, `gravity`, `ninja`).
+	 * @param array<string,mixed> $result Import result lists.
+	 * @since x.x.x
+	 * @return void
+	 */
+	public function track_forms_imported( $source, $result ) {
+		$count = static function ( $key ) use ( $result ) {
+			return (string) ( isset( $result[ $key ] ) && is_array( $result[ $key ] ) ? count( $result[ $key ] ) : 0 );
+		};
+
+		self::events()->track(
+			'first_forms_imported',
+			sanitize_key( Helper::get_string_value( $source ) ),
+			[
+				'imported'           => $count( 'imported' ),
+				'failed'             => $count( 'failed' ),
+				'skipped'            => $count( 'skipped' ),
+				'unsupported_fields' => $count( 'unsupported_fields' ),
+				'during_setup'       => \SRFM\Inc\Onboarding::get_instance()->get_onboarding_status() ? 'no' : 'yes',
+				'days_since_install' => (string) self::days_since_install(),
 			]
 		);
 	}
@@ -1536,6 +1654,16 @@ class Analytics {
 	}
 
 	/**
+	 * Let the next admin load check the email delivery status again.
+	 *
+	 * @since x.x.x
+	 * @return void
+	 */
+	public static function recheck_email_delivery_status() {
+		delete_transient( 'srfm_email_delivery_state_checked' );
+	}
+
+	/**
 	 * Track the site's email delivery state.
 	 *
 	 * Whether form notifications have a real mailer behind them. A state, not a
@@ -1868,17 +1996,20 @@ class Analytics {
 			return;
 		}
 
-		self::events()->track(
-			'onboarding_abandoned',
-			$progress['last_step'],
-			[
-				'steps_viewed'       => implode( ',', $progress['steps'] ),
-				'step_count'         => (string) count( $progress['steps'] ),
-				// Minutes between the first and the last step reached.
-				'minutes_in_setup'   => (string) (int) floor( max( 0, $progress['last_seen'] - $progress['started'] ) / MINUTE_IN_SECONDS ),
-				'days_since_install' => (string) self::days_since_install(),
-			]
-		);
+		$properties = [
+			'steps_viewed'       => implode( ',', $progress['steps'] ),
+			'step_count'         => (string) count( $progress['steps'] ),
+			// Minutes between the first and the last step reached.
+			'minutes_in_setup'   => (string) (int) floor( max( 0, $progress['last_seen'] - $progress['started'] ) / MINUTE_IN_SECONDS ),
+			'days_since_install' => (string) self::days_since_install(),
+		];
+
+		// The goal picked before leaving, which otherwise only lived in the browser.
+		if ( '' !== $progress['goal'] ) {
+			$properties['goal'] = $progress['goal'];
+		}
+
+		self::events()->track( 'onboarding_abandoned', $progress['last_step'], $properties );
 	}
 
 	/**
@@ -1983,6 +2114,12 @@ class Analytics {
 
 				if ( isset( $onboarding_analytics['exitedEarly'] ) ) {
 					$onboarding_props['exited_early'] = (bool) $onboarding_analytics['exitedEarly'] ? 'yes' : 'no';
+				}
+
+				// Finished after an earlier Exit or Skip; that first outcome was
+				// sent as its own onboarding_completed row on an earlier day.
+				if ( ! empty( $onboarding_analytics['resumed'] ) ) {
+					$onboarding_props['resumed'] = 'yes';
 				}
 
 				// Add-ons step: the wizard shows one feature tab at a time
