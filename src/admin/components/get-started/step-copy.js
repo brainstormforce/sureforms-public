@@ -1,0 +1,68 @@
+import { __ } from '@wordpress/i18n';
+
+/**
+ * Wording for the steps that show both in the editor's after-publish
+ * checklist and in the dashboard's Get started list, so the two say the
+ * same thing for the same step.
+ *
+ * @since x.x.x
+ */
+
+/**
+ * The test response step.
+ *
+ * @since x.x.x
+ * @return {{title: string, text: string}} Title and detail.
+ */
+export const testStepCopy = () => ( {
+	title: __( 'Submit a test response', 'sureforms' ),
+	text: __(
+		'Fill in your form and check that the response is saved.',
+		'sureforms'
+	),
+} );
+
+/**
+ * The email delivery step.
+ *
+ * @since x.x.x
+ * @param {'setup'|'fix'|'check'} state Set up a sender, fix a failed one, or
+ *                                      check the inbox.
+ * @return {{title: string, text: string}} Title and detail.
+ */
+export const mailStepCopy = ( state ) => {
+	if ( 'fix' === state ) {
+		return {
+			title: __( 'Fix email delivery', 'sureforms' ),
+			text: __(
+				'Your site could not send the last notification email. Fix it so you hear about every response.',
+				'sureforms'
+			),
+		};
+	}
+	return {
+		title:
+			'check' === state
+				? __( 'Check your notification email', 'sureforms' )
+				: __( 'Set up email delivery', 'sureforms' ),
+		text: __(
+			'Many hosts block WordPress email. Set up a sender so you hear about every response.',
+			'sureforms'
+		),
+	};
+};
+
+/**
+ * The step that puts the form where visitors can reach it.
+ *
+ * @since x.x.x
+ * @return {{title: string, text: string, action: string}} Title, detail and button.
+ */
+export const siteStepCopy = () => ( {
+	title: __( 'Add your form to your site', 'sureforms' ),
+	text: __(
+		'Put it on a page, or turn on its own Instant Form page, so visitors can reach it.',
+		'sureforms'
+	),
+	action: __( 'Add to your site', 'sureforms' ),
+} );

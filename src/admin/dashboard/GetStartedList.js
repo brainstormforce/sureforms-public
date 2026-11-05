@@ -5,6 +5,11 @@ import { Button, Container, Label, Title } from '@bsf/force-ui';
 import { Check, ChevronDown, ChevronUp } from 'lucide-react';
 import { cn } from '@Utils/Helpers';
 import AddToSiteDialog from '@Admin/components/share-form/AddToSiteDialog';
+import {
+	mailStepCopy,
+	siteStepCopy,
+	testStepCopy,
+} from '@Admin/components/get-started/step-copy';
 
 /**
  * Copy for each item the server reports (Get_Started::get_state()).
@@ -106,41 +111,18 @@ const describe = ( item ) => {
 			};
 		case 'test':
 			return {
-				title: __( 'Send yourself a test entry', 'sureforms' ),
-				text: __(
-					'Fill in your form once to see exactly what you receive',
-					'sureforms'
-				),
+				...testStepCopy(),
 				action: __( 'Open form', 'sureforms' ),
 			};
 		case 'mail':
 			return {
-				title: __(
-					'Make sure notification emails arrive',
-					'sureforms'
-				),
-				text: item.failed
-					? __(
-						'Your site could not send the last notification email',
-						'sureforms'
-					  )
-					: __(
-						'Many hosts block WordPress email. Check yours is set up',
-						'sureforms'
-					  ),
+				...mailStepCopy( item.failed ? 'fix' : 'setup' ),
 				action: item.failed
 					? __( 'Fix it', 'sureforms' )
-					: __( 'Check', 'sureforms' ),
+					: __( 'Set up', 'sureforms' ),
 			};
 		case 'site':
-			return {
-				title: __( 'Add your form to your site', 'sureforms' ),
-				text: __(
-					'On a page, or on its own Instant Form page, so visitors can reach it',
-					'sureforms'
-				),
-				action: __( 'Add to your site', 'sureforms' ),
-			};
+			return siteStepCopy();
 		case 'cache':
 			return {
 				title: sprintf(

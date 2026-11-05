@@ -31,6 +31,11 @@ import AddToSiteDialog from '@Admin/components/share-form/AddToSiteDialog';
 import PraiseDialog from './PraiseDialog';
 import { trackShare, useDialogRoot } from '@Admin/components/share-form/utils';
 import { cn } from '@Utils/Helpers';
+import {
+	mailStepCopy,
+	siteStepCopy,
+	testStepCopy,
+} from '@Admin/components/get-started/step-copy';
 
 const POLL_MS = 3000;
 const POLL_LIMIT = 200; // About ten minutes.
@@ -823,10 +828,7 @@ const PublishNextSteps = ( { formId } ) => {
 
 	// Test entry row.
 	let testState = 'open';
-	let testDetail = __(
-		'Fill in your form and check that the response is saved.',
-		'sureforms'
-	);
+	let testDetail = testStepCopy().text;
 	if ( 'waiting' === test ) {
 		testState = 'waiting';
 		testDetail = __(
@@ -855,20 +857,13 @@ const PublishNextSteps = ( { formId } ) => {
 		mailState = 'warning';
 	}
 
-	let mailTitle = __( 'Set up email delivery', 'sureforms' );
-	let mailDetail = __(
-		'Many hosts block WordPress email. Set up a sender so you hear about every response.',
-		'sureforms'
-	);
+	let mailCopy = mailStepCopy( 'setup' );
 	if ( mailCheck || 'done' === mailState ) {
-		mailTitle = __( 'Check your notification email', 'sureforms' );
+		mailCopy = mailStepCopy( 'check' );
 	} else if ( 'warning' === mailState ) {
-		mailTitle = __( 'Fix email delivery', 'sureforms' );
-		mailDetail = __(
-			'Your site could not send the last notification email. Fix it so you hear about every response.',
-			'sureforms'
-		);
+		mailCopy = mailStepCopy( 'fix' );
 	}
+	const { title: mailTitle, text: mailDetail } = mailCopy;
 
 	// The test response's notification is what to look for.
 	const mailCheckDetail = sprintf(
@@ -895,10 +890,7 @@ const PublishNextSteps = ( { formId } ) => {
 	// Visitors can reach the form: it is on a published page, or its own
 	// Instant Form page is on.
 	const siteState = placement || instantForm ? 'done' : 'open';
-	let siteDetail = __(
-		'Put it on a page, or turn on its own Instant Form page, so visitors can reach it.',
-		'sureforms'
-	);
+	let siteDetail = siteStepCopy().text;
 	if ( placement?.title ) {
 		siteDetail = sprintf(
 			/* translators: %s: title of the page the form is on. */
@@ -997,7 +989,7 @@ const PublishNextSteps = ( { formId } ) => {
 
 						<Step
 							state={ testState }
-							title={ __( 'Submit a test response', 'sureforms' ) }
+							title={ testStepCopy().title }
 							detail={ testDetail }
 							expanded={ 'done' !== testState }
 						>
@@ -1076,7 +1068,7 @@ const PublishNextSteps = ( { formId } ) => {
 
 						<Step
 							state={ siteState }
-							title={ __( 'Add your form to your site', 'sureforms' ) }
+							title={ siteStepCopy().title }
 							detail={ siteDetail }
 							// Always open: a test response is optional, getting the
 							// form in front of visitors is not.
@@ -1089,7 +1081,7 @@ const PublishNextSteps = ( { formId } ) => {
 							>
 								{ 'done' === siteState
 									? __( 'More ways to share', 'sureforms' )
-									: __( 'Add to your site', 'sureforms' ) }
+									: siteStepCopy().action }
 							</Button>
 						</Step>
 					</ul>
