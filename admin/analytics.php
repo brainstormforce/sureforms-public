@@ -11,9 +11,9 @@ use SRFM\Inc\AI_Form_Builder\AI_Helper;
 use SRFM\Inc\Database\Register;
 use SRFM\Inc\Database\Tables\Entries;
 use SRFM\Inc\Email_Delivery\Status as Email_Delivery_Status;
+use SRFM\Inc\Form_Placement;
 use SRFM\Inc\Form_Start;
 use SRFM\Inc\Form_Templates;
-use SRFM\Inc\Form_Placement;
 use SRFM\Inc\Form_Views;
 use SRFM\Inc\Get_Started;
 use SRFM\Inc\Helper;
@@ -120,10 +120,10 @@ class Analytics {
 
 		// A notification outcome or a mailer change can change the delivery
 		// status: check it again on the next admin load, not a day later.
-		add_action( 'update_option_' . Email_Delivery_Status::OUTCOMES_OPTION, [ __CLASS__, 'recheck_email_delivery_status' ] );
-		add_action( 'add_option_' . Email_Delivery_Status::OUTCOMES_OPTION, [ __CLASS__, 'recheck_email_delivery_status' ] );
-		add_action( 'activated_plugin', [ __CLASS__, 'recheck_email_delivery_status' ] );
-		add_action( 'deactivated_plugin', [ __CLASS__, 'recheck_email_delivery_status' ] );
+		add_action( 'update_option_' . Email_Delivery_Status::OUTCOMES_OPTION, [ self::class, 'recheck_email_delivery_status' ] );
+		add_action( 'add_option_' . Email_Delivery_Status::OUTCOMES_OPTION, [ self::class, 'recheck_email_delivery_status' ] );
+		add_action( 'activated_plugin', [ self::class, 'recheck_email_delivery_status' ] );
+		add_action( 'deactivated_plugin', [ self::class, 'recheck_email_delivery_status' ] );
 
 		// Detect state-based events on admin load (dedup prevents repeat tracking).
 		$this->detect_state_events();
@@ -956,51 +956,6 @@ class Analytics {
 	}
 
 	/**
-	 * Whether a form takes payments, and whether it can: a payment form with
-	 * no gateway connected still accepts submissions, but collects no money.
-	 *
-	 * @param string $content Form post content.
-	 * @since x.x.x
-	 * @return array<string,string> `has_payment`, plus `stripe_connected` for a payment form.
-	 */
-	private static function payment_properties( $content ) {
-		if ( false === strpos( $content, '<!-- wp:srfm/payment' ) ) {
-			return [ 'has_payment' => 'no' ];
-		}
-
-		return [
-			'has_payment'      => 'yes',
-			'stripe_connected' => class_exists( '\SRFM\Inc\Payments\Stripe\Stripe_Helper' ) && \SRFM\Inc\Payments\Stripe\Stripe_Helper::is_stripe_connected() ? 'yes' : 'no',
-		];
-	}
-
-	/**
-	 * How the setup ended, as of now.
-	 *
-	 * The way out picked (`goal_template`, `ai`, `scratch`, `add_new`,
-	 * `import`, `skip`), `exited` for Exit Guided Setup, `completed` for an
-	 * older setup that saved no choice, or `not_finished`.
-	 *
-	 * @since x.x.x
-	 * @return string
-	 */
-	private static function setup_outcome() {
-		if ( ! \SRFM\Inc\Onboarding::get_instance()->get_onboarding_status() ) {
-			return 'not_finished';
-		}
-
-		$blob = Helper::get_srfm_option( 'onboarding_analytics', [] );
-		$blob = is_array( $blob ) ? $blob : [];
-
-		if ( ! empty( $blob['exitedEarly'] ) ) {
-			return 'exited';
-		}
-
-		$choice = $blob['setupChoice'] ?? '';
-		return in_array( $choice, \SRFM\Inc\Onboarding::SETUP_CHOICES, true ) ? $choice : 'completed';
-	}
-
-	/**
 	 * Track the first import from another form plugin.
 	 *
 	 * Sends counts only; the names of unsupported fields are the owner's own
@@ -1028,18 +983,6 @@ class Analytics {
 				'days_since_install' => (string) self::days_since_install(),
 			]
 		);
-	}
-
-	/**
-	 * Whole days since SureForms was first installed on this site.
-	 *
-	 * @since x.x.x
-	 * @return int Days, 0 when the install time is unknown.
-	 */
-	private static function days_since_install() {
-		$install_time = Helper::get_integer_value( get_site_option( 'sureforms_usage_installed_time', 0 ) );
-
-		return $install_time > 0 ? (int) floor( ( time() - $install_time ) / DAY_IN_SECONDS ) : 0;
 	}
 
 	/**
@@ -1087,32 +1030,6 @@ class Analytics {
 				]
 			);
 		}
-	}
-
-	/**
-	 * Where a submission came from: the form's own Instant Form page, or a
-	 * page the form is on. Read from the submit request's Referer.
-	 *
-	 * @param int $form_id Form ID.
-	 * @since x.x.x
-	 * @return string `instant_form`, `page` or `unknown`.
-	 */
-	private static function submission_source( $form_id ) {
-		$referer = isset( $_SERVER['HTTP_REFERER'] ) ? esc_url_raw( wp_unslash( $_SERVER['HTTP_REFERER'] ) ) : '';
-		if ( '' === $referer ) {
-			return 'unknown';
-		}
-		$form_id = absint( $form_id );
-		if ( absint( url_to_postid( $referer ) ) === $form_id ) {
-			return 'instant_form';
-		}
-
-		// Plain permalinks: the form's own page is ?sureforms_form=<slug>.
-		$query = [];
-		wp_parse_str( Helper::get_string_value( wp_parse_url( $referer, PHP_URL_QUERY ) ), $query );
-		$slug = isset( $query[ SRFM_FORMS_POST_TYPE ] ) && is_string( $query[ SRFM_FORMS_POST_TYPE ] ) ? $query[ SRFM_FORMS_POST_TYPE ] : '';
-
-		return '' !== $slug && get_post_field( 'post_name', $form_id ) === $slug ? 'instant_form' : 'page';
 	}
 
 	/**
@@ -1814,6 +1731,89 @@ class Analytics {
 			self::events()->track( 'email_delivery_status', $delivery_state, $delivery_props, true );
 			Helper::update_srfm_option( 'email_delivery_state_tracked', $fingerprint );
 		}
+	}
+
+	/**
+	 * Whether a form takes payments, and whether it can: a payment form with
+	 * no gateway connected still accepts submissions, but collects no money.
+	 *
+	 * @param string $content Form post content.
+	 * @since x.x.x
+	 * @return array<string,string> `has_payment`, plus `stripe_connected` for a payment form.
+	 */
+	private static function payment_properties( $content ) {
+		if ( false === strpos( $content, '<!-- wp:srfm/payment' ) ) {
+			return [ 'has_payment' => 'no' ];
+		}
+
+		return [
+			'has_payment'      => 'yes',
+			'stripe_connected' => class_exists( '\SRFM\Inc\Payments\Stripe\Stripe_Helper' ) && \SRFM\Inc\Payments\Stripe\Stripe_Helper::is_stripe_connected() ? 'yes' : 'no',
+		];
+	}
+
+	/**
+	 * How the setup ended, as of now.
+	 *
+	 * The way out picked (`goal_template`, `ai`, `scratch`, `add_new`,
+	 * `import`, `skip`), `exited` for Exit Guided Setup, `completed` for an
+	 * older setup that saved no choice, or `not_finished`.
+	 *
+	 * @since x.x.x
+	 * @return string
+	 */
+	private static function setup_outcome() {
+		if ( ! \SRFM\Inc\Onboarding::get_instance()->get_onboarding_status() ) {
+			return 'not_finished';
+		}
+
+		$blob = Helper::get_srfm_option( 'onboarding_analytics', [] );
+		$blob = is_array( $blob ) ? $blob : [];
+
+		if ( ! empty( $blob['exitedEarly'] ) ) {
+			return 'exited';
+		}
+
+		$choice = $blob['setupChoice'] ?? '';
+		return in_array( $choice, \SRFM\Inc\Onboarding::SETUP_CHOICES, true ) ? $choice : 'completed';
+	}
+
+	/**
+	 * Whole days since SureForms was first installed on this site.
+	 *
+	 * @since x.x.x
+	 * @return int Days, 0 when the install time is unknown.
+	 */
+	private static function days_since_install() {
+		$install_time = Helper::get_integer_value( get_site_option( 'sureforms_usage_installed_time', 0 ) );
+
+		return $install_time > 0 ? (int) floor( ( time() - $install_time ) / DAY_IN_SECONDS ) : 0;
+	}
+
+	/**
+	 * Where a submission came from: the form's own Instant Form page, or a
+	 * page the form is on. Read from the submit request's Referer.
+	 *
+	 * @param int $form_id Form ID.
+	 * @since x.x.x
+	 * @return string `instant_form`, `page` or `unknown`.
+	 */
+	private static function submission_source( $form_id ) {
+		$referer = isset( $_SERVER['HTTP_REFERER'] ) ? esc_url_raw( wp_unslash( $_SERVER['HTTP_REFERER'] ) ) : '';
+		if ( '' === $referer ) {
+			return 'unknown';
+		}
+		$form_id = absint( $form_id );
+		if ( absint( url_to_postid( $referer ) ) === $form_id ) {
+			return 'instant_form';
+		}
+
+		// Plain permalinks: the form's own page is ?sureforms_form=<slug>.
+		$query = [];
+		wp_parse_str( Helper::get_string_value( wp_parse_url( $referer, PHP_URL_QUERY ) ), $query );
+		$slug = isset( $query[ SRFM_FORMS_POST_TYPE ] ) && is_string( $query[ SRFM_FORMS_POST_TYPE ] ) ? $query[ SRFM_FORMS_POST_TYPE ] : '';
+
+		return '' !== $slug && get_post_field( 'post_name', $form_id ) === $slug ? 'instant_form' : 'page';
 	}
 
 	/**

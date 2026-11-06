@@ -23,7 +23,6 @@ if ( ! defined( 'ABSPATH' ) ) {
  * @since x.x.x
  */
 class Form_Placement {
-
 	/**
 	 * How many posts a site-wide count reads at most, per kind of content.
 	 *
@@ -247,7 +246,7 @@ class Form_Placement {
 	 * Every form shown on a published page, with the ways it is shown.
 	 *
 	 * @since x.x.x
-	 * @return array<int,string[]> Form ID => methods.
+	 * @return array<int,array<string>> Form ID => methods.
 	 */
 	private static function all() {
 		global $wpdb;
@@ -321,7 +320,7 @@ class Form_Placement {
 	 *
 	 * @param string $content Post content.
 	 * @since x.x.x
-	 * @return int[]
+	 * @return array<int>
 	 */
 	private static function ids_in_content( $content ) {
 		return array_values( array_unique( array_merge( self::block_ids( $content ), self::shortcode_ids( $content ) ) ) );
@@ -336,7 +335,7 @@ class Form_Placement {
 	 *
 	 * @param string $content Post content.
 	 * @since x.x.x
-	 * @return int[]
+	 * @return array<int>
 	 */
 	private static function block_ids( $content ) {
 		$ids = [];
@@ -356,7 +355,7 @@ class Form_Placement {
 	 *
 	 * @param string $content Post content.
 	 * @since x.x.x
-	 * @return int[]
+	 * @return array<int>
 	 */
 	private static function shortcode_ids( $content ) {
 		$ids = [];

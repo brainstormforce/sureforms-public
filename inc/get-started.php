@@ -85,13 +85,6 @@ class Get_Started {
 	public const ENTRY_ANSWERS = [ 'yes', 'partly', 'no' ];
 
 	/**
-	 * Email delivery states where notification emails are expected to arrive.
-	 *
-	 * @since x.x.x
-	 */
-	private const MAIL_OK_STATES = [ 'ready', 'other_mailer' ];
-
-	/**
 	 * Email delivery fixes the setup's email screen handles: installing or
 	 * activating SureMail, and connecting it (SureContact in one click).
 	 *
@@ -134,6 +127,25 @@ class Get_Started {
 	 * @since x.x.x
 	 */
 	public const ADD_FORM_PARAM = 'srfm_add_form';
+
+	/**
+	 * Email delivery states where notification emails are expected to arrive.
+	 *
+	 * @since x.x.x
+	 */
+	private const MAIL_OK_STATES = [ 'ready', 'other_mailer' ];
+
+	/**
+	 * Names of the plugins forms can be imported from, by importer key.
+	 *
+	 * @since x.x.x
+	 */
+	private const IMPORT_SOURCES = [
+		'cf7'     => 'Contact Form 7',
+		'wpforms' => 'WPForms',
+		'gravity' => 'Gravity Forms',
+		'ninja'   => 'Ninja Forms',
+	];
 
 	/**
 	 * Constructor.
@@ -877,97 +889,6 @@ class Get_Started {
 	}
 
 	/**
-	 * The follow-up to an "okay" or "hard" answer: what slowed the owner down.
-	 * Saved once per form, and only after such an answer.
-	 *
-	 * @param array<string,mixed> $answer  This form's answer.
-	 * @param string              $reason  One of MOOD_REASONS.
-	 * @param int                 $form_id Form ID.
-	 * @since x.x.x
-	 * @return WP_REST_Response
-	 */
-	private function save_mood_reason( $answer, $reason, $form_id ) {
-		$mood = Helper::get_string_value( $answer['mood'] ?? '' );
-		if ( ! in_array( $mood, [ 'okay', 'hard' ], true ) || ! empty( $answer['reason'] ) ) {
-			return new WP_REST_Response( [ 'success' => true ], 200 );
-		}
-
-		$answer['reason'] = $reason;
-		$this->save_form_mood( $form_id, $answer );
-
-		$created_via = Helper::get_string_value( get_post_meta( $form_id, '_srfm_created_via', true ) );
-
-		Analytics::events()->track(
-			'publish_mood_reason',
-			$reason,
-			[
-				'mood'        => $mood,
-				'created_via' => $created_via,
-				'goal'        => $this->get_goal(),
-			]
-		);
-		$this->track_mood_totals( 'reason_' . $reason, $created_via );
-
-		return new WP_REST_Response( [ 'success' => true ], 200 );
-	}
-
-	/**
-	 * One form's answer to "How was building this form?".
-	 *
-	 * @param int $form_id Form ID.
-	 * @since x.x.x
-	 * @return array<string,mixed> mood, reason and praise, each when given.
-	 */
-	private function get_form_mood( $form_id ) {
-		return Helper::get_array_value( $this->get_form_data( $form_id )['mood'] ?? [] );
-	}
-
-	/**
-	 * Save one form's answer. Kept by form ID in FORMS_OPTION, not in the
-	 * form's meta, so a duplicated form is asked again.
-	 *
-	 * @param int                 $form_id Form ID.
-	 * @param array<string,mixed> $answer  The answer.
-	 * @since x.x.x
-	 * @return void
-	 */
-	private function save_form_mood( $form_id, $answer ) {
-		$this->update_form_data( $form_id, [ 'mood' => $answer ] );
-	}
-
-	/**
-	 * What is kept for one form (see FORMS_OPTION).
-	 *
-	 * @param int $form_id Form ID.
-	 * @since x.x.x
-	 * @return array<string,mixed>
-	 */
-	private function get_form_data( $form_id ) {
-		$forms = get_option( self::FORMS_OPTION, [] );
-		return is_array( $forms ) ? Helper::get_array_value( $forms[ $form_id ] ?? [] ) : [];
-	}
-
-	/**
-	 * Merge values into what is kept for one form. Read fresh just before the
-	 * write, so another form's answer saved meanwhile is kept.
-	 *
-	 * @param int                 $form_id Form ID.
-	 * @param array<string,mixed> $values  Values to set.
-	 * @since x.x.x
-	 * @return void
-	 */
-	private function update_form_data( $form_id, $values ) {
-		wp_cache_delete( self::FORMS_OPTION, 'options' );
-		$forms = get_option( self::FORMS_OPTION, [] );
-		$forms = is_array( $forms ) ? $forms : [];
-
-		$forms[ $form_id ] = array_merge( Helper::get_array_value( $forms[ $form_id ] ?? [] ), $values );
-
-		// autoload = false: read only by the editor panel and these routes.
-		update_option( self::FORMS_OPTION, $forms, false );
-	}
-
-	/**
 	 * Drop a deleted form's answers, so the option only holds live forms.
 	 *
 	 * @param int $post_id Deleted post ID.
@@ -981,44 +902,6 @@ class Get_Started {
 		}
 		unset( $forms[ $post_id ] );
 		update_option( self::FORMS_OPTION, $forms, false );
-	}
-
-	/**
-	 * Saved totals: answers per mood and reason, or praise clicks.
-	 *
-	 * @param string $which mood or praise.
-	 * @since x.x.x
-	 * @return array<string,int>
-	 */
-	private function count_moods( $which ) {
-		$counts = Helper::get_srfm_option( 'praise' === $which ? 'publish_praise_counts' : 'publish_mood_counts', [] );
-		return is_array( $counts ) ? array_map( 'absint', $counts ) : [];
-	}
-
-	/**
-	 * Add one answer to the site's totals and send them. The one-time
-	 * publish_mood event only holds the first answer.
-	 *
-	 * @param string $key         easy, okay, hard or reason_<reason>.
-	 * @param string $created_via How the form was started.
-	 * @since x.x.x
-	 * @return void
-	 */
-	private function track_mood_totals( $key, $created_via ) {
-		$counts         = $this->count_moods( 'mood' );
-		$counts[ $key ] = absint( $counts[ $key ] ?? 0 ) + 1;
-		if ( '' !== $created_via && in_array( $key, self::MOODS, true ) ) {
-			$counts[ $key . '_' . $created_via ] = absint( $counts[ $key . '_' . $created_via ] ?? 0 ) + 1;
-		}
-		Helper::update_srfm_option( 'publish_mood_counts', $counts );
-
-		$answers = 0;
-		foreach ( self::MOODS as $mood ) {
-			$answers += $counts[ $mood ] ?? 0;
-		}
-
-		// $force = true: the latest totals replace any queued copy.
-		Analytics::events()->track( 'publish_moods', (string) $answers, array_map( 'strval', $counts ), true );
 	}
 
 	/**
@@ -1268,6 +1151,340 @@ class Get_Started {
 	}
 
 	/**
+	 * REST: the owner shared a form one of the ways the browser sees: copied
+	 * its link or shortcode, opened the live form, or switched Instant Form
+	 * from the editor (which saves it there).
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @since x.x.x
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public function rest_share( $request ) {
+		$denied = $this->verify_nonce( $request );
+		if ( $denied ) {
+			return $denied;
+		}
+
+		Analytics::track_share_action(
+			Helper::get_string_value( $request->get_param( 'share' ) ),
+			Helper::get_string_value( $request->get_param( 'surface' ) )
+		);
+
+		return new WP_REST_Response( [ 'success' => true ], 200 );
+	}
+
+	/**
+	 * REST: switch a form's Instant Form page on or off from the dashboard.
+	 * The editor saves the form itself instead, so its own state stays right.
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @since x.x.x
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public function rest_instant_form( $request ) {
+		$denied = $this->verify_nonce( $request );
+		if ( $denied ) {
+			return $denied;
+		}
+
+		$form_id = absint( $request->get_param( 'form_id' ) );
+		$enabled = (bool) $request->get_param( 'enabled' );
+		$denied  = $this->check_form( $form_id );
+		if ( $denied ) {
+			return $denied;
+		}
+
+		$settings                        = Helper::get_array_value( get_post_meta( $form_id, '_srfm_instant_form_settings', true ) );
+		$settings['enable_instant_form'] = $enabled;
+		update_post_meta( $form_id, '_srfm_instant_form_settings', $settings );
+
+		Analytics::track_share_action( $enabled ? 'instant_on' : 'instant_off', Helper::get_string_value( $request->get_param( 'surface' ) ) );
+
+		return new WP_REST_Response(
+			[
+				'success' => true,
+				'enabled' => $enabled,
+				'url'     => Helper::get_string_value( get_permalink( $form_id ) ),
+			],
+			200
+		);
+	}
+
+	/**
+	 * REST: pages to add a form to, newest first, with how each is built and
+	 * whether it already shows the form.
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @since x.x.x
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public function rest_pages( $request ) {
+		$form_id = absint( $request->get_param( 'form_id' ) );
+		$denied  = $this->check_form( $form_id );
+		if ( $denied ) {
+			return $denied;
+		}
+
+		$query = new \WP_Query(
+			[
+				'post_type'      => 'page',
+				'post_status'    => [ 'publish', 'draft', 'pending', 'private', 'future' ],
+				's'              => sanitize_text_field( Helper::get_string_value( $request->get_param( 'search' ) ) ),
+				'posts_per_page' => 20,
+				'orderby'        => 'modified',
+				'order'          => 'DESC',
+				'no_found_rows'  => true,
+			]
+		);
+
+		$pages = [];
+		foreach ( $query->posts as $page ) {
+			if ( ! $page instanceof \WP_Post || ! current_user_can( 'edit_post', $page->ID ) ) {
+				continue;
+			}
+			$pages[] = [
+				'id'       => $page->ID,
+				'title'    => html_entity_decode( get_the_title( $page ), ENT_QUOTES ),
+				'status'   => $page->post_status,
+				'builder'  => Form_Placement::page_builder( $page->ID ),
+				'has_form' => Form_Placement::page_has_form( $page->ID, $form_id ),
+			];
+		}
+
+		return new WP_REST_Response( $pages, 200 );
+	}
+
+	/**
+	 * REST: put a form on a page. A new page is made as a draft with the form
+	 * in it; an existing page is only opened with the form added in the editor
+	 * (ADD_FORM_PARAM), so nothing changes on a live page until the owner
+	 * updates it. Either way the page opens in the block editor.
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @since x.x.x
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public function rest_add_to_page( $request ) {
+		$denied = $this->verify_nonce( $request );
+		if ( $denied ) {
+			return $denied;
+		}
+
+		$form_id = absint( $request->get_param( 'form_id' ) );
+		$page_id = absint( $request->get_param( 'page_id' ) );
+		$surface = Helper::get_string_value( $request->get_param( 'surface' ) );
+		$denied  = $this->check_form( $form_id );
+		if ( $denied ) {
+			return $denied;
+		}
+
+		if ( $page_id ) {
+			$page = get_post( $page_id );
+			if ( ! $page || 'page' !== $page->post_type || 'trash' === $page->post_status || ! current_user_can( 'edit_post', $page_id ) ) {
+				return new WP_Error( 'srfm_invalid_page', __( 'That page could not be opened.', 'sureforms' ), [ 'status' => 404 ] );
+			}
+
+			Analytics::track_share_action( 'page_existing', $surface );
+
+			// A page builder keeps its own layout: there the owner adds the form with
+			// its SureForms widget. The block editor adds it itself.
+			$builder = Form_Placement::page_builder( $page_id );
+
+			return new WP_REST_Response(
+				[
+					'success'  => true,
+					'page_id'  => $page_id,
+					'builder'  => $builder,
+					'edit_url' => '' === $builder ? add_query_arg( self::ADD_FORM_PARAM, $form_id, Form_Placement::edit_url( $page_id ) ) : Form_Placement::edit_url( $page_id ),
+				],
+				200
+			);
+		}
+
+		if ( ! current_user_can( 'edit_pages' ) ) {
+			return new WP_Error( 'srfm_cannot_create_page', __( 'You cannot create pages on this site.', 'sureforms' ), [ 'status' => 403 ] );
+		}
+
+		$title   = sanitize_text_field( Helper::get_string_value( $request->get_param( 'title' ) ) );
+		$page_id = wp_insert_post(
+			[
+				'post_type'    => 'page',
+				'post_status'  => 'draft',
+				'post_title'   => '' !== $title ? $title : get_the_title( $form_id ),
+				'post_content' => self::form_block( $form_id ),
+			],
+			true
+		);
+		if ( is_wp_error( $page_id ) ) {
+			return new WP_Error( 'srfm_page_not_created', __( 'The page could not be created. Please try again.', 'sureforms' ), [ 'status' => 500 ] );
+		}
+
+		Analytics::track_share_action( 'page_new', $surface );
+
+		return new WP_REST_Response(
+			[
+				'success'  => true,
+				'page_id'  => $page_id,
+				'edit_url' => Helper::get_string_value( get_edit_post_link( $page_id, 'raw' ) ),
+			],
+			200
+		);
+	}
+
+	/**
+	 * The block that shows a form on a page.
+	 *
+	 * @param int $form_id Form ID.
+	 * @since x.x.x
+	 * @return string Block markup.
+	 */
+	public static function form_block( $form_id ) {
+		return '<!-- wp:srfm/form ' . wp_json_encode( [ 'id' => absint( $form_id ) ] ) . ' /-->';
+	}
+
+	/**
+	 * Whether a form's own page (its link) is open to visitors. When it is
+	 * off, visitors who open the link are sent to the home page.
+	 *
+	 * @param int $form_id Form ID.
+	 * @since x.x.x
+	 * @return bool
+	 */
+	public static function is_instant_form( $form_id ) {
+		$settings = Helper::get_array_value( get_post_meta( absint( $form_id ), '_srfm_instant_form_settings', true ) );
+		return ! empty( $settings['enable_instant_form'] );
+	}
+
+	/**
+	 * The follow-up to an "okay" or "hard" answer: what slowed the owner down.
+	 * Saved once per form, and only after such an answer.
+	 *
+	 * @param array<string,mixed> $answer  This form's answer.
+	 * @param string              $reason  One of MOOD_REASONS.
+	 * @param int                 $form_id Form ID.
+	 * @since x.x.x
+	 * @return WP_REST_Response
+	 */
+	private function save_mood_reason( $answer, $reason, $form_id ) {
+		$mood = Helper::get_string_value( $answer['mood'] ?? '' );
+		if ( ! in_array( $mood, [ 'okay', 'hard' ], true ) || ! empty( $answer['reason'] ) ) {
+			return new WP_REST_Response( [ 'success' => true ], 200 );
+		}
+
+		$answer['reason'] = $reason;
+		$this->save_form_mood( $form_id, $answer );
+
+		$created_via = Helper::get_string_value( get_post_meta( $form_id, '_srfm_created_via', true ) );
+
+		Analytics::events()->track(
+			'publish_mood_reason',
+			$reason,
+			[
+				'mood'        => $mood,
+				'created_via' => $created_via,
+				'goal'        => $this->get_goal(),
+			]
+		);
+		$this->track_mood_totals( 'reason_' . $reason, $created_via );
+
+		return new WP_REST_Response( [ 'success' => true ], 200 );
+	}
+
+	/**
+	 * One form's answer to "How was building this form?".
+	 *
+	 * @param int $form_id Form ID.
+	 * @since x.x.x
+	 * @return array<string,mixed> mood, reason and praise, each when given.
+	 */
+	private function get_form_mood( $form_id ) {
+		return Helper::get_array_value( $this->get_form_data( $form_id )['mood'] ?? [] );
+	}
+
+	/**
+	 * Save one form's answer. Kept by form ID in FORMS_OPTION, not in the
+	 * form's meta, so a duplicated form is asked again.
+	 *
+	 * @param int                 $form_id Form ID.
+	 * @param array<string,mixed> $answer  The answer.
+	 * @since x.x.x
+	 * @return void
+	 */
+	private function save_form_mood( $form_id, $answer ) {
+		$this->update_form_data( $form_id, [ 'mood' => $answer ] );
+	}
+
+	/**
+	 * What is kept for one form (see FORMS_OPTION).
+	 *
+	 * @param int $form_id Form ID.
+	 * @since x.x.x
+	 * @return array<string,mixed>
+	 */
+	private function get_form_data( $form_id ) {
+		$forms = get_option( self::FORMS_OPTION, [] );
+		return is_array( $forms ) ? Helper::get_array_value( $forms[ $form_id ] ?? [] ) : [];
+	}
+
+	/**
+	 * Merge values into what is kept for one form. Read fresh just before the
+	 * write, so another form's answer saved meanwhile is kept.
+	 *
+	 * @param int                 $form_id Form ID.
+	 * @param array<string,mixed> $values  Values to set.
+	 * @since x.x.x
+	 * @return void
+	 */
+	private function update_form_data( $form_id, $values ) {
+		wp_cache_delete( self::FORMS_OPTION, 'options' );
+		$forms = get_option( self::FORMS_OPTION, [] );
+		$forms = is_array( $forms ) ? $forms : [];
+
+		$forms[ $form_id ] = array_merge( Helper::get_array_value( $forms[ $form_id ] ?? [] ), $values );
+
+		// autoload = false: read only by the editor panel and these routes.
+		update_option( self::FORMS_OPTION, $forms, false );
+	}
+
+	/**
+	 * Saved totals: answers per mood and reason, or praise clicks.
+	 *
+	 * @param string $which mood or praise.
+	 * @since x.x.x
+	 * @return array<string,int>
+	 */
+	private function count_moods( $which ) {
+		$counts = Helper::get_srfm_option( 'praise' === $which ? 'publish_praise_counts' : 'publish_mood_counts', [] );
+		return is_array( $counts ) ? array_map( 'absint', $counts ) : [];
+	}
+
+	/**
+	 * Add one answer to the site's totals and send them. The one-time
+	 * publish_mood event only holds the first answer.
+	 *
+	 * @param string $key         easy, okay, hard or reason_<reason>.
+	 * @param string $created_via How the form was started.
+	 * @since x.x.x
+	 * @return void
+	 */
+	private function track_mood_totals( $key, $created_via ) {
+		$counts         = $this->count_moods( 'mood' );
+		$counts[ $key ] = absint( $counts[ $key ] ?? 0 ) + 1;
+		if ( '' !== $created_via && in_array( $key, self::MOODS, true ) ) {
+			$counts[ $key . '_' . $created_via ] = absint( $counts[ $key . '_' . $created_via ] ?? 0 ) + 1;
+		}
+		Helper::update_srfm_option( 'publish_mood_counts', $counts );
+
+		$answers = 0;
+		foreach ( self::MOODS as $mood ) {
+			$answers += $counts[ $mood ] ?? 0;
+		}
+
+		// $force = true: the latest totals replace any queued copy.
+		Analytics::events()->track( 'publish_moods', (string) $answers, array_map( 'strval', $counts ), true );
+	}
+
+	/**
 	 * Where to fix or check email delivery: the setup's email screen when
 	 * SureMail needs installing or connecting, else the status's own action,
 	 * then its setup link, then the SureForms email settings.
@@ -1305,18 +1522,6 @@ class Get_Started {
 		$saved = Helper::get_srfm_option( self::OPTION_KEY, [] );
 		return is_array( $saved ) ? $saved : [];
 	}
-
-	/**
-	 * Names of the plugins forms can be imported from, by importer key.
-	 *
-	 * @since x.x.x
-	 */
-	private const IMPORT_SOURCES = [
-		'cf7'     => 'Contact Form 7',
-		'wpforms' => 'WPForms',
-		'gravity' => 'Gravity Forms',
-		'ninja'   => 'Ninja Forms',
-	];
 
 	/**
 	 * Forms brought in by the migrator that still exist, oldest first.
@@ -1560,211 +1765,6 @@ class Get_Started {
 	private function get_goal() {
 		$blob = Helper::get_srfm_option( 'onboarding_analytics', [] );
 		return is_array( $blob ) && ! empty( $blob['goal'] ) && is_scalar( $blob['goal'] ) ? sanitize_key( (string) $blob['goal'] ) : '';
-	}
-
-	/**
-	 * REST: the owner shared a form one of the ways the browser sees: copied
-	 * its link or shortcode, opened the live form, or switched Instant Form
-	 * from the editor (which saves it there).
-	 *
-	 * @param WP_REST_Request $request Request.
-	 * @since x.x.x
-	 * @return WP_REST_Response|WP_Error
-	 */
-	public function rest_share( $request ) {
-		$denied = $this->verify_nonce( $request );
-		if ( $denied ) {
-			return $denied;
-		}
-
-		Analytics::track_share_action(
-			Helper::get_string_value( $request->get_param( 'share' ) ),
-			Helper::get_string_value( $request->get_param( 'surface' ) )
-		);
-
-		return new WP_REST_Response( [ 'success' => true ], 200 );
-	}
-
-	/**
-	 * REST: switch a form's Instant Form page on or off from the dashboard.
-	 * The editor saves the form itself instead, so its own state stays right.
-	 *
-	 * @param WP_REST_Request $request Request.
-	 * @since x.x.x
-	 * @return WP_REST_Response|WP_Error
-	 */
-	public function rest_instant_form( $request ) {
-		$denied = $this->verify_nonce( $request );
-		if ( $denied ) {
-			return $denied;
-		}
-
-		$form_id = absint( $request->get_param( 'form_id' ) );
-		$enabled = (bool) $request->get_param( 'enabled' );
-		$denied  = $this->check_form( $form_id );
-		if ( $denied ) {
-			return $denied;
-		}
-
-		$settings                        = Helper::get_array_value( get_post_meta( $form_id, '_srfm_instant_form_settings', true ) );
-		$settings['enable_instant_form'] = $enabled;
-		update_post_meta( $form_id, '_srfm_instant_form_settings', $settings );
-
-		Analytics::track_share_action( $enabled ? 'instant_on' : 'instant_off', Helper::get_string_value( $request->get_param( 'surface' ) ) );
-
-		return new WP_REST_Response(
-			[
-				'success' => true,
-				'enabled' => $enabled,
-				'url'     => Helper::get_string_value( get_permalink( $form_id ) ),
-			],
-			200
-		);
-	}
-
-	/**
-	 * REST: pages to add a form to, newest first, with how each is built and
-	 * whether it already shows the form.
-	 *
-	 * @param WP_REST_Request $request Request.
-	 * @since x.x.x
-	 * @return WP_REST_Response|WP_Error
-	 */
-	public function rest_pages( $request ) {
-		$form_id = absint( $request->get_param( 'form_id' ) );
-		$denied  = $this->check_form( $form_id );
-		if ( $denied ) {
-			return $denied;
-		}
-
-		$query = new \WP_Query(
-			[
-				'post_type'      => 'page',
-				'post_status'    => [ 'publish', 'draft', 'pending', 'private', 'future' ],
-				's'              => sanitize_text_field( Helper::get_string_value( $request->get_param( 'search' ) ) ),
-				'posts_per_page' => 20,
-				'orderby'        => 'modified',
-				'order'          => 'DESC',
-				'no_found_rows'  => true,
-			]
-		);
-
-		$pages = [];
-		foreach ( $query->posts as $page ) {
-			if ( ! $page instanceof \WP_Post || ! current_user_can( 'edit_post', $page->ID ) ) {
-				continue;
-			}
-			$pages[] = [
-				'id'       => $page->ID,
-				'title'    => html_entity_decode( get_the_title( $page ), ENT_QUOTES ),
-				'status'   => $page->post_status,
-				'builder'  => Form_Placement::page_builder( $page->ID ),
-				'has_form' => Form_Placement::page_has_form( $page->ID, $form_id ),
-			];
-		}
-
-		return new WP_REST_Response( $pages, 200 );
-	}
-
-	/**
-	 * REST: put a form on a page. A new page is made as a draft with the form
-	 * in it; an existing page is only opened with the form added in the editor
-	 * (ADD_FORM_PARAM), so nothing changes on a live page until the owner
-	 * updates it. Either way the page opens in the block editor.
-	 *
-	 * @param WP_REST_Request $request Request.
-	 * @since x.x.x
-	 * @return WP_REST_Response|WP_Error
-	 */
-	public function rest_add_to_page( $request ) {
-		$denied = $this->verify_nonce( $request );
-		if ( $denied ) {
-			return $denied;
-		}
-
-		$form_id = absint( $request->get_param( 'form_id' ) );
-		$page_id = absint( $request->get_param( 'page_id' ) );
-		$surface = Helper::get_string_value( $request->get_param( 'surface' ) );
-		$denied  = $this->check_form( $form_id );
-		if ( $denied ) {
-			return $denied;
-		}
-
-		if ( $page_id ) {
-			$page = get_post( $page_id );
-			if ( ! $page || 'page' !== $page->post_type || 'trash' === $page->post_status || ! current_user_can( 'edit_post', $page_id ) ) {
-				return new WP_Error( 'srfm_invalid_page', __( 'That page could not be opened.', 'sureforms' ), [ 'status' => 404 ] );
-			}
-
-			Analytics::track_share_action( 'page_existing', $surface );
-
-			// A page builder keeps its own layout: there the owner adds the form with
-			// its SureForms widget. The block editor adds it itself.
-			$builder = Form_Placement::page_builder( $page_id );
-
-			return new WP_REST_Response(
-				[
-					'success'  => true,
-					'page_id'  => $page_id,
-					'builder'  => $builder,
-					'edit_url' => '' === $builder ? add_query_arg( self::ADD_FORM_PARAM, $form_id, Form_Placement::edit_url( $page_id ) ) : Form_Placement::edit_url( $page_id ),
-				],
-				200
-			);
-		}
-
-		if ( ! current_user_can( 'edit_pages' ) ) {
-			return new WP_Error( 'srfm_cannot_create_page', __( 'You cannot create pages on this site.', 'sureforms' ), [ 'status' => 403 ] );
-		}
-
-		$title   = sanitize_text_field( Helper::get_string_value( $request->get_param( 'title' ) ) );
-		$page_id = wp_insert_post(
-			[
-				'post_type'    => 'page',
-				'post_status'  => 'draft',
-				'post_title'   => '' !== $title ? $title : get_the_title( $form_id ),
-				'post_content' => self::form_block( $form_id ),
-			],
-			true
-		);
-		if ( is_wp_error( $page_id ) ) {
-			return new WP_Error( 'srfm_page_not_created', __( 'The page could not be created. Please try again.', 'sureforms' ), [ 'status' => 500 ] );
-		}
-
-		Analytics::track_share_action( 'page_new', $surface );
-
-		return new WP_REST_Response(
-			[
-				'success'  => true,
-				'page_id'  => $page_id,
-				'edit_url' => Helper::get_string_value( get_edit_post_link( $page_id, 'raw' ) ),
-			],
-			200
-		);
-	}
-
-	/**
-	 * The block that shows a form on a page.
-	 *
-	 * @param int $form_id Form ID.
-	 * @since x.x.x
-	 * @return string Block markup.
-	 */
-	public static function form_block( $form_id ) {
-		return '<!-- wp:srfm/form ' . wp_json_encode( [ 'id' => absint( $form_id ) ] ) . ' /-->';
-	}
-
-	/**
-	 * Whether a form's own page (its link) is open to visitors. When it is
-	 * off, visitors who open the link are sent to the home page.
-	 *
-	 * @param int $form_id Form ID.
-	 * @since x.x.x
-	 * @return bool
-	 */
-	public static function is_instant_form( $form_id ) {
-		$settings = Helper::get_array_value( get_post_meta( absint( $form_id ), '_srfm_instant_form_settings', true ) );
-		return ! empty( $settings['enable_instant_form'] );
 	}
 
 	/**
