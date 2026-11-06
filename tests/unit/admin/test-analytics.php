@@ -1654,7 +1654,7 @@ class Test_Analytics extends TestCase {
 	 *
 	 * @return void
 	 */
-	public function test_first_submission_received_for_a_visitor() {
+	public function test_track_first_submission_for_a_visitor() {
 		unset( $_COOKIE[ LOGGED_IN_COOKIE ] );
 		$post = $this->make_sourced_form( 'template' );
 
@@ -1674,7 +1674,7 @@ class Test_Analytics extends TestCase {
 	 *
 	 * @return void
 	 */
-	public function test_form_display_is_sent_when_it_changes() {
+	public function test_track_form_display_is_sent_when_it_changes() {
 		delete_transient( 'srfm_form_display_checked' );
 		\SRFM\Inc\Helper::update_srfm_option( 'form_display_tracked', '' );
 		$post = $this->make_sourced_form( 'template' );
@@ -2162,7 +2162,7 @@ class Test_Analytics extends TestCase {
 	 *
 	 * @return void
 	 */
-	public function test_first_forms_imported_sends_counts() {
+	public function test_track_forms_imported_sends_counts() {
 		Analytics::get_instance()->track_forms_imported(
 			'cf7',
 			[
@@ -2189,7 +2189,7 @@ class Test_Analytics extends TestCase {
 	 *
 	 * @return void
 	 */
-	public function test_notification_outcome_rechecks_email_status() {
+	public function test_recheck_email_delivery_status_runs_on_a_notification_outcome() {
 		set_transient( 'srfm_email_delivery_state_checked', 1, DAY_IN_SECONDS );
 
 		$saved = get_option( \SRFM\Inc\Email_Delivery\Status::OUTCOMES_OPTION, null );
@@ -3045,5 +3045,186 @@ class Test_Analytics extends TestCase {
 		Helper::update_srfm_option( Analytics::UNINSTALL_PREF_KEY, false );
 		wp_set_current_user( 0 );
 		wp_delete_user( $admin_id );
+	}
+
+	// ─── first submission, imports, sharing, form display ─────────
+
+	/**
+	 * The first submission is sent once by track_first_submission(): a later one,
+	 * waiting or already sent, leaves it as it was.
+	 *
+	 * @return void
+	 */
+	public function test_track_first_submission_is_sent_once() {
+		unset( $_COOKIE[ LOGGED_IN_COOKIE ], $_SERVER['HTTP_REFERER'] );
+		$first  = $this->make_sourced_form( 'ai' );
+		$second = $this->make_sourced_form( 'scratch' );
+
+		Analytics::get_instance()->track_first_submission( 1, $first->ID );
+		Analytics::get_instance()->track_first_submission( 2, $second->ID );
+
+		$event = $this->pending_event( 'first_submission_received' );
+		$this->assertSame( (string) $first->ID, $event['event_value'] );
+		$this->assertSame( 'ai', $event['properties']['created_via'] );
+		$this->assertSame( 'unknown', $event['properties']['source'] );
+		$this->assertSame( 'no', $event['properties']['has_payment'] );
+		$this->assertMatchesRegularExpression( '/^\d+$/', $event['properties']['days_since_install'] );
+
+		Analytics::events()->flush_pending();
+		Analytics::get_instance()->track_first_submission( 3, $second->ID );
+		$this->assertNull( $this->pending_event( 'first_submission_received' ), 'Already sent: not sent again.' );
+	}
+
+	/**
+	 * The first import says whether it happened during setup; track_forms_imported()
+	 * sanitizes the source and counts a missing or malformed list as 0.
+	 *
+	 * @return void
+	 */
+	public function test_track_forms_imported_during_setup_with_malformed_lists() {
+		$this->onboarding_options_backup = [
+			'onboarding_completed' => Helper::get_srfm_option( 'onboarding_completed', 'no' ),
+		];
+		Onboarding::get_instance()->set_onboarding_status( 'no' );
+
+		Analytics::get_instance()->track_forms_imported(
+			'WPForms',
+			[
+				'imported' => [ [ 'srfm_id' => 9 ] ],
+				'failed'   => 'not a list',
+			]
+		);
+
+		$event = $this->pending_event( 'first_forms_imported' );
+		$this->assertNotNull( $event );
+		$this->assertSame( 'wpforms', $event['event_value'] );
+		$this->assertSame( '1', $event['properties']['imported'] );
+		$this->assertSame( '0', $event['properties']['failed'] );
+		$this->assertSame( '0', $event['properties']['skipped'] );
+		$this->assertSame( '0', $event['properties']['unsupported_fields'] );
+		$this->assertSame( 'yes', $event['properties']['during_setup'] );
+
+		// Only the first import is sent; a later one after setup changes nothing.
+		Onboarding::get_instance()->set_onboarding_status( 'yes' );
+		Analytics::get_instance()->track_forms_imported( 'cf7', [ 'imported' => [ 1, 2, 3 ] ] );
+		$event = $this->pending_event( 'first_forms_imported' );
+		$this->assertSame( 'wpforms', $event['event_value'] );
+		$this->assertSame( 'yes', $event['properties']['during_setup'] );
+	}
+
+	/**
+	 * Sharing keeps a counter per action and surface, queues the
+	 * latest totals (replacing the waiting copy) and sends first_form_shared
+	 * once, for the first action that actually shares the form.
+	 *
+	 * @return void
+	 */
+	public function test_track_share_action_counts_and_reports_the_first_share() {
+		$backup = Helper::get_srfm_option( 'share_actions', [] );
+		Helper::update_srfm_option( 'share_actions', [] );
+
+		Analytics::track_share_action( 'opened', 'editor' );
+		Analytics::track_share_action( 'instant_off', 'editor' );
+		$this->assertNull( $this->pending_event( 'first_form_shared' ), 'Opening the dialog or Instant Form off shares nothing.' );
+
+		Analytics::track_share_action( 'link_copied', 'dashboard' );
+		Analytics::track_share_action( 'opened', 'editor' );
+		Analytics::track_share_action( 'page_new', 'editor' );
+
+		$counts  = Helper::get_srfm_option( 'share_actions', [] );
+		$totals  = $this->pending_event( 'form_share_actions' );
+		$shared  = $this->pending_event( 'first_form_shared' );
+		$pending = array_column( Helper::get_srfm_option( 'usage_events_pending', [] ), 'event_name' );
+		Helper::update_srfm_option( 'share_actions', $backup );
+
+		$this->assertSame(
+			[
+				'opened_editor'         => 2,
+				'instant_off_editor'    => 1,
+				'link_copied_dashboard' => 1,
+				'page_new_editor'       => 1,
+			],
+			$counts
+		);
+		$this->assertSame( '5', $totals['event_value'] );
+		$this->assertSame( '2', $totals['properties']['opened_editor'] );
+		$this->assertSame( '1', $totals['properties']['page_new_editor'] );
+		$this->assertCount( 1, array_keys( $pending, 'form_share_actions', true ), 'Only the latest totals wait to be sent.' );
+
+		$this->assertSame( 'link_copied', $shared['event_value'] );
+		$this->assertSame( 'dashboard', $shared['properties']['surface'] );
+		$this->assertArrayHasKey( 'days_since_install', $shared['properties'] );
+	}
+
+	/**
+	 * Sharing drops an unknown action or surface without
+	 * counting or queuing anything.
+	 *
+	 * @return void
+	 */
+	public function test_track_share_action_ignores_unknown_values() {
+		$backup = Helper::get_srfm_option( 'share_actions', [] );
+		Helper::update_srfm_option( 'share_actions', [] );
+
+		Analytics::track_share_action( 'emailed', 'editor' );
+		Analytics::track_share_action( 'link_copied', 'frontend' );
+
+		$counts = Helper::get_srfm_option( 'share_actions', [] );
+		Helper::update_srfm_option( 'share_actions', $backup );
+
+		$this->assertSame( [], $counts );
+		$this->assertNull( $this->pending_event( 'form_share_actions' ) );
+		$this->assertNull( $this->pending_event( 'first_form_shared' ) );
+	}
+
+	/**
+	 * Rechecking the email delivery status clears the daily gate, so the next
+	 * admin load reads the delivery state again; it is wired to plugin
+	 * (de)activation.
+	 *
+	 * @return void
+	 */
+	public function test_recheck_email_delivery_status_clears_the_daily_check() {
+		set_transient( 'srfm_email_delivery_state_checked', 1, DAY_IN_SECONDS );
+
+		Analytics::recheck_email_delivery_status();
+
+		$this->assertFalse( get_transient( 'srfm_email_delivery_state_checked' ) );
+		$this->assertNotFalse( has_action( 'activated_plugin', [ Analytics::class, 'recheck_email_delivery_status' ] ) );
+		$this->assertNotFalse( has_action( 'deactivated_plugin', [ Analytics::class, 'recheck_email_delivery_status' ] ) );
+	}
+
+	/**
+	 * The form display state is read at most once a day, and sends
+	 * nothing while no form is published.
+	 *
+	 * @return void
+	 */
+	public function test_track_form_display_runs_daily_and_needs_a_published_form() {
+		$tracked_backup = Helper::get_srfm_option( 'form_display_tracked', '' );
+		Helper::update_srfm_option( 'form_display_tracked', '' );
+
+		// Checked earlier today: nothing is read or sent.
+		set_transient( 'srfm_form_display_checked', 1, DAY_IN_SECONDS );
+		Analytics::get_instance()->track_form_display();
+		$this->assertNull( $this->pending_event( 'form_display' ) );
+
+		// No published form: the day is used up, but nothing is sent.
+		delete_transient( 'srfm_form_display_checked' );
+		$no_forms = static function ( $posts, $query ) {
+			return SRFM_FORMS_POST_TYPE === $query->get( 'post_type' ) ? [] : $posts;
+		};
+		add_filter( 'posts_pre_query', $no_forms, 10, 2 );
+		Analytics::get_instance()->track_form_display();
+		remove_filter( 'posts_pre_query', $no_forms, 10 );
+
+		$checked = get_transient( 'srfm_form_display_checked' );
+		$tracked = Helper::get_srfm_option( 'form_display_tracked', '' );
+		delete_transient( 'srfm_form_display_checked' );
+		Helper::update_srfm_option( 'form_display_tracked', $tracked_backup );
+
+		$this->assertNull( $this->pending_event( 'form_display' ) );
+		$this->assertNotFalse( $checked );
+		$this->assertSame( '', $tracked );
 	}
 }
