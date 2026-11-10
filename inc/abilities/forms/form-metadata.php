@@ -26,9 +26,17 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 trait Form_Metadata {
 	/**
+	 * Notifications the last apply_metadata_overrides() call did not add because the form had reached max_notifications().
+	 *
+	 * @since x.x.x
+	 * @var int
+	 */
+	protected $notifications_not_added = 0;
+
+	/**
 	 * Get the `formMetaData` properties shared by the create-form and update-form input schemas.
 	 *
-	 * @since 2.13.1
+	 * @since x.x.x
 	 * @return array<string,mixed>
 	 */
 	protected function get_form_metadata_schema() {
@@ -161,7 +169,8 @@ trait Form_Metadata {
 					__( 'Add, edit, or delete email notifications. An item with the `id` of an existing notification (from get-form) edits it, or deletes it when `delete` is true. An item without a known `id` adds a new notification, up to %d per form.', 'sureforms' ),
 					$this->max_notifications()
 				),
-				'maxItems'    => $this->max_notifications(),
+				// No maxItems: get-form returns every notification, and a form may already have more
+				// than the add cap. The cap applies to adds only, in apply_metadata_overrides().
 				'items'       => [
 					'type'       => 'object',
 					'properties' => array_merge(
@@ -239,6 +248,8 @@ trait Form_Metadata {
 	 * @return array<string,mixed>
 	 */
 	protected function apply_metadata_overrides( $post_metas, $meta_data ) {
+		$this->notifications_not_added = 0;
+
 		if ( empty( $meta_data ) ) {
 			return $post_metas;
 		}
@@ -297,7 +308,10 @@ trait Form_Metadata {
 			];
 			$type         = Helper::get_string_value( $item['confirmation_type'] ?? 'same page' );
 			if ( isset( $redirect_url[ $type ] ) && empty( $item[ $redirect_url[ $type ] ] ) ) {
-				$item['confirmation_type'] = $previous_type;
+				// Keep the previous type only when it still has its URL; otherwise show the message on the same page.
+				$previous_type             = Helper::get_string_value( $previous_type );
+				$previous_ok               = ! isset( $redirect_url[ $previous_type ] ) || ! empty( $item[ $redirect_url[ $previous_type ] ] );
+				$item['confirmation_type'] = $previous_ok && '' !== $previous_type ? $previous_type : 'same page';
 			}
 			$confirmation_data[0] = $item;
 
@@ -322,7 +336,7 @@ trait Form_Metadata {
 				}
 			}
 			if ( ! empty( $instant['formBackgroundColor'] ) ) {
-				$instant_settings['bg_color'] = sanitize_hex_color( Helper::get_string_value( $instant['formBackgroundColor'] ) );
+				$instant_settings['bg_color'] = $this->sanitize_color( $instant['formBackgroundColor'], $instant_settings['bg_color'] ?? '' );
 			}
 
 			$post_metas['_srfm_instant_form_settings'] = $instant_settings;
@@ -386,14 +400,15 @@ trait Form_Metadata {
 		if ( ! empty( $form_styling ) ) {
 			$styling_data = Helper::get_array_value( $post_metas['_srfm_forms_styling'] ?? [] );
 
-			if ( ! empty( $form_styling['primaryColor'] ) ) {
-				$styling_data['primary_color'] = sanitize_hex_color( Helper::get_string_value( $form_styling['primaryColor'] ) );
-			}
-			if ( ! empty( $form_styling['textColor'] ) ) {
-				$styling_data['text_color'] = sanitize_hex_color( Helper::get_string_value( $form_styling['textColor'] ) );
-			}
-			if ( ! empty( $form_styling['textColorOnPrimary'] ) ) {
-				$styling_data['text_color_on_primary'] = sanitize_hex_color( Helper::get_string_value( $form_styling['textColorOnPrimary'] ) );
+			$colors = [
+				'primaryColor'       => 'primary_color',
+				'textColor'          => 'text_color',
+				'textColorOnPrimary' => 'text_color_on_primary',
+			];
+			foreach ( $colors as $input_key => $meta_key ) {
+				if ( ! empty( $form_styling[ $input_key ] ) ) {
+					$styling_data[ $meta_key ] = $this->sanitize_color( $form_styling[ $input_key ], $styling_data[ $meta_key ] ?? '' );
+				}
 			}
 			if ( ! empty( $form_styling['fieldSpacing'] ) ) {
 				$valid = [ 'small', 'medium', 'large' ];
@@ -421,7 +436,7 @@ trait Form_Metadata {
 		// Email notifications — edit, delete, or add by id.
 		$notifications = Helper::get_array_value( $meta_data['emailNotifications'] ?? [] );
 		if ( ! empty( $notifications ) ) {
-			$notif_data = array_values( array_filter( Helper::get_array_value( $post_metas['_srfm_email_notification'] ?? [] ), 'is_array' ) );
+			$notif_data = $this->with_notification_ids( Helper::get_array_value( $post_metas['_srfm_email_notification'] ?? [] ) );
 
 			foreach ( $notifications as $notification ) {
 				if ( ! is_array( $notification ) ) {
@@ -446,7 +461,11 @@ trait Form_Metadata {
 					continue;
 				}
 
-				if ( ! empty( $notification['delete'] ) || count( $notif_data ) >= $this->max_notifications() ) {
+				if ( ! empty( $notification['delete'] ) ) {
+					continue;
+				}
+				if ( count( $notif_data ) >= $this->max_notifications() ) {
+					++$this->notifications_not_added;
 					continue;
 				}
 
@@ -516,7 +535,7 @@ trait Form_Metadata {
 	 * A new email notification with SureForms' defaults.
 	 *
 	 * @param int $id Notification id.
-	 * @since 2.13.1
+	 * @since x.x.x
 	 * @return array<string,mixed>
 	 */
 	protected function default_notification( $id ) {
@@ -539,7 +558,7 @@ trait Form_Metadata {
 	/**
 	 * Map of ability notification keys to stored notification keys.
 	 *
-	 * @since 2.13.1
+	 * @since x.x.x
 	 * @return array<string,string>
 	 */
 	protected function notification_field_map() {
@@ -560,7 +579,7 @@ trait Form_Metadata {
 	/**
 	 * Most email notifications a form can have after an ability adds one.
 	 *
-	 * @since 2.13.1
+	 * @since x.x.x
 	 * @return int
 	 */
 	protected function max_notifications() {
@@ -574,7 +593,7 @@ trait Form_Metadata {
 	 * where submissions now go.
 	 *
 	 * @param int $form_id Form ID.
-	 * @since 2.13.1
+	 * @since x.x.x
 	 * @return array<string,mixed>
 	 */
 	protected function delivery_settings( $form_id ) {
@@ -586,10 +605,15 @@ trait Form_Metadata {
 		}
 		$confirmation = Helper::get_array_value( $metadata['formConfirmation'] );
 
-		return [
+		$settings = [
 			'emailNotifications' => $notifications,
 			'confirmation'       => array_intersect_key( $confirmation, array_flip( [ 'confirmationType', 'pageUrl', 'customUrl' ] ) ),
 		];
+		if ( $this->notifications_not_added > 0 ) {
+			$settings['notificationsNotAdded'] = $this->notifications_not_added;
+		}
+
+		return $settings;
 	}
 
 	/**
@@ -597,7 +621,7 @@ trait Form_Metadata {
 	 *
 	 * @param array<string,mixed> $item  Stored notification.
 	 * @param array<string,mixed> $input Notification from ability input.
-	 * @since 2.13.1
+	 * @since x.x.x
 	 * @return array<string,mixed>
 	 */
 	protected function merge_notification( $item, $input ) {
@@ -618,10 +642,58 @@ trait Form_Metadata {
 	}
 
 	/**
+	 * Sanitize a colour the way the form styling meta stores it: hex with or without alpha, or rgb()/rgba().
+	 *
+	 * @param mixed  $value   Colour from ability input.
+	 * @param string $current Stored colour, kept when $value is not a colour.
+	 * @since x.x.x
+	 * @return string
+	 */
+	protected function sanitize_color( $value, $current ) {
+		$value = trim( Helper::get_string_value( $value ) );
+		if ( preg_match( '/^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i', $value ) ) {
+			return $value;
+		}
+		if ( preg_match( '/^rgba?\(\s*\d{1,3}%?\s*,\s*\d{1,3}%?\s*,\s*\d{1,3}%?\s*(?:,\s*(?:0|1|0?\.\d+|\d{1,3}%)\s*)?\)$/i', $value ) ) {
+			return $value;
+		}
+
+		return Helper::get_string_value( $current );
+	}
+
+	/**
+	 * Notifications with an id on every item, so get-form and update-form refer to the same one.
+	 *
+	 * The WPForms and Gravity importers store notifications without an id, which the meta
+	 * sanitizer keeps as 0. Each such item gets the next id after the highest stored one,
+	 * in list order, so reading and writing number them the same way.
+	 *
+	 * @param array<mixed> $notifications Stored `_srfm_email_notification` value.
+	 * @since x.x.x
+	 * @return array<int,array<string,mixed>>
+	 */
+	protected function with_notification_ids( $notifications ) {
+		$notifications = array_values( array_filter( $notifications, 'is_array' ) );
+
+		$max = 0;
+		foreach ( $notifications as $notification ) {
+			$max = max( $max, Helper::get_integer_value( $notification['id'] ?? 0 ) );
+		}
+		foreach ( $notifications as $i => $notification ) {
+			if ( Helper::get_integer_value( $notification['id'] ?? 0 ) < 1 ) {
+				++$max;
+				$notifications[ $i ]['id'] = $max;
+			}
+		}
+
+		return $notifications;
+	}
+
+	/**
 	 * Read a form's settings in the shape of the `formMetaData` input, so get-form output can be edited and sent back to update-form.
 	 *
 	 * @param int $form_id Form ID.
-	 * @since 2.13.1
+	 * @since x.x.x
 	 * @return array<string,mixed>
 	 */
 	protected function read_form_metadata( $form_id ) {
@@ -637,15 +709,30 @@ trait Form_Metadata {
 		$restriction  = json_decode( Helper::get_string_value( get_post_meta( $form_id, '_srfm_form_restriction', true ) ), true );
 
 		$notifications = [];
-		foreach ( Helper::get_array_value( get_post_meta( $form_id, '_srfm_email_notification', true ) ) as $item ) {
-			if ( ! is_array( $item ) ) {
-				continue;
-			}
-			$notification = [ 'id' => Helper::get_integer_value( $item['id'] ?? 0 ) ];
+		foreach ( $this->with_notification_ids( Helper::get_array_value( get_post_meta( $form_id, '_srfm_email_notification', true ) ) ) as $item ) {
+			$notification = [ 'id' => Helper::get_integer_value( $item['id'] ) ];
 			foreach ( $this->notification_field_map() as $input_key => $meta_key ) {
 				$notification[ $input_key ] = 'status' === $input_key ? ! empty( $item[ $meta_key ] ) : Helper::get_string_value( $item[ $meta_key ] ?? '' );
 			}
 			$notifications[] = $notification;
+		}
+
+		// Stored values outside the input enums (the sanitizers store '' for a missing key) are read
+		// as the form's default, so get-form output can be sent back to update-form as it is.
+		$in_enum = static function ( $value, $allowed, $default ) {
+			$value = Helper::get_string_value( $value );
+			return in_array( $value, $allowed, true ) ? $value : $default;
+		};
+
+		$form_styling = [
+			'primaryColor'         => Helper::get_string_value( $styling['primary_color'] ?? '' ),
+			'textColor'            => Helper::get_string_value( $styling['text_color'] ?? '' ),
+			'textColorOnPrimary'   => Helper::get_string_value( $styling['text_color_on_primary'] ?? '' ),
+			'fieldSpacing'         => $in_enum( $styling['field_spacing'] ?? '', [ 'small', 'medium', 'large' ], '' ),
+			'disableDefaultStyles' => ! empty( $styling['disable_default_styles'] ),
+		];
+		if ( '' === $form_styling['fieldSpacing'] ) {
+			unset( $form_styling['fieldSpacing'] );
 		}
 
 		return [
@@ -655,10 +742,10 @@ trait Form_Metadata {
 			],
 			'formConfirmation'   => [
 				'confirmationMessage' => Helper::get_string_value( $confirmation['message'] ?? '' ),
-				'confirmationType'    => Helper::get_string_value( $confirmation['confirmation_type'] ?? 'same page' ),
+				'confirmationType'    => $in_enum( $confirmation['confirmation_type'] ?? '', [ 'same page', 'different page', 'custom url' ], 'same page' ),
 				'pageUrl'             => Helper::get_string_value( $confirmation['page_url'] ?? '' ),
 				'customUrl'           => Helper::get_string_value( $confirmation['custom_url'] ?? '' ),
-				'submissionAction'    => Helper::get_string_value( $confirmation['submission_action'] ?? 'hide form' ),
+				'submissionAction'    => $in_enum( $confirmation['submission_action'] ?? '', [ 'hide form', 'reset form' ], 'hide form' ),
 			],
 			'compliance'         => [
 				'enableCompliance'      => ! empty( $compliance['gdpr'] ),
@@ -675,13 +762,7 @@ trait Form_Metadata {
 			'styling'            => [
 				'submitAlignment' => Helper::get_string_value( get_post_meta( $form_id, '_srfm_submit_alignment', true ) ),
 			],
-			'formStyling'        => [
-				'primaryColor'         => Helper::get_string_value( $styling['primary_color'] ?? '' ),
-				'textColor'            => Helper::get_string_value( $styling['text_color'] ?? '' ),
-				'textColorOnPrimary'   => Helper::get_string_value( $styling['text_color_on_primary'] ?? '' ),
-				'fieldSpacing'         => Helper::get_string_value( $styling['field_spacing'] ?? '' ),
-				'disableDefaultStyles' => ! empty( $styling['disable_default_styles'] ),
-			],
+			'formStyling'        => $form_styling,
 			'emailNotifications' => $notifications,
 			'formRestriction'    => is_array( $restriction ) ? $restriction : [],
 			'formCustomCss'      => Helper::get_string_value( get_post_meta( $form_id, '_srfm_form_custom_css', true ) ),

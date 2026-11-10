@@ -16,7 +16,7 @@ Complete reference for all 16 abilities registered with the WordPress Abilities 
 | 1 | `sureforms/list-forms` | list | forms | readonly, idempotent |
 | 2 | `sureforms/create-form` | write | forms | write, not idempotent |
 | 3 | `sureforms/get-form` | read | forms | readonly, idempotent |
-| 4 | `sureforms/update-form` | write | forms | write, idempotent |
+| 4 | `sureforms/update-form` | write | forms | write, destructive (can delete notifications), not idempotent |
 | 5 | `sureforms/delete-form` | delete | forms | destructive |
 | 6 | `sureforms/duplicate-form` | write | forms | write, not idempotent |
 | 7 | `sureforms/get-form-stats` | read | forms | readonly, idempotent |
@@ -106,13 +106,13 @@ Every ability registers this meta, read by AI agents such as ZIP AI to pick and 
 - `textLength` (integer) — Max character length
 - `placeholder` (string), `className` (string)
 - `slug` (string) — Unique field slug; other fields refer to the field by it
-- Payment field only: `paymentType` (`one-time`, `subscription`, `both`), `amountType` (`fixed`, `variable`, `user-choice`), `fixedAmount`, `minimumAmount`, `amountLabel`, `variableAmountField` (slug of a number field), `customerNameField` / `customerEmailField` (field slugs), `subscriptionPlan` `{name, interval, billingCycles}`, and for `both`: `oneTimeLabel`, `subscriptionLabel`, `defaultPaymentChoice`, `oneTime*` / `subscription*` amount settings. Amounts are in major currency units (e.g. `49.99`).
+- Payment field only: `paymentType` (`one-time`, `subscription`, `both`), `amountType` (`fixed`, `variable`), `fixedAmount`, `minimumAmount` (floor for `variable`), `variableAmountField` (slug of a number field), `customerNameField` / `customerEmailField` (field slugs), `subscriptionPlan` `{name, interval, billingCycles}`, and for `both`: `oneTimeLabel`, `subscriptionLabel`, `defaultPaymentChoice`, `oneTime*` / `subscription*` amount settings. Amounts are in major currency units (e.g. `49.99`).
 
 **formMetaData sub-objects:**
 - `general` — `{useLabelAsPlaceholder, submitText}`
 - `formConfirmation` — `{confirmationMessage, confirmationType, pageUrl, customUrl, submissionAction}` — `confirmationType` is `same page`, `different page` or `custom url`; `submissionAction` is `hide form` or `reset form`
 - `emailNotification` — `{status, name, emailTo, emailReplyTo, fromName, fromEmail, emailCc, emailBcc, subject, emailBody}` — merges into the first notification
-- `emailNotifications` — array of the same objects plus `id` and `delete`. An item whose `id` matches a notification (from get-form) edits it, or deletes it with `delete: true`; an item without a known `id` adds a new notification
+- `emailNotifications` — array of the same objects plus `id` and `delete`. An item whose `id` matches a notification (from get-form) edits it, or deletes it with `delete: true`; an item without a known `id` adds a new notification, up to 20 per form. Adds past that are not made, and update-form's `deliverySettings.notificationsNotAdded` says how many
 - `formRestriction` — `{status, maxEntries, date, hours, minutes, meridiem, message, schedulingStatus, startDate, startHours, startMinutes, startMeridiem, schedulingNotStartedMessage, schedulingEndedMessage}`
 - `formCustomCss` — string
 - `compliance` — `{enableCompliance, neverStoreEntries, autoDeleteEntries, autoDeleteEntriesDays}`

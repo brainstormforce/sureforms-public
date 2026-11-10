@@ -362,7 +362,7 @@ class Admin {
 	 * Whether a plugin is active, installed or not installed.
 	 *
 	 * @param string $plugin_file Plugin file relative to the plugins directory.
-	 * @since 2.13.1
+	 * @since x.x.x
 	 * @return string `active`, `installed` or `not_installed`.
 	 */
 	public static function get_plugin_state( $plugin_file ) {
@@ -384,7 +384,7 @@ class Admin {
 	 * class is loaded even without the standalone plugin -- the same check
 	 * Abilities_Registrar::mcp_adapter_enabled() makes.
 	 *
-	 * @since 2.13.1
+	 * @since x.x.x
 	 * @return string `active`, `installed` or `not_installed`.
 	 */
 	public static function get_mcp_adapter_status() {

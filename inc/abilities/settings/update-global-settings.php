@@ -120,7 +120,7 @@ class Update_Global_Settings extends Abstract_Ability {
 	/**
 	 * {@inheritDoc}
 	 *
-	 * @since 2.13.1
+	 * @since x.x.x
 	 */
 	public function get_examples() {
 		return [

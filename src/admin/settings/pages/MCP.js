@@ -350,7 +350,14 @@ const zipAiActionLabel = ( zipAiStatus ) =>
 		? __( 'Activate ZIP AI', 'sureforms' )
 		: __( 'Install ZIP AI', 'sureforms' );
 
-const ZipAiDialog = ( { open, zipAiStatus, onConfirm, onSkip, onClose } ) => (
+const ZipAiDialog = ( {
+	open,
+	zipAiStatus,
+	onConfirm,
+	onSkip,
+	onClose,
+	skipLabel = __( 'Skip', 'sureforms' ),
+} ) => (
 	<Dialog
 		design="simple"
 		exitOnEsc
@@ -415,7 +422,7 @@ const ZipAiDialog = ( { open, zipAiStatus, onConfirm, onSkip, onClose } ) => (
 				</Button>
 				{ onSkip && (
 					<Button variant="primary" onClick={ onSkip }>
-						{ __( 'Skip', 'sureforms' ) }
+						{ skipLabel }
 					</Button>
 				) }
 			</Dialog.Footer>
@@ -476,7 +483,19 @@ const McpAdapterPrompt = ( { adapterStatus } ) => {
 			: __( 'Install & Activate MCP Adapter', 'sureforms' );
 	};
 
+	// The plugin the main button sets up: ZIP AI when the adapter cannot be set up here.
+	const buttonTargetStatus = canSetUpAdapter
+		? statuses.adapter
+		: statuses.zipAi;
+
 	const introText = () => {
+		// Only reachable with ZIP AI on disk: without install_plugins, canSetUpPlugin() needs it installed.
+		if ( ! canSetUpAdapter && offerZipAi ) {
+			return __(
+				'Connecting AI clients to your forms needs the MCP Adapter. ZIP AI, which is installed on this site, includes it: activate ZIP AI to set it up.',
+				'sureforms'
+			);
+		}
 		if ( isInstalled ) {
 			return __(
 				'The MCP Adapter plugin is installed but not active. Activate it to configure MCP settings.',
@@ -505,7 +524,9 @@ const McpAdapterPrompt = ( { adapterStatus } ) => {
 						disabled={ isBusy }
 						loading={ isBusy }
 						icon={
-							isInstalled ? null : <Download className="size-4" />
+							'installed' === buttonTargetStatus ? null : (
+								<Download className="size-4" />
+							)
 						}
 						iconPosition="left"
 					>
@@ -590,6 +611,7 @@ const ZipAiOffer = () => {
 				} }
 				onSkip={ () => setIsDialogOpen( false ) }
 				onClose={ () => setIsDialogOpen( false ) }
+				skipLabel={ __( 'Not now', 'sureforms' ) }
 			/>
 		</div>
 	);

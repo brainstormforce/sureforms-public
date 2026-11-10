@@ -41,7 +41,7 @@ class Delete_Form extends Abstract_Ability {
 	/**
 	 * {@inheritDoc}
 	 *
-	 * @since 2.13.1
+	 * @since x.x.x
 	 */
 	public function get_examples() {
 		return [

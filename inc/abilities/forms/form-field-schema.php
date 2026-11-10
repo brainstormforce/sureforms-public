@@ -121,7 +121,8 @@ trait Form_Field_Schema {
 			],
 		];
 
-		$amount_types = [ 'fixed', 'variable', 'user-choice' ];
+		// The amount types Field_Mapping saves; it stores any other value as a fixed charge.
+		$amount_types = \SRFM\Inc\Payments\Payment_Helper::SUPPORTED_AMOUNT_TYPES;
 		$amount       = static function ( $description ) {
 			return [
 				'type'        => 'number',
@@ -138,15 +139,11 @@ trait Form_Field_Schema {
 			],
 			'amountType'                      => [
 				'type'        => 'string',
-				'description' => __( 'Payment field only. "fixed" charges fixedAmount, "variable" charges the value of the number field in variableAmountField, "user-choice" lets the user enter an amount of at least minimumAmount.', 'sureforms' ),
+				'description' => __( 'Payment field only. "fixed" charges fixedAmount; "variable" charges the value of the number field in variableAmountField, so the user can enter their own amount through that field.', 'sureforms' ),
 				'enum'        => $amount_types,
 			],
 			'fixedAmount'                     => $amount( __( 'Payment field only. Amount in major currency units, e.g. 49.99.', 'sureforms' ) ),
-			'minimumAmount'                   => $amount( __( 'Payment field only. Lowest amount the user can enter when amountType is "user-choice".', 'sureforms' ) ),
-			'amountLabel'                     => [
-				'type'        => 'string',
-				'description' => __( 'Payment field only. Label of the amount input when amountType is "user-choice".', 'sureforms' ),
-			],
+			'minimumAmount'                   => $amount( __( 'Payment field only. Lowest amount accepted when amountType is "variable".', 'sureforms' ) ),
 			'variableAmountField'             => [
 				'type'        => 'string',
 				'description' => __( 'Payment field only. Slug of the number field whose value is charged when amountType is "variable".', 'sureforms' ),

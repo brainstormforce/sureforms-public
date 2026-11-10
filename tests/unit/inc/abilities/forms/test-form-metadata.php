@@ -342,11 +342,14 @@ class Test_Form_Metadata extends TestCase {
 	}
 
 	/**
-	 * Test max_notifications is the cap the emailNotifications schema advertises.
+	 * Test max_notifications is the add cap the emailNotifications schema describes, and the schema does
+	 * not limit how many items are sent, so a form that already has more can be read and sent back.
 	 */
 	public function test_max_notifications() {
+		$schema = $this->call( 'get_form_metadata_schema' )['emailNotifications'];
 		$this->assertSame( 20, $this->call( 'max_notifications' ) );
-		$this->assertSame( 20, $this->call( 'get_form_metadata_schema' )['emailNotifications']['maxItems'] );
+		$this->assertStringContainsString( 'up to 20 per form', $schema['description'] );
+		$this->assertArrayNotHasKey( 'maxItems', $schema );
 	}
 
 	/**
@@ -469,6 +472,212 @@ class Test_Form_Metadata extends TestCase {
 		$this->assertSame( $current['_srfm_email_notification'], $result['_srfm_email_notification'] );
 		$this->assertSame( $current['_srfm_form_confirmation'], $result['_srfm_form_confirmation'] );
 
+		wp_delete_post( $form_id, true );
+	}
+
+	/**
+	 * Test read_form_metadata gives imported notifications (stored with id 0) the ids update-form matches on,
+	 * and returns only values the input schema's enums accept.
+	 */
+	public function test_read_form_metadata_numbers_imported_notifications_and_keeps_enums_valid() {
+		$form_id = wp_insert_post(
+			[
+				'post_title'  => 'Imported form',
+				'post_type'   => SRFM_FORMS_POST_TYPE,
+				'post_status' => 'publish',
+			]
+		);
+		// The WPForms and Gravity importers store notifications without an id.
+		update_post_meta(
+			$form_id,
+			'_srfm_email_notification',
+			[
+				[ 'email_to' => 'a@example.com' ],
+				[ 'email_to' => 'b@example.com' ],
+			]
+		);
+		update_post_meta( $form_id, '_srfm_form_confirmation', [ [ 'message' => 'Thanks' ] ] );
+		update_post_meta( $form_id, '_srfm_forms_styling', [ 'field_spacing' => '' ] );
+
+		$meta = $this->call( 'read_form_metadata', $form_id );
+		wp_delete_post( $form_id, true );
+
+		$this->assertSame( [ 1, 2 ], array_column( $meta['emailNotifications'], 'id' ) );
+		$this->assertSame( 'same page', $meta['formConfirmation']['confirmationType'] );
+		$this->assertSame( 'hide form', $meta['formConfirmation']['submissionAction'] );
+		$this->assertArrayNotHasKey( 'fieldSpacing', $meta['formStyling'] );
+	}
+
+	/**
+	 * Test imported notifications (stored with id 0) can be edited and deleted by the id get-form returns.
+	 */
+	public function test_apply_metadata_overrides_edits_and_deletes_imported_notifications() {
+		$existing = [
+			'_srfm_email_notification' => [
+				[
+					'id'       => 0,
+					'email_to' => 'old@example.com',
+				],
+				[
+					'id'       => 0,
+					'email_to' => 'other@example.com',
+				],
+			],
+		];
+
+		$result = $this->call(
+			'apply_metadata_overrides',
+			$existing,
+			[
+				'emailNotifications' => [
+					[
+						'id'      => 1,
+						'emailTo' => 'new@example.com',
+					],
+				],
+			]
+		);
+		$this->assertSame( [ 'new@example.com', 'other@example.com' ], array_column( $result['_srfm_email_notification'], 'email_to' ) );
+		$this->assertSame( [ 1, 2 ], array_column( $result['_srfm_email_notification'], 'id' ) );
+
+		$result = $this->call(
+			'apply_metadata_overrides',
+			$existing,
+			[
+				'emailNotifications' => [
+					[
+						'id'     => 2,
+						'delete' => true,
+					],
+				],
+			]
+		);
+		$this->assertSame( [ 'old@example.com' ], array_column( $result['_srfm_email_notification'], 'email_to' ) );
+	}
+
+	/**
+	 * Test merge_notification only overwrites the keys the input carries.
+	 */
+	public function test_merge_notification_keeps_keys_not_in_input() {
+		$item = $this->call(
+			'merge_notification',
+			[
+				'email_to' => 'keep@example.com',
+				'subject'  => 'Old',
+			],
+			[ 'subject' => 'New' ]
+		);
+		$this->assertSame( 'keep@example.com', $item['email_to'] );
+		$this->assertSame( 'New', $item['subject'] );
+	}
+
+	/**
+	 * Test sanitize_color accepts hex with alpha and rgb()/rgba(), and keeps the stored colour for anything else.
+	 */
+	public function test_sanitize_color() {
+		$this->assertSame( '#11223380', $this->call( 'sanitize_color', '#11223380', '' ) );
+		$this->assertSame( '#abc', $this->call( 'sanitize_color', '#abc', '' ) );
+		$this->assertSame( 'rgba(0, 0, 0, 0.5)', $this->call( 'sanitize_color', 'rgba(0, 0, 0, 0.5)', '' ) );
+		$this->assertSame( '#111C44', $this->call( 'sanitize_color', 'red;}body{display:none', '#111C44' ) );
+		$this->assertSame( '#111C44', $this->call( 'sanitize_color', 'url(https://evil.example/x)', '#111C44' ) );
+	}
+
+	/**
+	 * Test with_notification_ids numbers id-less items after the highest stored id, keeps stored ids, and drops non-arrays.
+	 */
+	public function test_with_notification_ids() {
+		$result = $this->call(
+			'with_notification_ids',
+			[
+				[ 'email_to' => 'a@example.com' ],
+				'not a notification',
+				[
+					'id'       => 5,
+					'email_to' => 'b@example.com',
+				],
+				[
+					'id'       => 0,
+					'email_to' => 'c@example.com',
+				],
+			]
+		);
+
+		$this->assertSame( [ 6, 5, 7 ], array_column( $result, 'id' ) );
+		$this->assertSame( [ 'a@example.com', 'b@example.com', 'c@example.com' ], array_column( $result, 'email_to' ) );
+		$this->assertSame( [], $this->call( 'with_notification_ids', [] ) );
+	}
+
+	/**
+	 * Test an alpha colour sent to formStyling or instantForm is stored, not wiped.
+	 */
+	public function test_apply_metadata_overrides_keeps_alpha_colours() {
+		$result = $this->call(
+			'apply_metadata_overrides',
+			[ '_srfm_forms_styling' => [ 'text_color' => '#000000' ] ],
+			[
+				'formStyling' => [
+					'primaryColor' => '#11223380',
+					'textColor'    => 'not a colour',
+				],
+				'instantForm' => [ 'formBackgroundColor' => '#FFFFFF75' ],
+			]
+		);
+
+		$this->assertSame( '#11223380', $result['_srfm_forms_styling']['primary_color'] );
+		$this->assertSame( '#000000', $result['_srfm_forms_styling']['text_color'], 'an invalid colour keeps the stored one' );
+		$this->assertSame( '#FFFFFF75', $result['_srfm_instant_form_settings']['bg_color'] );
+	}
+
+	/**
+	 * Test clearing pageUrl on a "different page" redirect falls back to "same page", not a redirect with no URL.
+	 */
+	public function test_apply_metadata_overrides_clearing_page_url_falls_back_to_same_page() {
+		$existing = [
+			'_srfm_form_confirmation' => [
+				[
+					'confirmation_type' => 'different page',
+					'page_url'          => home_url( '/thanks/' ),
+				],
+			],
+		];
+
+		$result = $this->call( 'apply_metadata_overrides', $existing, [ 'formConfirmation' => [ 'pageUrl' => '' ] ] );
+		$this->assertSame( 'same page', $result['_srfm_form_confirmation'][0]['confirmation_type'] );
+	}
+
+	/**
+	 * Test delivery_settings reports notifications that were not added because the form reached the cap.
+	 */
+	public function test_delivery_settings_reports_notifications_not_added() {
+		$max      = $this->call( 'max_notifications' );
+		$existing = [ '_srfm_email_notification' => [] ];
+		for ( $i = 1; $i <= $max; $i++ ) {
+			$existing['_srfm_email_notification'][] = $this->call( 'default_notification', $i );
+		}
+		$this->call(
+			'apply_metadata_overrides',
+			$existing,
+			[
+				'emailNotifications' => [
+					[ 'emailTo' => 'x@example.com' ],
+					[ 'emailTo' => 'y@example.com' ],
+				],
+			]
+		);
+
+		$form_id  = wp_insert_post(
+			[
+				'post_title'  => 'Capped form',
+				'post_type'   => SRFM_FORMS_POST_TYPE,
+				'post_status' => 'publish',
+			]
+		);
+		$settings = $this->call( 'delivery_settings', $form_id );
+		$this->assertSame( 2, $settings['notificationsNotAdded'] ?? null );
+
+		// A call that adds nothing past the cap reports nothing.
+		$this->call( 'apply_metadata_overrides', [], [ 'emailNotifications' => [ [ 'emailTo' => 'z@example.com' ] ] ] );
+		$this->assertArrayNotHasKey( 'notificationsNotAdded', $this->call( 'delivery_settings', $form_id ) );
 		wp_delete_post( $form_id, true );
 	}
 }

@@ -34,7 +34,7 @@ abstract class Abstract_Ability {
 	/**
 	 * Admin screens an AI agent should favour each resource's abilities on.
 	 *
-	 * @since 2.13.1
+	 * @since x.x.x
 	 */
 	private const BOOST_SCREENS = [
 		'forms'     => [ 'toplevel_page_sureforms_menu', 'sureforms_page_sureforms_forms', SRFM_FORMS_POST_TYPE ],
@@ -100,7 +100,7 @@ abstract class Abstract_Ability {
 	 * Left empty, get_tool_type() derives it from the readonly annotation.
 	 *
 	 * @var string
-	 * @since 2.13.1
+	 * @since x.x.x
 	 */
 	protected $tool_type = '';
 
@@ -110,7 +110,7 @@ abstract class Abstract_Ability {
 	 * Abilities sharing a resource let an agent read before it writes.
 	 *
 	 * @var string
-	 * @since 2.13.1
+	 * @since x.x.x
 	 */
 	protected $resource = '';
 
@@ -215,7 +215,7 @@ abstract class Abstract_Ability {
 	 * Falls back to `write` for any ability not annotated readonly, so a
 	 * state-changing ability is never classed as a read by omission.
 	 *
-	 * @since 2.13.1
+	 * @since x.x.x
 	 * @return string
 	 */
 	public function get_tool_type() {
@@ -231,7 +231,7 @@ abstract class Abstract_Ability {
 	/**
 	 * Natural-language requests this ability answers, for AI tool search.
 	 *
-	 * @since 2.13.1
+	 * @since x.x.x
 	 * @return array<int,string>
 	 */
 	public function get_examples() {
@@ -241,7 +241,7 @@ abstract class Abstract_Ability {
 	/**
 	 * Data the ability operates on.
 	 *
-	 * @since 2.13.1
+	 * @since x.x.x
 	 * @return string
 	 */
 	public function get_resource() {
@@ -251,7 +251,7 @@ abstract class Abstract_Ability {
 	/**
 	 * Admin screen ids where this ability is most relevant.
 	 *
-	 * @since 2.13.1
+	 * @since x.x.x
 	 * @return array<int,string>
 	 */
 	public function get_boost_screens() {
@@ -291,7 +291,7 @@ abstract class Abstract_Ability {
 			 * @param array<string,mixed> $output Output data.
 			 * @param string              $id     Ability ID.
 			 * @param array<string,mixed> $input  Input data.
-			 * @since 2.13.1
+			 * @since x.x.x
 			 */
 			$filtered = apply_filters( 'srfm_ability_output', $output, $this->id, $input );
 			// @phpstan-ignore-next-line -- a filter may return anything, not only the array it was given.
@@ -350,7 +350,7 @@ abstract class Abstract_Ability {
 		 * @param array<string,mixed> $meta    Ability meta.
 		 * @param string              $id      Ability ID.
 		 * @param Abstract_Ability    $ability Ability instance.
-		 * @since 2.13.1
+		 * @since x.x.x
 		 */
 		$filtered_meta = apply_filters( 'srfm_ability_meta', $meta, $this->id, $this );
 		$filtered_meta = is_array( $filtered_meta ) ? $filtered_meta : $meta;
@@ -364,7 +364,7 @@ abstract class Abstract_Ability {
 		 *
 		 * @param array<string,mixed> $schema Input JSON schema.
 		 * @param string              $id     Ability ID.
-		 * @since 2.13.1
+		 * @since x.x.x
 		 */
 		$input_schema = apply_filters( 'srfm_ability_input_schema', $this->get_input_schema(), $this->id );
 
@@ -373,7 +373,7 @@ abstract class Abstract_Ability {
 		 *
 		 * @param array<string,mixed> $schema Output JSON schema.
 		 * @param string              $id     Ability ID.
-		 * @since 2.13.1
+		 * @since x.x.x
 		 */
 		$output_schema = apply_filters( 'srfm_ability_output_schema', $this->get_output_schema(), $this->id );
 

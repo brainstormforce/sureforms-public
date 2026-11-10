@@ -165,7 +165,11 @@ class Test_Form_Field_Schema extends TestCase {
 
 		$this->assertSame( 'string', $schema['slug']['type'] );
 		$this->assertSame( [ 'one-time', 'subscription', 'both' ], $schema['paymentType']['enum'] );
-		$this->assertSame( [ 'fixed', 'variable', 'user-choice' ], $schema['amountType']['enum'] );
+		// Only amount types Field_Mapping saves; anything else is stored as a fixed charge.
+		$this->assertSame( \SRFM\Inc\Payments\Payment_Helper::SUPPORTED_AMOUNT_TYPES, $schema['amountType']['enum'] );
+		$this->assertSame( \SRFM\Inc\Payments\Payment_Helper::SUPPORTED_AMOUNT_TYPES, $schema['oneTimeAmountType']['enum'] );
+		$this->assertSame( \SRFM\Inc\Payments\Payment_Helper::SUPPORTED_AMOUNT_TYPES, $schema['subscriptionAmountType']['enum'] );
+		$this->assertStringNotContainsString( 'user-choice', wp_json_encode( $schema ) );
 		$this->assertSame( 'number', $schema['fixedAmount']['type'] );
 		$this->assertSame( [ 'day', 'week', 'month', 'quarter', 'year' ], $schema['subscriptionPlan']['properties']['interval']['enum'] );
 		foreach ( [ 'customerNameField', 'customerEmailField', 'variableAmountField', 'oneTimeFixedAmount', 'subscriptionFixedAmount', 'defaultPaymentChoice' ] as $key ) {
