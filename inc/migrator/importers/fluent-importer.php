@@ -110,6 +110,30 @@ class Fluent_Importer extends Base_Migrator {
 	private const WIDTHS = [ 100, 75, 66.66, 50, 33.33, 25 ];
 
 	/**
+	 * Form metas this importer manages. On re-import (update) any of these the
+	 * new import does not produce is deleted, so a setting removed in Fluent
+	 * falls back to the SureForms default instead of lingering.
+	 *
+	 * @since x.x.x
+	 */
+	private const OWNED_METAS = [
+		'_srfm_additional_form_restriction',
+		'_srfm_captcha_security_type',
+		'_srfm_compliance',
+		'_srfm_conditional_confirmation',
+		'_srfm_conditional_logic',
+		'_srfm_email_conditional_meta',
+		'_srfm_email_notification',
+		'_srfm_form_confirmation',
+		'_srfm_form_recaptcha',
+		'_srfm_form_restriction',
+		'_srfm_migrator_field_map',
+		'_srfm_page_break_settings',
+		'_srfm_recurring_entry_limit',
+		'_srfm_submit_button_text',
+	];
+
+	/**
 	 * Request-scoped cache for exist().
 	 *
 	 * @var bool|null
@@ -171,6 +195,13 @@ class Fluent_Importer extends Base_Migrator {
 	 * @var array<int,string>
 	 */
 	private $pending_calc = [];
+
+	/**
+	 * Decimal places per pending calculation (segment index → places).
+	 *
+	 * @var array<int,int>
+	 */
+	private $pending_round = [];
 
 	/**
 	 * Fluent step titles (stepsWrapper.stepStart.settings.step_titles).
@@ -462,6 +493,25 @@ class Fluent_Importer extends Base_Migrator {
 		return is_array( $slashed ) ? $slashed : $metas;
 	}
 
+	/**
+	 * Re-import: drop managed metas the new import no longer produces, then
+	 * update as usual (meta_input only ever writes the keys it is given).
+	 *
+	 * @since x.x.x
+	 *
+	 * @param int                 $post_id Existing post id.
+	 * @param array<string,mixed> $form    Source form descriptor.
+	 * @param string              $markup  New post_content.
+	 * @param array<string,mixed> $metas   Meta payload.
+	 * @return int
+	 */
+	protected function update_form_post( $post_id, array $form, $markup, array $metas = [] ) {
+		foreach ( array_diff( self::OWNED_METAS, array_keys( $metas ) ) as $key ) {
+			delete_post_meta( (int) $post_id, $key );
+		}
+		return parent::update_form_post( $post_id, $form, $markup, $metas );
+	}
+
 	// -------------------------------------------------------------------------
 	// Loading.
 	// -------------------------------------------------------------------------
@@ -484,6 +534,7 @@ class Fluent_Importer extends Base_Migrator {
 		$this->field_map      = [];
 		$this->pending_cl     = [];
 		$this->pending_calc   = [];
+		$this->pending_round  = [];
 		$this->step_titles    = [];
 		$this->page_breaks    = 0;
 		$this->steps_seen     = 0;
@@ -1269,6 +1320,10 @@ class Fluent_Importer extends Base_Migrator {
 			$formula = self::s( self::get( $settings, 'calculation_settings.formula' ) );
 			if ( '' !== $formula ) {
 				$this->pending_calc[ $segment ] = $formula;
+				// Fluent's `*_zero` number formats show no decimals; every
+				// other format (or none) shows two. Pro rounds to 0 when unset.
+				$format                          = self::s( $settings['numeric_formatter'] ?? '' );
+				$this->pending_round[ $segment ] = '_zero' === substr( $format, -5 ) ? 0 : 2;
 			}
 		}
 		return [ $segment ];
@@ -1454,9 +1509,16 @@ class Fluent_Importer extends Base_Migrator {
 	 */
 	private function cpt_options( array $settings ) {
 		$post_type = sanitize_key( self::s( $settings['post_type_selection'] ?? 'post' ) );
-		$posts     = get_posts(
+		$post_type = '' !== $post_type ? $post_type : 'post';
+		// The field ends up on a public form: never list a non-public type
+		// (e.g. shop_coupon) that a Fluent form editor pointed it at.
+		if ( ! post_type_exists( $post_type ) || ! is_post_type_viewable( $post_type ) ) {
+			$this->note( sprintf( /* translators: %s: post type key */ __( 'Post selection for the non-public post type "%s" was imported empty', 'sureforms' ), $post_type ) );
+			return [];
+		}
+		$posts = get_posts(
 			[
-				'post_type'      => '' !== $post_type ? $post_type : 'post',
+				'post_type'      => $post_type,
 				'post_status'    => 'publish',
 				'posts_per_page' => 100,
 				'orderby'        => 'title',
@@ -2002,6 +2064,7 @@ class Fluent_Importer extends Base_Migrator {
 				[
 					'enableCalculation'  => true,
 					'calculationFormula' => $translated,
+					'calculationRound'   => $this->pending_round[ $idx ] ?? 2,
 					'readOnly'           => true,
 				]
 			);
@@ -2175,7 +2238,8 @@ class Fluent_Importer extends Base_Migrator {
 				continue;
 			}
 			$parts = explode( '=', $pair, 2 );
-			$key   = sanitize_key( $parts[0] );
+			// Same sanitiser as the reader (generate-form-markup.php); sanitize_key() would lowercase `utm_Campaign`.
+			$key = trim( sanitize_text_field( $parts[0] ) );
 			if ( '' === $key ) {
 				continue;
 			}

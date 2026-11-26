@@ -72,6 +72,15 @@ class Test_Fluent_Importer extends TestCase {
 			}
 
 			/**
+			 * @param int                 $post_id Post.
+			 * @param array<string,mixed> $metas   Metas.
+			 * @return int
+			 */
+			public function update_public( $post_id, array $metas ) {
+				return $this->update_form_post( $post_id, [ 'id' => 3, 'name' => 'Contact' ], '', $metas );
+			}
+
+			/**
 			 * @return array<int,string>
 			 */
 			public function notes() {
@@ -592,6 +601,88 @@ class Test_Fluent_Importer extends TestCase {
 		$this->assertCount( 1, $list );
 		$this->assertFalse( $list[0]['status'] );
 		$this->assertSame( '{admin_email}', $list[0]['email_to'] );
+	}
+
+	/**
+	 * Review follow-ups: public-only post selection, calculation decimals,
+	 * case-preserving query parameter names.
+	 *
+	 * @return void
+	 */
+	public function test_review_followups_cpt_calc_query() {
+		$post_id  = wp_insert_post( [ 'post_type' => 'post', 'post_status' => 'publish', 'post_title' => 'Visible post' ] );
+		$cpt      = static function ( $name, $type ) {
+			return [
+				'element'    => 'cpt_selection',
+				'attributes' => [ 'name' => $name ],
+				'settings'   => [ 'label' => ucfirst( $name ), 'post_type_selection' => $type ],
+			];
+		};
+		$number   = static function ( $name, $format ) {
+			return [
+				'element'    => 'input_number',
+				'attributes' => [ 'name' => $name, 'type' => 'number' ],
+				'settings'   => [
+					'label'                => ucfirst( $name ),
+					'numeric_formatter'    => $format,
+					'calculation_settings' => [ 'status' => true, 'formula' => '{input.qty} * 9.99' ],
+				],
+			];
+		};
+		$importer = $this->make_importer();
+		$form     = $this->form(
+			[
+				$cpt( 'posts', 'post' ),
+				$cpt( 'coupons', 'shop_coupon' ),
+				$number( 'qty', '' ),
+				$number( 'total', '' ),
+				$number( 'whole', 'comma_dot_style_zero' ),
+			],
+			[
+				'formSettings'  => [
+					'confirmation' => [
+						'redirectTo'          => 'customUrl',
+						'customUrl'           => 'https://example.com/thanks',
+						'enable_query_string' => 'yes',
+						'query_strings'       => 'utm_Campaign=spring&firstName={inputs.qty}',
+					],
+				],
+				'notifications' => [],
+			]
+		);
+		$markup   = $importer->build_form_content_public( $form );
+		wp_delete_post( (int) $post_id, true );
+
+		$this->assertStringContainsString( 'Visible post', (string) wp_json_encode( $this->by_slug( $markup, 'posts' )['attrs'] ) );
+		$this->assertStringNotContainsString( 'Visible post', (string) wp_json_encode( $this->by_slug( $markup, 'coupons' )['attrs'] ) );
+		$this->assertStringContainsString( 'non-public post type "shop_coupon"', implode( "\n", $importer->notes() ) );
+
+		$this->assertSame( 2, $this->by_slug( $markup, 'total' )['attrs']['calculationRound'] );
+		$this->assertSame( 0, $this->by_slug( $markup, 'whole' )['attrs']['calculationRound'] );
+
+		$metas = $importer->get_form_metas_public( $form );
+		$this->assertSame( [ [ 'utm_Campaign' => 'spring' ], [ 'firstName' => '{form:qty}' ] ], $metas['_srfm_form_confirmation'][0]['query_params'] );
+	}
+
+	/**
+	 * Re-import drops managed metas the new import no longer produces and
+	 * leaves unrelated metas alone.
+	 *
+	 * @return void
+	 */
+	public function test_update_form_post_clears_stale_managed_metas() {
+		$post_id = (int) wp_insert_post( [ 'post_type' => 'sureforms_form', 'post_status' => 'draft', 'post_title' => 'Old' ] );
+		update_post_meta( $post_id, '_srfm_conditional_logic', [ [ 'x' => 1 ] ] );
+		update_post_meta( $post_id, '_srfm_additional_form_restriction', '{"login":{"status":true}}' );
+		update_post_meta( $post_id, '_srfm_unrelated_user_meta', 'keep' );
+
+		$this->assertSame( $post_id, $this->make_importer()->update_public( $post_id, [ '_srfm_submit_button_text' => 'Go' ] ) );
+
+		$this->assertFalse( metadata_exists( 'post', $post_id, '_srfm_conditional_logic' ) );
+		$this->assertFalse( metadata_exists( 'post', $post_id, '_srfm_additional_form_restriction' ) );
+		$this->assertSame( 'keep', get_post_meta( $post_id, '_srfm_unrelated_user_meta', true ) );
+		$this->assertSame( 'Go', get_post_meta( $post_id, '_srfm_submit_button_text', true ) );
+		wp_delete_post( $post_id, true );
 	}
 
 	/**
