@@ -1397,7 +1397,11 @@ class Fluent_Importer extends Base_Migrator {
 	 * @return array<int|string,string> Value → label.
 	 */
 	private function collect_options( array $list, $depth ) {
-		/** @var array<int|string,string> $map Value → label. */
+		/**
+		 * Value → label.
+		 *
+		 * @var array<int|string,string> $map
+		 */
 		$map = [];
 		foreach ( $list as $opt ) {
 			$opt = self::a( $opt );
@@ -1459,7 +1463,11 @@ class Fluent_Importer extends Base_Migrator {
 				'order'          => 'ASC',
 			]
 		);
-		/** @var array<int|string,string> $out Post id → title. */
+		/**
+		 * Post id → title.
+		 *
+		 * @var array<int|string,string> $out
+		 */
 		$out = [];
 		foreach ( $posts as $post ) {
 			if ( $post instanceof \WP_Post ) {

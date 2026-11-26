@@ -430,7 +430,11 @@ class Block_Templates {
 			if ( ! is_array( $decoded ) ) {
 				return $markup;
 			}
-			/** @var array<string,mixed> $existing Decoded attributes. */
+			/**
+			 * Decoded attributes.
+			 *
+			 * @var array<string,mixed> $existing
+			 */
 			$existing = $decoded;
 		}
 		$merged      = array_merge( $existing, $attrs );
