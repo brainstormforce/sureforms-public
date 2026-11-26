@@ -1,0 +1,1014 @@
+<?php
+/**
+ * Class Test_Fluent_Importer
+ *
+ * Coverage for the Fluent Forms importer. Fixtures mirror real Fluent JSON
+ * (doc 01 shapes + a kitchen-sink form dumped from a live Fluent 6.2 site in
+ * fixtures/fluent-kitchen-sink.json). A couple of tests go through real
+ * `fluentform_forms` / `fluentform_form_meta` tables to exercise the loaders.
+ *
+ * @package sureforms
+ */
+
+use SRFM\Inc\Migrator\Importers\Fluent_Importer;
+use Yoast\PHPUnitPolyfills\TestCases\TestCase;
+
+class Test_Fluent_Importer extends TestCase {
+
+	/**
+	 * Whether this test created the Fluent tables.
+	 *
+	 * @var bool
+	 */
+	private $tables_created = false;
+
+	/**
+	 * @return Fluent_Importer
+	 */
+	private function make_importer() {
+		return new class() extends Fluent_Importer {
+			public function exist() {
+				return true;
+			}
+
+			/**
+			 * @param array<string,mixed> $form Source descriptor.
+			 * @return string
+			 */
+			public function build_form_content_public( array $form ) {
+				return $this->build_form_content( $form );
+			}
+
+			/**
+			 * @param array<string,mixed> $form Source descriptor.
+			 * @return array<string,mixed>
+			 */
+			public function get_form_metas_public( array $form ) {
+				$this->build_form_content( $form );
+				return $this->get_form_metas( $form );
+			}
+
+			/**
+			 * @param array<string,mixed> $form Source descriptor.
+			 * @return int
+			 */
+			public function source_id_public( array $form ) {
+				return $this->get_source_form_id( $form );
+			}
+
+			/**
+			 * @param array<string,mixed> $form Source descriptor.
+			 * @return string
+			 */
+			public function source_name_public( array $form ) {
+				return $this->get_source_form_name( $form );
+			}
+
+			/**
+			 * @return array<int,array<string,mixed>>
+			 */
+			public function source_forms_public() {
+				return $this->get_source_forms();
+			}
+
+			/**
+			 * @return array<int,string>
+			 */
+			public function notes() {
+				return $this->unsupported_fields;
+			}
+		};
+	}
+
+	/**
+	 * Pre-hydrated descriptor.
+	 *
+	 * @param array<int,array<string,mixed>> $fields Fluent elements.
+	 * @param array<string,mixed>            $meta   Grouped meta.
+	 * @param array<string,mixed>            $extra  Extra form_fields root keys.
+	 * @return array<string,mixed>
+	 */
+	private function form( array $fields, array $meta = [], array $extra = [] ) {
+		return [
+			'id'          => 3,
+			'name'        => 'Contact',
+			'form_fields' => array_merge( [ 'fields' => $fields ], $extra ),
+			'meta'        => $meta,
+		];
+	}
+
+	/**
+	 * Kitchen-sink fixture (real Fluent 6.2 dump).
+	 *
+	 * @return array{form_fields:array<string,mixed>,meta_rows:array<int,array<string,string>>}
+	 */
+	private function kitchen_sink() {
+		$raw = (string) file_get_contents( __DIR__ . '/fixtures/fluent-kitchen-sink.json' );
+		return json_decode( $raw, true );
+	}
+
+	/**
+	 * Group meta rows the way the importer's loader does.
+	 *
+	 * @param array<int,array<string,string>> $rows Rows.
+	 * @return array<string,mixed>
+	 */
+	private function group_meta( array $rows ) {
+		$out = [];
+		foreach ( $rows as $row ) {
+			$value = json_decode( $row['value'], true );
+			$value = null === $value ? $row['value'] : $value;
+			if ( in_array( $row['meta_key'], [ 'notifications', 'confirmations' ], true ) || preg_match( '/_feeds?$/', $row['meta_key'] ) ) {
+				$out[ $row['meta_key'] ][] = $value;
+			} else {
+				$out[ $row['meta_key'] ] = $value;
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * Text input element in Fluent's shape.
+	 *
+	 * @param string              $name  Field name.
+	 * @param string              $label Label.
+	 * @param array<string,mixed> $extra Merged into the element.
+	 * @return array<string,mixed>
+	 */
+	private function text( $name, $label, array $extra = [] ) {
+		return array_replace_recursive(
+			[
+				'element'    => 'input_text',
+				'attributes' => [
+					'type'        => 'text',
+					'name'        => $name,
+					'value'       => '',
+					'placeholder' => '',
+					'maxlength'   => '',
+				],
+				'settings'   => [
+					'label'              => $label,
+					'help_message'       => '',
+					'validation_rules'   => [ 'required' => [ 'value' => false, 'message' => 'This field is required', 'global' => true ] ],
+					'conditional_logics' => [],
+				],
+			],
+			$extra
+		);
+	}
+
+	/**
+	 * Select element.
+	 *
+	 * @param string              $name  Name.
+	 * @param array<string,mixed> $extra Merged.
+	 * @return array<string,mixed>
+	 */
+	private function select( $name, array $extra = [] ) {
+		return array_replace_recursive(
+			[
+				'element'    => 'select',
+				'attributes' => [ 'name' => $name, 'value' => '' ],
+				'settings'   => [
+					'label'              => 'Department',
+					'placeholder'        => '- Select -',
+					'advanced_options'   => [
+						[ 'label' => 'Sales Team', 'value' => 'sales', 'calc_value' => '' ],
+						[ 'label' => 'Support Team', 'value' => 'support', 'calc_value' => '' ],
+					],
+					'validation_rules'   => [ 'required' => [ 'value' => false ] ],
+					'conditional_logics' => [],
+				],
+			],
+			$extra
+		);
+	}
+
+	/**
+	 * Decode block attrs for the first block of the given name.
+	 *
+	 * @param string $markup Markup.
+	 * @param string $block  Block name.
+	 * @param int    $nth    Occurrence.
+	 * @return array<string,mixed>
+	 */
+	private function attrs( $markup, $block, $nth = 0 ) {
+		$blocks = [];
+		foreach ( parse_blocks( $markup ) as $b ) {
+			if ( $b['blockName'] === $block ) {
+				$blocks[] = $b['attrs'];
+			}
+			foreach ( $b['innerBlocks'] as $inner ) {
+				if ( $inner['blockName'] === $block ) {
+					$blocks[] = $inner['attrs'];
+				}
+			}
+		}
+		$this->assertArrayHasKey( $nth, $blocks, "No {$block} #{$nth} in markup" );
+		return $blocks[ $nth ];
+	}
+
+	/**
+	 * @return void
+	 */
+	public function tear_down() {
+		remove_all_filters( 'srfm_migrator_preprocess_template' );
+		remove_all_filters( 'srfm_migrator_tag_to_template_map' );
+		remove_all_filters( 'srfm_migrator_block_template' );
+		delete_option( 'srfm_security_settings_options' );
+		$this->drop_tables();
+		$ids = get_posts(
+			[
+				'post_type'      => SRFM_FORMS_POST_TYPE,
+				'post_status'    => 'any',
+				'posts_per_page' => -1,
+				'fields'         => 'ids',
+			]
+		);
+		foreach ( $ids as $id ) {
+			wp_delete_post( (int) $id, true );
+		}
+		delete_option( 'srfm_imported_forms_map' );
+		parent::tear_down();
+	}
+
+	/**
+	 * Create Fluent's two core tables with the given forms.
+	 *
+	 * @param array<int,array{id:int,title:string,form_fields:string,meta:array<int,array{0:string,1:string}>}> $forms Forms.
+	 * @return void
+	 */
+	private function create_tables( array $forms ) {
+		global $wpdb;
+		$f = $wpdb->prefix . 'fluentform_forms';
+		$m = $wpdb->prefix . 'fluentform_form_meta';
+		// phpcs:disable WordPress.DB
+		$wpdb->query( "DROP TABLE IF EXISTS {$f}" );
+		$wpdb->query( "DROP TABLE IF EXISTS {$m}" );
+		$wpdb->query( "CREATE TABLE {$f} ( id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, title VARCHAR(255) NOT NULL, status VARCHAR(45) DEFAULT 'Draft', form_fields LONGTEXT NULL, type VARCHAR(45) NULL, has_payment TINYINT(1) DEFAULT 0 )" );
+		$wpdb->query( "CREATE TABLE {$m} ( id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, form_id INT UNSIGNED NULL, meta_key VARCHAR(255) NOT NULL, value LONGTEXT NULL )" );
+		foreach ( $forms as $form ) {
+			$wpdb->insert( $f, [ 'id' => $form['id'], 'title' => $form['title'], 'form_fields' => $form['form_fields'], 'type' => 'form' ] );
+			foreach ( $form['meta'] as $row ) {
+				$wpdb->insert( $m, [ 'form_id' => $form['id'], 'meta_key' => $row[0], 'value' => $row[1] ] );
+			}
+		}
+		// phpcs:enable
+		$this->tables_created = true;
+	}
+
+	/**
+	 * @return void
+	 */
+	private function drop_tables() {
+		if ( ! $this->tables_created ) {
+			return;
+		}
+		global $wpdb;
+		// phpcs:disable WordPress.DB
+		$wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}fluentform_forms" );
+		$wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}fluentform_form_meta" );
+		// phpcs:enable
+		$this->tables_created = false;
+	}
+
+	/**
+	 * Kitchen-sink descriptor.
+	 *
+	 * @return array<string,mixed>
+	 */
+	private function kitchen_form() {
+		$ks = $this->kitchen_sink();
+		return [
+			'id'          => 74,
+			'name'        => 'Kitchen Sink (QA)',
+			'form_fields' => $ks['form_fields'],
+			'meta'        => $this->group_meta( $ks['meta_rows'] ),
+		];
+	}
+
+	/**
+	 * Find the decoded first block whose slug matches.
+	 *
+	 * @param string $markup Markup.
+	 * @param string $slug   Slug.
+	 * @return array<string,mixed>
+	 */
+	private function by_slug( $markup, $slug ) {
+		foreach ( parse_blocks( $markup ) as $b ) {
+			if ( ( $b['attrs']['slug'] ?? '' ) === $slug ) {
+				return $b;
+			}
+		}
+		$this->fail( "No block with slug {$slug}" );
+	}
+
+	/**
+	 * Pro-ish subscriber for the filter-routed methods.
+	 *
+	 * @return void
+	 */
+	private function fake_pro() {
+		add_filter(
+			'srfm_migrator_block_template',
+			static function ( $markup, $method, $args, $key ) {
+				if ( '' !== $markup || 'fluent' !== $key ) {
+					return $markup;
+				}
+				$names = [
+					'date_picker'        => 'srfm/date-picker',
+					'date_time_picker'   => 'srfm/time-picker',
+					'hidden_field'       => 'srfm/hidden',
+					'upload'             => 'srfm/upload',
+					'rating'             => 'srfm/rating',
+					'nps'                => 'srfm/nps',
+					'slider'             => 'srfm/slider',
+					'html_block'         => 'srfm/html',
+					'page_break'         => 'srfm/page-break',
+					'repeater_container' => 'srfm/repeater',
+				];
+				if ( ! isset( $names[ $method ] ) ) {
+					return '';
+				}
+				$attrs = [
+					'label'    => (string) ( $args['label'] ?? '' ),
+					'slug'     => (string) ( $args['slug'] ?? '' ),
+					'block_id' => 'ffffffff',
+				];
+				if ( 'repeater_container' === $method ) {
+					return '<!-- wp:srfm/repeater ' . wp_json_encode( $attrs ) . " -->\n" . $args['children'] . "<!-- /wp:srfm/repeater -->\n";
+				}
+				if ( isset( $args['date_format'] ) ) {
+					$attrs['dateFormat'] = $args['date_format'];
+				}
+				return '<!-- wp:' . $names[ $method ] . ' ' . wp_json_encode( $attrs ) . " /-->\n";
+			},
+			10,
+			4
+		);
+	}
+
+	/**
+	 * @return void
+	 */
+	public function test_exist() {
+		$importer = new Fluent_Importer();
+		if ( defined( 'FLUENTFORM' ) || function_exists( 'wpFluentForm' ) ) {
+			$this->assertTrue( $importer->exist() );
+			return;
+		}
+		$this->assertFalse( $importer->exist(), 'No plugin and no tables → not installed.' );
+
+		$this->create_tables( [] );
+		$this->assertFalse( ( new Fluent_Importer() )->exist(), 'Empty table → not installed.' );
+
+		$this->create_tables( [ [ 'id' => 1, 'title' => 'A', 'form_fields' => '{"fields":[]}', 'meta' => [] ] ] );
+		$this->assertTrue( ( new Fluent_Importer() )->exist(), 'Rows present even with Fluent deactivated → installed.' );
+	}
+
+	/**
+	 * @return void
+	 */
+	public function test_default_field_map() {
+		$map = ( new Fluent_Importer() )->default_field_map();
+		$this->assertSame( 'input', $map['input_text'] );
+		$this->assertSame( 'email', $map['input_email'] );
+		$this->assertSame( 'dropdown', $map['select'] );
+		$this->assertSame( 'multi_choice', $map['input_checkbox'] );
+		$this->assertSame( 'date_picker', $map['input_date'] );
+		$this->assertSame( 'upload', $map['input_file'] );
+		$this->assertSame( 'html_block', $map['custom_html'] );
+		$this->assertArrayNotHasKey( 'address', $map, 'Address is a composite handled inline.' );
+	}
+
+	/**
+	 * Listing is id + title only, read from the real table.
+	 *
+	 * @return void
+	 */
+	public function test_get_source_forms() {
+		$this->create_tables(
+			[
+				[ 'id' => 2, 'title' => 'Second', 'form_fields' => '{"fields":[]}', 'meta' => [] ],
+				[ 'id' => 1, 'title' => 'First', 'form_fields' => '{"fields":[]}', 'meta' => [] ],
+			]
+		);
+		$forms = $this->make_importer()->source_forms_public();
+		$this->assertSame(
+			[
+				[ 'id' => 1, 'name' => 'First' ],
+				[ 'id' => 2, 'name' => 'Second' ],
+			],
+			$forms
+		);
+	}
+
+	/**
+	 * @return void
+	 */
+	public function test_get_source_form_id() {
+		$importer = $this->make_importer();
+		$this->assertSame( 7, $importer->source_id_public( [ 'id' => '7' ] ) );
+		$this->assertSame( 0, $importer->source_id_public( [] ) );
+	}
+
+	/**
+	 * @return void
+	 */
+	public function test_get_source_form_name() {
+		$importer = $this->make_importer();
+		$this->assertSame( 'Contact', $importer->source_name_public( [ 'name' => 'Contact' ] ) );
+		$this->assertSame( '(untitled Fluent form)', $importer->source_name_public( [] ) );
+	}
+
+	/**
+	 * Real kitchen-sink form: every element lands where the plan says.
+	 *
+	 * @return void
+	 */
+	public function test_build_form_content_kitchen_sink_free_only() {
+		$importer = $this->make_importer();
+		$markup   = $importer->build_form_content_public( $this->kitchen_form() );
+
+		// Name → visible sub-inputs at 50/50, deterministic ids.
+		$first = $this->by_slug( $markup, 'names-first-name' );
+		$this->assertSame( 50, $first['attrs']['fieldWidth'] );
+		$this->assertSame( substr( md5( 'fluent:74:names:first_name' ), 0, 8 ), $first['attrs']['block_id'] );
+		$this->by_slug( $markup, 'names-last-name' );
+
+		// maxlength → textLength; unset maxlength → no textLength (never 0).
+		$this->assertSame( 60, $this->by_slug( $markup, 'company' )['attrs']['textLength'] );
+		$this->assertArrayNotHasKey( 'textLength', $this->by_slug( $markup, 'col-left' )['attrs'] );
+		$this->assertStringNotContainsString( '"textLength":0', $markup );
+
+		// Mask → custom-mask with translated tokens.
+		$masked = $this->by_slug( $markup, 'masked' )['attrs'];
+		$this->assertSame( 'custom-mask', $masked['inputMask'] );
+		$this->assertSame( '(999) 999-9999', $masked['customInputMask'] );
+
+		// Container columns → fieldWidth.
+		$this->assertSame( 50, $this->by_slug( $markup, 'website' )['attrs']['fieldWidth'] );
+
+		// Multi-select dropdown with option labels.
+		$dropdown = $this->by_slug( $markup, 'dropdown' )['attrs'];
+		$this->assertTrue( $dropdown['multiSelect'] );
+		$this->assertSame( 'Sales', $dropdown['options'][0]['label'] );
+
+		// Decimal number bounds kept.
+		$qty = $this->by_slug( $markup, 'quantity' )['attrs'];
+		$this->assertSame( 0.5, $qty['minValue'] );
+		$this->assertSame( 99.5, $qty['maxValue'] );
+		$this->assertTrue( $qty['isConditionalLogic'] );
+
+		// Address → free srfm/address with reserved child slugs + countries.
+		$address = $this->by_slug( $markup, 'address-1' );
+		$this->assertSame( 'srfm/address', $address['blockName'] );
+		$child_slugs = array_map( static fn( $b ) => $b['attrs']['slug'], $address['innerBlocks'] );
+		$this->assertContains( 'address-1-city', $child_slugs );
+		$this->assertContains( 'address-1-country', $child_slugs );
+		$this->assertStringContainsString( '"slug":"address-2-city"', $markup );
+
+		// Section break → advanced heading; consent mapping.
+		$this->assertStringContainsString( 'wp:srfm/advanced-heading', $markup );
+		$this->assertSame( 'srfm/checkbox', $this->by_slug( $markup, 'terms' )['blockName'] );
+		$this->assertSame( 'srfm/gdpr', $this->by_slug( $markup, 'gdpr' )['blockName'] );
+		$this->assertArrayNotHasKey( 'required', $this->by_slug( $markup, 'gdpr' )['attrs'] );
+
+		// Without Pro: date → text input + note; uploads etc. → notes.
+		$this->assertSame( 'srfm/input', $this->by_slug( $markup, 'date' )['blockName'] );
+		$notes = implode( "\n", $importer->notes() );
+		$this->assertStringContainsString( "Kitchen Sink (QA) (Fluent #74): Chained Select 'Chained Select'", $notes );
+		$this->assertStringContainsString( "File upload (needs SureForms Pro) 'File Upload'", $notes );
+		$this->assertStringContainsString( 'Multi-step layout', $notes );
+		$this->assertStringContainsString( "Repeater (needs SureForms Business; columns imported as separate fields) 'Repeater Field'", $notes );
+		$this->assertStringNotContainsString( 'time part dropped', $notes, 'No double note when the date fell back to text.' );
+
+		// All block ids unique.
+		preg_match_all( '/"block_id":"([a-f0-9]{8})"/', $markup, $m );
+		$this->assertSame( count( $m[1] ), count( array_unique( $m[1] ) ) );
+	}
+
+	/**
+	 * With a Pro subscriber: date/time/hidden/upload/page-break/repeater are emitted.
+	 *
+	 * @return void
+	 */
+	public function test_build_form_content_kitchen_sink_with_pro() {
+		$this->fake_pro();
+		$importer = $this->make_importer();
+		$markup   = $importer->build_form_content_public( $this->kitchen_form() );
+		$this->assertSame( 'srfm/date-picker', $this->by_slug( $markup, 'date' )['blockName'] );
+		$this->assertSame( 'srfm/time-picker', $this->by_slug( $markup, 'time-only' )['blockName'] );
+		$this->assertSame( 2, substr_count( $markup, 'wp:srfm/page-break' ) );
+		$this->assertStringContainsString( 'wp:srfm/repeater', $markup );
+		$this->assertStringContainsString( 'wp:srfm/upload', $markup );
+		// Deterministic id replaces the emitter's.
+		$this->assertStringNotContainsString( 'ffffffff', $markup );
+		$this->assertStringContainsString( "time part dropped; imported as a date picker) 'Date and Time'", implode( "\n", $importer->notes() ) );
+
+		$metas = $importer->get_form_metas_public( $this->kitchen_form() );
+		$pb    = $metas['_srfm_page_break_settings'];
+		$this->assertTrue( $pb['is_page_break'] );
+		$this->assertSame( 'Basics', $pb['first_page_label'] );
+		$this->assertStringContainsString( '"label":"Choices"', $markup );
+	}
+
+	/**
+	 * Range slider: Fluent's step 1 / start-at-min defaults are carried over
+	 * when unset, and an explicit start value wins.
+	 *
+	 * @return void
+	 */
+	public function test_build_form_content_slider_defaults() {
+		$seen = [];
+		add_filter(
+			'srfm_migrator_block_template',
+			static function ( $markup, $method, $args ) use ( &$seen ) {
+				if ( 'slider' === $method ) {
+					$seen[ (string) ( $args['slug'] ?? '' ) ] = $args;
+				}
+				return $markup;
+			},
+			10,
+			3
+		);
+		$slider = static function ( $name, array $attrs, array $settings = [] ) {
+			return [
+				'element'    => 'rangeslider',
+				'attributes' => array_merge( [ 'name' => $name, 'type' => 'range' ], $attrs ),
+				'settings'   => array_merge( [ 'label' => ucfirst( $name ) ], $settings ),
+			];
+		};
+		$this->make_importer()->build_form_content_public(
+			$this->form(
+				[
+					$slider( 'plain', [ 'min' => 5, 'max' => 50 ] ),
+					$slider( 'preset', [ 'min' => 0, 'max' => 10, 'value' => '7' ], [ 'number_step' => '0.5' ] ),
+				]
+			)
+		);
+		$this->assertSame( 1, $seen['plain']['step'] );
+		$this->assertSame( '5', $seen['plain']['default_value'] );
+		$this->assertSame( 0.5, $seen['preset']['step'] );
+		$this->assertSame( '7', $seen['preset']['default_value'] );
+	}
+
+	/**
+	 * A dropped smart code alone in brackets leaves no empty `[]` behind
+	 * (Fluent's default subject on a form without a Name field).
+	 *
+	 * @return void
+	 */
+	public function test_get_form_metas_dropped_code_brackets_are_tidied() {
+		$form  = $this->form(
+			[ $this->text( 'email', 'Email' ) ],
+			[
+				'notifications' => [
+					[
+						'name'    => 'Admin',
+						'sendTo'  => [ 'type' => 'email', 'email' => '{wp.admin_email}' ],
+						'subject' => '[{inputs.names}] New Form Submission',
+						'message' => '<p>{all_data}</p>',
+						'enabled' => true,
+					],
+				],
+			]
+		);
+		$metas = $this->make_importer()->get_form_metas_public( $form );
+		$this->assertSame( 'New Form Submission', $metas['_srfm_email_notification'][0]['subject'] );
+	}
+
+	/**
+	 * No Fluent notification → the SureForms admin email is stored disabled,
+	 * so no email is sent (the registered default would be enabled).
+	 *
+	 * @return void
+	 */
+	public function test_get_form_metas_no_notifications_stores_disabled_default() {
+		$metas = $this->make_importer()->get_form_metas_public(
+			$this->form( [ $this->text( 'email', 'Email' ) ], [ 'notifications' => [] ] )
+		);
+		$list  = $metas['_srfm_email_notification'];
+		$this->assertCount( 1, $list );
+		$this->assertFalse( $list[0]['status'] );
+		$this->assertSame( '{admin_email}', $list[0]['email_to'] );
+	}
+
+	/**
+	 * Re-import yields identical markup (stable block ids).
+	 *
+	 * @return void
+	 */
+	public function test_build_form_content_is_deterministic() {
+		$a = $this->make_importer()->build_form_content_public( $this->kitchen_form() );
+		$b = $this->make_importer()->build_form_content_public( $this->kitchen_form() );
+		$this->assertSame( $a, $b );
+	}
+
+	/**
+	 * CL any / all / group → OR singles / one AND / OR-of-AND, list values re-keyed.
+	 *
+	 * @return void
+	 */
+	public function test_build_form_content_conditional_logic_shapes() {
+		$importer = $this->make_importer();
+		$metas    = $importer->get_form_metas_public( $this->kitchen_form() );
+		$cl       = $metas['_srfm_conditional_logic'];
+		$by_id    = [];
+		foreach ( $cl as $entry ) {
+			$by_id[ (string) key( $entry ) ] = current( $entry );
+		}
+		$dropdown = substr( md5( 'fluent:74:dropdown' ), 0, 8 );
+
+		$any = $by_id[ substr( md5( 'fluent:74:checkbox' ), 0, 8 ) ];
+		$this->assertSame( 'show', $any['action'] );
+		$this->assertCount( 2, $any['logic'] );
+		$this->assertSame(
+			[ 'field' => $dropdown, 'operator' => '==', 'value' => 'Sales', 'type' => 'list' ],
+			$any['logic'][0][0]
+		);
+
+		$all = $by_id[ substr( md5( 'fluent:74:support_details' ), 0, 8 ) ];
+		$this->assertCount( 1, $all['logic'] );
+		$this->assertCount( 2, $all['logic'][0] );
+		$this->assertSame( 'includes', $all['logic'][0][1]['operator'] );
+
+		$group = $by_id[ substr( md5( 'fluent:74:quantity' ), 0, 8 ) ];
+		$this->assertCount( 2, $group['logic'] );
+		$this->assertCount( 2, $group['logic'][0] );
+		$this->assertSame( 'startWith', $group['logic'][0][1]['operator'] );
+		$this->assertSame( 'isSelected', $group['logic'][1][0]['operator'], '"!= empty" on a list → isSelected.' );
+	}
+
+	/**
+	 * Container CL cascades to children (AND with the child's own) and
+	 * name sub-field refs resolve; untranslatable operators are noted.
+	 *
+	 * @return void
+	 */
+	public function test_build_form_content_container_cl_cascades() {
+		$importer  = $this->make_importer();
+		$container = [
+			'element'    => 'container',
+			'attributes' => [],
+			'settings'   => [
+				'conditional_logics' => [
+					'status'     => true,
+					'type'       => 'all',
+					'conditions' => [ [ 'field' => 'names[first_name]', 'operator' => '=', 'value' => 'Jo' ] ],
+				],
+			],
+			'columns'    => [
+				[ 'width' => 33.33, 'fields' => [ $this->text( 'a', 'A' ), $this->text( 'c', 'C' ) ] ],
+				[
+					'width'  => 66.67,
+					'fields' => [
+						$this->text(
+							'b',
+							'B',
+							[
+								'settings' => [
+									'conditional_logics' => [
+										'status'     => true,
+										'type'       => 'any',
+										'conditions' => [
+											[ 'field' => 'a', 'operator' => 'length_equal', 'value' => '3' ],
+											[ 'field' => 'a', 'operator' => '!=', 'value' => '' ],
+										],
+									],
+								],
+							]
+						),
+					],
+				],
+			],
+		];
+		$name      = [
+			'element'    => 'input_name',
+			'attributes' => [ 'name' => 'names' ],
+			'settings'   => [ 'admin_field_label' => 'Name', 'conditional_logics' => [] ],
+			'fields'     => [
+				'first_name' => [ 'element' => 'input_text', 'attributes' => [ 'name' => 'first_name' ], 'settings' => [ 'label' => 'First', 'visible' => true ] ],
+				'last_name'  => [ 'element' => 'input_text', 'attributes' => [ 'name' => 'last_name' ], 'settings' => [ 'label' => 'Last', 'visible' => false ] ],
+			],
+		];
+		$form      = $this->form( [ $name, $container ] );
+		$markup    = $importer->build_form_content_public( $form );
+		$metas     = $importer->get_form_metas_public( $form );
+
+		// Row-wise interleave: A, B, C.
+		$this->assertLessThan( strpos( $markup, '"slug":"c"' ), strpos( $markup, '"slug":"b"' ) );
+		$this->assertSame( 33.33, $this->by_slug( $markup, 'a' )['attrs']['fieldWidth'] );
+		$this->assertSame( 66.66, $this->by_slug( $markup, 'b' )['attrs']['fieldWidth'] );
+		// Only the visible name part, full width.
+		$this->assertArrayNotHasKey( 'fieldWidth', $this->by_slug( $markup, 'names-first-name' )['attrs'] );
+		$this->assertStringNotContainsString( 'names-last-name', $markup );
+
+		$first = substr( md5( 'fluent:3:names:first_name' ), 0, 8 );
+		$b_id  = substr( md5( 'fluent:3:b' ), 0, 8 );
+		$rules = null;
+		foreach ( $metas['_srfm_conditional_logic'] as $entry ) {
+			if ( isset( $entry[ $b_id ] ) ) {
+				$rules = $entry[ $b_id ]['logic'];
+			}
+		}
+		$this->assertNotNull( $rules );
+		// Child (any: [len], [!= '']) × container (all: [first == Jo]); length op dropped.
+		$this->assertCount( 2, $rules );
+		$this->assertSame( $first, $rules[1][1]['field'] );
+		$this->assertSame( '!null', $rules[1][0]['operator'] );
+		$this->assertTrue( $this->by_slug( $markup, 'c' )['attrs']['isConditionalLogic'] );
+		$this->assertStringContainsString( "Conditional logic (some rules could not be translated) 'B'", implode( "\n", $importer->notes() ) );
+	}
+
+	/**
+	 * conditional_logics `[]` and `{status:false}` mean "no logic".
+	 *
+	 * @return void
+	 */
+	public function test_build_form_content_disabled_cl_is_ignored() {
+		$importer = $this->make_importer();
+		$form     = $this->form(
+			[
+				$this->text( 'a', 'A' ),
+				$this->text(
+					'b',
+					'B',
+					[ 'settings' => [ 'conditional_logics' => [ 'type' => 'any', 'status' => false, 'conditions' => [ [ 'field' => '', 'value' => '', 'operator' => '' ] ] ] ] ]
+				),
+			]
+		);
+		$markup = $importer->build_form_content_public( $form );
+		$metas  = $importer->get_form_metas_public( $form );
+		$this->assertStringNotContainsString( 'isConditionalLogic', $markup );
+		$this->assertArrayNotHasKey( '_srfm_conditional_logic', $metas );
+	}
+
+	/**
+	 * Legacy `options` map, radio "Other" note, preselection, checkbox limits,
+	 * grid rows, country list filter, phone settings.
+	 *
+	 * @return void
+	 */
+	public function test_build_form_content_choices_grid_country_phone() {
+		$importer = $this->make_importer();
+		$form     = $this->form(
+			[
+				[
+					'element'    => 'input_radio',
+					'attributes' => [ 'type' => 'radio', 'name' => 'size', 'value' => 'm' ],
+					'settings'   => [ 'label' => 'Size', 'enable_other_option' => 'yes' ],
+					'options'    => [ 's' => 'Small', 'm' => 'Medium' ],
+				],
+				[
+					'element'    => 'input_checkbox',
+					'attributes' => [ 'type' => 'checkbox', 'name' => 'toppings', 'value' => [ 'b' ] ],
+					'settings'   => [
+						'label'            => 'Toppings',
+						'advanced_options' => [
+							[ 'label' => 'Ham', 'value' => 'a' ],
+							[ 'type' => 'group', 'label' => 'Veg', 'options' => [ [ 'label' => 'Olives', 'value' => 'b' ] ] ],
+						],
+						'validation_rules' => [ 'max_selection' => [ 'value' => 2 ], 'min_selection' => [ 'value' => '' ] ],
+					],
+				],
+				[
+					'element'    => 'tabular_grid',
+					'attributes' => [ 'name' => 'grid' ],
+					'settings'   => [
+						'label'              => 'Rate',
+						'tabular_field_type' => 'radio',
+						'grid_rows'          => [ 'r1' => 'Speed', 'r2' => 'Price' ],
+						'grid_columns'       => [ 'c1' => 'Bad', 'c2' => 'Good' ],
+					],
+				],
+				[
+					'element'    => 'select_country',
+					'attributes' => [ 'name' => 'country' ],
+					'settings'   => [ 'label' => 'Country', 'country_list' => [ 'active_list' => 'visible_list', 'visible_list' => [ 'IN', 'US' ] ] ],
+				],
+				[
+					'element'    => 'phone',
+					'attributes' => [ 'name' => 'phone', 'placeholder' => 'Mobile Number' ],
+					'settings'   => [ 'auto_select_country' => 'no', 'default_country' => 'GB', 'phone_country_list' => [ 'active_list' => 'hidden_list', 'hidden_list' => [ 'FR' ] ] ],
+				],
+			]
+		);
+		$markup = $importer->build_form_content_public( $form );
+
+		$size = $this->by_slug( $markup, 'size' )['attrs'];
+		$this->assertTrue( $size['singleSelection'] );
+		$this->assertSame( [ 1 ], $size['preselectedOptions'] );
+		$this->assertSame( 'Medium', $size['options'][1]['optionTitle'] );
+
+		$top = $this->by_slug( $markup, 'toppings' )['attrs'];
+		$this->assertFalse( $top['singleSelection'] );
+		$this->assertSame( 'Olives', $top['options'][1]['optionTitle'] );
+		$this->assertSame( [ 1 ], $top['preselectedOptions'] );
+		$this->assertSame( 2, $top['maxValue'] );
+		$this->assertArrayNotHasKey( 'minValue', $top );
+
+		$row = $this->by_slug( $markup, 'grid-r2' )['attrs'];
+		$this->assertSame( 'Rate — Price', $row['label'] );
+		$this->assertTrue( $row['singleSelection'] );
+
+		$country = $this->by_slug( $markup, 'country' )['attrs'];
+		$this->assertSame( [ [ 'label' => 'India' ], [ 'label' => 'United States' ] ], $country['options'] );
+
+		$phone = $this->by_slug( $markup, 'phone' )['attrs'];
+		$this->assertFalse( $phone['autoCountry'] );
+		$this->assertSame( 'gb', $phone['defaultCountry'] );
+		$this->assertSame( 'exclude', $phone['countryFilterType'] );
+		$this->assertSame( [ 'fr' ], $phone['excludeCountries'] );
+
+		$this->assertStringContainsString( "Contact (Fluent #3): \"Other\" option (not imported) 'Size'", implode( "\n", $importer->notes() ) );
+
+		$map = $importer->get_form_metas_public( $form )['_srfm_migrator_field_map'];
+		$this->assertSame( [ 's' => 'Small', 'm' => 'Medium' ], $map['size']['options'] );
+		$this->assertSame( [ 'r1' => 'Speed', 'r2' => 'Price' ], $map['grid']['grid']['rows'] );
+		$this->assertSame( substr( md5( 'fluent:3:grid:r1' ), 0, 8 ), $map['grid']['subs']['r1']['block_id'] );
+	}
+
+	/**
+	 * Labels with `-->` / script cannot break out of the block comment.
+	 *
+	 * @return void
+	 */
+	public function test_build_form_content_xss_in_label_is_escaped_through_json() {
+		$importer = $this->make_importer();
+		$markup   = $importer->build_form_content_public(
+			$this->form( [ $this->text( 'x', 'Hi --><script>alert(1)</script>' ) ] )
+		);
+		$this->assertStringNotContainsString( '<script>', $markup );
+		$this->assertStringNotContainsString( '--><', $markup );
+		$this->assertSame( 'Hi --><script>alert(1)</script>', $this->by_slug( $markup, 'x' )['attrs']['label'] );
+	}
+
+	/**
+	 * Unknown elements and nesting beyond the guard are noted, not fatal.
+	 *
+	 * @return void
+	 */
+	public function test_build_form_content_unknown_and_deep_nesting() {
+		$importer = $this->make_importer();
+		$deep     = $this->text( 'leaf', 'Leaf' );
+		for ( $i = 0; $i < 8; $i++ ) {
+			$deep = [ 'element' => 'container', 'columns' => [ [ 'width' => 100, 'fields' => [ $deep ] ] ] ];
+		}
+		$markup = $importer->build_form_content_public(
+			$this->form( [ [ 'element' => 'mystery_widget', 'settings' => [ 'label' => 'M' ] ], $deep ] )
+		);
+		$this->assertSame( '', $markup );
+		$notes = implode( "\n", $importer->notes() );
+		$this->assertStringContainsString( "mystery_widget 'M'", $notes );
+		$this->assertStringContainsString( 'Contact (Fluent #3): Nested field', $notes );
+		$this->assertStringNotContainsString( '"slug":"leaf"', $markup );
+		$this->assertSame( '', $importer->build_form_content_public( [ 'id' => 1, 'form_fields' => 'not json' ] ) );
+	}
+
+	/**
+	 * Settings: confirmation, conditional confirmation, notifications (incl.
+	 * routing with the old `email` key), restrictions, compliance, smart codes.
+	 *
+	 * @return void
+	 */
+	public function test_get_form_metas() {
+		$importer = $this->make_importer();
+		$metas    = wp_unslash( $importer->get_form_metas_public( $this->kitchen_form() ) );
+
+		// The in-form custom_submit_button ("Submit") replaces the bottom button ("Send It"), as in Fluent.
+		$this->assertSame( 'Submit', $metas['_srfm_submit_button_text'] );
+
+		$conf = $metas['_srfm_form_confirmation'][0];
+		$this->assertSame( 'custom url', $conf['confirmation_type'] );
+		$this->assertSame( 'https://example.com/thanks', $conf['custom_url'] );
+		$this->assertSame( 'reset form', $conf['submission_action'] );
+		$this->assertTrue( $conf['enable_query_params'] );
+		$this->assertSame( [ [ 'name' => '{form:names-first-name}' ], [ 'id' => '{entry_id}' ] ], $conf['query_params'] );
+
+		$cc = json_decode( $metas['_srfm_conditional_confirmation'], true );
+		$this->assertSame( 'success_message', $cc[0]['confirmationType'] );
+		$this->assertStringContainsString( '{form:names-first-name}', $cc[0]['confirmationMessage'] );
+		$this->assertTrue( $cc[0]['conditionalLogic']['status'] );
+		$this->assertSame( '{form:dropdown}', $cc[0]['conditionalLogic']['rules'][0]['field'] );
+		$this->assertSame( 'Support', $cc[0]['conditionalLogic']['rules'][0]['value'] );
+
+		$notes = $metas['_srfm_email_notification'];
+		$this->assertSame( [ 1, 2, 3, 4 ], array_column( $notes, 'id' ) );
+		$this->assertSame( '{admin_email}, ops@example.com', $notes[0]['email_to'] );
+		$this->assertSame( '{form:email}', $notes[0]['email_reply_to'] );
+		$this->assertSame( '[{form:names-first-name} {form:names-last-name}] New submission on {form_title}', $notes[0]['subject'] );
+		$this->assertStringContainsString( '{all_data}', $notes[0]['email_body'] );
+		$this->assertStringContainsString( '{embed_post_url}', $notes[0]['email_body'] );
+		$this->assertSame( '{form:email}', $notes[1]['email_to'] );
+		$this->assertTrue( $notes[1]['is_raw_format'] );
+		$this->assertSame( 'sales@example.com', $notes[2]['email_to'], 'Old routing key `email` is read.' );
+		$this->assertSame( 'help@example.com, l2@example.com', $notes[3]['email_to'] );
+
+		$cond = json_decode( $metas['_srfm_email_conditional_meta'], true );
+		$ids  = array_map( static fn( $c ) => $c['conditionalLogic']['id'], $cond );
+		$this->assertContains( 2, $ids );
+		$this->assertContains( 3, $ids );
+		$this->assertContains( 4, $ids );
+		foreach ( $cond as $c ) {
+			if ( 3 === $c['conditionalLogic']['id'] ) {
+				$this->assertSame( [ 'field' => '{form:dropdown}', 'operator' => '_EQUAL_', 'value' => 'Sales' ], $c['conditionalLogic']['rules'][0] );
+			}
+		}
+
+		$restriction = json_decode( $metas['_srfm_form_restriction'], true );
+		$this->assertTrue( $restriction['status'] );
+		$this->assertSame( 500, $restriction['maxEntries'] );
+		$this->assertTrue( $restriction['schedulingStatus'] );
+		$this->assertMatchesRegularExpression( '/^\d{4}-\d{2}-\d{2}$/', $restriction['startDate'] );
+		$this->assertContains( $restriction['meridiem'], [ 'AM', 'PM' ] );
+
+		$this->assertTrue( json_decode( $metas['_srfm_additional_form_restriction'], true )['login']['status'] );
+		$this->assertTrue( $metas['_srfm_compliance'][0]['gdpr'] );
+		$this->assertTrue( $metas['_srfm_compliance'][0]['auto_delete_entries'] );
+		$this->assertArrayNotHasKey( '_srfm_captcha_security_type', $metas, 'No SureForms keys → captcha not enabled.' );
+		$this->assertArrayNotHasKey( '_srfm_page_break_settings', $metas, 'No page-break blocks without Pro.' );
+
+		$map = $metas['_srfm_migrator_field_map'];
+		$this->assertSame( 'input_name', $map['names']['type'] );
+		$this->assertSame( 'names-first-name', $map['names']['subs']['first_name']['slug'] );
+		$this->assertSame( 'address', $map['address_1']['type'] );
+		$this->assertSame( 'address-1-zip', $map['address_1']['subs']['zip']['slug'] );
+
+		$all = implode( "\n", $importer->notes() );
+		$this->assertStringContainsString( 'settings not imported: Double opt-in, Custom CSS, Webhooks (1)', $all );
+		$this->assertStringContainsString( '{submission.serial_number}', $all );
+		$this->assertStringContainsString( 'CAPTCHA', $all );
+	}
+
+	/**
+	 * Captcha is enabled only when SureForms has keys; page confirmations use the permalink.
+	 *
+	 * @return void
+	 */
+	public function test_get_form_metas_captcha_and_page_confirmation() {
+		update_option( 'srfm_security_settings_options', [ 'srfm_cf_turnstile_site_key' => 'k', 'srfm_cf_turnstile_secret_key' => 's' ] );
+		$page     = wp_insert_post( [ 'post_type' => 'page', 'post_status' => 'publish', 'post_title' => 'Thanks' ] );
+		$importer = $this->make_importer();
+		$form     = $this->form(
+			[ [ 'element' => 'turnstile', 'attributes' => [ 'name' => 'cf-turnstile-response' ], 'settings' => [] ] ],
+			[
+				'formSettings'  => [
+					'confirmation' => [ 'redirectTo' => 'customPage', 'customPage' => $page, 'messageToShow' => '' ],
+					'restrictions' => [ 'limitNumberOfEntries' => [ 'enabled' => true, 'numberOfEntries' => '5', 'period' => 'day' ] ],
+				],
+				'notifications' => [],
+			]
+		);
+		$metas    = $importer->get_form_metas_public( $form );
+		wp_delete_post( (int) $page, true );
+		$this->assertSame( 'cf-turnstile', $metas['_srfm_captcha_security_type'] );
+		$this->assertSame( 'different page', $metas['_srfm_form_confirmation'][0]['confirmation_type'] );
+		$this->assertNotSame( '', $metas['_srfm_form_confirmation'][0]['page_url'] );
+		$this->assertFalse( $metas['_srfm_email_notification'][0]['status'], 'No rows → default stored disabled.' );
+		$this->assertSame( '{"period":"day"}', wp_unslash( $metas['_srfm_recurring_entry_limit'] ) );
+	}
+
+	/**
+	 * Real tables → real import: meta survives the slash round-trip, the
+	 * descriptor is hydrated from the DB, and dry runs surface settings notes.
+	 *
+	 * @return void
+	 */
+	public function test_import_forms_round_trip_through_real_tables() {
+		$ks     = $this->kitchen_sink();
+		$fields = $ks['form_fields'];
+		// Hostile/escaped characters in a label.
+		$fields['fields'][2]['settings']['label'] = 'Com"pa\\ny é <b>';
+		$meta   = array_map( static fn( $r ) => [ $r['meta_key'], $r['value'] ], $ks['meta_rows'] );
+		$this->create_tables( [ [ 'id' => 74, 'title' => 'Kitchen Sink (QA)', 'form_fields' => (string) wp_json_encode( $fields ), 'meta' => $meta ] ] );
+
+		$importer = new Fluent_Importer();
+		$this->assertTrue( $importer->exist() );
+
+		$dry = $importer->import_forms( [ 74 ], true );
+		$this->assertArrayHasKey( '74', $dry['preview'] );
+		$this->assertNotEmpty( array_filter( $dry['unsupported_fields'], static fn( $n ) => false !== strpos( $n, 'settings not imported' ) ), 'Dry run lists meta-level notes.' );
+
+		$result = $importer->import_forms( [ 74 ], false, [], 'draft' );
+		$this->assertCount( 1, $result['imported'] );
+		$post_id = (int) $result['imported'][0]['srfm_id'];
+
+		$content = (string) get_post_field( 'post_content', $post_id );
+		$block   = $this->by_slug( $content, 'company' );
+		$this->assertSame( 'Com"pa\\ny é <b>', $block['attrs']['label'] );
+
+		$cond = get_post_meta( $post_id, '_srfm_email_conditional_meta', true );
+		$this->assertIsArray( json_decode( (string) $cond, true ), 'JSON-string meta survives update_metadata() unslash.' );
+		$notifications = get_post_meta( $post_id, '_srfm_email_notification', true );
+		$this->assertCount( 4, $notifications );
+		$map = get_post_meta( $post_id, '_srfm_migrator_field_map', true );
+		$this->assertSame( substr( md5( 'fluent:74:email' ), 0, 8 ), $map['email']['block_id'] );
+		$this->assertNotEmpty( get_post_meta( $post_id, '_srfm_form_confirmation', true ) );
+
+		// Re-import keeps ids stable (update in place).
+		$again = $importer->import_forms( [ 74 ], false );
+		$this->assertSame( $post_id, (int) $again['imported'][0]['srfm_id'] );
+		$this->assertSame( $content, (string) get_post_field( 'post_content', $post_id ) );
+	}
+}

@@ -33,6 +33,17 @@ const typeLabels = () => ( {
 	'srfm/checkbox': __( 'Checkbox', 'sureforms' ),
 	'srfm/gdpr': __( 'Consent', 'sureforms' ),
 	'srfm/address': __( 'Address', 'sureforms' ),
+	'srfm/date-picker': __( 'Date', 'sureforms' ),
+	'srfm/time-picker': __( 'Time', 'sureforms' ),
+	'srfm/upload': __( 'File upload', 'sureforms' ),
+	'srfm/hidden': __( 'Hidden', 'sureforms' ),
+	'srfm/rating': __( 'Rating', 'sureforms' ),
+	'srfm/nps': __( 'Net Promoter Score', 'sureforms' ),
+	'srfm/slider': __( 'Slider', 'sureforms' ),
+	'srfm/html': __( 'HTML', 'sureforms' ),
+	'srfm/page-break': __( 'Page break', 'sureforms' ),
+	'srfm/repeater': __( 'Repeater', 'sureforms' ),
+	'srfm/advanced-heading': __( 'Heading', 'sureforms' ),
 } );
 
 /**

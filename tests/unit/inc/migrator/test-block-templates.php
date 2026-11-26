@@ -124,4 +124,110 @@ class Test_Block_Templates extends TestCase {
 		// the source of uniqueness for emitted block markers.
 		$this->assertNotSame( $id1, $id2 );
 	}
+
+	/**
+	 * merge_attrs merges into the FIRST opener only, overrides existing keys,
+	 * keeps the hex-escaping, and handles wrapper + attr-less openers.
+	 *
+	 * @return void
+	 */
+	public function test_merge_attrs() {
+		$markup = Block_Templates::input( [ 'label' => 'Name', 'slug' => 'name' ] ) . Block_Templates::email( [ 'label' => 'Mail' ] );
+		$out    = Block_Templates::merge_attrs(
+			$markup,
+			[
+				'block_id'   => 'abcdef12',
+				'fieldWidth' => 33.33,
+				'label'      => 'Evil --> <script>',
+			]
+		);
+		$blocks = parse_blocks( $out );
+		$this->assertSame( 'abcdef12', $blocks[0]['attrs']['block_id'] );
+		$this->assertSame( 33.33, $blocks[0]['attrs']['fieldWidth'] );
+		$this->assertSame( 'Evil --> <script>', $blocks[0]['attrs']['label'] );
+		$this->assertSame( 'name', $blocks[0]['attrs']['slug'] );
+		$this->assertStringNotContainsString( '-->' . ' <script>', $out );
+		$this->assertStringNotContainsString( '<script>', $out );
+		// Second block untouched.
+		$this->assertStringNotContainsString( 'abcdef12', substr( $out, strpos( $out, 'wp:srfm/email' ) ) );
+		// formId stamping still works (opener starts with `{"`).
+		$this->assertMatchesRegularExpression( '/<!-- wp:srfm\/input \{"/', $out );
+
+		// Wrapper opener keeps its non-self-closing form.
+		$wrapped = Block_Templates::merge_attrs( "<!-- wp:srfm/address {\"label\":\"A\"} -->\n<!-- /wp:srfm/address -->", [ 'isConditionalLogic' => true ] );
+		$this->assertStringContainsString( '<!-- wp:srfm/address {"label":"A","isConditionalLogic":true} -->', $wrapped );
+
+		// Attribute-less opener.
+		$this->assertSame( '<!-- wp:srfm/page-break {"block_id":"x"} /-->', Block_Templates::merge_attrs( '<!-- wp:srfm/page-break /-->', [ 'block_id' => 'x' ] ) );
+
+		// Non-block markup and empty attrs pass through.
+		$this->assertSame( 'plain', Block_Templates::merge_attrs( 'plain', [ 'a' => 1 ] ) );
+		$this->assertSame( $markup, Block_Templates::merge_attrs( $markup, [] ) );
+	}
+
+	/**
+	 * @return void
+	 */
+	public function test_address() {
+		$default = Block_Templates::address( [ 'label' => 'Home', 'slug' => 'home' ] );
+		$blocks  = parse_blocks( $default );
+		$this->assertSame( 'srfm/address', $blocks[0]['blockName'] );
+		$this->assertCount( 6, $blocks[0]['innerBlocks'] );
+		$slugs = array_map( static fn( $b ) => $b['attrs']['slug'], $blocks[0]['innerBlocks'] );
+		$this->assertSame( [ 'home-address-line-1', 'home-address-line-2', 'home-city', 'home-state', 'home-zip', 'home-country' ], $slugs );
+		$country = $blocks[0]['innerBlocks'][5];
+		$this->assertSame( 'srfm/dropdown', $country['blockName'] );
+		$this->assertGreaterThan( 200, count( $country['attrs']['options'] ) );
+		$this->assertSame( 50, $country['attrs']['fieldWidth'] );
+
+		$custom = parse_blocks(
+			Block_Templates::address(
+				[
+					'label'    => 'Ship',
+					'block_id' => 'aaaaaaaa',
+					'fields'   => [
+						[ 'key' => 'city', 'label' => 'Town', 'slug' => 'ship-city', 'block_id' => 'bbbbbbbb', 'required' => true ],
+						[ 'key' => 'country', 'label' => 'Land', 'options' => [ [ 'label' => 'India' ] ] ],
+					],
+				]
+			)
+		);
+		$this->assertSame( 'aaaaaaaa', $custom[0]['attrs']['block_id'] );
+		$this->assertCount( 2, $custom[0]['innerBlocks'] );
+		$this->assertSame( 'bbbbbbbb', $custom[0]['innerBlocks'][0]['attrs']['block_id'] );
+		$this->assertTrue( $custom[0]['innerBlocks'][0]['attrs']['required'] );
+		$this->assertSame( [ [ 'label' => 'India' ] ], $custom[0]['innerBlocks'][1]['attrs']['options'] );
+	}
+
+	/**
+	 * @return void
+	 */
+	public function test_heading() {
+		$blocks = parse_blocks(
+			Block_Templates::heading(
+				[
+					'label'       => 'Step <b>1</b><script>x</script>',
+					'description' => 'More',
+					'align'       => 'center',
+					'tag'         => 'bogus',
+				]
+			)
+		);
+		$attrs  = $blocks[0]['attrs'];
+		$this->assertSame( 'srfm/advanced-heading', $blocks[0]['blockName'] );
+		$this->assertSame( 'Step <b>1</b>x', $attrs['headingTitle'] );
+		$this->assertTrue( $attrs['headingDescToggle'] );
+		$this->assertSame( 'center', $attrs['headingAlign'] );
+		$this->assertSame( 'h3', $attrs['headingTag'] );
+		$this->assertMatchesRegularExpression( '/^[a-f0-9]{8}$/', $attrs['block_id'] );
+	}
+
+	/**
+	 * @return void
+	 */
+	public function test_countries() {
+		$countries = Block_Templates::countries();
+		$this->assertSame( 'India', $countries['IN'] );
+		$this->assertArrayHasKey( 'US', $countries );
+	}
 }

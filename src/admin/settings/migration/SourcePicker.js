@@ -21,7 +21,7 @@ const SourcePicker = ( { sources, onSelect } ) => {
 		return (
 			<Text size={ 14 } color="secondary">
 				{ __(
-					'No supported form plugins are active on this site. Activate one (such as Contact Form 7) with at least one form to import it into SureForms.',
+					'No supported form plugins are active on this site. Activate one (such as Contact Form 7 or Fluent Forms) with at least one form to import it into SureForms.',
 					'sureforms'
 				) }
 			</Text>
