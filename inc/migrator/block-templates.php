@@ -430,13 +430,9 @@ class Block_Templates {
 			if ( ! is_array( $decoded ) ) {
 				return $markup;
 			}
+			/** @var array<string,mixed> $existing Decoded attributes. */
 			$existing = $decoded;
 		}
-		/**
-		 * Decoded attributes.
-		 *
-		 * @var array<string,mixed> $existing
-		 */
 		$merged      = array_merge( $existing, $attrs );
 		$self_close  = isset( $m[4] ) && is_array( $m[4] ) && '/' === $m[4][0];
 		$replacement = '<!-- wp:' . $m[1][0] . ' ' . self::encode_attrs( $merged ) . ( $self_close ? ' /-->' : ' -->' );
@@ -452,6 +448,33 @@ class Block_Templates {
 	 */
 	public static function block_id() {
 		return substr( md5( wp_generate_uuid4() ), 0, 8 );
+	}
+
+	/**
+	 * ISO-2 (upper-case) → country name map from `inc/fields/countries.json`.
+	 *
+	 * @since x.x.x
+	 *
+	 * @return array<string,string>
+	 */
+	public static function countries() {
+		static $cache = null;
+		if ( is_array( $cache ) ) {
+			return $cache;
+		}
+		$cache = [];
+		$path  = SRFM_DIR . 'inc/fields/countries.json';
+		// Local bundled catalogue — wp_remote_get() is for remote URLs only.
+		$raw  = is_readable( $path ) ? file_get_contents( $path ) : false; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+		$list = is_string( $raw ) ? json_decode( $raw, true ) : null;
+		if ( is_array( $list ) ) {
+			foreach ( $list as $entry ) {
+				if ( is_array( $entry ) && isset( $entry['name'], $entry['code'] ) && is_string( $entry['name'] ) && is_string( $entry['code'] ) ) {
+					$cache[ strtoupper( $entry['code'] ) ] = $entry['name'];
+				}
+			}
+		}
+		return $cache;
 	}
 
 	/**
@@ -659,32 +682,5 @@ class Block_Templates {
 			$out[] = [ 'label' => $name ];
 		}
 		return empty( $out ) ? [ [ 'label' => 'Option 1' ] ] : $out;
-	}
-
-	/**
-	 * ISO-2 (upper-case) → country name map from `inc/fields/countries.json`.
-	 *
-	 * @since x.x.x
-	 *
-	 * @return array<string,string>
-	 */
-	public static function countries() {
-		static $cache = null;
-		if ( is_array( $cache ) ) {
-			return $cache;
-		}
-		$cache = [];
-		$path  = SRFM_DIR . 'inc/fields/countries.json';
-		// Local bundled catalogue — wp_remote_get() is for remote URLs only.
-		$raw  = is_readable( $path ) ? file_get_contents( $path ) : false; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
-		$list = is_string( $raw ) ? json_decode( $raw, true ) : null;
-		if ( is_array( $list ) ) {
-			foreach ( $list as $entry ) {
-				if ( is_array( $entry ) && isset( $entry['name'], $entry['code'] ) && is_string( $entry['name'] ) && is_string( $entry['code'] ) ) {
-					$cache[ strtoupper( $entry['code'] ) ] = $entry['name'];
-				}
-			}
-		}
-		return $cache;
 	}
 }

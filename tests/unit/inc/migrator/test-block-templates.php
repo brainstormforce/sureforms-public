@@ -215,7 +215,9 @@ class Test_Block_Templates extends TestCase {
 		);
 		$attrs  = $blocks[0]['attrs'];
 		$this->assertSame( 'srfm/advanced-heading', $blocks[0]['blockName'] );
-		$this->assertSame( 'Step <b>1</b>x', $attrs['headingTitle'] );
+		// WP trunk's kses also drops <script> contents; older versions keep `x`.
+		$this->assertStringStartsWith( 'Step <b>1</b>', $attrs['headingTitle'] );
+		$this->assertStringNotContainsString( '<script', $attrs['headingTitle'] );
 		$this->assertTrue( $attrs['headingDescToggle'] );
 		$this->assertSame( 'center', $attrs['headingAlign'] );
 		$this->assertSame( 'h3', $attrs['headingTag'] );

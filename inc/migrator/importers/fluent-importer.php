@@ -147,7 +147,7 @@ class Fluent_Importer extends Base_Migrator {
 	/**
 	 * CL / smart-code reference index: Fluent ref (`dropdown`, `names[first_name]`) → target info.
 	 *
-	 * @var array<string,array{block_id:string,slug:string,bucket:string,options:array<string,string>,label:string}>
+	 * @var array<string,array{block_id:string,slug:string,bucket:string,options:array<int|string,string>,label:string}>
 	 */
 	private $refs = [];
 
@@ -1282,7 +1282,7 @@ class Fluent_Importer extends Base_Migrator {
 	 * @param array<string,mixed> $el     Element.
 	 * @param string              $type   Element type.
 	 * @param string              $method Mapped method.
-	 * @return array{method:string,args:array<string,mixed>,extras:array<string,mixed>,options:array<string,string>}
+	 * @return array{method:string,args:array<string,mixed>,extras:array<string,mixed>,options:array<int|string,string>}
 	 */
 	private function choice_args( array $el, $type, $method ) {
 		$settings = self::a( $el['settings'] ?? [] );
@@ -1371,7 +1371,7 @@ class Fluent_Importer extends Base_Migrator {
 	 * @since x.x.x
 	 *
 	 * @param array<string,mixed> $el Element.
-	 * @return array{map:array<string,string>,options:array<int,array<string,string>>}
+	 * @return array{map:array<int|string,string>,options:array<int,array<string,string>>}
 	 */
 	private function choices( array $el ) {
 		$map = $this->collect_options( self::a( self::get( $el, 'settings.advanced_options' ) ), 0 );
@@ -1394,9 +1394,10 @@ class Fluent_Importer extends Base_Migrator {
 	 *
 	 * @param array<mixed> $list  Options.
 	 * @param int          $depth Depth guard.
-	 * @return array<string,string> Value → label.
+	 * @return array<int|string,string> Value → label.
 	 */
 	private function collect_options( array $list, $depth ) {
+		/** @var array<int|string,string> $map Value → label. */
 		$map = [];
 		foreach ( $list as $opt ) {
 			$opt = self::a( $opt );
@@ -1414,11 +1415,6 @@ class Fluent_Importer extends Base_Migrator {
 			}
 			$map[ '' !== $value ? $value : $label ] = '' !== $label ? $label : $value;
 		}
-		/**
-		 * Value → label.
-		 *
-		 * @var array<string,string> $map
-		 */
 		return $map;
 	}
 
@@ -1450,7 +1446,7 @@ class Fluent_Importer extends Base_Migrator {
 	 * @since x.x.x
 	 *
 	 * @param array<string,mixed> $settings Element settings.
-	 * @return array<string,string>
+	 * @return array<int|string,string>
 	 */
 	private function cpt_options( array $settings ) {
 		$post_type = sanitize_key( self::s( $settings['post_type_selection'] ?? 'post' ) );
@@ -1463,17 +1459,13 @@ class Fluent_Importer extends Base_Migrator {
 				'order'          => 'ASC',
 			]
 		);
-		$out       = [];
+		/** @var array<int|string,string> $out Post id → title. */
+		$out = [];
 		foreach ( $posts as $post ) {
 			if ( $post instanceof \WP_Post ) {
 				$out[ (string) $post->ID ] = '' !== $post->post_title ? $post->post_title : (string) $post->ID;
 			}
 		}
-		/**
-		 * Post id → title.
-		 *
-		 * @var array<string,string> $out
-		 */
 		return $out;
 	}
 
@@ -1678,13 +1670,13 @@ class Fluent_Importer extends Base_Migrator {
 	 *
 	 * @since x.x.x
 	 *
-	 * @param string               $ref      Fluent reference.
-	 * @param string               $block_id Block id.
-	 * @param string               $slug     Slug.
-	 * @param string               $bucket   CL bucket.
-	 * @param array<string,string> $options  Value → label.
-	 * @param string               $label    Label.
-	 * @return array{block_id:string,slug:string,bucket:string,options:array<string,string>,label:string}
+	 * @param string                   $ref      Fluent reference.
+	 * @param string                   $block_id Block id.
+	 * @param string                   $slug     Slug.
+	 * @param string                   $bucket   CL bucket.
+	 * @param array<int|string,string> $options  Value → label.
+	 * @param string                   $label    Label.
+	 * @return array{block_id:string,slug:string,bucket:string,options:array<int|string,string>,label:string}
 	 */
 	private function register_ref( $ref, $block_id, $slug, $bucket, array $options, $label ) {
 		$info               = [
@@ -1703,12 +1695,12 @@ class Fluent_Importer extends Base_Migrator {
 	 *
 	 * @since x.x.x
 	 *
-	 * @param string               $name     Fluent name.
-	 * @param string               $block_id Block id.
-	 * @param string               $slug     Slug.
-	 * @param string               $label    Label.
-	 * @param string               $type     Fluent element.
-	 * @param array<string,string> $options  Value → label.
+	 * @param string                   $name     Fluent name.
+	 * @param string                   $block_id Block id.
+	 * @param string                   $slug     Slug.
+	 * @param string                   $label    Label.
+	 * @param string                   $type     Fluent element.
+	 * @param array<int|string,string> $options  Value → label.
 	 * @return void
 	 */
 	private function map_field( $name, $block_id, $slug, $label, $type, array $options = [] ) {
@@ -1948,7 +1940,7 @@ class Fluent_Importer extends Base_Migrator {
 	 * @since x.x.x
 	 *
 	 * @param string $ref Reference.
-	 * @return array{block_id:string,slug:string,bucket:string,options:array<string,string>,label:string}|null
+	 * @return array{block_id:string,slug:string,bucket:string,options:array<int|string,string>,label:string}|null
 	 */
 	private function resolve_ref( $ref ) {
 		$ref = trim( $ref );
