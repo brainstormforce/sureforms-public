@@ -686,6 +686,56 @@ class Test_Fluent_Importer extends TestCase {
 	}
 
 	/**
+	 * Comparison follow-ups: date placeholder, submit alignment, and notes for
+	 * Fluent styling that SureForms has no equivalent for.
+	 *
+	 * @return void
+	 */
+	public function test_comparison_followups_placeholder_alignment_notes() {
+		$this->fake_pro();
+		add_filter(
+			'srfm_migrator_block_template',
+			static function ( $markup, $method, $args ) {
+				return 'date_picker' === $method ? '<!-- wp:srfm/date-picker {"label":"Date","slug":"' . $args['slug'] . '"} /-->' . "\n" : $markup;
+			},
+			5,
+			3
+		);
+		$date     = [
+			'element'    => 'input_date',
+			'attributes' => [ 'name' => 'dob', 'type' => 'text', 'placeholder' => 'dd/mm/yy' ],
+			'settings'   => [ 'label' => 'Date of birth', 'date_format' => 'd/m/Y' ],
+		];
+		$side     = $this->text( 'nick', 'Nickname', [ 'settings' => [ 'label_placement' => 'left' ] ] );
+		$importer = $this->make_importer();
+		$form     = $this->form(
+			[ $date, $side ],
+			[
+				'formSettings'                 => [ 'layout' => [ 'labelPlacement' => 'top' ] ],
+				'_ff_form_styles'              => [ 'container_styles' => [ 'backgroundColor' => '#fff' ] ],
+				'step_data_persistency_status' => 'yes',
+				'notifications'                => [],
+			],
+			[ 'submitButton' => [ 'settings' => [ 'align' => 'center', 'button_ui' => [ 'text' => 'Send' ] ] ] ]
+		);
+		$markup   = $importer->build_form_content_public( $form );
+		$this->assertSame( 'dd/mm/yy', $this->by_slug( $markup, 'dob' )['attrs']['placeholder'] );
+
+		$metas = $importer->get_form_metas_public( $form );
+		$this->assertSame( 'center', $metas['_srfm_forms_styling']['submit_button_alignment'] );
+		$this->assertSame( 'Send', $metas['_srfm_submit_button_text'] );
+
+		$notes = implode( "\n", $importer->notes() );
+		$this->assertStringContainsString( 'Form styles (colours, fonts, spacing)', $notes );
+		$this->assertStringContainsString( 'Save progress between steps', $notes );
+		$this->assertStringContainsString( 'Labels beside fields', $notes );
+
+		// Left (the SureForms default) writes no styling meta.
+		$form['form_fields']['submitButton']['settings']['align'] = 'left';
+		$this->assertArrayNotHasKey( '_srfm_forms_styling', $this->make_importer()->get_form_metas_public( $form ) );
+	}
+
+	/**
 	 * Re-import yields identical markup (stable block ids).
 	 *
 	 * @return void

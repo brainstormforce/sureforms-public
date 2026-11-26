@@ -249,11 +249,25 @@ class Fluent_Importer extends Base_Migrator {
 	private $submit_label = '';
 
 	/**
+	 * Submit button alignment from Fluent (`left` / `center` / `right`).
+	 *
+	 * @var string
+	 */
+	private $submit_align = '';
+
+	/**
 	 * Smart codes removed during translation (deduped per form).
 	 *
 	 * @var array<string,int>
 	 */
 	private $dropped_codes = [];
+
+	/**
+	 * Whether any field puts its label beside the input (no SureForms equivalent).
+	 *
+	 * @var bool
+	 */
+	private $side_labels = false;
 
 	/**
 	 * Metas computed during build_form_content() for get_form_metas().
@@ -440,6 +454,7 @@ class Fluent_Importer extends Base_Migrator {
 		$steps_start        = self::a( self::get( $data, 'stepsWrapper.stepStart.settings' ) );
 		$this->step_titles  = array_values( array_map( [ self::class, 's' ], self::a( $steps_start['step_titles'] ?? [] ) ) );
 		$this->submit_label = self::s( self::get( $data, 'submitButton.settings.button_ui.text' ) );
+		$this->submit_align = self::s( self::get( $data, 'submitButton.settings.align' ) );
 
 		$ctx = [
 			'width' => 100.0,
@@ -488,6 +503,14 @@ class Fluent_Importer extends Base_Migrator {
 		unset( $form );
 		$metas                             = $this->metas;
 		$metas['_srfm_submit_button_text'] = '' !== $this->submit_label ? $this->submit_label : __( 'Submit', 'sureforms' );
+		if ( in_array( $this->submit_align, [ 'center', 'right' ], true ) ) {
+			// Left is SureForms' default. The renderer reads the alignment from
+			// the styling meta, so start from its registered default.
+			$registered                         = get_registered_meta_keys( 'post', SRFM_FORMS_POST_TYPE );
+			$styling                            = self::a( $registered['_srfm_forms_styling']['default'] ?? [] );
+			$styling['submit_button_alignment'] = $this->submit_align;
+			$metas['_srfm_forms_styling']       = $styling;
+		}
 		$metas['_srfm_migrator_field_map'] = $this->field_map;
 		$slashed                           = wp_slash( $metas );
 		return is_array( $slashed ) ? $slashed : $metas;
@@ -544,7 +567,9 @@ class Fluent_Importer extends Base_Migrator {
 		];
 		$this->captcha        = '';
 		$this->submit_label   = '';
+		$this->submit_align   = '';
 		$this->dropped_codes  = [];
+		$this->side_labels    = false;
 		$this->metas          = [];
 	}
 
@@ -639,6 +664,10 @@ class Fluent_Importer extends Base_Migrator {
 			return;
 		}
 
+		if ( in_array( self::s( $settings['label_placement'] ?? '' ), [ 'left', 'right' ], true ) ) {
+			$this->side_labels = true;
+		}
+
 		$own_groups = $this->fluent_groups( $settings['conditional_logics'] ?? [] );
 		$groups     = $this->combine_groups( $own_groups, $ctx['cl'], $label );
 
@@ -661,6 +690,9 @@ class Fluent_Importer extends Base_Migrator {
 				$text = self::s( self::get( $settings, 'button_ui.text' ) );
 				if ( '' !== $text ) {
 					$this->submit_label = $text;
+				}
+				if ( '' !== self::s( $settings['align'] ?? '' ) ) {
+					$this->submit_align = self::s( $settings['align'] );
 				}
 				return;
 			case 'form_step':
@@ -1245,6 +1277,10 @@ class Fluent_Importer extends Base_Migrator {
 				} else {
 					$args['date_format'] = $this->normalise_date_format( $format );
 					$bucket              = 'datepicker';
+					$placeholder         = self::s( $attrs['placeholder'] ?? '' );
+					if ( '' !== $placeholder ) {
+						$extras['placeholder'] = $placeholder;
+					}
 					if ( $parts['time'] ) {
 						$late = __( 'Date / Time (time part dropped; imported as a date picker)', 'sureforms' );
 					}
@@ -2639,21 +2675,27 @@ class Fluent_Importer extends Base_Migrator {
 		$out    = [];
 		$status = static fn( $v ) => self::truthy( self::get( self::a( $v ), 'status' ) );
 		$checks = [
-			'double_optin_settings'      => [ __( 'Double opt-in', 'sureforms' ), $status ],
-			'admin_approval_settings'    => [ __( 'Admin approval', 'sureforms' ), $status ],
-			'advancedValidationSettings' => [ __( 'Advanced validation', 'sureforms' ), $status ],
-			'_custom_form_css'           => [ __( 'Custom CSS', 'sureforms' ), static fn( $v ) => '' !== trim( self::s( $v ) ) ],
-			'_custom_form_js'            => [ __( 'Custom JavaScript', 'sureforms' ), static fn( $v ) => '' !== trim( self::s( $v ) ) ],
-			'_payment_settings'          => [ __( 'Payment settings', 'sureforms' ), static fn( $v ) => ! empty( $v ) ],
-			'_quiz_settings'             => [ __( 'Quiz', 'sureforms' ), static fn( $v ) => ! empty( $v ) ],
-			'is_conversion_form'         => [ __( 'Conversational form', 'sureforms' ), static fn( $v ) => 'yes' === self::s( $v ) ],
-			'form_save_state_status'     => [ __( 'Save & Resume', 'sureforms' ), static fn( $v ) => 'yes' === self::s( $v ) ],
-			'_landing_page_settings'     => [ __( 'Landing page', 'sureforms' ), $status ],
+			'_ff_form_styles'              => [ __( 'Form styles (colours, fonts, spacing)', 'sureforms' ), static fn( $v ) => ! empty( $v ) ],
+			'step_data_persistency_status' => [ __( 'Save progress between steps', 'sureforms' ), static fn( $v ) => 'yes' === self::s( $v ) ],
+			'double_optin_settings'        => [ __( 'Double opt-in', 'sureforms' ), $status ],
+			'admin_approval_settings'      => [ __( 'Admin approval', 'sureforms' ), $status ],
+			'advancedValidationSettings'   => [ __( 'Advanced validation', 'sureforms' ), $status ],
+			'_custom_form_css'             => [ __( 'Custom CSS', 'sureforms' ), static fn( $v ) => '' !== trim( self::s( $v ) ) ],
+			'_custom_form_js'              => [ __( 'Custom JavaScript', 'sureforms' ), static fn( $v ) => '' !== trim( self::s( $v ) ) ],
+			'_payment_settings'            => [ __( 'Payment settings', 'sureforms' ), static fn( $v ) => ! empty( $v ) ],
+			'_quiz_settings'               => [ __( 'Quiz', 'sureforms' ), static fn( $v ) => ! empty( $v ) ],
+			'is_conversion_form'           => [ __( 'Conversational form', 'sureforms' ), static fn( $v ) => 'yes' === self::s( $v ) ],
+			'form_save_state_status'       => [ __( 'Save & Resume', 'sureforms' ), static fn( $v ) => 'yes' === self::s( $v ) ],
+			'_landing_page_settings'       => [ __( 'Landing page', 'sureforms' ), $status ],
 		];
 		foreach ( $checks as $key => $check ) {
 			if ( isset( $meta[ $key ] ) && ( $check[1] )( $meta[ $key ] ) ) {
 				$out[] = $check[0];
 			}
+		}
+		$form_label_side = in_array( self::s( self::get( self::a( $meta['formSettings'] ?? [] ), 'layout.labelPlacement' ) ), [ 'left', 'right' ], true );
+		if ( $this->side_labels || $form_label_side ) {
+			$out[] = __( 'Labels beside fields (SureForms shows labels above fields)', 'sureforms' );
 		}
 		foreach ( $meta as $key => $value ) {
 			$key = (string) $key;
