@@ -81,6 +81,21 @@ class Test_Fluent_Importer extends TestCase {
 			}
 
 			/**
+			 * Build a form, then insert it (or update $post_id) as import_forms() would.
+			 *
+			 * @param array<string,mixed> $form    Source descriptor.
+			 * @param int                 $post_id Existing post to update; 0 inserts.
+			 * @return int
+			 */
+			public function save_public( array $form, $post_id = 0 ) {
+				$markup = $this->build_form_content( $form );
+				$metas  = $this->get_form_metas( $form );
+				return $post_id
+					? $this->update_form_post( $post_id, $form, $markup, $metas )
+					: $this->insert_form_post( $form, $markup, $metas, 'draft' );
+			}
+
+			/**
 			 * @return array<int,string>
 			 */
 			public function notes() {
@@ -1064,7 +1079,7 @@ class Test_Fluent_Importer extends TestCase {
 		$this->assertMatchesRegularExpression( '/^\d{4}-\d{2}-\d{2}$/', $restriction['startDate'] );
 		$this->assertContains( $restriction['meridiem'], [ 'AM', 'PM' ] );
 
-		$this->assertTrue( json_decode( $metas['_srfm_additional_form_restriction'], true )['login']['status'] );
+		$this->assertArrayNotHasKey( '_srfm_additional_form_restriction', $metas, 'Login restriction is written after the post exists.' );
 		$this->assertTrue( $metas['_srfm_compliance'][0]['gdpr'] );
 		$this->assertTrue( $metas['_srfm_compliance'][0]['auto_delete_entries'] );
 		$this->assertArrayNotHasKey( '_srfm_captcha_security_type', $metas, 'No SureForms keys → captcha not enabled.' );
@@ -1151,5 +1166,203 @@ class Test_Fluent_Importer extends TestCase {
 		$again = $importer->import_forms( [ 74 ], false );
 		$this->assertSame( $post_id, (int) $again['imported'][0]['srfm_id'] );
 		$this->assertSame( $content, (string) get_post_field( 'post_content', $post_id ) );
+	}
+
+	/**
+	 * Fluent `conditionals` shape.
+	 *
+	 * @param string                           $type       `all` / `any`.
+	 * @param array<int,array<string,string>>  $conditions Conditions.
+	 * @return array<string,mixed>
+	 */
+	private function conditionals( $type, array $conditions ) {
+		return [
+			'status'     => true,
+			'type'       => $type,
+			'conditions' => $conditions,
+		];
+	}
+
+	/**
+	 * Form with a department select + name field and the given settings meta.
+	 *
+	 * @param array<string,mixed> $meta Grouped meta.
+	 * @return array<string,mixed>
+	 */
+	private function rules_form( array $meta ) {
+		return $this->form( [ $this->select( 'dept' ), $this->text( 'full_name', 'Name' ) ], $meta );
+	}
+
+	/**
+	 * H1: a conditional confirmation whose rules were lost (all of them, or
+	 * one under AND) is stored switched off; dropping an OR branch only
+	 * narrows the match and stays on.
+	 *
+	 * @return void
+	 */
+	public function test_conditional_confirmation_with_untranslatable_rules_is_stored_off() {
+		$good  = [ 'field' => 'dept', 'operator' => '=', 'value' => 'sales' ];
+		$bad   = [ 'field' => 'dept', 'operator' => 'unknown_op', 'value' => 'x' ];
+		$gone  = [ 'field' => 'no_such_field', 'operator' => '=', 'value' => 'x' ];
+		$row   = static fn( $name, $cl ) => [
+			'name'          => $name,
+			'active'        => true,
+			'redirectTo'    => 'customUrl',
+			'customUrl'     => 'https://example.com/sales',
+			'messageToShow' => '',
+			'conditionals'  => $cl,
+		];
+		$form  = $this->rules_form(
+			[
+				'confirmations' => [
+					$row( 'All dropped', $this->conditionals( 'all', [ $bad ] ) ),
+					$row( 'AND partial', $this->conditionals( 'all', [ $good, $gone ] ) ),
+					$row( 'OR partial', $this->conditionals( 'any', [ $good, $bad ] ) ),
+					$row( 'Clean', $this->conditionals( 'all', [ $good ] ) ),
+				],
+			]
+		);
+		$importer = $this->make_importer();
+		$cc       = json_decode( wp_unslash( $importer->get_form_metas_public( $form ) )['_srfm_conditional_confirmation'], true );
+		$by_name  = array_column( $cc, null, 'name' );
+
+		$this->assertFalse( $by_name['All dropped']['status'], 'No rule left would match everyone.' );
+		$this->assertFalse( $by_name['All dropped']['conditionalLogic']['status'] );
+		$this->assertFalse( $by_name['AND partial']['status'], 'Dropping half of an AND loosens it.' );
+		$this->assertTrue( $by_name['OR partial']['status'], 'Dropping an OR branch only narrows it.' );
+		$this->assertSame( '_OR_', $by_name['OR partial']['conditionalLogic']['logic'] );
+		$this->assertCount( 1, $by_name['OR partial']['conditionalLogic']['rules'] );
+		$this->assertTrue( $by_name['Clean']['status'] );
+		$this->assertTrue( $by_name['Clean']['conditionalLogic']['status'] );
+
+		$notes = implode( "\n", $importer->notes() );
+		$this->assertStringContainsString( 'confirmation "All dropped" was imported switched off', $notes );
+		$this->assertStringContainsString( 'confirmation "AND partial" was imported switched off', $notes );
+		$this->assertStringNotContainsString( 'confirmation "OR partial" was imported switched off', $notes );
+	}
+
+	/**
+	 * H2 + M4: notifications that would reach more people than in Fluent are
+	 * stored switched off — an untranslatable routing rule, own conditions
+	 * that were lost, "any" conditions combined with routing, and a "send to
+	 * field" whose field is missing.
+	 *
+	 * @return void
+	 */
+	public function test_notifications_that_would_widen_are_stored_off() {
+		$good  = [ 'field' => 'dept', 'operator' => '=', 'value' => 'sales' ];
+		$name  = [ 'field' => 'full_name', 'operator' => '!=', 'value' => '' ];
+		$bad   = [ 'field' => 'dept', 'operator' => 'unknown_op', 'value' => 'x' ];
+		$notif = static fn( $title, $send_to, $cl = [] ) => [
+			'name'         => $title,
+			'enabled'      => true,
+			'sendTo'       => $send_to,
+			'subject'      => 'Hi',
+			'message'      => '{all_data}',
+			'conditionals' => $cl,
+		];
+		$form  = $this->rules_form(
+			[
+				'notifications' => [
+					$notif(
+						'Routed',
+						[
+							'type'    => 'routing',
+							'routing' => [
+								[ 'input_value' => 'sales@example.com', 'field' => 'dept', 'operator' => '=', 'value' => 'sales' ],
+								[ 'input_value' => 'support@example.com', 'field' => 'dept', 'operator' => 'unknown_op', 'value' => 'support' ],
+							],
+						]
+					),
+					$notif( 'Own dropped', [ 'type' => 'email', 'email' => 'ops@example.com' ], $this->conditionals( 'all', [ $bad ] ) ),
+					$notif(
+						'Any plus route',
+						[
+							'type'    => 'routing',
+							'routing' => [ [ 'input_value' => 'a@example.com', 'field' => 'dept', 'operator' => '=', 'value' => 'sales' ] ],
+						],
+						$this->conditionals( 'any', [ $good, $name ] )
+					),
+					$notif( 'Missing field', [ 'type' => 'field', 'field' => 'no_such_field' ] ),
+					$notif( 'Clean', [ 'type' => 'email', 'email' => 'ok@example.com' ], $this->conditionals( 'all', [ $good ] ) ),
+				],
+			]
+		);
+		$importer = $this->make_importer();
+		$metas    = wp_unslash( $importer->get_form_metas_public( $form ) );
+		$by_name  = array_column( $metas['_srfm_email_notification'], null, 'name' );
+
+		$this->assertTrue( $by_name['Routed (1)']['status'], 'Translated route stays on.' );
+		$this->assertSame( 'sales@example.com', $by_name['Routed (1)']['email_to'] );
+		$this->assertFalse( $by_name['Routed (2)']['status'], 'Untranslated route would get every submission.' );
+		$this->assertFalse( $by_name['Own dropped']['status'] );
+		$this->assertFalse( $by_name['Any plus route']['status'] );
+		$this->assertFalse( $by_name['Missing field']['status'] );
+		$this->assertSame( '{admin_email}', $by_name['Missing field']['email_to'] );
+		$this->assertTrue( $by_name['Clean']['status'] );
+
+		$cond = json_decode( $metas['_srfm_email_conditional_meta'], true );
+		$ids  = array_map( static fn( $c ) => $c['conditionalLogic']['id'], $cond );
+		$this->assertContains( $by_name['Routed (1)']['id'], $ids );
+		$this->assertContains( $by_name['Clean']['id'], $ids );
+
+		$notes = implode( "\n", $importer->notes() );
+		$this->assertStringContainsString( 'a routing rule on notification "Routed" could not be translated; that recipient was imported switched off', $notes );
+		$this->assertStringContainsString( 'notification "Own dropped" was imported switched off', $notes );
+		$this->assertStringContainsString( 'notification "Any plus route" combines "any" conditions with a routing rule', $notes );
+		$this->assertStringContainsString( 'the "send to" field of notification "Missing field" could not be found', $notes );
+	}
+
+	/**
+	 * H3: "require login" is merged into the restriction value the form
+	 * already reads (registered default + site-wide IP / country / keyword
+	 * settings via `default_post_metadata`), and an empty Fluent message
+	 * falls back to the default one. On re-import the admin's settings stay.
+	 *
+	 * @return void
+	 */
+	public function test_login_restriction_keeps_site_wide_restrictions() {
+		$key     = '_srfm_additional_form_restriction';
+		$default = static function ( $value, $object_id, $meta_key ) use ( $key ) {
+			if ( $key !== $meta_key || 'sureforms_form' !== get_post_type( $object_id ) ) {
+				return $value;
+			}
+			// Stands in for Pro: registered default + Advanced_Restriction_Defaults.
+			return (string) wp_json_encode(
+				[
+					'login'    => [ 'status' => false, 'message' => 'Please sign in.' ],
+					'password' => [ 'status' => false, 'password' => '' ],
+					'ip'       => [ 'status' => true, 'list' => '10.0.0.1' ],
+				]
+			);
+		};
+		add_filter( 'default_post_metadata', $default, 20, 3 );
+
+		$form = $this->rules_form(
+			[ 'formSettings' => [ 'restrictions' => [ 'requireLogin' => [ 'enabled' => true, 'requireLoginMsg' => '' ] ] ] ]
+		);
+
+		$post_id = $this->make_importer()->save_public( $form );
+		$this->assertGreaterThan( 0, $post_id );
+		$this->assertTrue( metadata_exists( 'post', $post_id, $key ) );
+		$saved = json_decode( (string) get_post_meta( $post_id, $key, true ), true );
+		$this->assertTrue( $saved['login']['status'] );
+		$this->assertSame( 'Please sign in.', $saved['login']['message'], 'Empty Fluent message falls back to the default.' );
+		$this->assertSame( [ 'status' => true, 'list' => '10.0.0.1' ], $saved['ip'], 'Site-wide IP rule is kept.' );
+		$this->assertArrayHasKey( 'password', $saved );
+
+		// Admin adds a password in SureForms, then re-imports with a custom message.
+		$saved['password'] = [ 'status' => true, 'password' => 'secret' ];
+		update_post_meta( $post_id, $key, wp_slash( (string) wp_json_encode( $saved ) ) );
+		$form['meta']['formSettings']['restrictions']['requireLogin']['requireLoginMsg'] = 'Members only';
+		$this->assertSame( $post_id, $this->make_importer()->save_public( $form, $post_id ) );
+
+		$again = json_decode( (string) get_post_meta( $post_id, $key, true ), true );
+		$this->assertSame( 'Members only', $again['login']['message'] );
+		$this->assertTrue( $again['login']['status'] );
+		$this->assertSame( [ 'status' => true, 'password' => 'secret' ], $again['password'], 'Re-import keeps SureForms-only settings.' );
+
+		remove_filter( 'default_post_metadata', $default, 20 );
+		wp_delete_post( $post_id, true );
 	}
 }

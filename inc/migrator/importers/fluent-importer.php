@@ -110,6 +110,13 @@ class Fluent_Importer extends Base_Migrator {
 	private const WIDTHS = [ 100, 75, 66.66, 50, 33.33, 25 ];
 
 	/**
+	 * Pro's per-form login / password / IP / country / keyword restriction meta.
+	 *
+	 * @since x.x.x
+	 */
+	private const RESTRICTION_META = '_srfm_additional_form_restriction';
+
+	/**
 	 * Form metas this importer manages. On re-import (update) any of these the
 	 * new import does not produce is deleted, so a setting removed in Fluent
 	 * falls back to the SureForms default instead of lingering.
@@ -254,6 +261,14 @@ class Fluent_Importer extends Base_Migrator {
 	 * @var string
 	 */
 	private $submit_align = '';
+
+	/**
+	 * Fluent's "require login" setting, applied once the form post exists
+	 * (see apply_login_restriction()); null when the form has none.
+	 *
+	 * @var array{message:string}|null
+	 */
+	private $login_restriction = null;
 
 	/**
 	 * Smart codes removed during translation (deduped per form).
@@ -529,10 +544,82 @@ class Fluent_Importer extends Base_Migrator {
 	 * @return int
 	 */
 	protected function update_form_post( $post_id, array $form, $markup, array $metas = [] ) {
-		foreach ( array_diff( self::OWNED_METAS, array_keys( $metas ) ) as $key ) {
+		$owned = self::OWNED_METAS;
+		if ( null !== $this->login_restriction ) {
+			// Merged into the existing value below rather than replaced.
+			$owned = array_diff( $owned, [ self::RESTRICTION_META ] );
+		}
+		foreach ( array_diff( $owned, array_keys( $metas ) ) as $key ) {
 			delete_post_meta( (int) $post_id, $key );
 		}
-		return parent::update_form_post( $post_id, $form, $markup, $metas );
+		$updated = parent::update_form_post( $post_id, $form, $markup, $metas );
+		if ( $updated ) {
+			$this->apply_login_restriction( $updated );
+		}
+		return $updated;
+	}
+
+	/**
+	 * Insert, then apply the login restriction (it needs the post to exist).
+	 *
+	 * @since x.x.x
+	 *
+	 * @param array<string,mixed> $form        Source form descriptor.
+	 * @param string              $markup      Block markup.
+	 * @param array<string,mixed> $metas       Meta payload.
+	 * @param string              $post_status `draft` / `publish`.
+	 * @return int
+	 */
+	protected function insert_form_post( array $form, $markup, array $metas = [], $post_status = 'publish' ) {
+		$post_id = parent::insert_form_post( $form, $markup, $metas, $post_status );
+		if ( $post_id ) {
+			$this->apply_login_restriction( $post_id );
+		}
+		return $post_id;
+	}
+
+	/**
+	 * Turn on the login restriction on top of the form's current
+	 * `_srfm_additional_form_restriction` value.
+	 *
+	 * Reading it through get_post_meta() matters: for a form with no row yet,
+	 * the read returns Pro's registered default with the site-wide IP /
+	 * country / keyword settings over it (Advanced_Restriction_Defaults hooks
+	 * `default_post_metadata`). Writing only `{"login":…}` would create a row
+	 * without them, and the form would silently lose those restrictions. On a
+	 * re-import the read returns the admin's saved value, which is kept.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param int $post_id Form post id.
+	 * @return void
+	 */
+	private function apply_login_restriction( $post_id ) {
+		if ( null === $this->login_restriction ) {
+			return;
+		}
+		$current = json_decode( self::s( get_post_meta( (int) $post_id, self::RESTRICTION_META, true ) ), true );
+		$data    = is_array( $current ) ? $current : [];
+		$login   = self::a( $data['login'] ?? [] );
+
+		$message = $this->login_restriction['message'];
+		if ( '' === $message ) {
+			$message = self::s( $login['message'] ?? '' );
+		}
+		if ( '' === $message ) {
+			$registered = get_registered_meta_keys( 'post', SRFM_FORMS_POST_TYPE );
+			$default    = json_decode( self::s( $registered[ self::RESTRICTION_META ]['default'] ?? '' ), true );
+			$message    = self::s( self::get( self::a( $default ), 'login.message' ) );
+		}
+
+		$data['login'] = array_merge(
+			$login,
+			[
+				'status'  => true,
+				'message' => $message,
+			]
+		);
+		update_post_meta( (int) $post_id, self::RESTRICTION_META, wp_slash( (string) wp_json_encode( $data ) ) );
 	}
 
 	// -------------------------------------------------------------------------
@@ -548,29 +635,30 @@ class Fluent_Importer extends Base_Migrator {
 	 * @return void
 	 */
 	private function reset_form_state( array $form ) {
-		$this->used_slugs     = [];
-		$this->src_id         = $this->get_source_form_id( $form );
-		$this->src_title      = $this->get_source_form_name( $form );
-		$this->segments       = [];
-		$this->used_block_ids = [];
-		$this->refs           = [];
-		$this->field_map      = [];
-		$this->pending_cl     = [];
-		$this->pending_calc   = [];
-		$this->pending_round  = [];
-		$this->step_titles    = [];
-		$this->page_breaks    = 0;
-		$this->steps_seen     = 0;
-		$this->step_buttons   = [
+		$this->used_slugs        = [];
+		$this->src_id            = $this->get_source_form_id( $form );
+		$this->src_title         = $this->get_source_form_name( $form );
+		$this->segments          = [];
+		$this->used_block_ids    = [];
+		$this->refs              = [];
+		$this->field_map         = [];
+		$this->pending_cl        = [];
+		$this->pending_calc      = [];
+		$this->pending_round     = [];
+		$this->step_titles       = [];
+		$this->page_breaks       = 0;
+		$this->steps_seen        = 0;
+		$this->step_buttons      = [
 			'next' => '',
 			'back' => '',
 		];
-		$this->captcha        = '';
-		$this->submit_label   = '';
-		$this->submit_align   = '';
-		$this->dropped_codes  = [];
-		$this->side_labels    = false;
-		$this->metas          = [];
+		$this->captcha           = '';
+		$this->submit_label      = '';
+		$this->submit_align      = '';
+		$this->login_restriction = null;
+		$this->dropped_codes     = [];
+		$this->side_labels       = false;
+		$this->metas             = [];
 	}
 
 	/**
@@ -2309,11 +2397,21 @@ class Fluent_Importer extends Base_Migrator {
 				$url = esc_url_raw( (string) preg_replace( '/\{[^}]*\}/', '', self::s( $row['customUrl'] ?? '' ) ) );
 				$lab = $url;
 			}
-			$rules = $this->rule_list( $row['conditionals'] ?? [], self::s( $row['name'] ?? '' ) );
-			$out[] = [
-				'status'              => self::truthy( $row['active'] ?? true ),
-				/* translators: %d: confirmation number. */
-				'name'                => '' !== self::s( $row['name'] ?? '' ) ? self::s( $row['name'] ) : sprintf( __( 'Confirmation %d', 'sureforms' ), (int) $i + 1 ),
+			/* translators: %d: confirmation number. */
+			$name  = '' !== self::s( $row['name'] ?? '' ) ? self::s( $row['name'] ) : sprintf( __( 'Confirmation %d', 'sureforms' ), (int) $i + 1 );
+			$rules = $this->rule_list( $row['conditionals'] ?? [], $name );
+			$lossy = self::is_lossy( $rules );
+			if ( $lossy ) {
+				/* translators: %s: confirmation name. */
+				$this->note( sprintf( __( 'confirmation "%s" was imported switched off because some of its conditions could not be translated; review it before turning it on', 'sureforms' ), $name ) );
+			}
+			$cl_rules = null !== $rules ? $rules['rules'] : [];
+			$cl_logic = null !== $rules ? $rules['logic'] : '_AND_';
+			$out[]    = [
+				// A row with looser conditions than in Fluent would replace the
+				// default confirmation for submissions it never matched there.
+				'status'              => self::truthy( $row['active'] ?? true ) && ! $lossy,
+				'name'                => $name,
 				'confirmationType'    => 'samePage' === $mode || '' === $url ? 'success_message' : 'redirect',
 				'confirmationMessage' => wp_kses_post( $this->translate_codes( self::s( $row['messageToShow'] ?? '' ), 'text' ) ),
 				'afterSubmission'     => 'reset_form' === self::s( $row['samePageFormBehavior'] ?? '' ) ? 'reset_form' : 'hide_form',
@@ -2325,9 +2423,9 @@ class Fluent_Importer extends Base_Migrator {
 				'enableQueryParams'   => false,
 				'queryParams'         => [],
 				'conditionalLogic'    => [
-					'status' => null !== $rules,
-					'logic'  => null !== $rules ? $rules['logic'] : '_AND_',
-					'rules'  => null !== $rules ? $rules['rules'] : [],
+					'status' => ! empty( $cl_rules ),
+					'logic'  => $cl_logic,
+					'rules'  => $cl_rules,
 				],
 			];
 		}
@@ -2370,13 +2468,21 @@ class Fluent_Importer extends Base_Migrator {
 			}
 			$own = $this->rule_list( $row['conditionals'] ?? [], $base['name'] );
 
+			// Anything that would make a notification reach more people than it
+			// did in Fluent stores it switched off (`off` = true) with a note, so
+			// the admin reviews it before it sends anything.
 			$targets = [];
 			if ( 'field' === $type ) {
 				$info      = $this->resolve_ref( self::s( $send_to['field'] ?? '' ) );
 				$targets[] = [
 					'to'   => null !== $info ? '{form:' . $info['slug'] . '}' : '{admin_email}',
 					'rule' => null,
+					'off'  => null === $info,
 				];
+				if ( null === $info ) {
+					/* translators: %s: notification name. */
+					$this->note( sprintf( __( 'the "send to" field of notification "%s" could not be found; it was imported switched off and set to the admin email', 'sureforms' ), $base['name'] ) );
+				}
 			} elseif ( 'routing' === $type ) {
 				foreach ( self::a( $send_to['routing'] ?? [] ) as $route ) {
 					$route     = self::a( $route );
@@ -2385,17 +2491,25 @@ class Fluent_Importer extends Base_Migrator {
 					$targets[] = [
 						'to'   => $this->translate_codes( $address, 'text' ),
 						'rule' => $rule,
+						'off'  => null === $rule,
 					];
 					if ( null === $rule ) {
 						/* translators: %s: notification name. */
-						$this->note( sprintf( __( 'a routing rule on notification "%s" could not be translated', 'sureforms' ), $base['name'] ) );
+						$this->note( sprintf( __( 'a routing rule on notification "%s" could not be translated; that recipient was imported switched off', 'sureforms' ), $base['name'] ) );
 					}
 				}
 			} else {
 				$targets[] = [
 					'to'   => $this->or_default( $this->translate_codes( self::s( $send_to['email'] ?? '' ), 'text' ), '{admin_email}' ),
 					'rule' => null,
+					'off'  => false,
 				];
+			}
+
+			$own_lossy = self::is_lossy( $own );
+			if ( $own_lossy ) {
+				/* translators: %s: notification name. */
+				$this->note( sprintf( __( 'notification "%s" was imported switched off because some of its conditions could not be translated; review it before turning it on', 'sureforms' ), $base['name'] ) );
 			}
 
 			foreach ( $targets as $n => $target ) {
@@ -2405,7 +2519,7 @@ class Fluent_Importer extends Base_Migrator {
 				if ( count( $targets ) > 1 ) {
 					$item['name'] = $base['name'] . ' (' . ( $n + 1 ) . ')';
 				}
-				$list[] = $item;
+				$off = $target['off'] || $own_lossy;
 
 				$rules = [];
 				$logic = '_AND_';
@@ -2415,13 +2529,20 @@ class Fluent_Importer extends Base_Migrator {
 				}
 				if ( null !== $target['rule'] ) {
 					if ( '_OR_' === $logic && count( $rules ) > 1 ) {
+						// (A or B) and route can't be stored as one flat list;
+						// keeping only the route would widen who gets the email.
 						/* translators: %s: notification name. */
-						$this->note( sprintf( __( 'conditions on notification "%s" were simplified to the routing rule', 'sureforms' ), $base['name'] ) );
+						$this->note( sprintf( __( 'notification "%s" combines "any" conditions with a routing rule, which cannot be imported as-is; it was imported switched off', 'sureforms' ), $item['name'] ) );
 						$rules = [];
+						$off   = true;
 					}
 					$rules[] = $target['rule'];
 					$logic   = '_AND_';
 				}
+				if ( $off ) {
+					$item['status'] = false;
+				}
+				$list[] = $item;
 				if ( ! empty( $rules ) ) {
 					$conditions[] = [
 						'conditionalLogic' => [
@@ -2447,9 +2568,13 @@ class Fluent_Importer extends Base_Migrator {
 	 *
 	 * @since x.x.x
 	 *
+	 * Returns null only when the source has no conditions. When conditions
+	 * exist but some (or all) could not be converted, `dropped` counts them so
+	 * the caller can tell a looser rule set apart (see is_lossy()).
+	 *
 	 * @param mixed  $conditionals Fluent conditionals.
 	 * @param string $owner        Name for notes.
-	 * @return array{logic:string,rules:array<int,array<string,string>>}|null
+	 * @return array{logic:string,rules:array<int,array<string,string>>,dropped:int}|null
 	 */
 	private function rule_list( $conditionals, $owner ) {
 		$groups = $this->fluent_groups( $conditionals );
@@ -2462,23 +2587,44 @@ class Fluent_Importer extends Base_Migrator {
 			$this->note( sprintf( __( 'grouped conditions on "%s" were reduced to the first group', 'sureforms' ), $owner ) );
 			$groups = [ reset( $groups ) ];
 		}
-		$logic = count( $groups ) > 1 ? '_OR_' : '_AND_';
-		$rules = [];
+		$logic   = count( $groups ) > 1 ? '_OR_' : '_AND_';
+		$rules   = [];
+		$dropped = 0;
 		foreach ( $groups as $group ) {
 			foreach ( $group as $condition ) {
 				$rule = $this->convert_rule( $condition );
 				if ( null === $rule ) {
 					/* translators: %s: notification / confirmation name. */
 					$this->note( sprintf( __( 'a condition on "%s" could not be translated', 'sureforms' ), $owner ) );
+					++$dropped;
 					continue;
 				}
 				$rules[] = $rule;
 			}
 		}
-		return empty( $rules ) ? null : [
-			'logic' => $logic,
-			'rules' => $rules,
+		return [
+			'logic'   => $logic,
+			'rules'   => $rules,
+			'dropped' => $dropped,
 		];
+	}
+
+	/**
+	 * Whether dropped conditions made a rule set match more than it did in
+	 * Fluent. Dropping a branch of an `_OR_` only narrows the match, so that
+	 * is kept; dropping from an `_AND_`, or dropping every rule, widens it
+	 * (an empty set matches every submission).
+	 *
+	 * @since x.x.x
+	 *
+	 * @param array{logic:string,rules:array<int,array<string,string>>,dropped:int}|null $rules rule_list() result.
+	 * @return bool
+	 */
+	private static function is_lossy( $rules ) {
+		if ( null === $rules || $rules['dropped'] < 1 ) {
+			return false;
+		}
+		return '_AND_' === $rules['logic'] || empty( $rules['rules'] );
 	}
 
 	/**
@@ -2581,14 +2727,11 @@ class Fluent_Importer extends Base_Migrator {
 
 		$login = self::a( $restrictions['requireLogin'] ?? [] );
 		if ( self::truthy( $login['enabled'] ?? false ) ) {
-			$metas['_srfm_additional_form_restriction'] = (string) wp_json_encode(
-				[
-					'login' => [
-						'status'  => true,
-						'message' => wp_strip_all_tags( self::s( $login['requireLoginMsg'] ?? '' ) ),
-					],
-				]
-			);
+			// Written after the post exists, on top of the restriction value the
+			// form already has (see apply_login_restriction()).
+			$this->login_restriction = [
+				'message' => wp_strip_all_tags( self::s( $login['requireLoginMsg'] ?? '' ) ),
+			];
 		}
 		if ( self::truthy( self::get( $restrictions, 'denyEmptySubmission.enabled' ) ) ) {
 			$this->note( __( 'empty-submission blocking (not imported)', 'sureforms' ) );
