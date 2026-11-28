@@ -1365,4 +1365,30 @@ class Test_Fluent_Importer extends TestCase {
 		remove_filter( 'default_post_metadata', $default, 20 );
 		wp_delete_post( $post_id, true );
 	}
+
+	/**
+	 * insert_form_post() creates the form and writes the restriction meta only
+	 * when Fluent requires login (no row otherwise, so Pro's default applies).
+	 *
+	 * @return void
+	 */
+	public function test_insert_form_post() {
+		$key      = '_srfm_additional_form_restriction';
+		$importer = $this->make_importer();
+
+		$plain = $importer->save_public( $this->rules_form( [] ) );
+		$this->assertGreaterThan( 0, $plain );
+		$this->assertSame( 'sureforms_form', get_post_type( $plain ) );
+		$this->assertFalse( metadata_exists( 'post', $plain, $key ), 'No login → no row; the registered default keeps applying.' );
+
+		$login = $importer->save_public(
+			$this->rules_form( [ 'formSettings' => [ 'restrictions' => [ 'requireLogin' => [ 'enabled' => true, 'requireLoginMsg' => 'Sign in <b>first</b>' ] ] ] ] )
+		);
+		$saved = json_decode( (string) get_post_meta( $login, $key, true ), true );
+		$this->assertTrue( $saved['login']['status'] );
+		$this->assertSame( 'Sign in first', $saved['login']['message'], 'Message is stripped of tags.' );
+
+		wp_delete_post( $plain, true );
+		wp_delete_post( $login, true );
+	}
 }
