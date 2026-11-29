@@ -426,6 +426,8 @@ Visit the [SureForms features page](https://sureforms.com/features/?utm_source=w
 You can report security issues through our [Bug Bounty Program](https://brainstormforce.com/bug-bounty-program/). We collaborate with Patchstack to validate, triage, and handle security reports.
 
 == Changelog ==
+= x.x.x =
+* New: Import your Fluent Forms into SureForms from Settings → Migration, including multi-step layouts, conditional logic, confirmations, email notifications and form restrictions.
 = 2.14.2 - 24th November 2026 =
 * Fix: Apple Pay no longer shows "Unable to show Apple Pay" on sites where form checks take a moment to finish.
 * Fix: The Convert to SureForms button now appears on Custom HTML blocks that contain a form on WordPress 7.1 and later.

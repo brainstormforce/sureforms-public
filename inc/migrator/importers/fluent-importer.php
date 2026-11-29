@@ -117,27 +117,58 @@ class Fluent_Importer extends Base_Migrator {
 	private const RESTRICTION_META = '_srfm_additional_form_restriction';
 
 	/**
-	 * Form metas this importer manages. On re-import (update) any of these the
-	 * new import does not produce is deleted, so a setting removed in Fluent
-	 * falls back to the SureForms default instead of lingering.
+	 * Meta recording which metas the last import of a form wrote, so a
+	 * re-import only clears settings it created itself.
+	 *
+	 * @since x.x.x
+	 */
+	private const WRITTEN_META = '_srfm_migrator_written_metas';
+
+	/**
+	 * Form metas that come only from Fluent. On re-import (update) any of
+	 * these the new import does not produce is deleted, so a setting removed
+	 * in Fluent falls back to the SureForms default instead of lingering.
 	 *
 	 * @since x.x.x
 	 */
 	private const OWNED_METAS = [
-		'_srfm_additional_form_restriction',
-		'_srfm_captcha_security_type',
-		'_srfm_compliance',
 		'_srfm_conditional_confirmation',
 		'_srfm_conditional_logic',
 		'_srfm_email_conditional_meta',
 		'_srfm_email_notification',
 		'_srfm_form_confirmation',
-		'_srfm_form_recaptcha',
 		'_srfm_form_restriction',
 		'_srfm_migrator_field_map',
 		'_srfm_page_break_settings',
 		'_srfm_recurring_entry_limit',
 		'_srfm_submit_button_text',
+		self::WRITTEN_META,
+	];
+
+	/**
+	 * Form metas an admin may also set in SureForms after importing. A
+	 * re-import clears one only when the previous import wrote it (see
+	 * WRITTEN_META); otherwise the admin's choice is kept.
+	 *
+	 * @since x.x.x
+	 */
+	private const SHARED_METAS = [
+		'_srfm_captcha_security_type',
+		'_srfm_compliance',
+		'_srfm_form_recaptcha',
+	];
+
+	/**
+	 * What builds without WRITTEN_META treated as owned (and so may have
+	 * written), used for forms they imported.
+	 *
+	 * @since x.x.x
+	 */
+	private const LEGACY_WRITTEN = [
+		'_srfm_additional_form_restriction',
+		'_srfm_captcha_security_type',
+		'_srfm_compliance',
+		'_srfm_form_recaptcha',
 	];
 
 	/**
@@ -527,13 +558,27 @@ class Fluent_Importer extends Base_Migrator {
 			$metas['_srfm_forms_styling']       = $styling;
 		}
 		$metas['_srfm_migrator_field_map'] = $this->field_map;
-		$slashed                           = wp_slash( $metas );
+
+		$written = array_keys( $metas );
+		if ( null !== $this->login_restriction ) {
+			$written[] = self::RESTRICTION_META;
+		}
+		$metas[ self::WRITTEN_META ] = array_values( array_diff( $written, [ '_srfm_migrator_field_map' ] ) );
+
+		$slashed = wp_slash( $metas );
 		return is_array( $slashed ) ? $slashed : $metas;
 	}
 
 	/**
-	 * Re-import: drop managed metas the new import no longer produces, then
-	 * update as usual (meta_input only ever writes the keys it is given).
+	 * Re-import: drop metas the new import no longer produces, keep what the
+	 * admin set in SureForms, then update as usual (meta_input only ever
+	 * writes the keys it is given).
+	 *
+	 * - OWNED_METAS come only from Fluent and are cleared when absent.
+	 * - SHARED_METAS are cleared only if the previous import wrote them.
+	 * - The restriction meta is never deleted: login is switched on or off
+	 *   inside it, keeping password / IP / country / keyword settings.
+	 * - Styling is merged: only the submit alignment is changed.
 	 *
 	 * @since x.x.x
 	 *
@@ -544,17 +589,24 @@ class Fluent_Importer extends Base_Migrator {
 	 * @return int
 	 */
 	protected function update_form_post( $post_id, array $form, $markup, array $metas = [] ) {
-		$owned = self::OWNED_METAS;
-		if ( null !== $this->login_restriction ) {
-			// Merged into the existing value below rather than replaced.
-			$owned = array_diff( $owned, [ self::RESTRICTION_META ] );
+		$post_id  = (int) $post_id;
+		$previous = metadata_exists( 'post', $post_id, self::WRITTEN_META )
+			? array_map( static fn( $v ) => self::s( $v ), self::a( get_post_meta( $post_id, self::WRITTEN_META, true ) ) )
+			: self::LEGACY_WRITTEN;
+
+		$clear = array_merge(
+			array_diff( self::OWNED_METAS, array_keys( $metas ) ),
+			array_diff( array_intersect( self::SHARED_METAS, $previous ), array_keys( $metas ) )
+		);
+		foreach ( $clear as $key ) {
+			delete_post_meta( $post_id, $key );
 		}
-		foreach ( array_diff( $owned, array_keys( $metas ) ) as $key ) {
-			delete_post_meta( (int) $post_id, $key );
-		}
+
+		$metas = $this->merge_styling( $post_id, $metas, in_array( '_srfm_forms_styling', $previous, true ) );
+
 		$updated = parent::update_form_post( $post_id, $form, $markup, $metas );
 		if ( $updated ) {
-			$this->apply_login_restriction( $updated );
+			$this->apply_login_restriction( $updated, in_array( self::RESTRICTION_META, $previous, true ) );
 		}
 		return $updated;
 	}
@@ -579,6 +631,36 @@ class Fluent_Importer extends Base_Migrator {
 	}
 
 	/**
+	 * Keep the form's current styling on re-import and change only the submit
+	 * alignment. When the previous import set an alignment and Fluent is back
+	 * to left (no styling produced), the alignment is reset to left.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param int                 $post_id       Existing post id.
+	 * @param array<string,mixed> $metas         Meta payload (slashed).
+	 * @param bool                $previous_wrote Whether the previous import wrote the styling.
+	 * @return array<string,mixed>
+	 */
+	private function merge_styling( $post_id, array $metas, $previous_wrote ) {
+		$current = get_post_meta( $post_id, '_srfm_forms_styling', true );
+		if ( ! is_array( $current ) || empty( $current ) ) {
+			return $metas;
+		}
+		if ( isset( $metas['_srfm_forms_styling'] ) ) {
+			$align = '' !== $this->submit_align ? $this->submit_align : 'left';
+		} elseif ( $previous_wrote ) {
+			$align = 'left';
+		} else {
+			return $metas;
+		}
+		$current['submit_button_alignment'] = $align;
+		$slashed                            = wp_slash( $current );
+		$metas['_srfm_forms_styling']       = is_array( $slashed ) ? $slashed : $current;
+		return $metas;
+	}
+
+	/**
 	 * Turn on the login restriction on top of the form's current
 	 * `_srfm_additional_form_restriction` value.
 	 *
@@ -589,13 +671,28 @@ class Fluent_Importer extends Base_Migrator {
 	 * without them, and the form would silently lose those restrictions. On a
 	 * re-import the read returns the admin's saved value, which is kept.
 	 *
+	 * When Fluent no longer requires login but the previous import turned it
+	 * on, only `login.status` is switched off; the rest of the row stays.
+	 *
 	 * @since x.x.x
 	 *
-	 * @param int $post_id Form post id.
+	 * @param int  $post_id        Form post id.
+	 * @param bool $previous_wrote Whether the previous import wrote the login restriction.
 	 * @return void
 	 */
-	private function apply_login_restriction( $post_id ) {
+	private function apply_login_restriction( $post_id, $previous_wrote = false ) {
 		if ( null === $this->login_restriction ) {
+			if ( ! $previous_wrote || ! metadata_exists( 'post', (int) $post_id, self::RESTRICTION_META ) ) {
+				return;
+			}
+			$row   = json_decode( self::s( get_post_meta( (int) $post_id, self::RESTRICTION_META, true ) ), true );
+			$login = is_array( $row ) ? self::a( $row['login'] ?? [] ) : [];
+			if ( ! is_array( $row ) || empty( $login['status'] ) ) {
+				return;
+			}
+			$login['status'] = false;
+			$row['login']    = $login;
+			update_post_meta( (int) $post_id, self::RESTRICTION_META, wp_slash( (string) wp_json_encode( $row ) ) );
 			return;
 		}
 		$current = json_decode( self::s( get_post_meta( (int) $post_id, self::RESTRICTION_META, true ) ), true );
@@ -1195,7 +1292,7 @@ class Fluent_Importer extends Base_Migrator {
 			$ctype         = $this->normalise_element( self::s( $col['element'] ?? 'input_text' ) );
 			$clab          = $this->label_of( $col );
 			$clab          = '' !== $clab ? $clab : sprintf( /* translators: %d: column number. */ __( 'Column %d', 'sureforms' ), $i + 1 );
-			$args          = $this->common_args( $col, $slug . '-' . $clab );
+			$args          = $this->common_args( $col, $slug . '-' . $this->column_seed( $col, $clab, $i ) );
 			$args['label'] = $clab;
 			$method        = [
 				'input_email'  => 'email',
@@ -1988,11 +2085,12 @@ class Fluent_Importer extends Base_Migrator {
 		$out = [];
 		foreach ( $own as $a ) {
 			foreach ( $container as $b ) {
-				$out[] = array_merge( $a, $b );
 				if ( count( $out ) >= self::MAX_CL_GROUPS ) {
+					// Only now is a combination actually being dropped.
 					$this->note_field( __( 'Conditional logic (too complex; partially imported)', 'sureforms' ), $label );
 					return $out;
 				}
+				$out[] = array_merge( $a, $b );
 			}
 		}
 		return $out;
@@ -2459,7 +2557,7 @@ class Fluent_Importer extends Base_Migrator {
 				'from_email'     => $this->or_default( $this->translate_codes( self::s( $row['fromEmail'] ?? '' ), 'text' ), '{admin_email}' ),
 				'email_cc'       => $this->translate_codes( self::s( $row['cc'] ?? '' ), 'text' ),
 				'email_bcc'      => $this->translate_codes( self::s( $row['bcc'] ?? '' ), 'text' ),
-				'subject'        => $this->or_default( $this->translate_codes( self::s( $row['subject'] ?? '' ), 'text' ), __( 'New Form Submission - {form_title}', 'sureforms' ) ),
+				'subject'        => $this->or_default( $this->translate_codes( self::s( $row['subject'] ?? '' ), 'text' ), sprintf( /* translators: %s: Form title smart tag */ __( 'New Form Submission - %s', 'sureforms' ), '{form_title}' ) ),
 				'email_body'     => $this->or_default( wp_kses_post( $this->translate_codes( self::s( $row['message'] ?? '' ), 'email_body' ) ), '{all_data}' ),
 			];
 			if ( ! empty( $row['attachments'] ) || ! empty( $row['media_attachments'] ) || ! empty( $row['pdf_attachments'] ) ) {
@@ -3126,6 +3224,7 @@ class Fluent_Importer extends Base_Migrator {
 			'net_promoter_score' => __( 'Net Promoter Score (needs SureForms Pro)', 'sureforms' ),
 			'rangeslider'        => __( 'Range slider (needs SureForms Pro)', 'sureforms' ),
 			'custom_html'        => __( 'Custom HTML (needs SureForms Pro)', 'sureforms' ),
+			'signature'          => __( 'Signature (needs SureForms Pro)', 'sureforms' ),
 		];
 		return $labels[ $type ] ?? $type;
 	}
@@ -3142,6 +3241,28 @@ class Fluent_Importer extends Base_Migrator {
 	private function field_name( array $el, $fallback ) {
 		$name = self::s( self::get( $el, 'attributes.name' ) );
 		return '' !== $name ? $name : $fallback;
+	}
+
+	/**
+	 * Slug seed for a repeater column. Fluent 6.2 columns usually have no
+	 * `attributes.name`, so the label is used, unless it would slugify to
+	 * percent-encoded text (non-Latin labels), which then appears inside
+	 * `{form:…}` tags; such columns get `col-N` instead.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param array<string,mixed> $col   Column element.
+	 * @param string              $label Column label.
+	 * @param int                 $index Zero-based column index.
+	 * @return string
+	 */
+	private function column_seed( array $col, $label, $index ) {
+		$name = self::s( self::get( $col, 'attributes.name' ) );
+		if ( '' !== $name ) {
+			return $name;
+		}
+		$slug = sanitize_title( $label );
+		return '' !== $slug && false === strpos( $slug, '%' ) ? $label : 'col-' . ( $index + 1 );
 	}
 
 	/**

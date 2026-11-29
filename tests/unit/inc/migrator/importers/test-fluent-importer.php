@@ -680,21 +680,25 @@ class Test_Fluent_Importer extends TestCase {
 	}
 
 	/**
-	 * Re-import drops managed metas the new import no longer produces and
-	 * leaves unrelated metas alone.
+	 * Re-import of a form imported by an older build (no written-metas
+	 * record): Fluent-only metas the new import no longer produces are
+	 * dropped, the restriction row is kept with login switched off, and
+	 * unrelated metas are left alone.
 	 *
 	 * @return void
 	 */
 	public function test_update_form_post_clears_stale_managed_metas() {
 		$post_id = (int) wp_insert_post( [ 'post_type' => 'sureforms_form', 'post_status' => 'draft', 'post_title' => 'Old' ] );
 		update_post_meta( $post_id, '_srfm_conditional_logic', [ [ 'x' => 1 ] ] );
-		update_post_meta( $post_id, '_srfm_additional_form_restriction', '{"login":{"status":true}}' );
+		update_post_meta( $post_id, '_srfm_additional_form_restriction', '{"login":{"status":true},"password":{"status":true,"password":"p"}}' );
 		update_post_meta( $post_id, '_srfm_unrelated_user_meta', 'keep' );
 
 		$this->assertSame( $post_id, $this->make_importer()->update_public( $post_id, [ '_srfm_submit_button_text' => 'Go' ] ) );
 
 		$this->assertFalse( metadata_exists( 'post', $post_id, '_srfm_conditional_logic' ) );
-		$this->assertFalse( metadata_exists( 'post', $post_id, '_srfm_additional_form_restriction' ) );
+		$restriction = json_decode( (string) get_post_meta( $post_id, '_srfm_additional_form_restriction', true ), true );
+		$this->assertFalse( $restriction['login']['status'], 'Login the old import turned on is switched off.' );
+		$this->assertSame( [ 'status' => true, 'password' => 'p' ], $restriction['password'], 'The rest of the row stays.' );
 		$this->assertSame( 'keep', get_post_meta( $post_id, '_srfm_unrelated_user_meta', true ) );
 		$this->assertSame( 'Go', get_post_meta( $post_id, '_srfm_submit_button_text', true ) );
 		wp_delete_post( $post_id, true );
@@ -1390,5 +1394,156 @@ class Test_Fluent_Importer extends TestCase {
 
 		wp_delete_post( $plain, true );
 		wp_delete_post( $login, true );
+	}
+
+	/**
+	 * M1: re-import keeps settings the admin added in SureForms. Compliance
+	 * the previous import wrote is cleared when Fluent drops it; compliance
+	 * the admin set (not written by the import) is kept. Login turned off in
+	 * Fluent switches only `login.status` off.
+	 *
+	 * @return void
+	 */
+	public function test_update_form_post_keeps_sureforms_settings() {
+		$key  = '_srfm_additional_form_restriction';
+		$gdpr = [ 'formSettings' => [ 'delete_after_x_days' => 'yes', 'auto_delete_days' => '30', 'restrictions' => [ 'requireLogin' => [ 'enabled' => true, 'requireLoginMsg' => 'Members' ] ] ] ];
+
+		$post_id = $this->make_importer()->save_public( $this->rules_form( $gdpr ) );
+		$written = get_post_meta( $post_id, '_srfm_migrator_written_metas', true );
+		$this->assertContains( '_srfm_compliance', $written );
+		$this->assertContains( $key, $written );
+
+		// Admin adds a password; Fluent drops auto-delete and login.
+		$row             = json_decode( (string) get_post_meta( $post_id, $key, true ), true );
+		$row['password'] = [ 'status' => true, 'password' => 'secret' ];
+		update_post_meta( $post_id, $key, wp_slash( (string) wp_json_encode( $row ) ) );
+		$this->make_importer()->save_public( $this->rules_form( [] ), $post_id );
+
+		$this->assertFalse( metadata_exists( 'post', $post_id, '_srfm_compliance' ), 'Compliance the import wrote is cleared.' );
+		$row = json_decode( (string) get_post_meta( $post_id, $key, true ), true );
+		$this->assertFalse( $row['login']['status'] );
+		$this->assertSame( 'Members', $row['login']['message'] );
+		$this->assertSame( [ 'status' => true, 'password' => 'secret' ], $row['password'] );
+		$this->assertNotContains( '_srfm_compliance', get_post_meta( $post_id, '_srfm_migrator_written_metas', true ) );
+
+		// Admin now sets compliance and a captcha in SureForms; re-import keeps both.
+		update_post_meta( $post_id, '_srfm_compliance', [ [ 'id' => 'gdpr', 'gdpr' => true ] ] );
+		update_post_meta( $post_id, '_srfm_captcha_security_type', 'hcaptcha' );
+		$this->make_importer()->save_public( $this->rules_form( [] ), $post_id );
+		$kept = get_post_meta( $post_id, '_srfm_compliance', true );
+		$this->assertSame( 'gdpr', $kept[0]['id'], 'Compliance the admin set is kept.' );
+		$this->assertTrue( $kept[0]['gdpr'] );
+		$this->assertSame( 'hcaptcha', get_post_meta( $post_id, '_srfm_captcha_security_type', true ) );
+		$this->assertFalse( json_decode( (string) get_post_meta( $post_id, $key, true ), true )['login']['status'], 'Not touched again.' );
+
+		wp_delete_post( $post_id, true );
+	}
+
+	/**
+	 * M2: re-import keeps the form's styling and changes only the submit
+	 * alignment; going back to left in Fluent resets the alignment only.
+	 *
+	 * @return void
+	 */
+	public function test_update_form_post_merges_styling() {
+		$form = static function ( $align ) {
+			return [
+				'id'          => 3,
+				'name'        => 'Contact',
+				'form_fields' => [
+					'fields'       => [],
+					'submitButton' => [ 'settings' => [ 'align' => $align, 'button_ui' => [ 'text' => 'Send' ] ] ],
+				],
+				'meta'        => [],
+			];
+		};
+		$importer = $this->make_importer();
+		$post_id  = $importer->save_public( $form( 'center' ) );
+		$styling  = get_post_meta( $post_id, '_srfm_forms_styling', true );
+		$this->assertSame( 'center', $styling['submit_button_alignment'] );
+
+		$styling['primary_color'] = '#123456';
+		update_post_meta( $post_id, '_srfm_forms_styling', $styling );
+
+		$this->make_importer()->save_public( $form( 'right' ), $post_id );
+		$after = get_post_meta( $post_id, '_srfm_forms_styling', true );
+		$this->assertSame( 'right', $after['submit_button_alignment'] );
+		$this->assertSame( '#123456', $after['primary_color'], 'Admin styling is kept.' );
+
+		$this->make_importer()->save_public( $form( 'left' ), $post_id );
+		$after = get_post_meta( $post_id, '_srfm_forms_styling', true );
+		$this->assertSame( 'left', $after['submit_button_alignment'] );
+		$this->assertSame( '#123456', $after['primary_color'] );
+
+		wp_delete_post( $post_id, true );
+	}
+
+	/**
+	 * Call a private importer method.
+	 *
+	 * @param object       $importer Importer.
+	 * @param string       $method   Method name.
+	 * @param array<mixed> $args     Arguments.
+	 * @return mixed
+	 */
+	private function call_private( $importer, $method, array $args ) {
+		$ref = new ReflectionMethod( Fluent_Importer::class, $method );
+		$ref->setAccessible( true );
+		return $ref->invokeArgs( $importer, $args );
+	}
+
+	/**
+	 * combine_groups() notes "partially imported" only when a combination is
+	 * actually dropped, not when the cross product is exactly the cap.
+	 *
+	 * @return void
+	 */
+	public function test_combine_groups_notes_only_real_drops() {
+		$group = static fn( $n ) => array_fill( 0, $n, [ [ 'field' => 'a', 'operator' => '=', 'value' => '1' ] ] );
+
+		$importer = $this->make_importer();
+		$exact    = $this->call_private( $importer, 'combine_groups', [ $group( 10 ), $group( 5 ), 'Exact' ] );
+		$this->assertCount( 50, $exact );
+		$this->assertStringNotContainsString( 'partially imported', implode( "\n", $importer->notes() ) );
+
+		$importer = $this->make_importer();
+		$over     = $this->call_private( $importer, 'combine_groups', [ $group( 17 ), $group( 3 ), 'Over' ] );
+		$this->assertCount( 50, $over );
+		$this->assertStringContainsString( 'partially imported', implode( "\n", $importer->notes() ) );
+	}
+
+	/**
+	 * Repeater column slugs: label when it slugifies cleanly, `col-N` for a
+	 * label that would become percent-encoded, `attributes.name` when set.
+	 *
+	 * @return void
+	 */
+	public function test_repeater_column_slugs_avoid_percent_encoding() {
+		$importer = $this->make_importer();
+		$repeater = [
+			'element'    => 'repeater_field',
+			'attributes' => [ 'name' => 'repeater_field' ],
+			'settings'   => [ 'label' => 'Guests' ],
+			'fields'     => [
+				[ 'element' => 'input_text', 'attributes' => [ 'type' => 'text' ], 'settings' => [ 'label' => 'Size' ] ],
+				[ 'element' => 'input_text', 'attributes' => [ 'type' => 'text' ], 'settings' => [ 'label' => '名前' ] ],
+				[ 'element' => 'input_text', 'attributes' => [ 'type' => 'text', 'name' => 'guest_email' ], 'settings' => [ 'label' => 'Email' ] ],
+			],
+		];
+		$metas = $importer->get_form_metas_public( $this->form( [ $repeater ] ) );
+		$slugs = array_column( $metas['_srfm_migrator_field_map']['repeater_field']['repeater_cols'], 'slug' );
+		$this->assertSame( [ 'repeater-field-size', 'repeater-field-col-2', 'repeater-field-guest-email' ], $slugs );
+		foreach ( $slugs as $slug ) {
+			$this->assertStringNotContainsString( '%', $slug );
+		}
+	}
+
+	/**
+	 * pro_label() names a Signature field instead of showing the raw key.
+	 *
+	 * @return void
+	 */
+	public function test_pro_label_signature() {
+		$this->assertSame( 'Signature (needs SureForms Pro)', $this->call_private( $this->make_importer(), 'pro_label', [ 'signature' ] ) );
 	}
 }
