@@ -2542,6 +2542,10 @@ class Fluent_Importer extends Base_Migrator {
 	private function translate_notifications( array $rows ) {
 		$list       = [];
 		$conditions = [];
+		// Only Pro's Conditional Emails reads `_srfm_email_conditional_meta`,
+		// and it registers that meta only while loaded. Without it, a
+		// conditional or routed notification would send on every submission.
+		$can_gate = registered_meta_key_exists( 'post', '_srfm_email_conditional_meta', SRFM_FORMS_POST_TYPE );
 		foreach ( $rows as $row ) {
 			$row     = self::a( $row );
 			$name    = self::s( $row['name'] ?? '' );
@@ -2586,22 +2590,33 @@ class Fluent_Importer extends Base_Migrator {
 					$route     = self::a( $route );
 					$address   = self::s( $route['input_value'] ?? ( $route['email'] ?? '' ) );
 					$rule      = $this->convert_rule( $route );
+					$to        = $this->translate_codes( $address, 'text' );
 					$targets[] = [
-						'to'   => $this->translate_codes( $address, 'text' ),
+						'to'   => $to,
 						'rule' => $rule,
-						'off'  => null === $rule,
+						'off'  => null === $rule || '' === trim( $to ),
 					];
 					if ( null === $rule ) {
 						/* translators: %s: notification name. */
 						$this->note( sprintf( __( 'a routing rule on notification "%s" could not be translated; that recipient was imported switched off', 'sureforms' ), $base['name'] ) );
+					} elseif ( '' === trim( $to ) ) {
+						/* translators: %s: notification name. */
+						$this->note( sprintf( __( 'a routing recipient of notification "%s" could not be resolved; it was imported switched off and set to the admin email', 'sureforms' ), $base['name'] ) );
 					}
 				}
 			} else {
+				$raw       = self::s( $send_to['email'] ?? '' );
+				$to        = $this->translate_codes( $raw, 'text' );
+				$lost      = '' === trim( $to ) && '' !== trim( $raw );
 				$targets[] = [
-					'to'   => $this->or_default( $this->translate_codes( self::s( $send_to['email'] ?? '' ), 'text' ), '{admin_email}' ),
+					'to'   => $this->or_default( $to, '{admin_email}' ),
 					'rule' => null,
-					'off'  => false,
+					'off'  => $lost,
 				];
+				if ( $lost ) {
+					/* translators: %s: notification name. */
+					$this->note( sprintf( __( 'the "send to" address of notification "%s" could not be resolved; it was imported switched off and set to the admin email', 'sureforms' ), $base['name'] ) );
+				}
 			}
 
 			$own_lossy = self::is_lossy( $own );
@@ -2613,7 +2628,7 @@ class Fluent_Importer extends Base_Migrator {
 			foreach ( $targets as $n => $target ) {
 				$id               = count( $list ) + 1;
 				$item             = array_merge( [ 'id' => $id ], $base );
-				$item['email_to'] = '' !== $target['to'] ? $target['to'] : '{admin_email}';
+				$item['email_to'] = $this->or_default( $target['to'], '{admin_email}' );
 				if ( count( $targets ) > 1 ) {
 					$item['name'] = $base['name'] . ' (' . ( $n + 1 ) . ')';
 				}
@@ -2636,6 +2651,11 @@ class Fluent_Importer extends Base_Migrator {
 					}
 					$rules[] = $target['rule'];
 					$logic   = '_AND_';
+				}
+				if ( ! empty( $rules ) && ! $can_gate && ! $off && $item['status'] ) {
+					/* translators: %s: notification name. */
+					$this->note( sprintf( __( 'notification "%s" has conditions, which need SureForms Pro conditional emails; it was imported switched off', 'sureforms' ), $item['name'] ) );
+					$off = true;
 				}
 				if ( $off ) {
 					$item['status'] = false;
@@ -2824,7 +2844,12 @@ class Fluent_Importer extends Base_Migrator {
 		}
 
 		$login = self::a( $restrictions['requireLogin'] ?? [] );
-		if ( self::truthy( $login['enabled'] ?? false ) ) {
+		if ( self::truthy( $login['enabled'] ?? false ) && ! registered_meta_key_exists( 'post', self::RESTRICTION_META, SRFM_FORMS_POST_TYPE ) ) {
+			// Nothing reads the restriction without SureForms Pro, and a
+			// login-only row would hide Pro's site-wide defaults once Pro is
+			// activated, so nothing is written.
+			$this->note( __( 'require login (needs SureForms Pro; not imported)', 'sureforms' ) );
+		} elseif ( self::truthy( $login['enabled'] ?? false ) ) {
 			// Written after the post exists, on top of the restriction value the
 			// form already has (see apply_login_restriction()).
 			$this->login_restriction = [

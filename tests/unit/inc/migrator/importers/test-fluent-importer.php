@@ -233,9 +233,38 @@ class Test_Fluent_Importer extends TestCase {
 	}
 
 	/**
+	 * Metas Pro registers (Conditional Emails + Additional Form Restrictions).
+	 * Registered here as stand-ins, so the default case is "Pro active";
+	 * tests for a free-only site unregister them.
+	 *
+	 * @var array<int,string>
+	 */
+	private const PRO_METAS = [ '_srfm_email_conditional_meta', '_srfm_additional_form_restriction' ];
+
+	/**
+	 * @return void
+	 */
+	public function set_up() {
+		parent::set_up();
+		foreach ( self::PRO_METAS as $key ) {
+			register_post_meta(
+				SRFM_FORMS_POST_TYPE,
+				$key,
+				[
+					'type'   => 'string',
+					'single' => true,
+				]
+			);
+		}
+	}
+
+	/**
 	 * @return void
 	 */
 	public function tear_down() {
+		foreach ( self::PRO_METAS as $key ) {
+			unregister_post_meta( SRFM_FORMS_POST_TYPE, $key );
+		}
 		remove_all_filters( 'srfm_migrator_preprocess_template' );
 		remove_all_filters( 'srfm_migrator_tag_to_template_map' );
 		remove_all_filters( 'srfm_migrator_block_template' );
@@ -1289,6 +1318,15 @@ class Test_Fluent_Importer extends TestCase {
 					),
 					$notif( 'Missing field', [ 'type' => 'field', 'field' => 'no_such_field' ] ),
 					$notif( 'Clean', [ 'type' => 'email', 'email' => 'ok@example.com' ], $this->conditionals( 'all', [ $good ] ) ),
+					// N2: a smart code that no longer resolves must not fall back to the admin.
+					$notif( 'Lost email', [ 'type' => 'email', 'email' => '{inputs.no_such_field}' ] ),
+					$notif(
+						'Lost route',
+						[
+							'type'    => 'routing',
+							'routing' => [ [ 'input_value' => '{inputs.no_such_field}', 'field' => 'dept', 'operator' => '=', 'value' => 'sales' ] ],
+						]
+					),
 				],
 			]
 		);
@@ -1304,6 +1342,10 @@ class Test_Fluent_Importer extends TestCase {
 		$this->assertFalse( $by_name['Missing field']['status'] );
 		$this->assertSame( '{admin_email}', $by_name['Missing field']['email_to'] );
 		$this->assertTrue( $by_name['Clean']['status'] );
+		$this->assertFalse( $by_name['Lost email']['status'], 'Unresolved email code must not go to the admin enabled.' );
+		$this->assertSame( '{admin_email}', $by_name['Lost email']['email_to'] );
+		$this->assertFalse( $by_name['Lost route']['status'], 'Unresolved route recipient must not go to the admin enabled.' );
+		$this->assertSame( '{admin_email}', $by_name['Lost route']['email_to'] );
 
 		$cond = json_decode( $metas['_srfm_email_conditional_meta'], true );
 		$ids  = array_map( static fn( $c ) => $c['conditionalLogic']['id'], $cond );
@@ -1315,6 +1357,76 @@ class Test_Fluent_Importer extends TestCase {
 		$this->assertStringContainsString( 'notification "Own dropped" was imported switched off', $notes );
 		$this->assertStringContainsString( 'notification "Any plus route" combines "any" conditions with a routing rule', $notes );
 		$this->assertStringContainsString( 'the "send to" field of notification "Missing field" could not be found', $notes );
+		$this->assertStringContainsString( 'the "send to" address of notification "Lost email" could not be resolved', $notes );
+		$this->assertStringContainsString( 'a routing recipient of notification "Lost route" could not be resolved', $notes );
+		$this->assertStringNotContainsString( 'need SureForms Pro conditional emails', $notes, 'Pro is active here.' );
+	}
+
+	/**
+	 * N1: on a site where nothing reads `_srfm_email_conditional_meta` (free
+	 * only, or Pro's Conditional Emails off), routed and conditional
+	 * notifications are stored off; unconditional ones stay on. "Require
+	 * login" writes no restriction row (it would hide Pro's site-wide
+	 * defaults once Pro is activated) and leaves a note.
+	 *
+	 * @return void
+	 */
+	public function test_without_pro_gated_notifications_and_login_are_not_left_open() {
+		foreach ( self::PRO_METAS as $key ) {
+			unregister_post_meta( SRFM_FORMS_POST_TYPE, $key );
+		}
+		$this->assertFalse( registered_meta_key_exists( 'post', '_srfm_email_conditional_meta', SRFM_FORMS_POST_TYPE ) );
+
+		$good  = [ 'field' => 'dept', 'operator' => '=', 'value' => 'sales' ];
+		$notif = static fn( $title, $send_to, $cl = [] ) => [
+			'name'         => $title,
+			'enabled'      => true,
+			'sendTo'       => $send_to,
+			'subject'      => 'Hi',
+			'message'      => '{all_data}',
+			'conditionals' => $cl,
+		];
+		$form  = $this->rules_form(
+			[
+				'formSettings'  => [ 'restrictions' => [ 'requireLogin' => [ 'enabled' => true, 'requireLoginMsg' => 'Members' ] ] ],
+				'notifications' => [
+					$notif(
+						'Routed',
+						[
+							'type'    => 'routing',
+							'routing' => [
+								[ 'input_value' => 'sales@example.com', 'field' => 'dept', 'operator' => '=', 'value' => 'sales' ],
+								[ 'input_value' => 'support@example.com', 'field' => 'dept', 'operator' => '=', 'value' => 'support' ],
+							],
+						]
+					),
+					$notif( 'Conditional', [ 'type' => 'email', 'email' => 'ops@example.com' ], $this->conditionals( 'all', [ $good ] ) ),
+					$notif( 'Plain', [ 'type' => 'email', 'email' => 'ok@example.com' ] ),
+				],
+			]
+		);
+
+		$importer = $this->make_importer();
+		$metas    = wp_unslash( $importer->get_form_metas_public( $form ) );
+		$by_name  = array_column( $metas['_srfm_email_notification'], null, 'name' );
+
+		$this->assertFalse( $by_name['Routed (1)']['status'], 'Would email sales@ on every submission.' );
+		$this->assertFalse( $by_name['Routed (2)']['status'], 'Would email support@ on every submission.' );
+		$this->assertFalse( $by_name['Conditional']['status'] );
+		$this->assertTrue( $by_name['Plain']['status'], 'No conditions: nothing to gate.' );
+		// Rules are still stored, so they apply once Pro is turned on.
+		$this->assertCount( 3, json_decode( $metas['_srfm_email_conditional_meta'], true ) );
+
+		$notes = implode( "\n", $importer->notes() );
+		$this->assertStringContainsString( 'notification "Routed (1)" has conditions, which need SureForms Pro conditional emails; it was imported switched off', $notes );
+		$this->assertStringContainsString( 'notification "Conditional" has conditions, which need SureForms Pro conditional emails', $notes );
+		$this->assertStringNotContainsString( 'notification "Plain"', $notes );
+		$this->assertStringContainsString( 'require login (needs SureForms Pro; not imported)', $notes );
+
+		$post_id = $this->make_importer()->save_public( $form );
+		$this->assertGreaterThan( 0, $post_id );
+		$this->assertFalse( metadata_exists( 'post', $post_id, '_srfm_additional_form_restriction' ), 'No login-only row without Pro.' );
+		$this->assertNotContains( '_srfm_additional_form_restriction', get_post_meta( $post_id, '_srfm_migrator_written_metas', true ) );
 	}
 
 	/**
@@ -1413,17 +1525,20 @@ class Test_Fluent_Importer extends TestCase {
 		$this->assertContains( '_srfm_compliance', $written );
 		$this->assertContains( $key, $written );
 
-		// Admin adds a password; Fluent drops auto-delete and login.
+		// Admin adds a password and a per-form IP rule; Fluent drops auto-delete and login.
 		$row             = json_decode( (string) get_post_meta( $post_id, $key, true ), true );
 		$row['password'] = [ 'status' => true, 'password' => 'secret' ];
+		$row['ip']       = [ 'status' => true, 'list' => '203.0.113.7' ];
 		update_post_meta( $post_id, $key, wp_slash( (string) wp_json_encode( $row ) ) );
 		$this->make_importer()->save_public( $this->rules_form( [] ), $post_id );
 
 		$this->assertFalse( metadata_exists( 'post', $post_id, '_srfm_compliance' ), 'Compliance the import wrote is cleared.' );
+		$this->assertTrue( metadata_exists( 'post', $post_id, $key ), 'Login off in Fluent must not delete the restriction row.' );
 		$row = json_decode( (string) get_post_meta( $post_id, $key, true ), true );
 		$this->assertFalse( $row['login']['status'] );
 		$this->assertSame( 'Members', $row['login']['message'] );
 		$this->assertSame( [ 'status' => true, 'password' => 'secret' ], $row['password'] );
+		$this->assertSame( [ 'status' => true, 'list' => '203.0.113.7' ], $row['ip'], 'Per-form IP rule set in SureForms survives a login-off re-import.' );
 		$this->assertNotContains( '_srfm_compliance', get_post_meta( $post_id, '_srfm_migrator_written_metas', true ) );
 
 		// Admin now sets compliance and a captcha in SureForms; re-import keeps both.
