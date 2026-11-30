@@ -429,4 +429,14 @@ class Test_Post_Types extends TestCase {
 			wp_delete_user( (int) $admin );
 		}
 	}
+
+	/**
+	 * Forms are kept out of the WordPress 7.2 /random/ redirect.
+	 */
+	public function test_forms_are_not_randomable() {
+		$post_type = get_post_type_object( SRFM_FORMS_POST_TYPE );
+
+		$this->assertNotNull( $post_type );
+		$this->assertFalse( $post_type->randomable ?? null );
+	}
 }

@@ -287,6 +287,8 @@ class Post_Types {
 				'public'            => true,
 				'show_in_rest'      => true,
 				'has_archive'       => true,
+				// Kept out of the /random/ redirect (WordPress 7.2+); ignored by earlier versions.
+				'randomable'        => false,
 				'show_ui'           => true,
 				'supports'          => [ 'title', 'author', 'editor', 'custom-fields' ],
 				'show_in_menu'      => false,
