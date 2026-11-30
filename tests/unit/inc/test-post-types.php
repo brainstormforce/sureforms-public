@@ -436,7 +436,7 @@ class Test_Post_Types extends TestCase {
 	 * With template mode on, block themes show the theme's template (preview,
 	 * Edit, Create new) in the form sidebar from WordPress 7.2.
 	 */
-	public function test_block_editor_template_mode_is_off_for_forms() {
+	public function test_disable_template_mode_for_forms() {
 		$form_id = wp_insert_post(
 			[
 				'post_type'   => SRFM_FORMS_POST_TYPE,
