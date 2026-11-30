@@ -43,6 +43,27 @@ class Post_Types {
 		add_filter( 'rest_prepare_sureforms_form', [ $this, 'sureforms_normalize_meta_for_rest' ], 10, 2 );
 		add_action( 'admin_bar_menu', [ $this, 'add_edit_form_to_admin_bar_menu' ], 100 );
 		add_action( 'admin_bar_menu', [ $this, 'add_new_form_to_admin_bar_menu' ], 100 );
+		add_filter( 'block_editor_settings_all', [ $this, 'disable_template_mode_for_forms' ], 10, 2 );
+	}
+
+	/**
+	 * Turn template mode off in the block editor for forms.
+	 *
+	 * A form is edited on its own and never through a theme template. With template
+	 * mode on, block themes show the post type's template (a preview with Edit and
+	 * Create new) in the form sidebar from WordPress 7.2.
+	 *
+	 * @param array<string,mixed>      $settings Block editor settings.
+	 * @param \WP_Block_Editor_Context $context  Block editor context.
+	 * @since 2.14.4
+	 * @return array<string,mixed>
+	 */
+	public function disable_template_mode_for_forms( $settings, $context ) {
+		if ( isset( $context->post ) && $context->post instanceof \WP_Post && SRFM_FORMS_POST_TYPE === $context->post->post_type ) {
+			$settings['supportsTemplateMode'] = false;
+		}
+
+		return $settings;
 	}
 
 	/**
