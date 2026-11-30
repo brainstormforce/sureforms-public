@@ -514,7 +514,7 @@ class Global_Settings {
 		$valid_confirmation_types = [ 'same page', 'different page', 'custom url' ];
 		$valid_submission_actions = [ 'hide form', 'reset form' ];
 
-		$message = isset( $setting_options['message'] ) ? wp_kses_post( Helper::get_string_value( $setting_options['message'] ) ) : __( 'Thank you for contacting us! We will be in touch with you shortly.', 'sureforms' );
+		$message = isset( $setting_options['message'] ) ? Helper::kses_post( $setting_options['message'] ) : __( 'Thank you for contacting us! We will be in touch with you shortly.', 'sureforms' );
 
 		// Sanitize query parameters — each item is a key-value object.
 		$query_params = [];
@@ -597,7 +597,7 @@ class Global_Settings {
 		$settings = [
 			'email_to'       => isset( $setting_options['email_to'] ) ? sanitize_text_field( Helper::get_string_value( $setting_options['email_to'] ) ) : '',
 			'subject'        => isset( $setting_options['subject'] ) ? sanitize_text_field( Helper::get_string_value( $setting_options['subject'] ) ) : '',
-			'email_body'     => isset( $setting_options['email_body'] ) ? wp_kses_post( Helper::get_string_value( $setting_options['email_body'] ) ) : '',
+			'email_body'     => isset( $setting_options['email_body'] ) ? Helper::kses_post( $setting_options['email_body'] ) : '',
 			'from_name'      => isset( $setting_options['from_name'] ) ? sanitize_text_field( Helper::get_string_value( $setting_options['from_name'] ) ) : '{site_title}',
 			'from_email'     => isset( $setting_options['from_email'] ) ? sanitize_text_field( Helper::get_string_value( $setting_options['from_email'] ) ) : '{admin_email}',
 			'email_cc'       => isset( $setting_options['email_cc'] ) ? sanitize_text_field( Helper::get_string_value( $setting_options['email_cc'] ) ) : '',
