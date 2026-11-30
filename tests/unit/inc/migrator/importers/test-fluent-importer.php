@@ -587,6 +587,40 @@ class Test_Fluent_Importer extends TestCase {
 	}
 
 	/**
+	 * Fluent never runs shortcodes in custom HTML; srfm/html does. Brackets
+	 * are encoded so an imported `[shortcode]` stays text.
+	 *
+	 * @return void
+	 */
+	public function test_custom_html_shortcodes_are_not_executable() {
+		$seen = '';
+		add_filter(
+			'srfm_migrator_block_template',
+			static function ( $markup, $method, $args ) use ( &$seen ) {
+				if ( 'html_block' === $method ) {
+					$seen = (string) ( $args['content'] ?? '' );
+				}
+				return $markup;
+			},
+			10,
+			3
+		);
+		$this->make_importer()->build_form_content_public(
+			$this->form(
+				[
+					[
+						'element'    => 'custom_html',
+						'attributes' => [ 'name' => 'html_1' ],
+						'settings'   => [ 'html_codes' => '<p>Hi [user_email] and [gallery ids="1"]</p>' ],
+					],
+				]
+			)
+		);
+		$this->assertSame( '<p>Hi &#91;user_email&#93; and &#91;gallery ids="1"&#93;</p>', $seen );
+		$this->assertSame( '<p>Hi &#91;user_email&#93; and &#91;gallery ids="1"&#93;</p>', do_shortcode( $seen ), 'Nothing left for do_shortcode() to run.' );
+	}
+
+	/**
 	 * Range slider: Fluent's step 1 / start-at-min defaults are carried over
 	 * when unset, and an explicit start value wins.
 	 *
