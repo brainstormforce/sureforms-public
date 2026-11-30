@@ -25,10 +25,30 @@ class Test_Fluent_Importer extends TestCase {
 	/**
 	 * @return Fluent_Importer
 	 */
-	private function make_importer() {
-		return new class() extends Fluent_Importer {
+	private function make_importer( $in_operators = true ) {
+		return new class( $in_operators ) extends Fluent_Importer {
+			/**
+			 * @var bool
+			 */
+			private $in_ops;
+
+			/**
+			 * @param bool $in_ops Whether Pro's `_IN_` operators are available.
+			 */
+			public function __construct( $in_ops ) {
+				parent::__construct();
+				$this->in_ops = $in_ops;
+			}
+
 			public function exist() {
 				return true;
+			}
+
+			/**
+			 * @return bool
+			 */
+			protected function in_operators_available() {
+				return $this->in_ops;
 			}
 
 			/**
@@ -1612,6 +1632,14 @@ class Test_Fluent_Importer extends TestCase {
 		$this->assertSame( '_NOT_IN_', $rules[ $by_name['Routed (2)']['id'] ]['operator'] );
 		$this->assertFalse( $by_name['Routed (3)']['status'], 'A label with a comma would be split by _IN_.' );
 		$this->assertSame( '_EQUAL_', $rules[ $by_name['Routed (4)']['id'] ]['operator'], 'Single-value fields keep strict equality.' );
+
+		// Pro missing or older than 2.7.1: `_IN_` would match everyone, so the
+		// multi-value routes are not converted and are stored off.
+		$metas   = wp_unslash( $this->make_importer( false )->get_form_metas_public( $form ) );
+		$by_name = array_column( $metas['_srfm_email_notification'], null, 'name' );
+		$this->assertFalse( $by_name['Routed (1)']['status'] );
+		$this->assertFalse( $by_name['Routed (2)']['status'] );
+		$this->assertTrue( $by_name['Routed (4)']['status'], 'Single-value route is unaffected.' );
 	}
 
 	/**

@@ -2804,7 +2804,9 @@ class Fluent_Importer extends Base_Migrator {
 			// whether the value is among the picks, which is Pro's `_IN_` /
 			// `_NOT_IN_`. Those split the rule value on commas, so a value
 			// with a comma can't be expressed and the rule is not converted.
-			if ( false !== strpos( $value, ',' ) ) {
+			// Without them (no Pro, or Pro before 2.7.1) the rule would fall
+			// through to "always true", so it is not converted either.
+			if ( false !== strpos( $value, ',' ) || ! $this->in_operators_available() ) {
 				return null;
 			}
 			$operator = '_EQUAL_' === $operator ? '_IN_' : '_NOT_IN_';
@@ -2814,6 +2816,18 @@ class Fluent_Importer extends Base_Migrator {
 			'operator' => $operator,
 			'value'    => $value,
 		];
+	}
+
+	/**
+	 * Whether the active SureForms Pro evaluates `_IN_` / `_NOT_IN_` (added
+	 * in 2.7.1; older builds treat unknown operators as a match).
+	 *
+	 * @since x.x.x
+	 *
+	 * @return bool
+	 */
+	protected function in_operators_available() {
+		return defined( 'SRFM_PRO_VER' ) && version_compare( (string) SRFM_PRO_VER, '2.7.1', '>=' );
 	}
 
 	/**
