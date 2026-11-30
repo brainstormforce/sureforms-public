@@ -1101,7 +1101,8 @@ class Test_Fluent_Importer extends TestCase {
 		$this->assertContains( 4, $ids );
 		foreach ( $cond as $c ) {
 			if ( 3 === $c['conditionalLogic']['id'] ) {
-				$this->assertSame( [ 'field' => '{form:dropdown}', 'operator' => '_EQUAL_', 'value' => 'Sales' ], $c['conditionalLogic']['rules'][0] );
+				// The kitchen-sink `dropdown` is a multi-select (`multiple: true`).
+				$this->assertSame( [ 'field' => '{form:dropdown}', 'operator' => '_IN_', 'value' => 'Sales' ], $c['conditionalLogic']['rules'][0] );
 			}
 		}
 
@@ -1426,7 +1427,234 @@ class Test_Fluent_Importer extends TestCase {
 		$post_id = $this->make_importer()->save_public( $form );
 		$this->assertGreaterThan( 0, $post_id );
 		$this->assertFalse( metadata_exists( 'post', $post_id, '_srfm_additional_form_restriction' ), 'No login-only row without Pro.' );
-		$this->assertNotContains( '_srfm_additional_form_restriction', get_post_meta( $post_id, '_srfm_migrator_written_metas', true ) );
+		$this->assertContains( '_srfm_additional_form_restriction', get_post_meta( $post_id, '_srfm_migrator_written_metas', true ), 'Still owned by the import, so a later re-import can turn it off.' );
+	}
+
+	/**
+	 * A form imported with Pro active, then re-imported while Pro is
+	 * inactive: Fluent still requires login, so the existing login gate is
+	 * left on (switching it off would open the form once Pro is back).
+	 *
+	 * @return void
+	 */
+	public function test_reimport_without_pro_keeps_existing_login() {
+		$key  = '_srfm_additional_form_restriction';
+		$form = $this->rules_form(
+			[ 'formSettings' => [ 'restrictions' => [ 'requireLogin' => [ 'enabled' => true, 'requireLoginMsg' => 'Members' ] ] ] ]
+		);
+
+		$post_id = $this->make_importer()->save_public( $form );
+		$this->assertTrue( json_decode( (string) get_post_meta( $post_id, $key, true ), true )['login']['status'] );
+
+		unregister_post_meta( SRFM_FORMS_POST_TYPE, $key );
+		$importer = $this->make_importer();
+		$this->assertSame( $post_id, $importer->save_public( $form, $post_id ) );
+
+		$row = json_decode( (string) get_post_meta( $post_id, $key, true ), true );
+		$this->assertTrue( $row['login']['status'], 'Pro missing must not switch an existing login gate off.' );
+		$this->assertSame( 'Members', $row['login']['message'] );
+		$this->assertContains( $key, get_post_meta( $post_id, '_srfm_migrator_written_metas', true ) );
+		$this->assertStringContainsString( 'require login (needs SureForms Pro; not imported)', implode( "\n", $importer->notes() ) );
+	}
+
+	/**
+	 * Login the admin turned on in SureForms (the import never wrote it) is
+	 * left alone when a re-import has no Fluent login.
+	 *
+	 * @return void
+	 */
+	public function test_reimport_keeps_login_the_admin_enabled() {
+		$key     = '_srfm_additional_form_restriction';
+		$post_id = $this->make_importer()->save_public( $this->rules_form( [] ) );
+		$this->assertNotContains( $key, get_post_meta( $post_id, '_srfm_migrator_written_metas', true ) );
+
+		update_post_meta( $post_id, $key, wp_slash( (string) wp_json_encode( [ 'login' => [ 'status' => true, 'message' => 'Staff only' ] ] ) ) );
+		$this->make_importer()->save_public( $this->rules_form( [] ), $post_id );
+
+		$row = json_decode( (string) get_post_meta( $post_id, $key, true ), true );
+		$this->assertTrue( $row['login']['status'], 'The import never owned this gate.' );
+		$this->assertSame( 'Staff only', $row['login']['message'] );
+	}
+
+	/**
+	 * An "any" group whose every rule is dropped would match every
+	 * submission; confirmations and notifications are stored off.
+	 *
+	 * @return void
+	 */
+	public function test_any_conditions_all_untranslatable_are_stored_off() {
+		$bad  = [ 'field' => 'dept', 'operator' => 'unknown_op', 'value' => 'x' ];
+		$gone = [ 'field' => 'no_such_field', 'operator' => '=', 'value' => 'x' ];
+		$cl   = $this->conditionals( 'any', [ $bad, $gone ] );
+		$form = $this->rules_form(
+			[
+				'confirmations' => [
+					[
+						'name'          => 'Any lost',
+						'active'        => true,
+						'redirectTo'    => 'customUrl',
+						'customUrl'     => 'https://example.com/x',
+						'messageToShow' => '',
+						'conditionals'  => $cl,
+					],
+				],
+				'notifications' => [
+					[
+						'name'         => 'Any lost mail',
+						'enabled'      => true,
+						'sendTo'       => [ 'type' => 'email', 'email' => 'ops@example.com' ],
+						'subject'      => 'Hi',
+						'message'      => '{all_data}',
+						'conditionals' => $cl,
+					],
+				],
+			]
+		);
+		$metas = wp_unslash( $this->make_importer()->get_form_metas_public( $form ) );
+
+		$notif = array_column( $metas['_srfm_email_notification'], null, 'name' );
+		$this->assertFalse( $notif['Any lost mail']['status'] );
+		$conf = array_column( json_decode( $metas['_srfm_conditional_confirmation'], true ), null, 'name' );
+		$this->assertFalse( $conf['Any lost']['status'], 'Confirmation with every "any" rule lost must not match all submissions.' );
+	}
+
+	/**
+	 * Entry limits and scheduling are also edited in SureForms: a re-import
+	 * clears them only when the previous import wrote them.
+	 *
+	 * @return void
+	 */
+	public function test_reimport_keeps_entry_limit_the_admin_set() {
+		$limited = [
+			'formSettings' => [
+				'restrictions' => [
+					'limitNumberOfEntries' => [ 'enabled' => true, 'numberOfEntries' => 50, 'period' => 'day' ],
+				],
+			],
+		];
+
+		// Imported limit, then Fluent drops it: cleared.
+		$post_id = $this->make_importer()->save_public( $this->rules_form( $limited ) );
+		$this->assertTrue( metadata_exists( 'post', $post_id, '_srfm_form_restriction' ) );
+		$this->assertTrue( metadata_exists( 'post', $post_id, '_srfm_recurring_entry_limit' ) );
+		$this->make_importer()->save_public( $this->rules_form( [] ), $post_id );
+		$this->assertFalse( metadata_exists( 'post', $post_id, '_srfm_form_restriction' ), 'Limit the import wrote is cleared.' );
+		$this->assertFalse( metadata_exists( 'post', $post_id, '_srfm_recurring_entry_limit' ) );
+
+		// Admin sets a cap in SureForms; re-import keeps it.
+		$cap = (string) wp_json_encode( [ 'status' => true, 'maxEntries' => 100 ] );
+		update_post_meta( $post_id, '_srfm_form_restriction', wp_slash( $cap ) );
+		update_post_meta( $post_id, '_srfm_recurring_entry_limit', wp_slash( '{"period":"week"}' ) );
+		$this->make_importer()->save_public( $this->rules_form( [] ), $post_id );
+		$kept = json_decode( (string) get_post_meta( $post_id, '_srfm_form_restriction', true ), true );
+		$this->assertTrue( $kept['status'], 'Cap the admin set is kept.' );
+		$this->assertSame( 100, $kept['maxEntries'] );
+		$this->assertSame( '{"period":"week"}', get_post_meta( $post_id, '_srfm_recurring_entry_limit', true ) );
+	}
+
+	/**
+	 * Routing on a checkbox field: Fluent's `=` / `!=` test whether the value
+	 * is among the picks, so they become `_IN_` / `_NOT_IN_` (a strict
+	 * `_EQUAL_` would miss "Sales | Support", and `_NOT_EQUAL_` would send
+	 * to it). A label with a comma can't be expressed: that route is off.
+	 *
+	 * @return void
+	 */
+	public function test_rules_on_multi_value_fields_use_in_operators() {
+		$interests = $this->select(
+			'interests',
+			[
+				'element'  => 'input_checkbox',
+				'settings' => [
+					'label'            => 'Interests',
+					'advanced_options' => [
+						[ 'label' => 'Sales Team', 'value' => 'sales', 'calc_value' => '' ],
+						[ 'label' => 'Support Team', 'value' => 'support', 'calc_value' => '' ],
+						[ 'label' => 'Sales, EMEA', 'value' => 'emea', 'calc_value' => '' ],
+					],
+				],
+			]
+		);
+		$route     = static fn( $to, $op, $value ) => [ 'input_value' => $to, 'field' => 'interests', 'operator' => $op, 'value' => $value ];
+		$form      = $this->form(
+			[ $interests, $this->select( 'dept' ) ],
+			[
+				'notifications' => [
+					[
+						'name'    => 'Routed',
+						'enabled' => true,
+						'sendTo'  => [
+							'type'    => 'routing',
+							'routing' => [
+								$route( 'sales@example.com', '=', 'sales' ),
+								$route( 'others@example.com', '!=', 'sales' ),
+								$route( 'emea@example.com', '=', 'emea' ),
+								[ 'input_value' => 'dept@example.com', 'field' => 'dept', 'operator' => '=', 'value' => 'sales' ],
+							],
+						],
+						'subject' => 'Hi',
+						'message' => '{all_data}',
+					],
+				],
+			]
+		);
+		$importer = $this->make_importer();
+		$metas    = wp_unslash( $importer->get_form_metas_public( $form ) );
+		$by_name  = array_column( $metas['_srfm_email_notification'], null, 'name' );
+		$rules    = [];
+		foreach ( json_decode( $metas['_srfm_email_conditional_meta'], true ) as $c ) {
+			$rules[ $c['conditionalLogic']['id'] ] = $c['conditionalLogic']['rules'][0];
+		}
+
+		$this->assertSame( '_IN_', $rules[ $by_name['Routed (1)']['id'] ]['operator'] );
+		$this->assertSame( 'Sales Team', $rules[ $by_name['Routed (1)']['id'] ]['value'] );
+		$this->assertTrue( $by_name['Routed (1)']['status'] );
+		$this->assertSame( '_NOT_IN_', $rules[ $by_name['Routed (2)']['id'] ]['operator'] );
+		$this->assertFalse( $by_name['Routed (3)']['status'], 'A label with a comma would be split by _IN_.' );
+		$this->assertSame( '_EQUAL_', $rules[ $by_name['Routed (4)']['id'] ]['operator'], 'Single-value fields keep strict equality.' );
+	}
+
+	/**
+	 * Fluent holds `payment_success` notifications on a form with a Payment
+	 * Method field until the payment settles. Payments are not imported, so
+	 * they are stored off. Without a payment method Fluent sends on submit,
+	 * and so does the import.
+	 *
+	 * @return void
+	 */
+	public function test_payment_success_notification_is_held_on_payment_forms() {
+		$notif = static fn( $title, $trigger ) => [
+			'name'               => $title,
+			'enabled'            => true,
+			'sendTo'             => [ 'type' => 'email', 'email' => 'shop@example.com' ],
+			'subject'            => 'Hi',
+			'message'            => '{all_data}',
+			'feed_trigger_event' => $trigger,
+		];
+		$meta  = [
+			'notifications' => [
+				$notif( 'Receipt', 'payment_success' ),
+				$notif( 'On submit', 'payment_form_submit' ),
+			],
+		];
+		$pay   = [
+			'element'    => 'payment_method',
+			'attributes' => [ 'name' => 'payment_method' ],
+			'settings'   => [ 'label' => 'Payment Method' ],
+		];
+
+		$importer = $this->make_importer();
+		$metas    = wp_unslash( $importer->get_form_metas_public( $this->form( [ $this->text( 'full_name', 'Name' ), $pay ], $meta ) ) );
+		$by_name  = array_column( $metas['_srfm_email_notification'], null, 'name' );
+		$this->assertFalse( $by_name['Receipt']['status'], 'Would send a receipt with no payment.' );
+		$this->assertTrue( $by_name['On submit']['status'] );
+		$this->assertStringContainsString( 'notification "Receipt" is sent after a successful payment in Fluent Forms', implode( "\n", $importer->notes() ) );
+
+		$importer = $this->make_importer();
+		$metas    = wp_unslash( $importer->get_form_metas_public( $this->form( [ $this->text( 'full_name', 'Name' ) ], $meta ) ) );
+		$by_name  = array_column( $metas['_srfm_email_notification'], null, 'name' );
+		$this->assertTrue( $by_name['Receipt']['status'], 'No payment method: Fluent sends on submit too.' );
+		$this->assertStringNotContainsString( 'successful payment', implode( "\n", $importer->notes() ) );
 	}
 
 	/**
@@ -1453,33 +1681,72 @@ class Test_Fluent_Importer extends TestCase {
 			);
 		};
 		add_filter( 'default_post_metadata', $default, 20, 3 );
+		$post_id = 0;
+		try {
+			$form = $this->rules_form(
+				[ 'formSettings' => [ 'restrictions' => [ 'requireLogin' => [ 'enabled' => true, 'requireLoginMsg' => '' ] ] ] ]
+			);
+
+			$post_id = $this->make_importer()->save_public( $form );
+			$this->assertGreaterThan( 0, $post_id );
+			$this->assertTrue( metadata_exists( 'post', $post_id, $key ) );
+			$saved = json_decode( (string) get_post_meta( $post_id, $key, true ), true );
+			$this->assertTrue( $saved['login']['status'] );
+			$this->assertSame( 'Please sign in.', $saved['login']['message'], 'Empty Fluent message falls back to the default.' );
+			$this->assertSame( [ 'status' => true, 'list' => '10.0.0.1' ], $saved['ip'], 'Site-wide IP rule is kept.' );
+			$this->assertArrayHasKey( 'password', $saved );
+
+			// Admin adds a password in SureForms, then re-imports with a custom message.
+			$saved['password'] = [ 'status' => true, 'password' => 'secret' ];
+			update_post_meta( $post_id, $key, wp_slash( (string) wp_json_encode( $saved ) ) );
+			$form['meta']['formSettings']['restrictions']['requireLogin']['requireLoginMsg'] = 'Members only';
+			$this->assertSame( $post_id, $this->make_importer()->save_public( $form, $post_id ) );
+
+			$again = json_decode( (string) get_post_meta( $post_id, $key, true ), true );
+			$this->assertSame( 'Members only', $again['login']['message'] );
+			$this->assertTrue( $again['login']['status'] );
+			$this->assertSame( [ 'status' => true, 'password' => 'secret' ], $again['password'], 'Re-import keeps SureForms-only settings.' );
+		} finally {
+			// Runs on failure too, so the stand-in filter and post never leak.
+			remove_filter( 'default_post_metadata', $default, 20 );
+			if ( $post_id ) {
+				wp_delete_post( $post_id, true );
+			}
+		}
+	}
+
+	/**
+	 * With an empty Fluent message and no `login.message` in the form's
+	 * current value, the message falls back to the registered default.
+	 *
+	 * @return void
+	 */
+	public function test_login_message_falls_back_to_registered_default() {
+		$key = '_srfm_additional_form_restriction';
+		unregister_post_meta( SRFM_FORMS_POST_TYPE, $key );
+		register_post_meta(
+			SRFM_FORMS_POST_TYPE,
+			$key,
+			[
+				'type'    => 'string',
+				'single'  => true,
+				'default' => (string) wp_json_encode( [ 'login' => [ 'status' => false, 'message' => 'Registered default.' ] ] ),
+			]
+		);
+
+		$post_id = $this->make_importer()->save_public( $this->rules_form( [] ) );
+		// The admin set only a password: the row exists but has no `login` key.
+		update_post_meta( $post_id, $key, wp_slash( (string) wp_json_encode( [ 'password' => [ 'status' => true, 'password' => 'p' ] ] ) ) );
 
 		$form = $this->rules_form(
 			[ 'formSettings' => [ 'restrictions' => [ 'requireLogin' => [ 'enabled' => true, 'requireLoginMsg' => '' ] ] ] ]
 		);
+		$this->make_importer()->save_public( $form, $post_id );
 
-		$post_id = $this->make_importer()->save_public( $form );
-		$this->assertGreaterThan( 0, $post_id );
-		$this->assertTrue( metadata_exists( 'post', $post_id, $key ) );
-		$saved = json_decode( (string) get_post_meta( $post_id, $key, true ), true );
-		$this->assertTrue( $saved['login']['status'] );
-		$this->assertSame( 'Please sign in.', $saved['login']['message'], 'Empty Fluent message falls back to the default.' );
-		$this->assertSame( [ 'status' => true, 'list' => '10.0.0.1' ], $saved['ip'], 'Site-wide IP rule is kept.' );
-		$this->assertArrayHasKey( 'password', $saved );
-
-		// Admin adds a password in SureForms, then re-imports with a custom message.
-		$saved['password'] = [ 'status' => true, 'password' => 'secret' ];
-		update_post_meta( $post_id, $key, wp_slash( (string) wp_json_encode( $saved ) ) );
-		$form['meta']['formSettings']['restrictions']['requireLogin']['requireLoginMsg'] = 'Members only';
-		$this->assertSame( $post_id, $this->make_importer()->save_public( $form, $post_id ) );
-
-		$again = json_decode( (string) get_post_meta( $post_id, $key, true ), true );
-		$this->assertSame( 'Members only', $again['login']['message'] );
-		$this->assertTrue( $again['login']['status'] );
-		$this->assertSame( [ 'status' => true, 'password' => 'secret' ], $again['password'], 'Re-import keeps SureForms-only settings.' );
-
-		remove_filter( 'default_post_metadata', $default, 20 );
-		wp_delete_post( $post_id, true );
+		$row = json_decode( (string) get_post_meta( $post_id, $key, true ), true );
+		$this->assertTrue( $row['login']['status'] );
+		$this->assertSame( 'Registered default.', $row['login']['message'] );
+		$this->assertSame( [ 'status' => true, 'password' => 'p' ], $row['password'] );
 	}
 
 	/**

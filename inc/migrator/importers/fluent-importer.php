@@ -137,10 +137,8 @@ class Fluent_Importer extends Base_Migrator {
 		'_srfm_email_conditional_meta',
 		'_srfm_email_notification',
 		'_srfm_form_confirmation',
-		'_srfm_form_restriction',
 		'_srfm_migrator_field_map',
 		'_srfm_page_break_settings',
-		'_srfm_recurring_entry_limit',
 		'_srfm_submit_button_text',
 		self::WRITTEN_META,
 	];
@@ -156,6 +154,8 @@ class Fluent_Importer extends Base_Migrator {
 		'_srfm_captcha_security_type',
 		'_srfm_compliance',
 		'_srfm_form_recaptcha',
+		'_srfm_form_restriction',
+		'_srfm_recurring_entry_limit',
 	];
 
 	/**
@@ -169,6 +169,8 @@ class Fluent_Importer extends Base_Migrator {
 		'_srfm_captcha_security_type',
 		'_srfm_compliance',
 		'_srfm_form_recaptcha',
+		'_srfm_form_restriction',
+		'_srfm_recurring_entry_limit',
 	];
 
 	/**
@@ -209,7 +211,7 @@ class Fluent_Importer extends Base_Migrator {
 	/**
 	 * CL / smart-code reference index: Fluent ref (`dropdown`, `names[first_name]`) → target info.
 	 *
-	 * @var array<string,array{block_id:string,slug:string,bucket:string,options:array<int|string,string>,label:string}>
+	 * @var array<string,array{block_id:string,slug:string,bucket:string,options:array<int|string,string>,label:string,multiple?:bool}>
 	 */
 	private $refs = [];
 
@@ -314,6 +316,24 @@ class Fluent_Importer extends Base_Migrator {
 	 * @var bool
 	 */
 	private $side_labels = false;
+
+	/**
+	 * Whether the form has a Payment Method field. Fluent then holds back
+	 * `payment_success` notifications until the payment settles; payments
+	 * are not imported, so those notifications must not send on submit.
+	 *
+	 * @var bool
+	 */
+	private $has_payment_method = false;
+
+	/**
+	 * Whether Fluent requires login but the restriction meta is not
+	 * registered (SureForms Pro inactive). An existing restriction row is
+	 * then left exactly as it is.
+	 *
+	 * @var bool
+	 */
+	private $login_unavailable = false;
 
 	/**
 	 * Metas computed during build_form_content() for get_form_metas().
@@ -560,7 +580,7 @@ class Fluent_Importer extends Base_Migrator {
 		$metas['_srfm_migrator_field_map'] = $this->field_map;
 
 		$written = array_keys( $metas );
-		if ( null !== $this->login_restriction ) {
+		if ( null !== $this->login_restriction || $this->login_unavailable ) {
 			$written[] = self::RESTRICTION_META;
 		}
 		$metas[ self::WRITTEN_META ] = array_values( array_diff( $written, [ '_srfm_migrator_field_map' ] ) );
@@ -682,7 +702,9 @@ class Fluent_Importer extends Base_Migrator {
 	 */
 	private function apply_login_restriction( $post_id, $previous_wrote = false ) {
 		if ( null === $this->login_restriction ) {
-			if ( ! $previous_wrote || ! metadata_exists( 'post', (int) $post_id, self::RESTRICTION_META ) ) {
+			// Fluent still requires login and only Pro is missing: switching
+			// login off here would open the form once Pro is back.
+			if ( $this->login_unavailable || ! $previous_wrote || ! metadata_exists( 'post', (int) $post_id, self::RESTRICTION_META ) ) {
 				return;
 			}
 			$row   = json_decode( self::s( get_post_meta( (int) $post_id, self::RESTRICTION_META, true ) ), true );
@@ -732,30 +754,32 @@ class Fluent_Importer extends Base_Migrator {
 	 * @return void
 	 */
 	private function reset_form_state( array $form ) {
-		$this->used_slugs        = [];
-		$this->src_id            = $this->get_source_form_id( $form );
-		$this->src_title         = $this->get_source_form_name( $form );
-		$this->segments          = [];
-		$this->used_block_ids    = [];
-		$this->refs              = [];
-		$this->field_map         = [];
-		$this->pending_cl        = [];
-		$this->pending_calc      = [];
-		$this->pending_round     = [];
-		$this->step_titles       = [];
-		$this->page_breaks       = 0;
-		$this->steps_seen        = 0;
-		$this->step_buttons      = [
+		$this->used_slugs         = [];
+		$this->src_id             = $this->get_source_form_id( $form );
+		$this->src_title          = $this->get_source_form_name( $form );
+		$this->segments           = [];
+		$this->used_block_ids     = [];
+		$this->refs               = [];
+		$this->field_map          = [];
+		$this->pending_cl         = [];
+		$this->pending_calc       = [];
+		$this->pending_round      = [];
+		$this->step_titles        = [];
+		$this->page_breaks        = 0;
+		$this->steps_seen         = 0;
+		$this->step_buttons       = [
 			'next' => '',
 			'back' => '',
 		];
-		$this->captcha           = '';
-		$this->submit_label      = '';
-		$this->submit_align      = '';
-		$this->login_restriction = null;
-		$this->dropped_codes     = [];
-		$this->side_labels       = false;
-		$this->metas             = [];
+		$this->captcha            = '';
+		$this->submit_label       = '';
+		$this->submit_align       = '';
+		$this->login_restriction  = null;
+		$this->dropped_codes      = [];
+		$this->side_labels        = false;
+		$this->has_payment_method = false;
+		$this->login_unavailable  = false;
+		$this->metas              = [];
 	}
 
 	/**
@@ -851,6 +875,9 @@ class Fluent_Importer extends Base_Migrator {
 
 		if ( in_array( self::s( $settings['label_placement'] ?? '' ), [ 'left', 'right' ], true ) ) {
 			$this->side_labels = true;
+		}
+		if ( 'payment_method' === self::s( $el['element'] ?? '' ) ) {
+			$this->has_payment_method = true;
 		}
 
 		$own_groups = $this->fluent_groups( $settings['conditional_logics'] ?? [] );
@@ -1178,7 +1205,7 @@ class Fluent_Importer extends Base_Migrator {
 			$args['options']  = array_values( array_map( static fn( $l ) => [ 'label' => $l ], $cols ) );
 			$done             = $this->finalize( Block_Templates::multi_choice( $args ), $name . ':' . $row_key, $ctx['width'] );
 			$segments[]       = $this->add_segment( $done['markup'] );
-			$this->register_ref( $name . '[' . $row_key . ']', $done['block_id'], self::s( $args['slug'] ), 'list', $cols, self::s( $args['label'] ) );
+			$this->register_ref( $name . '[' . $row_key . ']', $done['block_id'], self::s( $args['slug'] ), 'list', $cols, self::s( $args['label'] ), (bool) $multiple );
 			$map_subs[ $row_key ] = [
 				'block_id' => $done['block_id'],
 				'slug'     => self::s( $args['slug'] ),
@@ -1533,7 +1560,7 @@ class Fluent_Importer extends Base_Migrator {
 
 		$done = $this->finalize( $markup, $name, $ctx['width'], $extras );
 		$slug = self::s( $args['slug'] ?? '' );
-		$this->register_ref( $name, $done['block_id'], $slug, $bucket, $options, '' !== $label ? $label : $name );
+		$this->register_ref( $name, $done['block_id'], $slug, $bucket, $options, '' !== $label ? $label : $name, ! empty( $options ) && ! empty( $args['multiple'] ) );
 		$this->map_field( $name, $done['block_id'], $slug, '' !== $label ? $label : $name, $type, $options );
 		$segment = $this->add_segment( $done['markup'] );
 
@@ -1967,15 +1994,17 @@ class Fluent_Importer extends Base_Migrator {
 	 * @param string                   $bucket   CL bucket.
 	 * @param array<int|string,string> $options  Value → label.
 	 * @param string                   $label    Label.
-	 * @return array{block_id:string,slug:string,bucket:string,options:array<int|string,string>,label:string}
+	 * @param bool                     $multiple Whether the field submits several values (`A | B`).
+	 * @return array{block_id:string,slug:string,bucket:string,options:array<int|string,string>,label:string,multiple?:bool}
 	 */
-	private function register_ref( $ref, $block_id, $slug, $bucket, array $options, $label ) {
+	private function register_ref( $ref, $block_id, $slug, $bucket, array $options, $label, $multiple = false ) {
 		$info               = [
 			'block_id' => $block_id,
 			'slug'     => $slug,
 			'bucket'   => $bucket,
 			'options'  => $options,
 			'label'    => $label,
+			'multiple' => $multiple,
 		];
 		$this->refs[ $ref ] = $info;
 		return $info;
@@ -2232,7 +2261,7 @@ class Fluent_Importer extends Base_Migrator {
 	 * @since x.x.x
 	 *
 	 * @param string $ref Reference.
-	 * @return array{block_id:string,slug:string,bucket:string,options:array<int|string,string>,label:string}|null
+	 * @return array{block_id:string,slug:string,bucket:string,options:array<int|string,string>,label:string,multiple?:bool}|null
 	 */
 	private function resolve_ref( $ref ) {
 		$ref = trim( $ref );
@@ -2619,6 +2648,15 @@ class Fluent_Importer extends Base_Migrator {
 				}
 			}
 
+			// Fluent sends a `payment_success` notification on a form with a
+			// Payment Method field only once the payment settles. Payments are
+			// not imported, so it would otherwise send on every submission.
+			$held = $this->has_payment_method && 'payment_success' === self::s( $row['feed_trigger_event'] ?? '' ) && $base['status'];
+			if ( $held ) {
+				/* translators: %s: notification name. */
+				$this->note( sprintf( __( 'notification "%s" is sent after a successful payment in Fluent Forms; payments are not imported, so it was imported switched off', 'sureforms' ), $base['name'] ) );
+			}
+
 			$own_lossy = self::is_lossy( $own );
 			if ( $own_lossy ) {
 				/* translators: %s: notification name. */
@@ -2632,7 +2670,7 @@ class Fluent_Importer extends Base_Migrator {
 				if ( count( $targets ) > 1 ) {
 					$item['name'] = $base['name'] . ' (' . ( $n + 1 ) . ')';
 				}
-				$off = $target['off'] || $own_lossy;
+				$off = $target['off'] || $own_lossy || $held;
 
 				$rules = [];
 				$logic = '_AND_';
@@ -2684,11 +2722,11 @@ class Fluent_Importer extends Base_Migrator {
 	 * (OR-of-ANDs with more than one multi-rule group can't be represented:
 	 * the first group is kept and a note raised).
 	 *
-	 * @since x.x.x
-	 *
 	 * Returns null only when the source has no conditions. When conditions
 	 * exist but some (or all) could not be converted, `dropped` counts them so
 	 * the caller can tell a looser rule set apart (see is_lossy()).
+	 *
+	 * @since x.x.x
 	 *
 	 * @param mixed  $conditionals Fluent conditionals.
 	 * @param string $owner        Name for notes.
@@ -2760,10 +2798,21 @@ class Fluent_Importer extends Base_Migrator {
 		if ( null === $info || '' === $operator || false !== strpos( $value, '{' ) ) {
 			return null;
 		}
+		$value = $info['options'][ $value ] ?? $value;
+		if ( ! empty( $info['multiple'] ) && in_array( $operator, [ '_EQUAL_', '_NOT_EQUAL_' ], true ) ) {
+			// A multi-value field submits `A | B`; Fluent's `=` / `!=` test
+			// whether the value is among the picks, which is Pro's `_IN_` /
+			// `_NOT_IN_`. Those split the rule value on commas, so a value
+			// with a comma can't be expressed and the rule is not converted.
+			if ( false !== strpos( $value, ',' ) ) {
+				return null;
+			}
+			$operator = '_EQUAL_' === $operator ? '_IN_' : '_NOT_IN_';
+		}
 		return [
 			'field'    => '{form:' . $info['slug'] . '}',
 			'operator' => $operator,
-			'value'    => $info['options'][ $value ] ?? $value,
+			'value'    => $value,
 		];
 	}
 
@@ -2847,7 +2896,9 @@ class Fluent_Importer extends Base_Migrator {
 		if ( self::truthy( $login['enabled'] ?? false ) && ! registered_meta_key_exists( 'post', self::RESTRICTION_META, SRFM_FORMS_POST_TYPE ) ) {
 			// Nothing reads the restriction without SureForms Pro, and a
 			// login-only row would hide Pro's site-wide defaults once Pro is
-			// activated, so nothing is written.
+			// activated, so nothing is written. A row from an earlier import
+			// is left as it is (see apply_login_restriction()).
+			$this->login_unavailable = true;
 			$this->note( __( 'require login (needs SureForms Pro; not imported)', 'sureforms' ) );
 		} elseif ( self::truthy( $login['enabled'] ?? false ) ) {
 			// Written after the post exists, on top of the restriction value the
