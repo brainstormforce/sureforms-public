@@ -48,48 +48,32 @@ const InspectorTabs = ( props ) => {
 	} );
 
 	const renderSRFMTabsSettingsInOrder = () => {
-		// Inspector Tabs Priority Rendering Code. (Conflicts with 3rd Party plugin panels in Inspector Panel)
-		const tabsContainer = document.querySelector(
-			'.srfm-inspector-tabs-container'
-		);
-		let dynamicContentContainer = document.querySelector(
-			'.components-panel__body.srfm-dynamic-content-wrap'
-		);
-		let tabsGeneralContainer = document.querySelector(
-			'.srfm-tab-content-general'
-		);
-		let tabsStyleContainer = document.querySelector(
-			'.srfm-tab-content-style'
-		);
-		let tabsAdvanceContainer = document.querySelector(
-			'.srfm-tab-content-advance'
-		);
+		// Keep this inspector's tab bar and panels ahead of third-party panels in
+		// the same slot. Only this component's own siblings are reordered: React
+		// unmounts each node from the parent it rendered it into, so moving a node
+		// into another parent (WP 7.2 mounts the form and block inspectors
+		// together) makes that unmount throw and crashes the block.
+		const tabsContainer = tabContainer.current?.parentElement;
+		const tabsParent = tabsContainer?.parentElement;
 
-		if ( tabsContainer ) {
-			const tabsParent = tabsContainer.parentElement;
-
-			if ( tabsParent ) {
-				dynamicContentContainer = dynamicContentContainer
-					? dynamicContentContainer
-					: '';
-				tabsGeneralContainer = tabsGeneralContainer
-					? tabsGeneralContainer
-					: '';
-				tabsStyleContainer = tabsStyleContainer
-					? tabsStyleContainer
-					: '';
-				tabsAdvanceContainer = tabsAdvanceContainer
-					? tabsAdvanceContainer
-					: '';
-				tabsParent.prepend(
-					dynamicContentContainer,
-					tabsContainer,
-					tabsGeneralContainer,
-					tabsStyleContainer,
-					tabsAdvanceContainer
-				);
-			}
+		if ( ! tabsParent ) {
+			return;
 		}
+
+		const ownChild = ( className ) =>
+			Array.from( tabsParent.children ).find( ( node ) =>
+				node.classList.contains( className )
+			);
+
+		tabsParent.prepend(
+			...[
+				ownChild( 'srfm-dynamic-content-wrap' ),
+				tabsContainer,
+				ownChild( 'srfm-tab-content-general' ),
+				ownChild( 'srfm-tab-content-style' ),
+				ownChild( 'srfm-tab-content-advance' ),
+			].filter( Boolean )
+		);
 	};
 
 	// component did mount
