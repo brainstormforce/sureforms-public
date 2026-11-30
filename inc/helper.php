@@ -1715,7 +1715,7 @@ class Helper {
 
 		// Disable the safe style attribute parsing for the textarea block.
 		add_filter( 'safe_style_css', [ self::class, 'disable_style_attr_parsing' ], 10, 1 );
-		$content = wp_kses_post( self::get_string_value( $content ) );
+		$content = self::kses_post( $content );
 
 		// Remove the filter after sanitization to avoid affecting other blocks.
 		remove_filter( 'safe_style_css', [ self::class, 'disable_style_attr_parsing' ], 10 );

@@ -838,6 +838,10 @@ class Test_Helper extends TestCase {
                 'input'    => '',
                 'expected' => '',
             ],
+            'content after svg with unclosed child' => [
+                'input'    => '<p>Before</p><svg><path d="M0 0"></svg><p>After</p>',
+                'expected' => '<p>Before</p><p>After</p>',
+            ],
         ];
 
 
