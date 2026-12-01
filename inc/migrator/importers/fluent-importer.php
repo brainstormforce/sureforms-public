@@ -683,6 +683,29 @@ class Fluent_Importer extends Base_Migrator {
 	}
 
 	/**
+	 * Whether the active SureForms Pro evaluates `_IN_` / `_NOT_IN_` (added
+	 * in 2.7.1; older builds treat unknown operators as a match).
+	 *
+	 * @since x.x.x
+	 *
+	 * @return bool
+	 */
+	protected function in_operators_available() {
+		return defined( 'SRFM_PRO_VER' ) && version_compare( (string) SRFM_PRO_VER, '2.7.1', '>=' );
+	}
+
+	/**
+	 * Whether SureForms Premium is active but predates its Fluent overlay.
+	 *
+	 * @since x.x.x
+	 *
+	 * @return bool
+	 */
+	protected function premium_outdated() {
+		return defined( 'SRFM_PRO_VER' ) && ! class_exists( 'SRFM_Pro\\Inc\\Extensions\\Migrator_Fluent' );
+	}
+
+	/**
 	 * Merge Fluent's IP / country / keyword slices into the form's current
 	 * restriction value (read through get_post_meta() so Premium's site-wide
 	 * defaults are kept, as for login). A slice the previous import wrote
@@ -2984,18 +3007,6 @@ class Fluent_Importer extends Base_Migrator {
 	}
 
 	/**
-	 * Whether the active SureForms Pro evaluates `_IN_` / `_NOT_IN_` (added
-	 * in 2.7.1; older builds treat unknown operators as a match).
-	 *
-	 * @since x.x.x
-	 *
-	 * @return bool
-	 */
-	protected function in_operators_available() {
-		return defined( 'SRFM_PRO_VER' ) && version_compare( (string) SRFM_PRO_VER, '2.7.1', '>=' );
-	}
-
-	/**
 	 * Translate entry limits, scheduling and login restriction.
 	 *
 	 * @since x.x.x
@@ -3505,17 +3516,6 @@ class Fluent_Importer extends Base_Migrator {
 		return $this->premium_outdated()
 			? __( 'update SureForms Premium to import it', 'sureforms' )
 			: __( 'needs SureForms Premium', 'sureforms' );
-	}
-
-	/**
-	 * Whether SureForms Premium is active but predates its Fluent overlay.
-	 *
-	 * @since x.x.x
-	 *
-	 * @return bool
-	 */
-	protected function premium_outdated() {
-		return defined( 'SRFM_PRO_VER' ) && ! class_exists( 'SRFM_Pro\\Inc\\Extensions\\Migrator_Fluent' );
 	}
 
 	/**
