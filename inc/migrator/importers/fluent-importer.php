@@ -1858,6 +1858,15 @@ class Fluent_Importer extends Base_Migrator {
 		$bytes = self::get( $rules, 'max_file_size.value' );
 		if ( is_numeric( $bytes ) && (float) $bytes > 0 ) {
 			$args['file_size_limit'] = max( 1, (int) ceil( (float) $bytes / 1048576 ) );
+			// SureForms limits are whole MB. Rounding down would reject files
+			// Fluent accepted, so round up and say so.
+			if ( (float) $args['file_size_limit'] * 1048576 !== (float) $bytes ) {
+				$this->note_field(
+					/* translators: %d: size limit in MB. */
+					sprintf( __( 'Maximum file size rounded up to %d MB (SureForms sets limits in whole MB)', 'sureforms' ), $args['file_size_limit'] ),
+					self::s( $settings['label'] ?? '' )
+				);
+			}
 		}
 		$count = self::get( $rules, 'max_file_count.value' );
 		if ( is_numeric( $count ) && (int) $count > 0 ) {

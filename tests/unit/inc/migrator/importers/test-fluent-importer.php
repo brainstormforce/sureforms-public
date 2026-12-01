@@ -601,6 +601,28 @@ class Test_Fluent_Importer extends TestCase {
 	}
 
 	/**
+	 * Upload limits: whole MB pass through; anything else rounds up (never
+	 * rejects a file Fluent accepted) with a note.
+	 *
+	 * @return void
+	 */
+	public function test_upload_size_limit_rounding_is_noted() {
+		$importer = $this->make_importer();
+		$upload   = static fn( $bytes ) => [
+			'label'            => 'CV',
+			'validation_rules' => [ 'max_file_size' => [ 'value' => $bytes ] ],
+		];
+
+		$exact = $this->call_private( $importer, 'upload_args', [ $upload( 2 * 1048576 ), 'input_file' ] );
+		$this->assertSame( 2, $exact['file_size_limit'] );
+		$this->assertStringNotContainsString( 'rounded up', implode( "\n", $importer->notes() ) );
+
+		$small = $this->call_private( $importer, 'upload_args', [ $upload( 512000 ), 'input_file' ] );
+		$this->assertSame( 1, $small['file_size_limit'] );
+		$this->assertStringContainsString( "Maximum file size rounded up to 1 MB (SureForms sets limits in whole MB) 'CV'", implode( "\n", $importer->notes() ) );
+	}
+
+	/**
 	 * `revision` rows (full form snapshots) are not loaded; other repeating
 	 * rows still group into lists.
 	 *
