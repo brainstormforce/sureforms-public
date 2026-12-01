@@ -601,6 +601,99 @@ class Test_Fluent_Importer extends TestCase {
 	}
 
 	/**
+	 * Fluent restrictForm with IP / country / keyword rules.
+	 *
+	 * @param bool $enabled Master toggle.
+	 * @return array<string,mixed>
+	 */
+	private function guarded_meta( $enabled = true ) {
+		return [
+			'formSettings' => [
+				'restrictions' => [
+					'restrictForm' => [
+						'enabled' => $enabled,
+						'fields'  => [
+							'ip'       => [ 'status' => true, 'values' => '10.0.0.1, 10.0.0.2', 'message' => '<b>No</b> IP', 'validation_type' => 'fail_on_condition_met' ],
+							'country'  => [ 'status' => true, 'values' => [ 'us', 'CA' ], 'message' => 'Region', 'validation_type' => 'success_on_condition_met' ],
+							'keywords' => [ 'status' => true, 'values' => 'spam, casino', 'message' => '' ],
+						],
+					],
+				],
+			],
+		];
+	}
+
+	/**
+	 * IP / country / keyword restrictions map onto Premium's restriction
+	 * slices (block vs allow follows Fluent's validation_type).
+	 *
+	 * @return void
+	 */
+	public function test_guard_restrictions_are_imported() {
+		$key      = '_srfm_additional_form_restriction';
+		$importer = $this->make_importer();
+		$post_id  = $importer->save_public( $this->rules_form( $this->guarded_meta() ) );
+		$row      = json_decode( (string) get_post_meta( $post_id, $key, true ), true );
+
+		$this->assertSame( [ 'status' => true, 'mode' => 'block', 'ips' => '10.0.0.1, 10.0.0.2', 'message' => 'No IP' ], $row['ip'] );
+		$this->assertSame( [ 'status' => true, 'mode' => 'allow', 'countries' => 'US, CA', 'message' => 'Region' ], $row['country'] );
+		$this->assertSame( [ 'status' => true, 'keywords' => 'spam, casino' ], $row['keyword'], 'Empty Fluent message keeps the Premium default.' );
+		$written = get_post_meta( $post_id, '_srfm_migrator_written_metas', true );
+		$this->assertContains( $key . ':ip', $written );
+		$this->assertContains( $key . ':keyword', $written );
+		$this->assertStringNotContainsString( 'IP / country / keyword', implode( "\n", $importer->notes() ) );
+
+		// Admin adds a password; Fluent turns the restrictions off: the
+		// imported slices switch off, the password stays.
+		$row['password'] = [ 'status' => true, 'password' => 's' ];
+		update_post_meta( $post_id, $key, wp_slash( (string) wp_json_encode( $row ) ) );
+		$this->make_importer()->save_public( $this->rules_form( $this->guarded_meta( false ) ), $post_id );
+		$row = json_decode( (string) get_post_meta( $post_id, $key, true ), true );
+		$this->assertFalse( $row['ip']['status'] );
+		$this->assertFalse( $row['country']['status'] );
+		$this->assertFalse( $row['keyword']['status'] );
+		$this->assertSame( '10.0.0.1, 10.0.0.2', $row['ip']['ips'] );
+		$this->assertSame( [ 'status' => true, 'password' => 's' ], $row['password'] );
+	}
+
+	/**
+	 * An IP rule the admin set in SureForms (never written by the import)
+	 * survives a re-import whose Fluent form has no restrictions.
+	 *
+	 * @return void
+	 */
+	public function test_reimport_keeps_guard_the_admin_set() {
+		$key     = '_srfm_additional_form_restriction';
+		$post_id = $this->make_importer()->save_public( $this->rules_form( [] ) );
+		update_post_meta( $post_id, $key, wp_slash( (string) wp_json_encode( [ 'ip' => [ 'status' => true, 'mode' => 'block', 'ips' => '1.2.3.4' ] ] ) ) );
+		$this->make_importer()->save_public( $this->rules_form( [] ), $post_id );
+		$row = json_decode( (string) get_post_meta( $post_id, $key, true ), true );
+		$this->assertTrue( $row['ip']['status'] );
+	}
+
+	/**
+	 * Without Premium the restrictions are noted, nothing is written, and on
+	 * re-import slices an earlier import wrote stay on and stay owned.
+	 *
+	 * @return void
+	 */
+	public function test_guard_restrictions_without_premium() {
+		$key     = '_srfm_additional_form_restriction';
+		$post_id = $this->make_importer()->save_public( $this->rules_form( $this->guarded_meta() ) );
+		$this->assertTrue( json_decode( (string) get_post_meta( $post_id, $key, true ), true )['ip']['status'] );
+
+		unregister_post_meta( SRFM_FORMS_POST_TYPE, $key );
+		$importer = $this->make_importer();
+		$importer->save_public( $this->rules_form( $this->guarded_meta() ), $post_id );
+		$this->assertStringContainsString( 'IP / country / keyword restrictions (needs SureForms Premium; not imported)', implode( "\n", $importer->notes() ) );
+		$this->assertTrue( json_decode( (string) get_post_meta( $post_id, $key, true ), true )['ip']['status'], 'Premium missing must not open the form.' );
+		$this->assertContains( $key . ':ip', get_post_meta( $post_id, '_srfm_migrator_written_metas', true ) );
+
+		$fresh = $this->make_importer()->save_public( $this->rules_form( $this->guarded_meta() ) );
+		$this->assertFalse( metadata_exists( 'post', $fresh, $key ) );
+	}
+
+	/**
 	 * Upload limits: whole MB pass through; anything else rounds up (never
 	 * rejects a file Fluent accepted) with a note.
 	 *

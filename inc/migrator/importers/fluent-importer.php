@@ -336,6 +336,23 @@ class Fluent_Importer extends Base_Migrator {
 	private $login_unavailable = false;
 
 	/**
+	 * Fluent's IP / country / keyword restrictions, as slices of the Pro
+	 * restriction meta (`ip`, `country`, `keyword`), merged after the post
+	 * exists (see apply_guard_slices()).
+	 *
+	 * @var array<string,array<string,mixed>>
+	 */
+	private $guard_slices = [];
+
+	/**
+	 * Whether Fluent has IP / country / keyword restrictions but the
+	 * restriction meta is not registered (Premium inactive).
+	 *
+	 * @var bool
+	 */
+	private $guards_unavailable = false;
+
+	/**
 	 * Metas computed during build_form_content() for get_form_metas().
 	 *
 	 * @var array<string,mixed>
@@ -580,8 +597,11 @@ class Fluent_Importer extends Base_Migrator {
 		$metas['_srfm_migrator_field_map'] = $this->field_map;
 
 		$written = array_keys( $metas );
-		if ( null !== $this->login_restriction || $this->login_unavailable ) {
+		if ( null !== $this->login_restriction || $this->login_unavailable || ! empty( $this->guard_slices ) ) {
 			$written[] = self::RESTRICTION_META;
+		}
+		foreach ( array_keys( $this->guard_slices ) as $slice ) {
+			$written[] = self::RESTRICTION_META . ':' . $slice;
 		}
 		$metas[ self::WRITTEN_META ] = array_values( array_diff( $written, [ '_srfm_migrator_field_map' ] ) );
 
@@ -624,9 +644,19 @@ class Fluent_Importer extends Base_Migrator {
 
 		$metas = $this->merge_styling( $post_id, $metas, in_array( '_srfm_forms_styling', $previous, true ) );
 
+		if ( $this->guards_unavailable ) {
+			// Slices an earlier import wrote stay owned, so a later re-import
+			// with Premium active can still turn them off.
+			$owned = array_filter( $previous, static fn( $k ) => 0 === strpos( $k, self::RESTRICTION_META . ':' ) );
+			if ( ! empty( $owned ) ) {
+				$metas[ self::WRITTEN_META ] = array_values( array_unique( array_merge( self::a( $metas[ self::WRITTEN_META ] ?? [] ), $owned, [ self::RESTRICTION_META ] ) ) );
+			}
+		}
+
 		$updated = parent::update_form_post( $post_id, $form, $markup, $metas );
 		if ( $updated ) {
 			$this->apply_login_restriction( $updated, in_array( self::RESTRICTION_META, $previous, true ) );
+			$this->apply_guard_slices( $updated, $previous );
 		}
 		return $updated;
 	}
@@ -646,8 +676,49 @@ class Fluent_Importer extends Base_Migrator {
 		$post_id = parent::insert_form_post( $form, $markup, $metas, $post_status );
 		if ( $post_id ) {
 			$this->apply_login_restriction( $post_id );
+			$this->apply_guard_slices( $post_id, [] );
 		}
 		return $post_id;
+	}
+
+	/**
+	 * Merge Fluent's IP / country / keyword slices into the form's current
+	 * restriction value (read through get_post_meta() so Premium's site-wide
+	 * defaults are kept, as for login). A slice the previous import wrote
+	 * that Fluent no longer has is switched off; the rest of the row stays.
+	 * Nothing is touched while Premium is inactive.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param int               $post_id  Form post id.
+	 * @param array<int,string> $previous What the previous import wrote.
+	 * @return void
+	 */
+	private function apply_guard_slices( $post_id, array $previous ) {
+		if ( $this->guards_unavailable ) {
+			return;
+		}
+		$post_id = (int) $post_id;
+		$stale   = [];
+		foreach ( [ 'ip', 'country', 'keyword' ] as $slice ) {
+			if ( ! isset( $this->guard_slices[ $slice ] ) && in_array( self::RESTRICTION_META . ':' . $slice, $previous, true ) ) {
+				$stale[] = $slice;
+			}
+		}
+		if ( empty( $this->guard_slices ) && ( empty( $stale ) || ! metadata_exists( 'post', $post_id, self::RESTRICTION_META ) ) ) {
+			return;
+		}
+		$data = json_decode( self::s( get_post_meta( $post_id, self::RESTRICTION_META, true ) ), true );
+		$data = is_array( $data ) ? $data : [];
+		foreach ( $this->guard_slices as $slice => $values ) {
+			$data[ $slice ] = array_merge( self::a( $data[ $slice ] ?? [] ), $values );
+		}
+		foreach ( $stale as $slice ) {
+			if ( is_array( $data[ $slice ] ?? null ) ) {
+				$data[ $slice ]['status'] = false;
+			}
+		}
+		update_post_meta( $post_id, self::RESTRICTION_META, wp_slash( (string) wp_json_encode( $data ) ) );
 	}
 
 	/**
@@ -779,6 +850,8 @@ class Fluent_Importer extends Base_Migrator {
 		$this->side_labels        = false;
 		$this->has_payment_method = false;
 		$this->login_unavailable  = false;
+		$this->guard_slices       = [];
+		$this->guards_unavailable = false;
 		$this->metas              = [];
 	}
 
@@ -2843,6 +2916,73 @@ class Fluent_Importer extends Base_Migrator {
 	}
 
 	/**
+	 * Translate Fluent's IP / country / keyword restrictions into slices of
+	 * the Premium restriction meta. Matching is the same on both sides:
+	 * exact IPs, ISO country codes (Premium also accepts codes) and
+	 * whole-word, case-insensitive keywords. Fluent treats anything but
+	 * `fail_on_condition_met` as an allow list.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param array<string,mixed> $restrict Fluent `restrictForm`.
+	 * @return void
+	 */
+	private function translate_guards( array $restrict ) {
+		$fields = self::a( $restrict['fields'] ?? [] );
+		$slices = [];
+
+		$ip  = self::a( $fields['ip'] ?? [] );
+		$ips = implode( ', ', array_filter( array_map( 'trim', explode( ',', self::s( $ip['values'] ?? '' ) ) ) ) );
+		if ( self::truthy( $ip['status'] ?? false ) && '' !== $ips ) {
+			$slices['ip'] = [
+				'status' => true,
+				'mode'   => 'fail_on_condition_met' === self::s( $ip['validation_type'] ?? '' ) ? 'block' : 'allow',
+				'ips'    => $ips,
+			];
+		}
+
+		$country   = self::a( $fields['country'] ?? [] );
+		$countries = implode( ', ', array_filter( array_map( static fn( $c ) => strtoupper( trim( self::s( $c ) ) ), self::a( $country['values'] ?? [] ) ) ) );
+		if ( self::truthy( $country['status'] ?? false ) && '' !== $countries ) {
+			$slices['country'] = [
+				'status'    => true,
+				'mode'      => 'fail_on_condition_met' === self::s( $country['validation_type'] ?? '' ) ? 'block' : 'allow',
+				'countries' => $countries,
+			];
+		}
+
+		$keyword  = self::a( $fields['keywords'] ?? [] );
+		$keywords = implode( ', ', array_filter( array_map( 'trim', explode( ',', self::s( $keyword['values'] ?? '' ) ) ) ) );
+		if ( self::truthy( $keyword['status'] ?? false ) && '' !== $keywords ) {
+			$slices['keyword'] = [
+				'status'   => true,
+				'keywords' => $keywords,
+			];
+		}
+
+		if ( empty( $slices ) ) {
+			return;
+		}
+		if ( ! registered_meta_key_exists( 'post', self::RESTRICTION_META, SRFM_FORMS_POST_TYPE ) ) {
+			$this->guards_unavailable = true;
+			$this->note( __( 'IP / country / keyword restrictions (needs SureForms Premium; not imported)', 'sureforms' ) );
+			return;
+		}
+		$messages = [
+			'ip'      => $ip,
+			'country' => $country,
+			'keyword' => $keyword,
+		];
+		foreach ( $slices as $slice => $values ) {
+			$message = wp_strip_all_tags( self::s( $messages[ $slice ]['message'] ?? '' ) );
+			if ( '' !== $message ) {
+				$values['message'] = $message;
+			}
+			$this->guard_slices[ $slice ] = $values;
+		}
+	}
+
+	/**
 	 * Whether the active SureForms Pro evaluates `_IN_` / `_NOT_IN_` (added
 	 * in 2.7.1; older builds treat unknown operators as a match).
 	 *
@@ -2949,7 +3089,7 @@ class Fluent_Importer extends Base_Migrator {
 			$this->note( __( 'empty-submission blocking (not imported)', 'sureforms' ) );
 		}
 		if ( self::truthy( self::get( $restrictions, 'restrictForm.enabled' ) ) ) {
-			$this->note( __( 'IP / country / keyword restrictions (not imported)', 'sureforms' ) );
+			$this->translate_guards( self::a( $restrictions['restrictForm'] ) );
 		}
 		return $metas;
 	}
