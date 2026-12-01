@@ -45,10 +45,24 @@ class Test_Fluent_Importer extends TestCase {
 			}
 
 			/**
+			 * Stands in for "Premium active but older than its Fluent overlay".
+			 *
+			 * @var bool
+			 */
+			public $outdated = false;
+
+			/**
 			 * @return bool
 			 */
 			protected function in_operators_available() {
 				return $this->in_ops;
+			}
+
+			/**
+			 * @return bool
+			 */
+			protected function premium_outdated() {
+				return $this->outdated;
 			}
 
 			/**
@@ -551,9 +565,9 @@ class Test_Fluent_Importer extends TestCase {
 		$this->assertSame( 'srfm/input', $this->by_slug( $markup, 'date' )['blockName'] );
 		$notes = implode( "\n", $importer->notes() );
 		$this->assertStringContainsString( "Kitchen Sink (QA) (Fluent #74): Chained Select 'Chained Select'", $notes );
-		$this->assertStringContainsString( "File upload (needs SureForms Pro) 'File Upload'", $notes );
+		$this->assertStringContainsString( "File upload (needs SureForms Premium) 'File Upload'", $notes );
 		$this->assertStringContainsString( 'Multi-step layout', $notes );
-		$this->assertStringContainsString( "Repeater (needs SureForms Business; columns imported as separate fields) 'Repeater Field'", $notes );
+		$this->assertStringContainsString( "Repeater (needs SureForms Premium; columns imported as separate fields) 'Repeater Field'", $notes );
 		$this->assertStringNotContainsString( 'time part dropped', $notes, 'No double note when the date fell back to text.' );
 
 		// All block ids unique.
@@ -1425,7 +1439,7 @@ class Test_Fluent_Importer extends TestCase {
 		$this->assertStringContainsString( 'the "send to" address of notification "Lost email" could not be resolved', $notes );
 		$this->assertStringContainsString( 'a routing recipient of notification "Lost route" could not be resolved', $notes );
 		$this->assertStringContainsString( 'notification "No recipient" has no recipient in Fluent Forms', $notes );
-		$this->assertStringNotContainsString( 'need SureForms Pro conditional emails', $notes, 'Pro is active here.' );
+		$this->assertStringNotContainsString( 'need Conditional Emails in SureForms Premium', $notes, 'Pro is active here.' );
 	}
 
 	/**
@@ -1484,10 +1498,10 @@ class Test_Fluent_Importer extends TestCase {
 		$this->assertCount( 3, json_decode( $metas['_srfm_email_conditional_meta'], true ) );
 
 		$notes = implode( "\n", $importer->notes() );
-		$this->assertStringContainsString( 'notification "Routed (1)" has conditions, which need SureForms Pro conditional emails; it was imported switched off', $notes );
-		$this->assertStringContainsString( 'notification "Conditional" has conditions, which need SureForms Pro conditional emails', $notes );
+		$this->assertStringContainsString( 'notification "Routed (1)" has conditions, which need Conditional Emails in SureForms Premium; it was imported switched off', $notes );
+		$this->assertStringContainsString( 'notification "Conditional" has conditions, which need Conditional Emails in SureForms Premium', $notes );
 		$this->assertStringNotContainsString( 'notification "Plain"', $notes );
-		$this->assertStringContainsString( 'require login (needs SureForms Pro; not imported)', $notes );
+		$this->assertStringContainsString( 'require login (needs SureForms Premium; not imported)', $notes );
 
 		$post_id = $this->make_importer()->save_public( $form );
 		$this->assertGreaterThan( 0, $post_id );
@@ -1519,7 +1533,7 @@ class Test_Fluent_Importer extends TestCase {
 		$this->assertTrue( $row['login']['status'], 'Pro missing must not switch an existing login gate off.' );
 		$this->assertSame( 'Members', $row['login']['message'] );
 		$this->assertContains( $key, get_post_meta( $post_id, '_srfm_migrator_written_metas', true ) );
-		$this->assertStringContainsString( 'require login (needs SureForms Pro; not imported)', implode( "\n", $importer->notes() ) );
+		$this->assertStringContainsString( 'require login (needs SureForms Premium; not imported)', implode( "\n", $importer->notes() ) );
 	}
 
 	/**
@@ -1999,6 +2013,12 @@ class Test_Fluent_Importer extends TestCase {
 	 * @return void
 	 */
 	public function test_pro_label_signature() {
-		$this->assertSame( 'Signature (needs SureForms Pro)', $this->call_private( $this->make_importer(), 'pro_label', [ 'signature' ] ) );
+		$this->assertSame( 'Signature (needs SureForms Premium)', $this->call_private( $this->make_importer(), 'pro_label', [ 'signature' ] ) );
+
+		// Premium active but older than its Fluent overlay: the fields drop
+		// too, and the note says to update rather than to buy.
+		$old           = $this->make_importer();
+		$old->outdated = true;
+		$this->assertSame( 'Signature (update SureForms Premium to import it)', $this->call_private( $old, 'pro_label', [ 'signature' ] ) );
 	}
 }

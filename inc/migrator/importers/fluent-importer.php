@@ -1021,7 +1021,8 @@ class Fluent_Importer extends Base_Migrator {
 		$markup = $this->emit_via( 'page_break', $args );
 		if ( '' === $markup ) {
 			if ( 1 === $this->steps_seen ) {
-				$this->note( __( 'Multi-step layout (needs SureForms Pro; all steps imported as one page)', 'sureforms' ) );
+				/* translators: %s: "needs SureForms Premium" or "update SureForms Premium". */
+				$this->note( sprintf( __( 'Multi-step layout (%s; all steps imported as one page)', 'sureforms' ), $this->premium_hint() ) );
 			}
 			return;
 		}
@@ -1352,7 +1353,8 @@ class Fluent_Importer extends Base_Migrator {
 			]
 		);
 		if ( '' === $markup ) {
-			$this->note_field( __( 'Repeater (needs SureForms Business; columns imported as separate fields)', 'sureforms' ), $label );
+			/* translators: %s: "needs SureForms Premium" or "update SureForms Premium". */
+			$this->note_field( sprintf( __( 'Repeater (%s; columns imported as separate fields)', 'sureforms' ), $this->premium_hint() ), $label );
 			$segments = [];
 			foreach ( $children as $child ) {
 				$segments[] = $this->add_segment( $child );
@@ -1535,7 +1537,7 @@ class Fluent_Importer extends Base_Migrator {
 				}
 				break;
 			case 'custom_html':
-				$args['label']   = '' !== $label ? $label : __( 'HTML', 'sureforms' );
+				$args['label'] = '' !== $label ? $label : __( 'HTML', 'sureforms' );
 				// Fluent prints custom HTML without running shortcodes; the
 				// srfm/html block runs do_shortcode(). Brackets are encoded
 				// (as Pro's encode_shortcode_brackets() does) so a shortcode
@@ -1550,7 +1552,8 @@ class Fluent_Importer extends Base_Migrator {
 		}
 		if ( '' === $markup && 'input_date' === $type ) {
 			$late = '';
-			$this->note_field( __( 'Date / Time (needs SureForms Pro; imported as a text field)', 'sureforms' ), $label );
+			/* translators: %s: "needs SureForms Premium" or "update SureForms Premium". */
+			$this->note_field( sprintf( __( 'Date / Time (%s; imported as a text field)', 'sureforms' ), $this->premium_hint() ), $label );
 			$markup = Block_Templates::input( $args );
 			$bucket = 'text';
 		}
@@ -2702,7 +2705,7 @@ class Fluent_Importer extends Base_Migrator {
 				}
 				if ( ! empty( $rules ) && ! $can_gate && ! $off && $item['status'] ) {
 					/* translators: %s: notification name. */
-					$this->note( sprintf( __( 'notification "%s" has conditions, which need SureForms Pro conditional emails; it was imported switched off', 'sureforms' ), $item['name'] ) );
+					$this->note( sprintf( __( 'notification "%s" has conditions, which need Conditional Emails in SureForms Premium; it was imported switched off', 'sureforms' ), $item['name'] ) );
 					$off = true;
 				}
 				if ( $off ) {
@@ -2865,7 +2868,7 @@ class Fluent_Importer extends Base_Migrator {
 			if ( in_array( $period, [ 'day', 'week', 'month', 'year' ], true ) ) {
 				$metas['_srfm_recurring_entry_limit'] = (string) wp_json_encode( [ 'period' => $period ] );
 				/* translators: %s: period (day/week/month/year). */
-				$this->note( sprintf( __( 'entry limit per %s imported; the recurring window needs SureForms Business (otherwise the limit counts all entries)', 'sureforms' ), $period ) );
+				$this->note( sprintf( __( 'entry limit per %s imported; the recurring window needs SureForms Premium (otherwise the limit counts all entries)', 'sureforms' ), $period ) );
 			}
 		}
 
@@ -2923,7 +2926,7 @@ class Fluent_Importer extends Base_Migrator {
 			// activated, so nothing is written. A row from an earlier import
 			// is left as it is (see apply_login_restriction()).
 			$this->login_unavailable = true;
-			$this->note( __( 'require login (needs SureForms Pro; not imported)', 'sureforms' ) );
+			$this->note( __( 'require login (needs SureForms Premium; not imported)', 'sureforms' ) );
 		} elseif ( self::truthy( $login['enabled'] ?? false ) ) {
 			// Written after the post exists, on top of the restriction value the
 			// form already has (see apply_login_restriction()).
@@ -3316,17 +3319,51 @@ class Fluent_Importer extends Base_Migrator {
 	 * @return string
 	 */
 	private function pro_label( $type ) {
+		$hint   = $this->premium_hint();
 		$labels = [
-			'input_hidden'       => __( 'Hidden field (needs SureForms Pro)', 'sureforms' ),
-			'input_file'         => __( 'File upload (needs SureForms Pro)', 'sureforms' ),
-			'input_image'        => __( 'Image upload (needs SureForms Pro)', 'sureforms' ),
-			'ratings'            => __( 'Rating (needs SureForms Pro)', 'sureforms' ),
-			'net_promoter_score' => __( 'Net Promoter Score (needs SureForms Pro)', 'sureforms' ),
-			'rangeslider'        => __( 'Range slider (needs SureForms Pro)', 'sureforms' ),
-			'custom_html'        => __( 'Custom HTML (needs SureForms Pro)', 'sureforms' ),
-			'signature'          => __( 'Signature (needs SureForms Pro)', 'sureforms' ),
+			/* translators: %s: "needs SureForms Premium" or "update SureForms Premium". */
+			'input_hidden'       => sprintf( __( 'Hidden field (%s)', 'sureforms' ), $hint ),
+			/* translators: %s: "needs SureForms Premium" or "update SureForms Premium". */
+			'input_file'         => sprintf( __( 'File upload (%s)', 'sureforms' ), $hint ),
+			/* translators: %s: "needs SureForms Premium" or "update SureForms Premium". */
+			'input_image'        => sprintf( __( 'Image upload (%s)', 'sureforms' ), $hint ),
+			/* translators: %s: "needs SureForms Premium" or "update SureForms Premium". */
+			'ratings'            => sprintf( __( 'Rating (%s)', 'sureforms' ), $hint ),
+			/* translators: %s: "needs SureForms Premium" or "update SureForms Premium". */
+			'net_promoter_score' => sprintf( __( 'Net Promoter Score (%s)', 'sureforms' ), $hint ),
+			/* translators: %s: "needs SureForms Premium" or "update SureForms Premium". */
+			'rangeslider'        => sprintf( __( 'Range slider (%s)', 'sureforms' ), $hint ),
+			/* translators: %s: "needs SureForms Premium" or "update SureForms Premium". */
+			'custom_html'        => sprintf( __( 'Custom HTML (%s)', 'sureforms' ), $hint ),
+			/* translators: %s: "needs SureForms Premium" or "update SureForms Premium". */
+			'signature'          => sprintf( __( 'Signature (%s)', 'sureforms' ), $hint ),
 		];
 		return $labels[ $type ] ?? $type;
+	}
+
+	/**
+	 * Why a Premium-only part was not imported: Premium is missing, or it is
+	 * active but older than the Fluent importer (its fields then drop too).
+	 *
+	 * @since x.x.x
+	 *
+	 * @return string
+	 */
+	private function premium_hint() {
+		return $this->premium_outdated()
+			? __( 'update SureForms Premium to import it', 'sureforms' )
+			: __( 'needs SureForms Premium', 'sureforms' );
+	}
+
+	/**
+	 * Whether SureForms Premium is active but predates its Fluent overlay.
+	 *
+	 * @since x.x.x
+	 *
+	 * @return bool
+	 */
+	protected function premium_outdated() {
+		return defined( 'SRFM_PRO_VER' ) && ! class_exists( 'SRFM_Pro\\Inc\\Extensions\\Migrator_Fluent' );
 	}
 
 	/**
