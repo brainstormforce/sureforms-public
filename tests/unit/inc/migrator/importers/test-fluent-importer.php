@@ -601,6 +601,35 @@ class Test_Fluent_Importer extends TestCase {
 	}
 
 	/**
+	 * `revision` rows (full form snapshots) are not loaded; other repeating
+	 * rows still group into lists.
+	 *
+	 * @return void
+	 */
+	public function test_load_form_meta_skips_revisions() {
+		$this->create_tables(
+			[
+				[
+					'id'          => 7,
+					'title'       => 'R',
+					'form_fields' => '{"fields":[]}',
+					'meta'        => [
+						[ 'revision', '{"fields":[]}' ],
+						[ 'revision', '{"fields":[]}' ],
+						[ 'notifications', '{"name":"A"}' ],
+						[ 'notifications', '{"name":"B"}' ],
+						[ 'formSettings', '{"layout":{}}' ],
+					],
+				],
+			]
+		);
+		$meta = $this->call_private( $this->make_importer(), 'load_form_meta', [ 7 ] );
+		$this->assertArrayNotHasKey( 'revision', $meta );
+		$this->assertSame( [ [ 'name' => 'A' ], [ 'name' => 'B' ] ], $meta['notifications'] );
+		$this->assertArrayHasKey( 'formSettings', $meta );
+	}
+
+	/**
 	 * Fluent never runs shortcodes in custom HTML; srfm/html does. Brackets
 	 * are encoded so an imported `[shortcode]` stays text.
 	 *

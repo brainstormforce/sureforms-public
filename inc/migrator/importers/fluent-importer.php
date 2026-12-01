@@ -812,8 +812,10 @@ class Fluent_Importer extends Base_Migrator {
 	private function load_form_meta( $form_id ) {
 		global $wpdb;
 		$table = esc_sql( $wpdb->prefix . 'fluentform_form_meta' );
+		// `revision` rows hold full form snapshots and are never read; skip
+		// them rather than load and decode each one.
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT meta_key, value FROM {$table} WHERE form_id = %d ORDER BY id ASC", (int) $form_id ), ARRAY_A );
+		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT meta_key, value FROM {$table} WHERE form_id = %d AND meta_key <> 'revision' ORDER BY id ASC", (int) $form_id ), ARRAY_A );
 		$out  = [];
 		foreach ( is_array( $rows ) ? $rows : [] as $row ) {
 			if ( ! is_array( $row ) ) {
@@ -846,7 +848,7 @@ class Fluent_Importer extends Base_Migrator {
 	 * @return bool
 	 */
 	private function is_repeating_meta( $key ) {
-		return in_array( $key, [ 'notifications', 'confirmations', 'revision', 'postFeeds', 'slack' ], true )
+		return in_array( $key, [ 'notifications', 'confirmations', 'postFeeds', 'slack' ], true )
 			|| (bool) preg_match( '/_feeds?$/', $key );
 	}
 
