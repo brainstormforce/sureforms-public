@@ -346,14 +346,146 @@ class Test_Html_Form_Detector extends SRFM_Unit_Test_Case {
 		$this->assertStringNotContainsString( 'pii@example.com', $scrubbed );
 		$this->assertMatchesRegularExpression( '#<textarea[^>]*>\s*</textarea>#', $scrubbed );
 
-		// `<script>` body is emptied for the same reason — inline
-		// tokens or endpoint config must not be forwarded.
+		// `<script>` is dropped with its body — inline tokens or
+		// endpoint config must not be forwarded.
 		$this->assertStringNotContainsString( 'API_TOKEN', $scrubbed );
 		$this->assertStringNotContainsString( 'leak-me-please', $scrubbed );
-		$this->assertMatchesRegularExpression( '#<script[^>]*>\s*</script>#', $scrubbed );
+		$this->assertStringNotContainsString( '<script', $scrubbed );
 
 		// Non-string input collapses to empty string defensively.
 		$this->assertSame( '', $this->call_protected( 'scrub_html_for_ai', [ null ] ) );
+	}
+
+	/**
+	 * Block mixing the target form with content the AI does not need.
+	 *
+	 * Every `*_FIXTURE` marker must stay on-site; the label / option /
+	 * legend / button text must still reach the model.
+	 *
+	 * @return string
+	 */
+	protected function mixed_block_fixture() {
+		return '<p>OUTSIDE_FIXTURE</p>'
+			. '<div data-wrap="WRAP_FIXTURE">'
+			. '<form data-token="ATTRIBUTE_FIXTURE" onsubmit="track(\'INLINE_FIXTURE\')" class="CLASS_FIXTURE" style="color:red">'
+			. '<label for="fav">Favourite colour</label>'
+			. '<input type="color" id="fav" name="fav" required data-k="DATA_FIXTURE" onclick="go(\'ONCLICK_FIXTURE\')">'
+			. '<select name="plan" required><option value="VALUE_FIXTURE">Gold plan</option></select>'
+			. '<fieldset><legend>Contact by</legend><label><input type="radio" name="via"> Email</label></fieldset>'
+			. '<a href="https://example.com/?sig=LINK_FIXTURE">terms</a>'
+			. '<img src="/img?sig=IMG_FIXTURE" alt="">'
+			. '<style>.x{background:url(STYLE_FIXTURE)}</style>'
+			. '<script>var t = "SCRIPT_FIXTURE";</script>'
+			. '<button formaction="/handler?key=URL_FIXTURE">Send</button>'
+			. '</form></div>'
+			. '<p>AFTER_FIXTURE</p>'
+			. '<form><input name="SECOND_FORM_FIXTURE"></form>';
+	}
+
+	/**
+	 * Assert the AI payload keeps the field structure and nothing else.
+	 *
+	 * @param string $payload Outbound payload.
+	 */
+	protected function assert_minimal_ai_payload( $payload ) {
+		foreach ( [ 'OUTSIDE', 'WRAP', 'ATTRIBUTE', 'INLINE', 'CLASS', 'DATA', 'ONCLICK', 'VALUE', 'LINK', 'IMG', 'STYLE', 'SCRIPT', 'URL', 'AFTER', 'SECOND_FORM' ] as $marker ) {
+			$this->assertStringNotContainsString( $marker . '_FIXTURE', $payload );
+		}
+		foreach ( [ 'Favourite colour', 'Gold plan', 'Contact by', 'Email', 'Send', 'type="color"', 'name="fav"', 'for="fav"', 'required', '<select', '<option' ] as $kept ) {
+			// `stripslashes` undoes JSON's `\"` when $payload is the request body.
+			$this->assertStringContainsString( $kept, stripslashes( $payload ) );
+		}
+	}
+
+	public function test_scrub_html_for_ai_keeps_only_first_form_structure() {
+		$this->assert_minimal_ai_payload( $this->call_protected( 'scrub_html_for_ai', [ $this->mixed_block_fixture() ] ) );
+
+		// Non-ASCII label text survives the DOM round trip unmangled.
+		$this->assertStringContainsString( 'Prénom', $this->call_protected( 'scrub_html_for_ai', [ '<form><label>Prénom</label><input></form>' ] ) );
+
+		// No `<form>` → nothing to send.
+		$this->assertSame( '', $this->call_protected( 'scrub_html_for_ai', [ '<p>No form here, SECRET</p>' ] ) );
+		$this->assertSame( '', $this->call_protected( 'scrub_html_for_ai', [ '' ] ) );
+		$this->assertSame( '', $this->call_protected( 'scrub_html_for_ai', [ [ '<form><input></form>' ] ] ) );
+	}
+
+	public function test_scrub_html_for_ai_picks_first_visible_form_in_document() {
+		// A stray end tag closes the parser wrapper early; the form is still found.
+		$stray = $this->call_protected( 'scrub_html_for_ai', [ '<div>Intro</div></div><form><label>Full name</label><input name="full_name"></form>' ] );
+		$this->assertNotSame( '', $stray );
+		$this->assertStringContainsString( 'name="full_name"', $stray );
+
+		// A form inside a non-rendered element is skipped in favour of the visible one.
+		$visible = $this->call_protected( 'scrub_html_for_ai', [ '<template><form><input name="TPL"></form></template><noscript><form><input name="NOSCRIPT"></form></noscript><form><input name="real"></form>' ] );
+		$this->assertStringContainsString( 'name="real"', $visible );
+		$this->assertStringNotContainsString( 'TPL', $visible );
+		$this->assertStringNotContainsString( 'NOSCRIPT', $visible );
+
+		// Only non-rendered forms → nothing to send.
+		$this->assertSame( '', $this->call_protected( 'scrub_html_for_ai', [ '<template><form><input name="TPL"></form></template>' ] ) );
+
+		// Apostrophes reach the model literally, in text and in attributes.
+		$quoted = $this->call_protected( 'scrub_html_for_ai', [ '<form><label>What\'s your name?</label><input name="n" placeholder="It\'s &quot;you&quot;"></form>' ] );
+		$this->assertStringContainsString( "What's your name?", $quoted );
+		$this->assertStringContainsString( 'placeholder="It\'s &quot;you&quot;"', $quoted );
+	}
+
+	public function test_find_first_visible_form() {
+		$root = $this->call_protected( 'load_html_root', [ '<p>Intro</p></div><template><form id="tpl"></form></template><noscript><form id="ns"></form></noscript><form id="real"></form><form id="later"></form>', 'srfm-test-root' ] );
+		$form = $this->call_protected( 'find_first_visible_form', [ $root ] );
+		$this->assertInstanceOf( \DOMElement::class, $form );
+		$this->assertSame( 'real', $form->getAttribute( 'id' ) );
+
+		$hidden_only = $this->call_protected( 'load_html_root', [ '<template><form></form></template><p>No visible form</p>', 'srfm-test-root' ] );
+		$this->assertNull( $this->call_protected( 'find_first_visible_form', [ $hidden_only ] ) );
+	}
+
+	public function test_serialize_node_for_ai() {
+		$root = $this->call_protected( 'load_html_root', [ '<form action="/x"><div class="wrap" onclick="go()"><label for="e" class="c">Email &amp; <b>name</b></label></div><input type="hidden" name="t" value="secret"><input type="email" id="e" name="e" value="prefilled" data-k="v" required><textarea name="d">pii</textarea><script>leak()</script><!-- note --></form>', 'srfm-test-root' ] );
+		$form = $root->getElementsByTagName( 'form' )->item( 0 );
+
+		$this->assertSame(
+			'<form><label for="e">Email &amp; name</label><input type="email" name="e" id="e" required><textarea name="d"></textarea></form>',
+			$this->call_protected( 'serialize_node_for_ai', [ $form ] )
+		);
+
+		// Text is whitespace-collapsed and escaped; non-element, non-text nodes yield nothing.
+		$doc = new \DOMDocument();
+		$this->assertSame( 'a &lt;b&gt; c', $this->call_protected( 'serialize_node_for_ai', [ $doc->createTextNode( "a   <b>\n c" ) ] ) );
+		$this->assertSame( '', $this->call_protected( 'serialize_node_for_ai', [ $doc->createComment( 'secret' ) ] ) );
+		$this->assertSame( '', $this->call_protected( 'serialize_node_for_ai', [ $doc->createCDATASection( 'secret' ) ] ) );
+	}
+
+	public function test_load_html_root() {
+		$root = $this->call_protected( 'load_html_root', [ '<form><label>Prénom</label><input name="n"></form>', 'srfm-test-root' ] );
+
+		$this->assertInstanceOf( \DOMElement::class, $root );
+		$this->assertSame( 'srfm-test-root', $root->getAttribute( 'id' ) );
+		$this->assertSame( 1, $root->getElementsByTagName( 'form' )->length );
+		$this->assertSame( 'Prénom', $root->getElementsByTagName( 'label' )->item( 0 )->textContent );
+
+		$this->assertNull( $this->call_protected( 'load_html_root', [ '', 'srfm-test-root' ] ) );
+		$this->assertNull( $this->call_protected( 'load_html_root', [ [ '<form></form>' ], 'srfm-test-root' ] ) );
+		$this->assertNull( $this->call_protected( 'load_html_root', [ null, 'srfm-test-root' ] ) );
+	}
+
+	public function test_extract_fields_via_ai_outbound_request_is_minimal() {
+		$sent    = [];
+		$capture = static function ( $pre, $args ) use ( &$sent ) {
+			$sent[] = isset( $args['body'] ) ? (string) $args['body'] : '';
+			return new \WP_Error( 'http_request_failed', 'Blocked in unit tests.' );
+		};
+		add_filter( 'pre_http_request', $capture, 10, 2 );
+		try {
+			$this->call_protected( 'extract_fields_via_ai', [ $this->mixed_block_fixture() ] );
+			$no_form = $this->call_protected( 'extract_fields_via_ai', [ '<p>No form here</p>' ] );
+		} finally {
+			remove_filter( 'pre_http_request', $capture, 10 );
+		}
+
+		$this->assertCount( 1, $sent, 'A block with no <form> must not reach the middleware.' );
+		$this->assert_minimal_ai_payload( $sent[0] );
+		$this->assertInstanceOf( \WP_Error::class, $no_form );
 	}
 
 	public function test_build_form_metadata() {
@@ -539,6 +671,15 @@ class Test_Html_Form_Detector extends SRFM_Unit_Test_Case {
 		$preserved = $this->call_protected( 'strip_form_for_preservation', [ $html ] );
 
 		$this->assertSame( '', $preserved );
+	}
+
+	public function test_strip_form_for_preservation_removes_first_visible_form() {
+		wp_set_current_user( $this->admin_id );
+
+		$preserved = $this->call_protected( 'strip_form_for_preservation', [ '<template><form><input name="TPL"></form></template><form><input name="real"></form>' ] );
+
+		$this->assertStringNotContainsString( 'name="real"', $preserved );
+		$this->assertStringContainsString( 'TPL', $preserved );
 	}
 
 	public function test_strip_form_for_preservation_empty_input() {
