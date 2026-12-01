@@ -436,6 +436,7 @@ class Fluent_Importer extends Base_Migrator {
 			'net_promoter_score' => 'nps',
 			'rangeslider'        => 'slider',
 			'custom_html'        => 'html_block',
+			'signature'          => 'signature',
 		];
 	}
 

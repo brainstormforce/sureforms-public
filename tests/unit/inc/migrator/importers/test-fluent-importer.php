@@ -601,6 +601,28 @@ class Test_Fluent_Importer extends TestCase {
 	}
 
 	/**
+	 * Without Premium a signature is noted by name, not as the raw key.
+	 *
+	 * @return void
+	 */
+	public function test_signature_without_premium_is_named() {
+		$importer = $this->make_importer();
+		$importer->build_form_content_public(
+			$this->form(
+				[
+					[
+						'element'    => 'signature',
+						'attributes' => [ 'name' => 'sig' ],
+						'settings'   => [ 'label' => 'Sign here' ],
+					],
+				]
+			)
+		);
+		$notes = implode( "\n", $importer->notes() );
+		$this->assertStringContainsString( "Signature (needs SureForms Premium) 'Sign here'", $notes );
+	}
+
+	/**
 	 * Fluent restrictForm with IP / country / keyword rules.
 	 *
 	 * @param bool $enabled Master toggle.
