@@ -67,7 +67,6 @@ const InspectorTabs = ( props ) => {
 
 		tabsParent.prepend(
 			...[
-				ownChild( 'srfm-dynamic-content-wrap' ),
 				tabsContainer,
 				ownChild( 'srfm-tab-content-general' ),
 				ownChild( 'srfm-tab-content-style' ),

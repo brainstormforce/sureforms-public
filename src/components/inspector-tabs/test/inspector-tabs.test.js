@@ -45,9 +45,14 @@ describe( 'InspectorTabs ordering', () => {
 	let roots = [];
 
 	afterEach( () => {
-		act( () => roots.forEach( ( root ) => root.unmount() ) );
-		roots = [];
-		document.body.innerHTML = '';
+		// Reset even when an unmount throws, so one test's leftover nodes
+		// cannot hide a failure in the next.
+		try {
+			act( () => roots.forEach( ( root ) => root.unmount() ) );
+		} finally {
+			roots = [];
+			document.body.innerHTML = '';
+		}
 	} );
 
 	const mount = ( element ) => {
@@ -75,8 +80,18 @@ describe( 'InspectorTabs ordering', () => {
 		mount( formTabs() );
 		mount( blockTabs() );
 		const blockRoot = roots.pop();
+		// A failed removeChild throws out of act() and is also reported
+		// through console.error.
+		const consoleError = jest
+			.spyOn( console, 'error' )
+			.mockImplementation( () => {} );
 
-		expect( () => act( () => blockRoot.unmount() ) ).not.toThrow();
+		try {
+			expect( () => act( () => blockRoot.unmount() ) ).not.toThrow();
+			expect( consoleError ).not.toHaveBeenCalled();
+		} finally {
+			consoleError.mockRestore();
+		}
 	} );
 
 	it( 'keeps its own tab bar ahead of its own panels', () => {
