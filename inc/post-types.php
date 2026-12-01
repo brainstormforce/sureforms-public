@@ -43,6 +43,27 @@ class Post_Types {
 		add_filter( 'rest_prepare_sureforms_form', [ $this, 'sureforms_normalize_meta_for_rest' ], 10, 2 );
 		add_action( 'admin_bar_menu', [ $this, 'add_edit_form_to_admin_bar_menu' ], 100 );
 		add_action( 'admin_bar_menu', [ $this, 'add_new_form_to_admin_bar_menu' ], 100 );
+		add_filter( 'block_editor_settings_all', [ $this, 'disable_template_mode_for_forms' ], 10, 2 );
+	}
+
+	/**
+	 * Turn template mode off in the block editor for forms.
+	 *
+	 * A form is edited on its own and never through a theme template. With template
+	 * mode on, block themes show the post type's template (a preview with Edit and
+	 * Create new) in the form sidebar from WordPress 7.2.
+	 *
+	 * @param array<string,mixed>      $settings Block editor settings.
+	 * @param \WP_Block_Editor_Context $context  Block editor context.
+	 * @since 2.14.4
+	 * @return array<string,mixed>
+	 */
+	public function disable_template_mode_for_forms( $settings, $context ) {
+		if ( isset( $context->post ) && $context->post instanceof \WP_Post && SRFM_FORMS_POST_TYPE === $context->post->post_type ) {
+			$settings['supportsTemplateMode'] = false;
+		}
+
+		return $settings;
 	}
 
 	/**
@@ -978,7 +999,7 @@ class Post_Types {
 							'email_cc'       => isset( $item['email_cc'] ) ? sanitize_text_field( $item['email_cc'] ) : '',
 							'email_bcc'      => isset( $item['email_bcc'] ) ? sanitize_text_field( $item['email_bcc'] ) : '',
 							'subject'        => isset( $item['subject'] ) ? sanitize_text_field( $item['subject'] ) : '',
-							'email_body'     => isset( $item['email_body'] ) ? wp_kses_post( $item['email_body'] ) : '',
+							'email_body'     => isset( $item['email_body'] ) ? Helper::kses_post( $item['email_body'] ) : '',
 						];
 					}
 					return $sanitized;
@@ -1146,7 +1167,7 @@ class Post_Types {
 							'confirmation_type'   => isset( $item['confirmation_type'] ) ? sanitize_text_field( $item['confirmation_type'] ) : '',
 							'page_url'            => isset( $item['page_url'] ) ? esc_url_raw( $item['page_url'] ) : '',
 							'custom_url'          => isset( $item['custom_url'] ) ? esc_url_raw( $item['custom_url'] ) : '',
-							'message'             => isset( $item['message'] ) ? wp_kses_post( $item['message'] ) : '',
+							'message'             => isset( $item['message'] ) ? Helper::kses_post( $item['message'] ) : '',
 							'submission_action'   => isset( $item['submission_action'] ) ? sanitize_text_field( $item['submission_action'] ) : '',
 							'enable_query_params' => isset( $item['enable_query_params'] ) ? filter_var( $item['enable_query_params'], FILTER_VALIDATE_BOOLEAN ) : false,
 							'query_params'        => isset( $item['query_params'] ) && is_array( $item['query_params'] )

@@ -37,6 +37,16 @@ class Test_Form_Metadata extends TestCase {
 		$reflection = new \ReflectionMethod( $this->ability, 'apply_metadata_overrides' );
 		$reflection->setAccessible( true );
 		$this->assertTrue( $reflection->isProtected() );
+
+		$post_metas = $reflection->invoke(
+			$this->ability,
+			[],
+			[ 'formConfirmation' => [ 'confirmationMessage' => '<p>Thanks</p><svg><path d="M0 0"></svg><p>See you soon</p>' ] ]
+		);
+		$message    = $post_metas['_srfm_form_confirmation'][0]['message'];
+
+		$this->assertStringContainsString( '<p>See you soon</p>', $message );
+		$this->assertStringNotContainsString( '<svg', $message );
 	}
 
 	/**
