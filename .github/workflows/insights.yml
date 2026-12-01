@@ -11,6 +11,10 @@ on:
       - 'phpinsights.php'
       - '.github/workflows/insights.yml'
 
+# Read-only GITHUB_TOKEN: these jobs run pull request code.
+permissions:
+  contents: read
+
 concurrency:
   group: insights-${{ github.event.pull_request.number }}
   cancel-in-progress: true
@@ -36,5 +40,8 @@ jobs:
           path: ${{ steps.composer-cache.outputs.dir }}
           key: ${{ runner.os }}-composer-${{ hashFiles('**/composer.lock') }}
           restore-keys: ${{ runner.os }}-composer-
-      - run: composer config github-oauth.github.com ${{ secrets.BSF_PRODUCTS_REPO_TOKEN }} && composer install --prefer-dist --no-progress --no-suggest
+      # Token lives only in this step's env; it is not saved to Composer's config for later steps.
+      - env:
+          COMPOSER_AUTH: '{"github-oauth": {"github.com": "${{ secrets.BSF_PRODUCTS_REPO_TOKEN }}"}}'
+        run: composer install --prefer-dist --no-progress --no-suggest --no-scripts
       - run: vendor/bin/phpinsights -n --ansi --disable-security-check --min-quality=100 --min-architecture=100 --min-style=100 --format=github-action
