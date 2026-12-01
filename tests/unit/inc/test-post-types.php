@@ -233,6 +233,13 @@ class Test_Post_Types extends TestCase {
 		// Custom CSS should strip script tags but preserve safe CSS-related HTML.
 		$result = sanitize_meta( '_srfm_form_custom_css', '<style>.test{color:red}</style><script>alert(1)</script>', 'post', SRFM_FORMS_POST_TYPE );
 		$this->assertStringNotContainsString( '<script>', $result );
+
+		// An SVG data URI does not take the rules after it, and child combinators stay intact.
+		$css    = ".srfm-dropdown{background:url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg'><path d='M0 0'></svg>\")}\n.after-rule > span{color:red}";
+		$result = sanitize_meta( '_srfm_form_custom_css', $css, 'post', SRFM_FORMS_POST_TYPE );
+		$this->assertStringContainsString( '.after-rule > span{color:red}', $result );
+		$this->assertStringNotContainsString( '<', $result );
+		$this->assertStringNotContainsString( '</style', sanitize_meta( '_srfm_form_custom_css', 'a{}</style><script>x</script>', 'post', SRFM_FORMS_POST_TYPE ) );
 	}
 
 	public function test_register_post_metas_sanitize_callback_for_instant_form() {

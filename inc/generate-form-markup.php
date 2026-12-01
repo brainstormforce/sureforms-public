@@ -864,7 +864,7 @@ class Generate_Form_Markup {
 							]
 						);
 					} // End if default styling is not disabled.
-					echo wp_kses_post( $embed_custom_css );
+					echo wp_strip_all_tags( $embed_custom_css ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- CSS inside <style>: with every tag removed it cannot close the element.
 					?>
 				}
 			</style>

@@ -47,6 +47,14 @@ class Test_Form_Metadata extends TestCase {
 
 		$this->assertStringContainsString( '<p>See you soon</p>', $message );
 		$this->assertStringNotContainsString( '<svg', $message );
+
+		$css = $reflection->invoke(
+			$this->ability,
+			[],
+			[ 'formCustomCss' => "a{background:url(\"data:image/svg+xml;utf8,<svg><path d='M0'></svg>\")}\n.after-rule{color:red}" ]
+		)['_srfm_form_custom_css'];
+		$this->assertStringContainsString( '.after-rule{color:red}', $css );
+		$this->assertStringNotContainsString( '<', $css );
 	}
 
 	/**

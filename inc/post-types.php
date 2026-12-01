@@ -494,8 +494,10 @@ class Post_Types {
 				'auth_callback'     => static function() {
 					return Helper::current_user_can();
 				},
+				// CSS, not HTML: every tag is removed, which also rules out a `</style>`
+				// breakout where it is printed.
 				'sanitize_callback' => static function( $meta_value ) {
-					return wp_kses_post( $meta_value );
+					return wp_strip_all_tags( Helper::get_string_value( $meta_value ) );
 				},
 			]
 		);
