@@ -1715,7 +1715,7 @@ class Helper {
 
 		// Disable the safe style attribute parsing for the textarea block.
 		add_filter( 'safe_style_css', [ self::class, 'disable_style_attr_parsing' ], 10, 1 );
-		$content = wp_kses_post( self::get_string_value( $content ) );
+		$content = self::kses_post( $content );
 
 		// Remove the filter after sanitization to avoid affecting other blocks.
 		remove_filter( 'safe_style_css', [ self::class, 'disable_style_attr_parsing' ], 10 );
@@ -1764,6 +1764,40 @@ class Helper {
 
 		// Byte pattern, not /u, so invalid UTF-8 cannot make it return nothing.
 		return (string) preg_replace( '/[{\[](?!\xE2\x81\xA0)/', "\$0\u{2060}", $text );
+	}
+
+	/**
+	 * Sanitizes HTML with wp_kses_post() and keeps the content that follows inline SVG or MathML.
+	 *
+	 * SVG and MathML are not in the post allowlist, so wp_kses_post() removes them on every
+	 * WordPress version. From WordPress 7.2, wp_kses() also drops everything after an SVG or
+	 * MathML element it cannot read as complete, such as one with an unclosed child element.
+	 * Removing those elements before wp_kses_post() runs keeps the rest of the content, as on
+	 * earlier versions. An element the post allowlist allows (core allows MathML from 7.2, and a
+	 * site may allow SVG) is left to kses, so valid markup of that kind is kept.
+	 *
+	 * @param mixed $html HTML to sanitize. Non-string values give an empty string.
+	 * @since 2.14.4
+	 * @return string
+	 */
+	public static function kses_post( $html ) {
+		$html    = self::get_string_value( $html );
+		$allowed = wp_kses_allowed_html( 'post' );
+
+		foreach ( [ 'svg', 'math' ] as $tag ) {
+			if ( isset( $allowed[ $tag ] ) || false === stripos( $html, '<' . $tag ) ) {
+				continue;
+			}
+
+			// Whole elements first, then any start or end tag left without a partner.
+			// On a regex failure the markup is kept as is; wp_kses_post() still runs.
+			$stripped = preg_replace( '#<' . $tag . '\b[^>]*>.*?</' . $tag . '\s*>#is', '', $html );
+			$html     = is_string( $stripped ) ? $stripped : $html;
+			$stripped = preg_replace( '#</?' . $tag . '\b[^>]*>#i', '', $html );
+			$html     = is_string( $stripped ) ? $stripped : $html;
+		}
+
+		return wp_kses_post( $html );
 	}
 
 	/**
