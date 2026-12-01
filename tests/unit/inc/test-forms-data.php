@@ -631,4 +631,64 @@ class Test_Forms_Data extends TestCase {
 			'The boundary for "now" should line up with the database clock, not PHP\'s.'
 		);
 	}
+
+	// ---------------------------------------------------------------
+	// load_forms(): stored block markup is for form managers only
+	// ---------------------------------------------------------------
+
+	/**
+	 * The form picker is open to edit_posts, but a form's stored block markup
+	 * (including attributes the published form never renders, such as quiz
+	 * isCorrect flags) is only returned to a user who can edit that form.
+	 * Everyone else still gets the id and title, with `content` present but empty.
+	 */
+	public function test_load_forms_returns_block_markup_only_to_form_managers() {
+		$form_id = wp_insert_post(
+			[
+				'post_type'    => 'sureforms_form',
+				'post_status'  => 'publish',
+				'post_title'   => 'Knowledge quiz',
+				'post_content' => '<!-- wp:srfm/multi-choice {"block_id":"q1a2b3c4","label":"Q1","options":[{"optionTitle":"A","isCorrect":true},{"optionTitle":"B","isCorrect":false}]} /-->',
+			]
+		);
+		$users   = [
+			'contributor'   => $this->make_user( 'contributor' ),
+			'editor'        => $this->make_user( 'editor' ),
+			'administrator' => $this->make_user( 'administrator' ),
+		];
+
+		$row_for = function ( int $user_id ) use ( $form_id ): ?array {
+			wp_set_current_user( $user_id );
+			$request = new WP_REST_Request( 'GET', '/sureforms/v1/forms-data' );
+			$request->set_header( 'X-WP-Nonce', wp_create_nonce( 'wp_rest' ) );
+			foreach ( $this->forms_data->load_forms( $request )->get_data() as $row ) {
+				if ( $form_id === $row['id'] ) {
+					return $row;
+				}
+			}
+			return null;
+		};
+
+		try {
+			foreach ( [ 'contributor', 'editor' ] as $role ) {
+				$row = $row_for( $users[ $role ] );
+				$this->assertNotNull( $row, "A {$role} must still see the form in the picker." );
+				$this->assertSame( 'Knowledge quiz', $row['title'] );
+				$this->assertArrayHasKey( 'content', $row, 'Response keys must stay compatible.' );
+				$this->assertSame( '', $row['content'], "A {$role} must not receive stored block markup." );
+			}
+
+			$row = $row_for( $users['administrator'] );
+			$this->assertNotNull( $row, 'A form manager must see the form in the picker.' );
+			$this->assertStringContainsString( '"isCorrect":true', $row['content'], 'A form manager still receives the full markup.' );
+		} finally {
+			wp_set_current_user( 0 );
+			wp_delete_post( $form_id, true );
+			if ( function_exists( 'wp_delete_user' ) ) {
+				foreach ( $users as $user_id ) {
+					wp_delete_user( $user_id );
+				}
+			}
+		}
+	}
 }
