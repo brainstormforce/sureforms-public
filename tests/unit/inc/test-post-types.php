@@ -431,6 +431,42 @@ class Test_Post_Types extends TestCase {
 	}
 
 	/**
+	 * The block editor turns template mode off for forms only.
+	 *
+	 * With template mode on, block themes show the theme's template (preview,
+	 * Edit, Create new) in the form sidebar from WordPress 7.2.
+	 */
+	public function test_disable_template_mode_for_forms() {
+		$form_id = wp_insert_post(
+			[
+				'post_type'   => SRFM_FORMS_POST_TYPE,
+				'post_status' => 'draft',
+				'post_title'  => 'Template mode form',
+			]
+		);
+		$post_id = wp_insert_post(
+			[
+				'post_type'   => 'post',
+				'post_status' => 'draft',
+				'post_title'  => 'Template mode post',
+			]
+		);
+
+		$on = [ 'supportsTemplateMode' => true ];
+
+		$form_settings = apply_filters( 'block_editor_settings_all', $on, new WP_Block_Editor_Context( [ 'post' => get_post( $form_id ) ] ) );
+		$post_settings = apply_filters( 'block_editor_settings_all', $on, new WP_Block_Editor_Context( [ 'post' => get_post( $post_id ) ] ) );
+		$site_settings = apply_filters( 'block_editor_settings_all', $on, new WP_Block_Editor_Context( [ 'name' => 'core/edit-site' ] ) );
+
+		wp_delete_post( $form_id, true );
+		wp_delete_post( $post_id, true );
+
+		$this->assertFalse( $form_settings['supportsTemplateMode'] );
+		$this->assertTrue( $post_settings['supportsTemplateMode'] );
+		$this->assertTrue( $site_settings['supportsTemplateMode'] );
+	}
+
+	/**
 	 * Forms are kept out of the WordPress 7.2 /random/ redirect.
 	 */
 	public function test_forms_are_not_randomable() {

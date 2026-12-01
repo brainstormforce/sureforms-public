@@ -64,7 +64,7 @@ trait Form_Metadata {
 					'submission_action' => 'hide form',
 				];
 
-			$item['message']      = wp_kses_post( Helper::get_string_value( $form_confirmation['confirmationMessage'] ) );
+			$item['message']      = Helper::kses_post( $form_confirmation['confirmationMessage'] );
 			$confirmation_data[0] = $item;
 
 			$post_metas['_srfm_form_confirmation'] = $confirmation_data;
