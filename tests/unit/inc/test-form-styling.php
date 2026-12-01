@@ -245,7 +245,8 @@ class Test_Form_Styling extends TestCase {
 		$this->assertSame( '#EEEEEE', $result['bg_color'] );
 		$this->assertSame( 'linear-gradient(90deg, #000, #fff)', $result['bg_gradient'] );
 		$this->assertSame( 'https://example.com/image.jpg', $result['bg_image'] );
-		$this->assertSame( 'center center', $result['bg_image_position'] );
+		// A string (the shape the page-builder widgets send) is not an x/y map, so it falls back to the centre.
+		$this->assertSame( [ 'x' => 0.5, 'y' => 0.5 ], $result['bg_image_position'] );
 		$this->assertSame( 'cover', $result['bg_image_size'] );
 		$this->assertSame( 'no-repeat', $result['bg_image_repeat'] );
 		$this->assertSame( 'fixed', $result['bg_image_attachment'] );
@@ -365,6 +366,48 @@ class Test_Form_Styling extends TestCase {
 		$this->assertSame( '#FFFFFF', $result['bg_color'] );
 		$this->assertSame( 'medium', $result['field_spacing'] );
 		$this->assertSame( 'center', $result['submit_button_alignment'] );
+	}
+
+	/**
+	 * A malformed bgImagePosition is normalised to bounded floats before it reaches the CSS arithmetic.
+	 */
+	public function test_map_block_attrs_normalises_bg_image_position() {
+		$result = Form_Styling::map_block_attrs_to_styling( [], [ 'bgImagePosition' => [ 'x' => 'left', 'y' => [ 1 ] ] ] );
+		$this->assertSame( [ 'x' => 0.5, 'y' => 0.5 ], $result['bg_image_position'] );
+
+		$result = Form_Styling::map_block_attrs_to_styling( [], [ 'bgImagePosition' => [ 'x' => 0.25, 'y' => '0.75' ] ] );
+		$this->assertSame( [ 'x' => 0.25, 'y' => 0.75 ], $result['bg_image_position'] );
+	}
+
+	/**
+	 * @return array<string,array{0:mixed,1:array{x:float,y:float}}>
+	 */
+	public function bg_image_position_provider() {
+		return [
+			'valid floats'          => [ [ 'x' => 0.3, 'y' => 0.7 ], [ 'x' => 0.3, 'y' => 0.7 ] ],
+			'zero is kept'          => [ [ 'x' => 0, 'y' => 0 ], [ 'x' => 0.0, 'y' => 0.0 ] ],
+			'numeric strings'       => [ [ 'x' => '1', 'y' => '0.2' ], [ 'x' => 1.0, 'y' => 0.2 ] ],
+			'clamped to 0..1'       => [ [ 'x' => -3, 'y' => 42 ], [ 'x' => 0.0, 'y' => 1.0 ] ],
+			'non-numeric string'    => [ [ 'x' => 'left', 'y' => '<b>top</b>' ], [ 'x' => 0.5, 'y' => 0.5 ] ],
+			'nested array'          => [ [ 'x' => [ 1 ], 'y' => [ 'a' => 1 ] ], [ 'x' => 0.5, 'y' => 0.5 ] ],
+			'missing keys'          => [ [], [ 'x' => 0.5, 'y' => 0.5 ] ],
+			'one key missing'       => [ [ 'x' => 0.1 ], [ 'x' => 0.1, 'y' => 0.5 ] ],
+			'bool and null'         => [ [ 'x' => true, 'y' => null ], [ 'x' => 0.5, 'y' => 0.5 ] ],
+			'non-finite'            => [ [ 'x' => NAN, 'y' => INF ], [ 'x' => 0.5, 'y' => 0.5 ] ],
+			'string, not an array'  => [ 'center center', [ 'x' => 0.5, 'y' => 0.5 ] ],
+			'null, not an array'    => [ null, [ 'x' => 0.5, 'y' => 0.5 ] ],
+			'object, not an array'  => [ (object) [ 'x' => 0.1 ], [ 'x' => 0.5, 'y' => 0.5 ] ],
+		];
+	}
+
+	/**
+	 * @dataProvider bg_image_position_provider
+	 *
+	 * @param mixed                  $input    Raw position value.
+	 * @param array{x:float,y:float} $expected Normalised position.
+	 */
+	public function test_sanitize_bg_position( $input, $expected ) {
+		$this->assertSame( $expected, Form_Styling::sanitize_bg_position( $input ) );
 	}
 
 	// ─── apply_theme_styling ──────────────────────────────────────

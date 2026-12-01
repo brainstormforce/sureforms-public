@@ -1161,6 +1161,60 @@ class Test_Generate_Form_Markup extends TestCase {
 	}
 
 	/**
+	 * Malformed background positions, from an embed's block attributes or from the
+	 * form's stored styling, render the 50% default instead of aborting the render.
+	 */
+	public function test_get_form_markup_normalises_malformed_bg_positions() {
+		remove_all_actions( 'wp_insert_post_data' );
+
+		$form_id = wp_insert_post(
+			[
+				'post_title'   => 'Bg Position Form',
+				'post_type'    => SRFM_FORMS_POST_TYPE,
+				'post_status'  => 'publish',
+				// A block is required so the container and its inline styles render.
+				'post_content' => '<!-- wp:paragraph -->x<!-- /wp:paragraph -->',
+			]
+		);
+		update_post_meta(
+			$form_id,
+			'_srfm_forms_styling',
+			[
+				'bg_type'                  => 'image',
+				'bg_image'                 => 'https://example.test/a.png',
+				'bg_image_position'        => [ 'x' => [ 1 ], 'y' => 'top' ],
+				'bg_gradient_overlay_type' => 'image',
+				'bg_overlay_image'         => 'https://example.test/b.png',
+				'bg_overlay_position'      => [ 'x' => 'left', 'y' => [ 1 ] ],
+			]
+		);
+
+		try {
+			// Stored styling only.
+			$markup = Generate_Form_Markup::get_form_markup( $form_id );
+			$this->assertStringContainsString( '--srfm-bg-position: 50% 50%', $markup );
+			$this->assertStringContainsString( '--srfm-bg-overlay-position: 50% 50%', $markup );
+
+			// Per-embed block attributes override the stored position.
+			$block_attrs = [
+				'formTheme'       => 'custom',
+				'bgType'          => 'image',
+				'bgImage'         => 'https://example.test/a.png',
+				'bgImagePosition' => [ 'x' => 'left', 'y' => 0.25 ],
+			];
+			$markup      = Generate_Form_Markup::get_form_markup( $form_id, true, '', 'post', false, $block_attrs );
+			$this->assertStringContainsString( '--srfm-bg-position: 50% 25%', $markup );
+
+			// A valid position, including the 0 edge, renders as given.
+			$block_attrs['bgImagePosition'] = [ 'x' => 0, 'y' => 1 ];
+			$markup                         = Generate_Form_Markup::get_form_markup( $form_id, true, '', 'post', false, $block_attrs );
+			$this->assertStringContainsString( '--srfm-bg-position: 0% 100%', $markup );
+		} finally {
+			wp_delete_post( $form_id, true );
+		}
+	}
+
+	/**
 	 * Each background image source, as [ stored styling meta, block attributes, CSS variable ].
 	 *
 	 * @return array<string, array{0: array<string, string>, 1: array<string, string>, 2: string}>
