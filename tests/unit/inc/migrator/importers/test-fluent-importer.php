@@ -676,6 +676,43 @@ class Test_Fluent_Importer extends TestCase {
 	}
 
 	/**
+	 * Fluent Pro's Admin Approval / Double Opt-in send no notification at
+	 * submit (only once approved / confirmed); SureForms has neither, so the
+	 * notifications are stored off.
+	 *
+	 * @return void
+	 */
+	public function test_notifications_held_by_approval_or_optin_are_stored_off() {
+		$meta = static fn( array $extra ) => array_merge(
+			[
+				'notifications' => [
+					[
+						'name'    => 'Admin',
+						'enabled' => true,
+						'sendTo'  => [ 'type' => 'email', 'email' => 'a@example.com' ],
+						'subject' => 'Hi',
+						'message' => '{all_data}',
+					],
+				],
+			],
+			$extra
+		);
+		$cases = [
+			'approval' => [ [ 'admin_approval_settings' => [ 'status' => true ] ], false, 'only after admin approval in Fluent Forms' ],
+			'optin'    => [ [ 'double_optin_settings' => [ 'status' => true ] ], false, 'only after double opt-in confirmation in Fluent Forms' ],
+			'neither'  => [ [ 'admin_approval_settings' => [ 'status' => false ] ], true, '' ],
+		];
+		foreach ( $cases as $label => [ $extra, $on, $note ] ) {
+			$importer = $this->make_importer();
+			$metas    = wp_unslash( $importer->get_form_metas_public( $this->rules_form( $meta( $extra ) ) ) );
+			$this->assertSame( $on, $metas['_srfm_email_notification'][0]['status'], $label );
+			if ( '' !== $note ) {
+				$this->assertStringContainsString( 'notification "Admin" is sent ' . $note, implode( "\n", $importer->notes() ), $label );
+			}
+		}
+	}
+
+	/**
 	 * Without Premium a signature is noted by name, not as the raw key.
 	 *
 	 * @return void

@@ -2461,7 +2461,16 @@ class Fluent_Importer extends Base_Migrator {
 			$metas['_srfm_conditional_confirmation'] = $conditional;
 		}
 
-		$notifications = $this->translate_notifications( self::a( $meta['notifications'] ?? [] ) );
+		// Fluent Pro's Admin Approval / Double Opt-in end the submit request
+		// before any notification is sent; they go out only once the entry is
+		// approved or confirmed. SureForms has neither.
+		$review = '';
+		if ( self::truthy( self::get( self::a( $meta['admin_approval_settings'] ?? [] ), 'status' ) ) ) {
+			$review = __( 'admin approval', 'sureforms' );
+		} elseif ( self::truthy( self::get( self::a( $meta['double_optin_settings'] ?? [] ), 'status' ) ) ) {
+			$review = __( 'double opt-in confirmation', 'sureforms' );
+		}
+		$notifications = $this->translate_notifications( self::a( $meta['notifications'] ?? [] ), $review );
 		if ( ! empty( $notifications['list'] ) ) {
 			$metas['_srfm_email_notification'] = $notifications['list'];
 		} else {
@@ -2680,10 +2689,11 @@ class Fluent_Importer extends Base_Migrator {
 	 *
 	 * @since x.x.x
 	 *
-	 * @param array<mixed> $rows Fluent notification rows.
+	 * @param array<mixed> $rows   Fluent notification rows.
+	 * @param string       $review What Fluent waits for before sending ('' = nothing).
 	 * @return array{list:array<int,array<string,mixed>>,conditions:array<int,array<string,mixed>>}
 	 */
-	private function translate_notifications( array $rows ) {
+	private function translate_notifications( array $rows, $review = '' ) {
 		$list       = [];
 		$conditions = [];
 		// Only Pro's Conditional Emails reads `_srfm_email_conditional_meta`,
@@ -2776,6 +2786,10 @@ class Fluent_Importer extends Base_Migrator {
 			if ( $held ) {
 				/* translators: %s: notification name. */
 				$this->note( sprintf( __( 'notification "%s" is sent after a successful payment in Fluent Forms; payments are not imported, so it was imported switched off', 'sureforms' ), $base['name'] ) );
+			} elseif ( '' !== $review && $base['status'] ) {
+				$held = true;
+				/* translators: 1: notification name, 2: "admin approval" or "double opt-in confirmation". */
+				$this->note( sprintf( __( 'notification "%1$s" is sent only after %2$s in Fluent Forms, which SureForms does not have; it was imported switched off', 'sureforms' ), $base['name'], $review ) );
 			}
 
 			$own_lossy = self::is_lossy( $own );
