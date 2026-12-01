@@ -906,24 +906,32 @@ if ( ! class_exists( 'Spec_Gb_Helper' ) ) {
 		/**
 		 * Adds Google fonts all blocks.
 		 *
-		 * @param array  $load_google_font the blocks attr.
-		 * @param string $font_family the blocks attr.
-		 * @param array  $font_weight the blocks attr.
+		 * The arguments are raw block attributes, so their JSON type is not
+		 * guaranteed: a font is registered only for a non-empty string family,
+		 * and a weight that is not a string or integer is dropped.
+		 *
+		 * @param mixed $load_google_font Whether to load the font; only boolean true loads it.
+		 * @param mixed $font_family      Font family.
+		 * @param mixed $font_weight      Font weight.
+		 * @since 0.0.1
+		 * @since x.x.x Ignores a non-string font family and a non-scalar font weight.
 		 */
 		public static function blocks_google_font( $load_google_font, $font_family, $font_weight ) {
 
-			if ( true === $load_google_font ) {
-				if ( ! array_key_exists( $font_family, self::$gfonts ) ) {
-					$add_font                     = [
-						'fontfamily'   => $font_family,
-						'fontvariants' => ( isset( $font_weight ) && ! empty( $font_weight ) ? [ $font_weight ] : [] ),
-					];
-					self::$gfonts[ $font_family ] = $add_font;
-				} else {
-					if ( isset( $font_weight ) && ! empty( $font_weight ) && ! in_array( $font_weight, self::$gfonts[ $font_family ]['fontvariants'], true ) ) {
-						array_push( self::$gfonts[ $font_family ]['fontvariants'], $font_weight );
-					}
-				}
+			if ( true !== $load_google_font || ! is_string( $font_family ) || '' === $font_family ) {
+				return;
+			}
+
+			$font_weight = is_string( $font_weight ) || is_int( $font_weight ) ? (string) $font_weight : '';
+
+			if ( ! array_key_exists( $font_family, self::$gfonts ) ) {
+				$add_font                     = [
+					'fontfamily'   => $font_family,
+					'fontvariants' => ( ! empty( $font_weight ) ? [ $font_weight ] : [] ),
+				];
+				self::$gfonts[ $font_family ] = $add_font;
+			} elseif ( ! empty( $font_weight ) && ! in_array( $font_weight, self::$gfonts[ $font_family ]['fontvariants'], true ) ) {
+				array_push( self::$gfonts[ $font_family ]['fontvariants'], $font_weight );
 			}
 		}
 

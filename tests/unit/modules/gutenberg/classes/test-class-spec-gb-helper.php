@@ -526,4 +526,80 @@ class Test_Class_Spec_Gb_Helper extends TestCase {
 		$prop->setAccessible( true );
 		$prop->setValue( null, [] );
 	}
+
+	/**
+	 * A font family that is not a string is not registered, and the block still renders.
+	 *
+	 * @dataProvider non_string_font_family_provider
+	 *
+	 * @param string $name  Block name.
+	 * @param array  $attrs Block attributes.
+	 */
+	public function test_blocks_google_font_ignores_non_string_font_family( $name, $attrs ) {
+		$backup                 = Spec_Gb_Helper::$gfonts;
+		Spec_Gb_Helper::$gfonts = [];
+		try {
+			$result = Spec_Gb_Helper::get_instance()->get_block_css_and_js(
+				[
+					'blockName'   => $name,
+					'attrs'       => $attrs,
+					'innerBlocks' => [],
+				]
+			);
+
+			$this->assertIsArray( $result['css'] );
+			$this->assertSame( [], Spec_Gb_Helper::$gfonts );
+		} finally {
+			Spec_Gb_Helper::$gfonts = $backup;
+		}
+	}
+
+	/**
+	 * Font-family attributes of every block that loads Google fonts, holding a non-string.
+	 *
+	 * @return array
+	 */
+	public function non_string_font_family_provider() {
+		return [
+			'heading head, array'       => [ 'srfm/advanced-heading', [ 'block_id' => 'a1', 'headLoadGoogleFonts' => true, 'headFontFamily' => [ 1 ] ] ],
+			'heading subhead, array'    => [ 'srfm/advanced-heading', [ 'block_id' => 'a2', 'subHeadLoadGoogleFonts' => true, 'subHeadFontFamily' => [ 1 ] ] ],
+			'heading highlight, object' => [ 'srfm/advanced-heading', [ 'block_id' => 'a3', 'highLightLoadGoogleFonts' => true, 'highLightFontFamily' => [ 'k' => 'v' ] ] ],
+			'image heading, array'      => [ 'srfm/image', [ 'block_id' => 'i1', 'headingLoadGoogleFonts' => true, 'headingFontFamily' => [ 'a' ] ] ],
+			'image caption, object'     => [ 'srfm/image', [ 'block_id' => 'i2', 'captionLoadGoogleFonts' => true, 'captionFontFamily' => [ 'k' => 'v' ] ] ],
+			'separator, array'          => [ 'srfm/separator', [ 'block_id' => 's1', 'elementTextLoadGoogleFonts' => true, 'elementTextFontFamily' => [ 'a' ] ] ],
+			'heading head, empty'       => [ 'srfm/advanced-heading', [ 'block_id' => 'a4', 'headLoadGoogleFonts' => true, 'headFontFamily' => '' ] ],
+		];
+	}
+
+	/**
+	 * A string font family is still registered, with a scalar weight, and a non-scalar weight is dropped.
+	 */
+	public function test_blocks_google_font_registers_string_font_family() {
+		$backup                 = Spec_Gb_Helper::$gfonts;
+		Spec_Gb_Helper::$gfonts = [];
+		try {
+			Spec_Gb_Helper::blocks_google_font( true, 'Roboto', '700' );
+			Spec_Gb_Helper::blocks_google_font( true, 'Roboto', 400 );
+			Spec_Gb_Helper::blocks_google_font( true, 'Roboto', [ 'x' ] );
+			Spec_Gb_Helper::blocks_google_font( true, 'Lato', [ 'x' ] );
+			Spec_Gb_Helper::blocks_google_font( false, 'Inter', '400' );
+			Spec_Gb_Helper::blocks_google_font( 'true', 'Inter', '400' );
+
+			$this->assertSame(
+				[
+					'Roboto' => [
+						'fontfamily'   => 'Roboto',
+						'fontvariants' => [ '700', '400' ],
+					],
+					'Lato'   => [
+						'fontfamily'   => 'Lato',
+						'fontvariants' => [],
+					],
+				],
+				Spec_Gb_Helper::$gfonts
+			);
+		} finally {
+			Spec_Gb_Helper::$gfonts = $backup;
+		}
+	}
 }
