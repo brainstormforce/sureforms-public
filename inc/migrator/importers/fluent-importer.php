@@ -2585,7 +2585,8 @@ class Fluent_Importer extends Base_Migrator {
 			$send_to = self::a( $row['sendTo'] ?? [] );
 			$type    = self::s( $send_to['type'] ?? 'email' );
 			$base    = [
-				'status'         => self::truthy( $row['enabled'] ?? true ),
+				// Fluent sends only rows with `enabled` explicitly true.
+				'status'         => self::truthy( $row['enabled'] ?? false ),
 				'is_raw_format'  => self::truthy( $row['asPlainText'] ?? 'no' ),
 				'name'           => '' !== $name ? $name : __( 'Notification', 'sureforms' ),
 				'email_to'       => '{admin_email}',
@@ -2641,14 +2642,19 @@ class Fluent_Importer extends Base_Migrator {
 				$raw       = self::s( $send_to['email'] ?? '' );
 				$to        = $this->translate_codes( $raw, 'text' );
 				$lost      = '' === trim( $to ) && '' !== trim( $raw );
+				$empty     = '' === trim( $raw );
 				$targets[] = [
 					'to'   => $this->or_default( $to, '{admin_email}' ),
 					'rule' => null,
-					'off'  => $lost,
+					'off'  => $lost || $empty,
 				];
 				if ( $lost ) {
 					/* translators: %s: notification name. */
 					$this->note( sprintf( __( 'the "send to" address of notification "%s" could not be resolved; it was imported switched off and set to the admin email', 'sureforms' ), $base['name'] ) );
+				} elseif ( $empty && $base['status'] ) {
+					// Fluent sends nothing without a recipient.
+					/* translators: %s: notification name. */
+					$this->note( sprintf( __( 'notification "%s" has no recipient in Fluent Forms; it was imported switched off and set to the admin email', 'sureforms' ), $base['name'] ) );
 				}
 			}
 

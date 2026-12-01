@@ -1375,6 +1375,14 @@ class Test_Fluent_Importer extends TestCase {
 					$notif( 'Clean', [ 'type' => 'email', 'email' => 'ok@example.com' ], $this->conditionals( 'all', [ $good ] ) ),
 					// N2: a smart code that no longer resolves must not fall back to the admin.
 					$notif( 'Lost email', [ 'type' => 'email', 'email' => '{inputs.no_such_field}' ] ),
+					// Fluent sends nothing to an empty recipient, or without `enabled`.
+					$notif( 'No recipient', [ 'type' => 'email', 'email' => '' ] ),
+					[
+						'name'    => 'No enabled key',
+						'sendTo'  => [ 'type' => 'email', 'email' => 'x@example.com' ],
+						'subject' => 'Hi',
+						'message' => '{all_data}',
+					],
 					$notif(
 						'Lost route',
 						[
@@ -1401,6 +1409,8 @@ class Test_Fluent_Importer extends TestCase {
 		$this->assertSame( '{admin_email}', $by_name['Lost email']['email_to'] );
 		$this->assertFalse( $by_name['Lost route']['status'], 'Unresolved route recipient must not go to the admin enabled.' );
 		$this->assertSame( '{admin_email}', $by_name['Lost route']['email_to'] );
+		$this->assertFalse( $by_name['No recipient']['status'], 'Empty To must not become an enabled admin email.' );
+		$this->assertFalse( $by_name['No enabled key']['status'], 'Fluent sends only rows with enabled = true.' );
 
 		$cond = json_decode( $metas['_srfm_email_conditional_meta'], true );
 		$ids  = array_map( static fn( $c ) => $c['conditionalLogic']['id'], $cond );
@@ -1414,6 +1424,7 @@ class Test_Fluent_Importer extends TestCase {
 		$this->assertStringContainsString( 'the "send to" field of notification "Missing field" could not be found', $notes );
 		$this->assertStringContainsString( 'the "send to" address of notification "Lost email" could not be resolved', $notes );
 		$this->assertStringContainsString( 'a routing recipient of notification "Lost route" could not be resolved', $notes );
+		$this->assertStringContainsString( 'notification "No recipient" has no recipient in Fluent Forms', $notes );
 		$this->assertStringNotContainsString( 'need SureForms Pro conditional emails', $notes, 'Pro is active here.' );
 	}
 
