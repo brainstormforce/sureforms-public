@@ -334,4 +334,87 @@ class Test_AI_Helper extends TestCase {
 
 		wp_delete_post( $post_id, true );
 	}
+
+	/**
+	 * Credential and personal values in an AI failure body never reach the debug log.
+	 *
+	 * Each case is [ input, secret that must be gone, diagnostic that must survive ].
+	 *
+	 * @return array<string, array{0: string, 1: string, 2: string}>
+	 */
+	public function provide_log_redaction_cases() {
+		return [
+			'plain bearer text'               => [ 'Provider rejected Bearer INERT_SYNTHETIC_01928374', 'INERT_SYNTHETIC_01928374', 'Provider rejected' ],
+			'short bearer token'              => [ 'Provider rejected Bearer abc12 today', 'abc12', 'Provider rejected' ],
+			'openai-shape api key'            => [ 'Invalid key sk-proj-INERTKEY0123456789 supplied', 'INERTKEY0123456789', 'Invalid key' ],
+			'authorization header echo'       => [ 'Authorization: Bearer INERT.JWT.VALUE-01 denied', 'INERT.JWT.VALUE-01', 'denied' ],
+			'api_key query echo'              => [ 'bad request api_key=INERTAPIKEY0001 for usage', 'INERTAPIKEY0001', 'bad request' ],
+			'json token value'                => [ '{"error":"Unauthorized","token":"INERT_TOKEN_42"}', 'INERT_TOKEN_42', 'Unauthorized' ],
+			'json value with escaped quote'   => [ '{"error":"Bad prompt","prompt":"make a \"INERT_PROMPT_TEXT\" form"}', 'INERT_PROMPT_TEXT', 'Bad prompt' ],
+			'double-encoded json'             => [ '{\"error\":\"Quota\",\"license_key\":\"INERT_LICENSE_77\"}', 'INERT_LICENSE_77', 'Quota' ],
+			'value crossing the 500-byte cut' => [ '{"error":"Too large","license_key":"INERT_LONG_LICENSE' . str_repeat( 'x', 600 ) . '"}', 'INERT_LONG_LICENSE', 'Too large' ],
+			'malformed json, no close quote'  => [ '{"error":"Broken","email":"INERT_MAILBOX', 'INERT_MAILBOX', 'Broken' ],
+			'bare email address'              => [ 'User inert.person@example.com is over quota', 'inert.person@example.com', 'is over quota' ],
+			'backslash before raw newline'    => [ "{\"error\":\"Broken\",\"token\":\"abc\\\nINERT_AFTER_NL\"}", 'INERT_AFTER_NL', 'Broken' ],
+		];
+	}
+
+	/**
+	 * The debug-log line drops the secret and keeps the readable failure text.
+	 *
+	 * @dataProvider provide_log_redaction_cases
+	 *
+	 * @param string $input     Raw failure body.
+	 * @param string $secret    Substring that must not survive.
+	 * @param string $diagnosis Substring that must survive.
+	 */
+	public function test_format_failure_log_line_drops_secret_and_keeps_diagnosis( $input, $secret, $diagnosis ) {
+		$line = $this->invoke_protected( 'format_failure_log_line', [ 'generate/form', 401, 'upstream_error', $input ] );
+
+		$this->assertStringStartsWith( '[SureForms AI] generate/form upstream_error status=401 body=', $line );
+		$this->assertStringNotContainsString( $secret, $line );
+		$this->assertStringContainsString( $diagnosis, $line );
+	}
+
+	/**
+	 * The debug-log line is one line, bounded, and tolerates a non-string body.
+	 */
+	public function test_format_failure_log_line_is_single_bounded_line() {
+		$line = $this->invoke_protected( 'format_failure_log_line', [ 'usage', 500, 'invalid_json', "first line\r\n[forged] entry " . str_repeat( 'y', 3000 ) ] );
+
+		$this->assertStringStartsWith( '[SureForms AI] usage invalid_json status=500 body=first line [forged] entry', $line );
+		$this->assertDoesNotMatchRegularExpression( '/[\r\n]/', $line );
+		$this->assertLessThanOrEqual( 600, strlen( $line ) );
+
+		$this->assertSame(
+			'[SureForms AI] usage non_array_json status=500 body=',
+			$this->invoke_protected( 'format_failure_log_line', [ 'usage', 500, 'non_array_json', null ] )
+		);
+	}
+
+	/**
+	 * A bearer credential is removed whole from the client message, whatever its alphabet.
+	 */
+	public function test_sanitize_ai_error_message_strips_whole_bearer_credential() {
+		$this->assertSame(
+			'Provider rejected',
+			AI_Helper::sanitize_ai_error_message( 'Provider rejected Bearer INERT/b64+token== ' )
+		);
+	}
+
+	/**
+	 * A bearer credential ends at a JSON delimiter, so the fields after it survive
+	 * in both the debug-log line and the client message.
+	 */
+	public function test_bearer_redaction_keeps_following_json_fields() {
+		$body    = '{"error":"Bearer abc","code":"invalid_token","status":401}';
+		$line    = $this->invoke_protected( 'format_failure_log_line', [ 'generate/form', 401, 'upstream_error', $body ] );
+		$message = AI_Helper::sanitize_ai_error_message( $body );
+
+		foreach ( [ $line, $message ] as $text ) {
+			$this->assertStringNotContainsString( 'abc', $text );
+			$this->assertStringContainsString( '"code":"invalid_token"', $text );
+			$this->assertStringContainsString( '"status":401', $text );
+		}
+	}
 }
