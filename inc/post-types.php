@@ -1370,28 +1370,26 @@ class Post_Types {
 	 * @return void
 	 */
 	public function srfm_instant_form_redirect() {
+		if ( ! is_singular( SRFM_FORMS_POST_TYPE ) ) {
+			return;
+		}
 
 		$form_id = Helper::get_integer_value( get_the_ID() );
 
 		$instant_form_settings = Helper::get_array_value( Helper::get_post_meta( $form_id, '_srfm_instant_form_settings' ) );
-		$enable_instant_form   = ! empty( $instant_form_settings['enable_instant_form'] ) ? boolval( $instant_form_settings['enable_instant_form'] ) : false;
 
-		if ( $enable_instant_form ) {
+		if ( ! empty( $instant_form_settings['enable_instant_form'] ) ) {
 			return;
 		}
 
-		$form_preview = '';
-
-		$form_preview_attr = isset( $_GET['preview'] ) ? sanitize_text_field( wp_unslash( $_GET['preview'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce verification is not needed here.
-
-		if ( $form_preview_attr ) {
-			$form_preview = filter_var( $form_preview_attr, FILTER_VALIDATE_BOOLEAN );
-		}
-
-		if ( is_singular( 'sureforms_form' ) && ! $form_preview && ! Helper::current_user_can() ) {
-			wp_safe_redirect( home_url() );
+		// With Instant Form disabled the standalone page is served only to users who can
+		// edit the form; the editor previews load it with `?preview=true`, which grants nothing.
+		if ( Helper::current_user_can() || current_user_can( 'edit_post', $form_id ) ) {
 			return;
 		}
+
+		wp_safe_redirect( home_url() );
+		exit; // End the request here so no form markup is rendered into the redirect response.
 	}
 
 	/**

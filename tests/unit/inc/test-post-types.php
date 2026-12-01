@@ -310,6 +310,196 @@ class Test_Post_Types extends TestCase {
 	}
 
 	/**
+	 * Runs srfm_instant_form_redirect() as the main query for $post_id and reports
+	 * where it redirected to, or null when it let the request through.
+	 *
+	 * wp_redirect() is short-circuited with an exception so the `exit` that
+	 * follows a redirect never runs inside the test process.
+	 *
+	 * @param int                  $post_id Post to make the queried object.
+	 * @param array<string, mixed> $get     Query string for the request.
+	 * @return string|null Redirect location, or null when not redirected.
+	 */
+	private function run_instant_form_redirect( $post_id, array $get = [] ) {
+		global $wp_query, $wp_the_query, $post;
+
+		$original_query     = $wp_query;
+		$original_the_query = $wp_the_query;
+		$original_post      = $post;
+		$original_get       = $_GET;
+
+		$wp_query     = new WP_Query(
+			[
+				'p'         => $post_id,
+				'post_type' => get_post_type( $post_id ),
+			]
+		);
+		$wp_the_query = $wp_query;
+		$wp_query->the_post();
+		$_GET = $get;
+
+		$throw = static function ( $location ) {
+			throw new RuntimeException( (string) $location );
+		};
+		add_filter( 'wp_redirect', $throw );
+
+		$location = null;
+		try {
+			Post_Types::get_instance()->srfm_instant_form_redirect();
+		} catch ( RuntimeException $e ) {
+			$location = $e->getMessage();
+		} finally {
+			remove_filter( 'wp_redirect', $throw );
+			$_GET         = $original_get;
+			$wp_query     = $original_query;
+			$wp_the_query = $original_the_query;
+			$post         = $original_post;
+		}
+
+		return $location;
+	}
+
+	/**
+	 * Creates a published form, optionally with Instant Form enabled.
+	 *
+	 * @param bool $instant_form Whether the standalone page is enabled.
+	 * @return int Form ID.
+	 */
+	private function create_instant_form_test_form( $instant_form = false ) {
+		$form_id = wp_insert_post(
+			[
+				'post_type'   => SRFM_FORMS_POST_TYPE,
+				'post_status' => 'publish',
+				'post_title'  => 'Instant form gate',
+			]
+		);
+		if ( $instant_form ) {
+			update_post_meta( $form_id, '_srfm_instant_form_settings', [ 'enable_instant_form' => true ] );
+		}
+		return (int) $form_id;
+	}
+
+	/**
+	 * Visitor-supplied ?preview values for the disabled-Instant-Form gate.
+	 *
+	 * @return array<string, array{0: array<string, string>}>
+	 */
+	public function provide_instant_form_preview_queries() {
+		return [
+			'no query'      => [ [] ],
+			'preview=1'     => [ [ 'preview' => '1' ] ],
+			'preview=true'  => [ [ 'preview' => 'true' ] ],
+			'preview=on'    => [ [ 'preview' => 'on' ] ],
+			'preview=yes'   => [ [ 'preview' => 'yes' ] ],
+			'block preview' => [
+				[
+					'preview_id'   => '1',
+					'preview'      => 'true',
+					'form_preview' => 'true',
+				],
+			],
+		];
+	}
+
+	/**
+	 * With Instant Form disabled, a visitor without the form capability is
+	 * redirected whatever ?preview says.
+	 *
+	 * @dataProvider provide_instant_form_preview_queries
+	 * @param array<string, string> $get Query string.
+	 */
+	public function test_srfm_instant_form_redirect_redirects_visitor_when_disabled( $get ) {
+		wp_set_current_user( 0 );
+		$form_id = $this->create_instant_form_test_form();
+
+		$location = $this->run_instant_form_redirect( $form_id, $get );
+
+		wp_delete_post( $form_id, true );
+		$this->assertSame( home_url(), $location );
+	}
+
+	/**
+	 * A logged-in editor (no manage_options) gets no preview bypass either.
+	 */
+	public function test_srfm_instant_form_redirect_redirects_editor_preview() {
+		$user = wp_insert_user(
+			[
+				'user_login' => 'srfm_if_ed_' . wp_rand(),
+				'user_pass'  => 'password',
+				'user_email' => 'srfm_if_ed_' . wp_rand() . '@example.com',
+				'role'       => 'editor',
+			]
+		);
+		wp_set_current_user( is_wp_error( $user ) ? 0 : (int) $user );
+		$form_id = $this->create_instant_form_test_form();
+
+		$location = $this->run_instant_form_redirect( $form_id, [ 'preview' => 'true' ] );
+
+		wp_delete_post( $form_id, true );
+		wp_set_current_user( 0 );
+		if ( function_exists( 'wp_delete_user' ) && ! is_wp_error( $user ) ) {
+			wp_delete_user( (int) $user );
+		}
+		$this->assertSame( home_url(), $location );
+	}
+
+	/**
+	 * Users who can edit the form keep the editor preview of a disabled form.
+	 */
+	public function test_srfm_instant_form_redirect_allows_admin_preview() {
+		$admin = wp_insert_user(
+			[
+				'user_login' => 'srfm_if_admin_' . wp_rand(),
+				'user_pass'  => 'password',
+				'user_email' => 'srfm_if_admin_' . wp_rand() . '@example.com',
+				'role'       => 'administrator',
+			]
+		);
+		wp_set_current_user( is_wp_error( $admin ) ? 0 : (int) $admin );
+		$form_id = $this->create_instant_form_test_form();
+
+		$preview  = $this->run_instant_form_redirect(
+			$form_id,
+			[
+				'preview'      => 'true',
+				'form_preview' => 'true',
+			]
+		);
+		$no_query = $this->run_instant_form_redirect( $form_id );
+
+		wp_delete_post( $form_id, true );
+		wp_set_current_user( 0 );
+		if ( function_exists( 'wp_delete_user' ) && ! is_wp_error( $admin ) ) {
+			wp_delete_user( (int) $admin );
+		}
+		$this->assertNull( $preview );
+		$this->assertNull( $no_query );
+	}
+
+	/**
+	 * An enabled Instant Form page is public, and non-form pages are untouched.
+	 */
+	public function test_srfm_instant_form_redirect_ignores_enabled_forms_and_other_posts() {
+		wp_set_current_user( 0 );
+		$form_id = $this->create_instant_form_test_form( true );
+		$page_id = (int) wp_insert_post(
+			[
+				'post_type'   => 'post',
+				'post_status' => 'publish',
+				'post_title'  => 'Not a form',
+			]
+		);
+
+		$enabled = $this->run_instant_form_redirect( $form_id );
+		$other   = $this->run_instant_form_redirect( $page_id );
+
+		wp_delete_post( $form_id, true );
+		wp_delete_post( $page_id, true );
+		$this->assertNull( $enabled );
+		$this->assertNull( $other );
+	}
+
+	/**
 	 * The admin bar "+ New" menu gets a Form node for users who can create forms (#3026).
 	 */
 	public function test_add_new_form_to_admin_bar_menu_adds_node() {
