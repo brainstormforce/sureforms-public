@@ -184,7 +184,7 @@ class Multichoice_Markup extends Base {
 											<span class="srfm-option-icon" aria-hidden="true">
 												<?php Spec_Gb_Helper::render_svg_html( $option['icon'] ); ?>
 											</span>
-											<?php } elseif ( 'image' === $this->option_type && ! empty( $option['image'] ) ) { ?>
+											<?php } elseif ( 'image' === $this->option_type && ! empty( $option['image'] ) && is_string( $option['image'] ) ) { ?>
 											<span class="srfm-option-image" aria-hidden="true">
 												<img src="<?php echo esc_url( $option['image'] ); ?>"/>
 											</span>

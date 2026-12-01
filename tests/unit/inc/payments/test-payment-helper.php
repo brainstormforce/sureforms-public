@@ -1118,6 +1118,19 @@ class Test_Payment_Helper extends SRFM_Unit_Test_Case {
 		remove_filter( 'srfm_payment_methods_registry', [ $this, 'force_enabled_payment_method' ] );
 	}
 
+	public function test_get_registered_payment_methods_skips_non_key_method_ids() {
+		add_filter( 'srfm_payment_methods_registry', [ $this, 'force_enabled_payment_method' ] );
+
+		try {
+			$methods = Payment_Helper::get_registered_payment_methods( [ 'paymentMethods' => [ [ 'stripe' ], null, 'stripe' ] ] );
+			$this->assertSame( [ 'stripe' ], array_keys( $methods ) );
+
+			$this->assertSame( [], Payment_Helper::get_registered_payment_methods( [ 'paymentMethods' => [ [ 0 ] ] ] ) );
+		} finally {
+			remove_filter( 'srfm_payment_methods_registry', [ $this, 'force_enabled_payment_method' ] );
+		}
+	}
+
 	public function test_is_payment_field_active_mirrors_render_requirements() {
 		add_filter( 'srfm_payment_methods_registry', [ $this, 'force_enabled_payment_method' ] );
 

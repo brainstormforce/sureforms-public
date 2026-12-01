@@ -292,6 +292,29 @@ class Test_Multichoice_Markup extends TestCase {
 	}
 
 	/**
+	 * An image option whose image is not a string renders without an <img> instead of aborting.
+	 */
+	public function test_markup_skips_non_string_option_image() {
+		$field = new Multichoice_Markup(
+			[
+				'label'      => 'Pick',
+				'block_id'   => 'mc009',
+				'optionType' => 'image',
+				'options'    => [
+					[ 'optionTitle' => 'Bad', 'image' => [ 'x' ] ],
+					[ 'optionTitle' => 'Good', 'image' => 'https://example.com/a.png' ],
+				],
+			]
+		);
+
+		$markup = $field->markup();
+
+		$this->assertStringContainsString( 'data-option-text="Bad"', $markup );
+		$this->assertSame( 1, substr_count( $markup, '<img ' ) );
+		$this->assertStringContainsString( 'src="https://example.com/a.png"', $markup );
+	}
+
+	/**
 	 * Drop the cached manager so the next call resolves the provider again.
 	 */
 	private function reset_multilingual_manager() {
