@@ -713,6 +713,52 @@ class Test_Fluent_Importer extends TestCase {
 	}
 
 	/**
+	 * No Premium: `_IN_` is unavailable (unknown operators would match).
+	 *
+	 * @return void
+	 */
+	public function test_in_operators_available() {
+		$this->assertFalse( defined( 'SRFM_PRO_VER' ) );
+		$this->assertFalse( $this->call_private( new Fluent_Importer(), 'in_operators_available', [] ) );
+	}
+
+	/**
+	 * Premium 2.7.1+ evaluates `_IN_`; older builds don't.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 *
+	 * @return void
+	 */
+	public function test_in_operators_available_by_premium_version() {
+		define( 'SRFM_PRO_VER', '2.7.1' );
+		$this->assertTrue( $this->call_private( new Fluent_Importer(), 'in_operators_available', [] ) );
+	}
+
+	/**
+	 * Not outdated when Premium is missing (the note says "needs").
+	 *
+	 * @return void
+	 */
+	public function test_premium_outdated() {
+		$this->assertFalse( $this->call_private( new Fluent_Importer(), 'premium_outdated', [] ) );
+	}
+
+	/**
+	 * Premium active without its Fluent overlay is outdated.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 *
+	 * @return void
+	 */
+	public function test_premium_outdated_without_overlay() {
+		define( 'SRFM_PRO_VER', '2.13.1' );
+		$this->assertFalse( class_exists( 'SRFM_Pro\\Inc\\Extensions\\Migrator_Fluent' ) );
+		$this->assertTrue( $this->call_private( new Fluent_Importer(), 'premium_outdated', [] ) );
+	}
+
+	/**
 	 * Without Premium a signature is noted by name, not as the raw key.
 	 *
 	 * @return void
