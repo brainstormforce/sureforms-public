@@ -78,6 +78,137 @@ class Test_Forms_Data extends TestCase {
 	}
 
 	// ---------------------------------------------------------------
+	// load_forms()
+	// ---------------------------------------------------------------
+
+	/**
+	 * Run load_forms() as the given user and return the row for $form_id.
+	 *
+	 * @return array|null The response row, or null when the form is not listed.
+	 */
+	private function load_forms_row_as( int $user_id, int $form_id ): ?array {
+		wp_set_current_user( $user_id );
+		$request = new WP_REST_Request( 'GET', '/sureforms/v1/forms-data' );
+		$request->set_header( 'X-WP-Nonce', wp_create_nonce( 'wp_rest' ) );
+
+		foreach ( $this->forms_data->load_forms( $request )->get_data() as $row ) {
+			if ( $form_id === $row['id'] ) {
+				return $row;
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * A form's stored block markup is only served to a user who can edit the form
+	 * (manage_options for this post type). A password cookie does not unlock it,
+	 * whether it matches the form or not. A password-protected form's id and title
+	 * stay listed so it can still be picked, and the `content` key stays present.
+	 */
+	public function test_load_forms_withholds_password_protected_content() {
+		$marker      = 'srfm-protected-marker-' . wp_generate_password( 8, false );
+		$protected   = wp_insert_post(
+			[
+				'post_type'     => 'sureforms_form',
+				'post_status'   => 'publish',
+				'post_title'    => 'Protected form',
+				'post_content'  => '<!-- wp:srfm/input {"block_id":"a1b2c3d4","label":"' . $marker . '"} /-->',
+				'post_password' => 'letmein',
+			]
+		);
+		$other       = wp_insert_post(
+			[
+				'post_type'     => 'sureforms_form',
+				'post_status'   => 'publish',
+				'post_title'    => 'Other protected',
+				'post_content'  => '<!-- wp:srfm/input {"block_id":"c9d0e1f2","label":"other-' . $marker . '"} /-->',
+				'post_password' => 'different',
+			]
+		);
+		$open        = wp_insert_post(
+			[
+				'post_type'    => 'sureforms_form',
+				'post_status'  => 'publish',
+				'post_title'   => 'Open form',
+				'post_content' => '<!-- wp:srfm/input {"block_id":"e5f6a7b8","label":"open-' . $marker . '"} /-->',
+			]
+		);
+		$contributor = $this->make_user( 'contributor' );
+		$editor      = $this->make_user( 'editor' );
+		$admin       = $this->make_user( 'administrator' );
+		$cookie_name = 'wp-postpass_' . COOKIEHASH;
+		$had_cookie  = isset( $_COOKIE[ $cookie_name ] );
+		$old_cookie  = $had_cookie ? $_COOKIE[ $cookie_name ] : null;
+		unset( $_COOKIE[ $cookie_name ] );
+
+		try {
+			// Contributor without the password: listed, but no markup.
+			$row = $this->load_forms_row_as( $contributor, $protected );
+			$this->assertNotNull( $row, 'Protected form must still be listed for the picker.' );
+			$this->assertSame( 'Protected form', $row['title'] );
+			$this->assertArrayHasKey( 'content', $row, 'Response keys must stay compatible.' );
+			$this->assertSame( '', $row['content'] );
+
+			// Contributor, unprotected form: withheld under the manager-only gate.
+			$row = $this->load_forms_row_as( $contributor, $open );
+			$this->assertNotNull( $row, 'Unprotected form must still be listed for the picker.' );
+			$this->assertSame( '', $row['content'] );
+
+			// Editor (no manage_options): no protected markup.
+			$row = $this->load_forms_row_as( $editor, $protected );
+			$this->assertNotNull( $row );
+			$this->assertSame( '', $row['content'], 'Editor (no manage_options) must not get protected markup.' );
+
+			// Form manager: full markup.
+			$row = $this->load_forms_row_as( $admin, $protected );
+			$this->assertNotNull( $row );
+			$this->assertStringContainsString( $marker, $row['content'] );
+
+			// Contributor holding a valid password cookie: still withheld (the cookie does not grant markup).
+			require_once ABSPATH . WPINC . '/class-phpass.php';
+			$_COOKIE[ $cookie_name ] = wp_slash( ( new PasswordHash( 8, true ) )->HashPassword( 'letmein' ) );
+			$row                     = $this->load_forms_row_as( $contributor, $protected );
+			$this->assertNotNull( $row );
+			$this->assertSame( '', $row['content'], 'A valid password cookie must not grant markup.' );
+
+			// The same cookie against a different protected form: withheld.
+			$row = $this->load_forms_row_as( $contributor, $other );
+			$this->assertNotNull( $row );
+			$this->assertSame( '', $row['content'], 'A cookie for another form must not unlock this one.' );
+
+			// Wrong password cookie: withheld.
+			$_COOKIE[ $cookie_name ] = wp_slash( ( new PasswordHash( 8, true ) )->HashPassword( 'wrong' ) );
+			$row                     = $this->load_forms_row_as( $contributor, $protected );
+			$this->assertNotNull( $row );
+			$this->assertSame( '', $row['content'] );
+
+			// Full REST dispatch (permission callback plus the per-row gate) as a contributor.
+			unset( $_COOKIE[ $cookie_name ] );
+			wp_set_current_user( $contributor );
+			$request = new WP_REST_Request( 'GET', '/sureforms/v1/forms-data' );
+			$request->set_header( 'X-WP-Nonce', wp_create_nonce( 'wp_rest' ) );
+			$response = rest_do_request( $request );
+			$this->assertSame( 200, $response->get_status() );
+			$rows = array_column( $response->get_data(), null, 'id' );
+			$this->assertArrayHasKey( $protected, $rows, 'Protected form must be listed through the REST route.' );
+			$this->assertSame( '', $rows[ $protected ]['content'] );
+		} finally {
+			if ( $had_cookie ) {
+				$_COOKIE[ $cookie_name ] = $old_cookie;
+			} else {
+				unset( $_COOKIE[ $cookie_name ] );
+			}
+			wp_set_current_user( 0 );
+			wp_delete_post( $protected, true );
+			wp_delete_post( $other, true );
+			wp_delete_post( $open, true );
+			wp_delete_user( $contributor );
+			wp_delete_user( $editor );
+			wp_delete_user( $admin );
+		}
+	}
+
+	// ---------------------------------------------------------------
 	// get_forms_list()
 	// ---------------------------------------------------------------
 
