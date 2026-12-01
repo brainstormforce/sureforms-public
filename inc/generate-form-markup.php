@@ -805,7 +805,7 @@ class Generate_Form_Markup {
 						if ( 'image' === $bg_type && ! empty( $bg_image ) ) {
 							$bg_size_merged = 'custom' === $bg_image_size ? "{$bg_image_size_custom}{$bg_image_size_custom_unit}" : $bg_image_size;
 							$styling_vars  += [
-								'--srfm-bg-image'      => 'url(' . esc_url_raw( $bg_image ) . ')',
+								'--srfm-bg-image'      => Helper::get_css_url_value( $bg_image ),
 								'--srfm-bg-position'   => sanitize_text_field(
 									( ( ! empty( $bg_image_position['x'] ) ? $bg_image_position['x'] : 0.5 ) * 100 ) . '% ' .
 									( ( ! empty( $bg_image_position['y'] ) ? $bg_image_position['y'] : 0.5 ) * 100 ) . '% '
@@ -825,7 +825,7 @@ class Generate_Form_Markup {
 							// Overlay Variables.
 						if ( 'image' === $bg_type && 'image' === $overlay_type && ! empty( $overlay_image ) ) {
 							$styling_vars += [
-								'--srfm-bg-overlay-image'  => 'url(' . esc_url_raw( $overlay_image ) . ')',
+								'--srfm-bg-overlay-image'  => Helper::get_css_url_value( $overlay_image ),
 								'--srfm-bg-overlay-position' => sanitize_text_field(
 									( ( ! empty( $overlay_position['x'] ) ? $overlay_position['x'] : 0.5 ) * 100 ) . '% ' .
 									( ( ! empty( $overlay_position['y'] ) ? $overlay_position['y'] : 0.5 ) * 100 ) . '%'

@@ -305,6 +305,26 @@ class Helper {
 	}
 
 	/**
+	 * Build a CSS url() value from a URL.
+	 *
+	 * The result is always a single unquoted url() token: esc_url_raw() drops
+	 * characters a URL cannot hold, and the characters it keeps that would end the
+	 * token or the declaration — ( ) ' ; — are percent-encoded. An empty or
+	 * rejected URL gives 'none'.
+	 *
+	 * @param mixed $url Image URL.
+	 * @return string CSS value, e.g. url(https://example.com/a.png).
+	 * @since x.x.x
+	 */
+	public static function get_css_url_value( $url ) {
+		$url = esc_url_raw( self::get_string_value( $url ) );
+		if ( '' === $url ) {
+			return 'none';
+		}
+		return 'url(' . str_replace( [ '(', ')', "'", ';' ], [ '%28', '%29', '%27', '%3B' ], $url ) . ')';
+	}
+
+	/**
 	 * This function sanitizes the submitted form data according to the field type.
 	 *
 	 * @param array<mixed> $form_data $form_data User submitted form data.

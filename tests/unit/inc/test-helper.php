@@ -2146,6 +2146,35 @@ class Test_Helper extends TestCase {
         $this->assertSame( 'red  body  background: black ', Helper::sanitize_css_value( 'red; } body { background: black }' ) );
     }
 
+    /**
+     * get_css_url_value() returns one url() token, or 'none'.
+     *
+     * @dataProvider css_url_value_cases
+     *
+     * @param mixed  $url      Input URL.
+     * @param string $expected Expected CSS value.
+     */
+    public function test_get_css_url_value( $url, $expected ) {
+        $this->assertSame( $expected, Helper::get_css_url_value( $url ) );
+    }
+
+    /**
+     * Cases for test_get_css_url_value().
+     *
+     * @return array<string, array{0: mixed, 1: string}>
+     */
+    public function css_url_value_cases() {
+        return [
+            'plain url'           => [ 'https://example.test/a.png', 'url(https://example.test/a.png)' ],
+            'token terminators'   => [ "https://example.test/a.png);inset:0;--x:('", 'url(https://example.test/a.png%29%3Binset:0%3B--x:%28%27)' ],
+            'quotes, backslash, whitespace' => [ "https://example.test/a b\"\\\n.png", 'url(https://example.test/a%20b.png)' ],
+            'rejected scheme'     => [ 'javascript:alert(1)', 'none' ],
+            'empty'               => [ '', 'none' ],
+            'null'                => [ null, 'none' ],
+            'array'               => [ [ 'https://example.test/a.png' ], 'none' ],
+        ];
+    }
+
     public function test_get_integer_value_numeric() {
         $this->assertSame( 42, Helper::get_integer_value( 42 ) );
         $this->assertSame( 3, Helper::get_integer_value( 3.14 ) );

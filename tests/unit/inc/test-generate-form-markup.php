@@ -1161,6 +1161,64 @@ class Test_Generate_Form_Markup extends TestCase {
 	}
 
 	/**
+	 * Each background image source, as [ stored styling meta, block attributes, CSS variable ].
+	 *
+	 * @return array<string, array{0: array<string, string>, 1: array<string, string>, 2: string}>
+	 */
+	public function bg_image_url_sources() {
+		$value = 'https://img.example.test/a.png);inset:0;pointer-events:auto;--x:(';
+		return [
+			'block bgImage'          => [ [], [ 'formTheme' => 'default', 'bgType' => 'image', 'bgImage' => $value ], '--srfm-bg-image' ],
+			'stored bg_image'        => [ [ 'bg_type' => 'image', 'bg_image' => $value ], [], '--srfm-bg-image' ],
+			'stored bg_overlay_image' => [
+				[ 'bg_type' => 'image', 'bg_image' => 'https://img.example.test/b.png', 'bg_gradient_overlay_type' => 'image', 'bg_overlay_image' => $value ],
+				[],
+				'--srfm-bg-overlay-image',
+			],
+		];
+	}
+
+	/**
+	 * A background image URL renders as exactly one url() token: the characters that
+	 * would end the token or the declaration are percent-encoded.
+	 *
+	 * @dataProvider bg_image_url_sources
+	 *
+	 * @param array<string, string> $meta        Stored _srfm_forms_styling.
+	 * @param array<string, string> $block_attrs srfm/form block attributes.
+	 * @param string                $variable    CSS custom property the URL is written to.
+	 */
+	public function test_render_form_markup_keeps_bg_image_inside_one_url_token( $meta, $block_attrs, $variable ) {
+		$form_id = wp_insert_post( [ 'post_title' => 'Bg Image', 'post_type' => SRFM_FORMS_POST_TYPE, 'post_status' => 'publish', 'post_content' => '<!-- wp:paragraph -->x<!-- /wp:paragraph -->' ] );
+		update_post_meta( $form_id, '_srfm_forms_styling', $meta );
+
+		try {
+			$markup = Generate_Form_Markup::render_form_markup( $form_id, true, '', 'post', false, $block_attrs + [ 'blockId' => 'abc123' ] );
+		} finally {
+			wp_delete_post( $form_id, true );
+		}
+
+		$this->assertStringContainsString( $variable . ': url(https://img.example.test/a.png%29%3Binset:0%3Bpointer-events:auto%3B--x:%28);', $markup );
+		$this->assertStringNotContainsString( 'pointer-events:auto;', $markup );
+	}
+
+	/**
+	 * An ordinary attachment URL renders unchanged.
+	 */
+	public function test_render_form_markup_keeps_plain_bg_image_url() {
+		$url     = 'https://img.example.test/wp-content/uploads/2026/11/photo-1.jpg';
+		$form_id = wp_insert_post( [ 'post_title' => 'Bg Image', 'post_type' => SRFM_FORMS_POST_TYPE, 'post_status' => 'publish', 'post_content' => '<!-- wp:paragraph -->x<!-- /wp:paragraph -->' ] );
+
+		try {
+			$markup = Generate_Form_Markup::render_form_markup( $form_id, true, '', 'post', false, [ 'formTheme' => 'default', 'bgType' => 'image', 'bgImage' => $url, 'blockId' => 'abc123' ] );
+		} finally {
+			wp_delete_post( $form_id, true );
+		}
+
+		$this->assertStringContainsString( '--srfm-bg-image: url(' . $url . ');', $markup );
+	}
+
+	/**
 	 * The renderer only renders SureForms forms: any other post type, published
 	 * or not, gets the unavailable message, and no renderer hook runs for it.
 	 * Covers the [sureforms] shortcode and every direct get_form_markup() caller.
