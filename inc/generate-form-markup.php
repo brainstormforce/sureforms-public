@@ -415,6 +415,13 @@ class Generate_Form_Markup {
 		// Check for any form restrictions.
 		$form_id = Helper::get_integer_value( $id );
 
+		// Only a SureForms form is ever rendered: every embed path (shortcode, block,
+		// page builders, the form template) routes through here, and an ID of 0 would
+		// make get_post() fall back to the global post.
+		if ( $form_id <= 0 || SRFM_FORMS_POST_TYPE !== get_post_type( $form_id ) ) {
+			return esc_html__( 'This form has been deleted or is unavailable.', 'sureforms' );
+		}
+
 		// Additively record the form for the admin-bar "Entries" node. The registry
 		// is primarily seeded at `wp` (collect_queried_form_ids) because the bar
 		// renders before the_content; this render-time write is what covers paths a

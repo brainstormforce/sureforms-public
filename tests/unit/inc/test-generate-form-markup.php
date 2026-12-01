@@ -7,6 +7,7 @@
 
 use Yoast\PHPUnitPolyfills\TestCases\TestCase;
 use SRFM\Inc\Generate_Form_Markup;
+use SRFM\Inc\Post_Types;
 
 class Test_Generate_Form_Markup extends TestCase {
 
@@ -1158,5 +1159,63 @@ class Test_Generate_Form_Markup extends TestCase {
 
 		wp_delete_post( $form_id, true );
 	}
-}
 
+	/**
+	 * The renderer only renders SureForms forms: any other post type, published
+	 * or not, gets the unavailable message, and no renderer hook runs for it.
+	 * Covers the [sureforms] shortcode and every direct get_form_markup() caller.
+	 */
+	public function test_render_form_markup_renders_only_form_posts() {
+		register_post_type( 'srfm_test_internal', [ 'public' => false, 'publicly_queryable' => false ] );
+		$unavailable = 'This form has been deleted or is unavailable.';
+		$internal    = wp_insert_post( [ 'post_title' => 'Internal', 'post_type' => 'srfm_test_internal', 'post_status' => 'publish', 'post_content' => 'INTERNAL-MARKER' ] );
+		$page        = wp_insert_post( [ 'post_title' => 'Page', 'post_type' => 'page', 'post_status' => 'publish', 'post_content' => 'PAGE-MARKER' ] );
+		$hooked      = 0;
+		$count_hook  = static function () use ( &$hooked ) {
+			$hooked++;
+		};
+		add_action( 'srfm_localize_conditional_logic_data', $count_hook );
+
+		global $post;
+		$original_post = $post;
+		$post          = get_post( $page ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- get_post( 0 ) falls back to the global post; the renderer must not.
+
+		try {
+			foreach ( [ $internal, (string) $internal, $page ] as $id ) {
+				$shortcode = Post_Types::get_instance()->forms_shortcode( [ 'id' => $id ] );
+				$this->assertSame( $unavailable, $shortcode, 'The shortcode renders only forms.' );
+				$this->assertSame( $unavailable, Generate_Form_Markup::get_form_markup( $id, true, '', 'post', true ), 'get_form_markup() renders only forms.' );
+			}
+
+			$global_fallback = Generate_Form_Markup::get_form_markup( 0 );
+			$this->assertStringNotContainsString( 'PAGE-MARKER', $global_fallback, 'ID 0 never renders the global post.' );
+			$this->assertSame( 0, $hooked, 'No renderer hook runs for a non-form.' );
+		} finally {
+			$post = $original_post; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- restoring the original global.
+			remove_action( 'srfm_localize_conditional_logic_data', $count_hook );
+			wp_delete_post( $internal, true );
+			wp_delete_post( $page, true );
+			unregister_post_type( 'srfm_test_internal' );
+		}
+	}
+
+	/**
+	 * Genuine forms keep rendering through the shortcode: string IDs, the title
+	 * flag and the password-protected status.
+	 */
+	public function test_forms_shortcode_still_renders_published_and_protected_forms() {
+		remove_all_actions( 'wp_insert_post_data' );
+		$unavailable = 'This form has been deleted or is unavailable.';
+		$form_id     = wp_insert_post( [ 'post_title' => 'Shortcode Form', 'post_type' => SRFM_FORMS_POST_TYPE, 'post_status' => 'publish', 'post_content' => "<!-- wp:paragraph -->\n<p>FORM-MARKER</p>\n<!-- /wp:paragraph -->" ] );
+
+		try {
+			$markup = Post_Types::get_instance()->forms_shortcode( [ 'id' => (string) $form_id, 'show_title' => 'false' ] );
+			$this->assertStringContainsString( 'FORM-MARKER', $markup );
+
+			wp_update_post( [ 'ID' => $form_id, 'post_status' => 'protected' ] );
+			$this->assertNotSame( $unavailable, Post_Types::get_instance()->forms_shortcode( [ 'id' => $form_id ] ) );
+		} finally {
+			wp_delete_post( $form_id, true );
+		}
+	}
+}

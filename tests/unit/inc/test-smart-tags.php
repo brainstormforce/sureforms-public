@@ -361,7 +361,8 @@ class Test_Smart_Tags extends TestCase {
 	}
 
 	/**
-	 * get_form_markup() for a post that is not a form does not make its content form content.
+	 * get_form_markup() for a post that is not a form neither renders its content
+	 * nor resolves smart tags in it.
 	 */
 	public function test_get_form_markup_ignores_non_form_post() {
 		$post_id = wp_insert_post(
@@ -376,7 +377,8 @@ class Test_Smart_Tags extends TestCase {
 
 		$markup = Helper::get_string_value( Generate_Form_Markup::get_form_markup( $post_id ) );
 
-		$this->assertStringContainsString( '{site_title}', $markup );
+		$this->assertSame( 'This form has been deleted or is unavailable.', $markup );
+		$this->assertStringNotContainsString( get_bloginfo( 'name' ), $markup );
 	}
 
 	/**
