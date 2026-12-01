@@ -1769,12 +1769,15 @@ class Helper {
 	/**
 	 * Sanitizes HTML with wp_kses_post() and keeps the content that follows inline SVG or MathML.
 	 *
-	 * SVG and MathML are not in the post allowlist, so wp_kses_post() removes them on every
+	 * SVG and MathML are not in the post allowlist, so wp_kses_post() removes their tags on every
 	 * WordPress version. From WordPress 7.2, wp_kses() also drops everything after an SVG or
 	 * MathML element it cannot read as complete, such as one with an unclosed child element.
-	 * Removing those elements before wp_kses_post() runs keeps the rest of the content, as on
-	 * earlier versions. An element the post allowlist allows (core allows MathML from 7.2, and a
-	 * site may allow SVG) is left to kses, so valid markup of that kind is kept.
+	 * Removing only the `<svg>` / `<math>` start and end tags before wp_kses_post() runs gives the
+	 * output earlier versions gave: the tags go, and everything between and after them is left
+	 * for kses as ordinary markup and text. Comments and the attribute values of other tags are
+	 * read as part of their own token, so an `<svg` inside them is never treated as a tag. An
+	 * element the post allowlist allows (core allows MathML from 7.2, and a site may allow SVG)
+	 * is left to kses, so valid markup of that kind is kept.
 	 *
 	 * @param mixed $html HTML to sanitize. Non-string values give an empty string.
 	 * @since 2.14.4
@@ -1783,21 +1786,30 @@ class Helper {
 	public static function kses_post( $html ) {
 		$html    = self::get_string_value( $html );
 		$allowed = wp_kses_allowed_html( 'post' );
+		$tags    = [];
 
 		foreach ( [ 'svg', 'math' ] as $tag ) {
-			if ( isset( $allowed[ $tag ] ) || false === stripos( $html, '<' . $tag ) ) {
-				continue;
+			if ( ! isset( $allowed[ $tag ] ) && false !== stripos( $html, '<' . $tag ) ) {
+				$tags[] = $tag;
 			}
-
-			// Whole elements first, then any start or end tag left without a partner.
-			// On a regex failure the markup is kept as is; wp_kses_post() still runs.
-			$stripped = preg_replace( '#<' . $tag . '\b[^>]*>.*?</' . $tag . '\s*>#is', '', $html );
-			$html     = is_string( $stripped ) ? $stripped : $html;
-			$stripped = preg_replace( '#</?' . $tag . '\b[^>]*>#i', '', $html );
-			$html     = is_string( $stripped ) ? $stripped : $html;
 		}
 
-		return wp_kses_post( $html );
+		if ( empty( $tags ) ) {
+			return wp_kses_post( $html );
+		}
+
+		// One token at a time: a comment, or a start/end tag with its quoted attribute values.
+		// Possessive quantifiers keep the scan linear. On a regex failure the markup is kept
+		// as is; wp_kses_post() still runs.
+		$stripped = preg_replace_callback(
+			'#<!--.*?(?:-->|$)|</?([a-zA-Z][^\s/<>]*+)(?:[^<>"\']++|"[^"]*+"|\'[^\']*+\')*+>#s',
+			static function( $match ) use ( $tags ) {
+				return isset( $match[1] ) && in_array( strtolower( $match[1] ), $tags, true ) ? '' : $match[0];
+			},
+			$html
+		);
+
+		return wp_kses_post( is_string( $stripped ) ? $stripped : $html );
 	}
 
 	/**

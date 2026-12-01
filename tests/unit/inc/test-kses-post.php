@@ -15,9 +15,126 @@ class Test_Kses_Post extends TestCase {
 	 */
 	private const SVG_UNCLOSED_CHILD = '<p>Before</p><svg width="10" height="10"><path d="M0 0"></svg><p>After the SVG</p>';
 
+	/**
+	 * Filter added by test_leaves_svg_to_kses_when_the_site_allows_it().
+	 *
+	 * @var callable|null
+	 */
+	private $allow_svg_filter;
+
 	public function tearDown(): void {
-		remove_all_filters( 'wp_kses_allowed_html' );
+		if ( $this->allow_svg_filter ) {
+			remove_filter( 'wp_kses_allowed_html', $this->allow_svg_filter, 10 );
+			$this->allow_svg_filter = null;
+		}
 		parent::tearDown();
+	}
+
+	/**
+	 * Inputs where an SVG tag sits next to content that must survive.
+	 *
+	 * @return array<string, array{0: string}>
+	 */
+	public function provide_svg_next_to_content() {
+		return [
+			'text between two SVGs, first unclosed' => [ 'A <svg> B <svg><path d="M0 0"></svg> C' ],
+			'self-closing SVG'                      => [ '<p>x</p><svg/><p>after</p>' ],
+			'svg-icon element before an SVG'        => [ '<svg-icon>i</svg-icon><p>mid</p><svg><path d="M0"></svg><p>after</p>' ],
+			'uppercase tags'                        => [ '<p>a</p><SVG><PATH d="M0"></SVG><p>b</p>' ],
+			'SVG start and end in different values' => [ '<p>v1 <svg></p><p>admin text</p><p>v2 </svg></p>' ],
+			'unclosed child'                        => [ self::SVG_UNCLOSED_CHILD ],
+			'text inside the SVG'                   => [ '<p>a</p><svg><text>Label</text></svg><p>b</p>' ],
+			'SVG between serialized blocks'         => [ '<!-- wp:srfm/input {"label":"One"} /--><svg><path d="M0"><!-- wp:srfm/input {"label":"Two"} /--><svg><path d="M1"></svg><!-- wp:srfm/input {"label":"Three"} /-->' ],
+		];
+	}
+
+	/**
+	 * The output is what wp_kses_post() gave before WordPress 7.2: the SVG tags are
+	 * removed and nothing between or after them is lost. Before 7.2 the legacy
+	 * parser is the only parser, so this also checks the output there is unchanged.
+	 *
+	 * @dataProvider provide_svg_next_to_content
+	 *
+	 * @param string $html Input.
+	 */
+	public function test_matches_the_legacy_parser( $html ) {
+		add_filter( 'wp_kses_force_legacy_parser', '__return_true', 99 );
+		$legacy = wp_kses_post( $html );
+		remove_filter( 'wp_kses_force_legacy_parser', '__return_true', 99 );
+
+		$this->assertSame( $legacy, Helper::kses_post( $html ) );
+	}
+
+	/**
+	 * Inputs where `<svg` is not an SVG tag, or where wp_kses_post() has no SVG problem.
+	 *
+	 * @return array<string, array{0: string}>
+	 */
+	public function provide_svg_text_that_is_not_a_tag() {
+		return [
+			'inside a comment'          => [ '<!-- <svg> --><p>after</p>' ],
+			'inside an attribute value' => [ '<img alt="a <svg" src="x.png"><p>after</p>' ],
+			'unterminated, in text'     => [ '2 <svg 3</p>' ],
+		];
+	}
+
+	/**
+	 * Text that only looks like an SVG tag is left alone, so the output is exactly
+	 * what wp_kses_post() gives on the running WordPress version.
+	 *
+	 * @dataProvider provide_svg_text_that_is_not_a_tag
+	 *
+	 * @param string $html Input.
+	 */
+	public function test_leaves_svg_text_that_is_not_a_tag( $html ) {
+		$this->assertSame( wp_kses_post( $html ), Helper::kses_post( $html ) );
+	}
+
+	public function test_import_keeps_every_block_around_an_svg() {
+		$admin = wp_insert_user(
+			[
+				'user_login' => 'kses_import_admin',
+				'user_pass'  => wp_generate_password(),
+				'role'       => 'administrator',
+			]
+		);
+		wp_set_current_user( $admin );
+
+		$content = '<!-- wp:srfm/input {"block_id":"a1","label":"One"} /-->'
+			. '<svg><path d="M0">'
+			. '<!-- wp:srfm/input {"block_id":"b2","label":"Two"} /-->'
+			. '<svg><path d="M1"></svg>'
+			. '<!-- wp:srfm/input {"block_id":"c3","label":"Three"} /-->';
+
+		$result = ( new \SRFM\Inc\Export() )->import_forms_with_meta(
+			[
+				[
+					'post'      => [
+						'ID'           => 4242,
+						'post_title'   => 'SVG import',
+						'post_content' => $content,
+						'post_type'    => 'sureforms_form',
+					],
+					'post_meta' => [],
+				],
+			]
+		);
+		$this->assertIsArray( $result );
+
+		$saved  = get_post( $result[4242] )->post_content;
+		$labels = [];
+		foreach ( parse_blocks( $saved ) as $block ) {
+			if ( 'srfm/input' === $block['blockName'] ) {
+				$labels[] = $block['attrs']['label'];
+			}
+		}
+		wp_delete_post( $result[4242], true );
+		wp_set_current_user( 0 );
+		require_once ABSPATH . 'wp-admin/includes/user.php';
+		wp_delete_user( $admin );
+
+		$this->assertSame( [ 'One', 'Two', 'Three' ], $labels );
+		$this->assertStringNotContainsString( '<svg', $saved );
 	}
 
 	public function test_keeps_content_after_svg_with_unclosed_child() {
@@ -63,18 +180,14 @@ class Test_Kses_Post extends TestCase {
 	}
 
 	public function test_leaves_svg_to_kses_when_the_site_allows_it() {
-		add_filter(
-			'wp_kses_allowed_html',
-			static function ( $tags, $context ) {
-				if ( 'post' === $context ) {
-					$tags['svg']  = [ 'width' => true ];
-					$tags['path'] = [ 'd' => true ];
-				}
-				return $tags;
-			},
-			10,
-			2
-		);
+		$this->allow_svg_filter = static function ( $tags, $context ) {
+			if ( 'post' === $context ) {
+				$tags['svg']  = [ 'width' => true ];
+				$tags['path'] = [ 'd' => true ];
+			}
+			return $tags;
+		};
+		add_filter( 'wp_kses_allowed_html', $this->allow_svg_filter, 10, 2 );
 
 		$this->assertStringContainsString( '<svg', Helper::kses_post( '<svg width="10"><path d="M0"/></svg>' ) );
 	}

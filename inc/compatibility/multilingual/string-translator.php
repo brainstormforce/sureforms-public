@@ -360,8 +360,8 @@ class String_Translator {
 	/**
 	 * Translate a per-confirmation message.
 	 *
-	 * A translation that differs from `$value` passes through wp_kses_post(), the
-	 * same allowlist the `_srfm_form_confirmation` meta applies on save, so the
+	 * A translation that differs from `$value` passes through Helper::kses_post(), the
+	 * same sanitizer the `_srfm_form_confirmation` meta applies on save, so the
 	 * rendered confirmation holds that allowlist whichever language it is in.
 	 * An untranslated value is returned unchanged.
 	 *
@@ -370,6 +370,7 @@ class String_Translator {
 	 * @param string $value   Original value.
 	 * @since 2.11.0
 	 * @since 2.14.3 Translations are filtered through wp_kses_post().
+	 * @since 2.14.4 Translations are filtered through Helper::kses_post().
 	 * @return string Translated value, or the original when no provider/translation is available.
 	 */
 	public function translate_confirmation_message( int $form_id, int $index, string $value ): string {
@@ -380,7 +381,7 @@ class String_Translator {
 		$translated = $this->dispatch_package( $form_id, self::confirmation_name( $index ), $value );
 
 		// Identical means no translation applied; the caller's value keeps any markup added upstream (quiz/survey output).
-		return $translated === $value ? $value : wp_kses_post( $translated );
+		return $translated === $value ? $value : Helper::kses_post( $translated );
 	}
 
 	/**
