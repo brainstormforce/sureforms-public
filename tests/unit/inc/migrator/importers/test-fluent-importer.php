@@ -601,6 +601,81 @@ class Test_Fluent_Importer extends TestCase {
 	}
 
 	/**
+	 * Re-import of a form whose Fluent version dropped its routing,
+	 * conditional confirmation and captcha: what the import wrote is
+	 * cleared (stale email conditions are keyed by notification id and
+	 * would gate the wrong notification after renumbering).
+	 *
+	 * @return void
+	 */
+	public function test_reimport_clears_what_the_import_wrote() {
+		update_option( 'srfm_security_settings_options', [ 'srfm_cf_turnstile_site_key' => 'k', 'srfm_cf_turnstile_secret_key' => 's' ] );
+		$good  = [ 'field' => 'dept', 'operator' => '=', 'value' => 'sales' ];
+		$rich  = $this->form(
+			[ $this->select( 'dept' ), [ 'element' => 'turnstile', 'attributes' => [ 'name' => 'cf-turnstile-response' ], 'settings' => [] ] ],
+			[
+				'confirmations' => [
+					[
+						'name'          => 'Sales',
+						'active'        => true,
+						'redirectTo'    => 'customUrl',
+						'customUrl'     => 'https://example.com/s',
+						'messageToShow' => '',
+						'conditionals'  => $this->conditionals( 'all', [ $good ] ),
+					],
+				],
+				'notifications' => [
+					[
+						'name'    => 'Routed',
+						'enabled' => true,
+						'sendTo'  => [
+							'type'    => 'routing',
+							'routing' => [ [ 'input_value' => 's@example.com', 'field' => 'dept', 'operator' => '=', 'value' => 'sales' ] ],
+						],
+						'subject' => 'Hi',
+						'message' => '{all_data}',
+					],
+				],
+			]
+		);
+		$post_id = $this->make_importer()->save_public( $rich );
+		foreach ( [ '_srfm_email_conditional_meta', '_srfm_conditional_confirmation', '_srfm_captcha_security_type' ] as $key ) {
+			$this->assertTrue( metadata_exists( 'post', $post_id, $key ), $key );
+		}
+
+		$this->make_importer()->save_public( $this->form( [ $this->select( 'dept' ) ], [ 'notifications' => [] ] ), $post_id );
+		foreach ( [ '_srfm_email_conditional_meta', '_srfm_conditional_confirmation', '_srfm_captcha_security_type' ] as $key ) {
+			$this->assertFalse( metadata_exists( 'post', $post_id, $key ), $key . ' written by the import is cleared.' );
+		}
+	}
+
+	/**
+	 * Styling the admin set is kept on a re-import when the import never
+	 * wrote styling (Fluent's submit button stays left-aligned).
+	 *
+	 * @return void
+	 */
+	public function test_reimport_keeps_styling_when_import_never_wrote_it() {
+		$form    = [
+			'id'          => 4,
+			'name'        => 'Plain',
+			'form_fields' => [
+				'fields'       => [],
+				'submitButton' => [ 'settings' => [ 'align' => 'left', 'button_ui' => [ 'text' => 'Send' ] ] ],
+			],
+			'meta'        => [],
+		];
+		$post_id = $this->make_importer()->save_public( $form );
+		$this->assertNotContains( '_srfm_forms_styling', get_post_meta( $post_id, '_srfm_migrator_written_metas', true ) );
+
+		update_post_meta( $post_id, '_srfm_forms_styling', [ 'submit_button_alignment' => 'center', 'primary_color' => '#123456' ] );
+		$this->make_importer()->save_public( $form, $post_id );
+		$after = get_post_meta( $post_id, '_srfm_forms_styling', true );
+		$this->assertSame( 'center', $after['submit_button_alignment'], 'The import never owned the alignment.' );
+		$this->assertSame( '#123456', $after['primary_color'] );
+	}
+
+	/**
 	 * Without Premium a signature is noted by name, not as the raw key.
 	 *
 	 * @return void
