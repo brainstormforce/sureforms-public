@@ -11,11 +11,13 @@ global.Inputmask = require( '../../minified/deps/inputmask.min.js' ).default;
 require( '../blocks/input.js' );
 
 beforeEach( () => {
-	window.srfmMaskCallback = jest.fn();
+	window.srfmOptionAttrCallback = jest.fn();
+	window.srfmJsonAttrCallback = jest.fn();
 } );
 
 afterEach( () => {
-	delete window.srfmMaskCallback;
+	delete window.srfmOptionAttrCallback;
+	delete window.srfmJsonAttrCallback;
 } );
 
 const render = ( html ) => {
@@ -34,16 +36,34 @@ describe( 'input masking', () => {
 		expect( input.value ).toBe( '(123) 456-7890' );
 	} );
 
-	it( 'ignores mask option attributes on the element', () => {
+	it( 'masks a SureForms input with a date alias mask', () => {
 		const input = render(
-			'<input class="srfm-input-input" data-srfm-mask="(###) ###-####" data-inputmask-onbeforemask="srfmMaskCallback" data-inputmask="\'onBeforeWrite\': \'srfmMaskCallback\'" value="1234567890" />'
+			'<input class="srfm-input-input" data-srfm-mask="custom-mask" data-custom-srfm-mask="date: dd/mm/yyyy" value="25122026" />'
+		);
+
+		expect( input.inputmask.opts.alias ).toBe( 'datetime' );
+		expect( input.inputmask.opts.inputFormat ).toBe( 'dd/mm/yyyy' );
+		expect( input.value ).toBe( '25/12/2026' );
+	} );
+
+	it( 'ignores data-inputmask-* option attributes on the element', () => {
+		const input = render(
+			'<input class="srfm-input-input" data-srfm-mask="(###) ###-####" data-inputmask-onbeforemask="srfmOptionAttrCallback" value="1234567890" />'
 		);
 
 		expect( input.inputmask ).toBeDefined();
-		expect( input.inputmask.opts.onBeforeMask ).not.toBe(
-			window.srfmMaskCallback
+		expect( input.inputmask.opts.onBeforeMask ).toBeNull();
+		expect( window.srfmOptionAttrCallback ).not.toHaveBeenCalled();
+	} );
+
+	it( 'ignores the data-inputmask JSON attribute on the element', () => {
+		const input = render(
+			`<input class="srfm-input-input" data-srfm-mask="(###) ###-####" data-inputmask="'onBeforeWrite': 'srfmJsonAttrCallback'" value="1234567890" />`
 		);
-		expect( window.srfmMaskCallback ).not.toHaveBeenCalled();
+
+		expect( input.inputmask ).toBeDefined();
+		expect( input.inputmask.opts.onBeforeWrite ).toBeNull();
+		expect( window.srfmJsonAttrCallback ).not.toHaveBeenCalled();
 	} );
 
 	it( 'leaves elements other than <input> unmasked', () => {

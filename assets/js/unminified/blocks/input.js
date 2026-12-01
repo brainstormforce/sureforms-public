@@ -5,7 +5,7 @@
 const srfmMaskedInputs = new WeakSet();
 
 // Input Masking
-// Masks only the <input> elements the Text field renders, with the options
+// Masks only <input> elements carrying the Text field class, with the options
 // built below. importDataAttributes is off, so Inputmask ignores option
 // attributes on the element (data-inputmask, data-inputmask-*).
 function inputFieldMasking( root = document ) {
