@@ -8,7 +8,8 @@ on:
       - 'composer.lock'
       - 'phpunit.xml'
       - 'bin/install-wp-tests.sh'
-      - '.github/workflows/phpunit.yml'
+      # Workflow files have PHPUnit guards under tests/unit/.
+      - '.github/workflows/**'
 
 concurrency:
     group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.head_ref || github.sha }}

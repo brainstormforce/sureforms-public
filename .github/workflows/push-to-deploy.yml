@@ -22,6 +22,8 @@ jobs:
       uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
       with:
         node-version: '24.16.0'
+        # No dependency cache for the WordPress.org build.
+        package-manager-cache: false
     - name: Build
       run: |
         npm ci
