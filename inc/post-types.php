@@ -107,14 +107,16 @@ class Post_Types {
 			return;
 		}
 
+		$icon = Helper::admin_bar_icon( 'core-admin/pencil', 'dashicons-edit' );
+
 		$wp_admin_bar->add_node(
 			[
 				'id'    => 'edit-form',
-				'title' => sprintf(
-					'<span class="ab-icon dashicons dashicons-edit" style="line-height:1.2;margin-right:4px;"></span>
-				<span class="ab-label" style="position:relative;top:-1px;">%s</span>',
+				'title' => $icon['prefix'] . sprintf(
+					'<span class="ab-label" style="position:relative;top:-1px;">%s</span>',
 					esc_html__( 'Edit Form', 'sureforms' )
 				),
+				'icon'  => $icon['icon'],
 				'href'  => esc_url( $edit_link ),
 				'meta'  => [
 					'title' => esc_attr__( 'Edit this form', 'sureforms' ),

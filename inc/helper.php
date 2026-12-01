@@ -1801,6 +1801,29 @@ class Helper {
 	}
 
 	/**
+	 * Icon for an admin bar node: core's SVG icon where WordPress has it (7.2+),
+	 * otherwise the given Dashicon placed before the node title.
+	 *
+	 * @param string $icon_name Registered icon name, such as `core-admin/pencil`.
+	 * @param string $dashicon  Dashicon class used when the icon is not registered.
+	 * @since 2.14.4
+	 * @return array{icon: string|false, prefix: string} `icon` for WP_Admin_Bar::add_node(), `prefix` for the start of the title.
+	 */
+	public static function admin_bar_icon( $icon_name, $dashicon ) {
+		if ( class_exists( '\WP_Icons_Registry' ) && \WP_Icons_Registry::get_instance()->is_registered( $icon_name ) ) {
+			return [
+				'icon'   => $icon_name,
+				'prefix' => '',
+			];
+		}
+
+		return [
+			'icon'   => false,
+			'prefix' => '<span class="ab-icon dashicons ' . esc_attr( $dashicon ) . '" style="line-height:1.2;margin-right:4px;"></span>',
+		];
+	}
+
+	/**
 	 * Strips JavaScript attributes from HTML content.
 	 *
 	 * @param string $html               The HTML content to process.

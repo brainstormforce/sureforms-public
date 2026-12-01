@@ -226,14 +226,15 @@ class Generate_Form_Markup {
 
 		$entries_base = admin_url( 'admin.php?page=' . SRFM_ENTRIES );
 		$node_id      = 'srfm-entries';
-		$icon         = '<span class="ab-icon dashicons dashicons-list-view" style="line-height:1.2;margin-right:4px;"></span>';
+		$icon         = Helper::admin_bar_icon( 'core-admin/table', 'dashicons-list-view' );
 
 		// Single form — link straight to its filtered entries.
 		if ( 1 === count( $form_ids ) ) {
 			$wp_admin_bar->add_node(
 				[
 					'id'    => $node_id,
-					'title' => $icon . '<span class="ab-label">' . esc_html__( 'Entries', 'sureforms' ) . '</span>',
+					'title' => $icon['prefix'] . '<span class="ab-label">' . esc_html__( 'Entries', 'sureforms' ) . '</span>',
+					'icon'  => $icon['icon'],
 					'href'  => esc_url( $entries_base . '#/?form=' . $form_ids[0] ),
 					// Core esc_attr()s meta['title'], so pass it unescaped here.
 					'meta'  => [ 'title' => __( 'View entries for this form', 'sureforms' ) ],
@@ -246,7 +247,8 @@ class Generate_Form_Markup {
 		$wp_admin_bar->add_node(
 			[
 				'id'    => $node_id,
-				'title' => $icon . '<span class="ab-label">' . esc_html__( 'Entries', 'sureforms' ) . '</span>',
+				'title' => $icon['prefix'] . '<span class="ab-label">' . esc_html__( 'Entries', 'sureforms' ) . '</span>',
+				'icon'  => $icon['icon'],
 				'href'  => esc_url( $entries_base ),
 				'meta'  => [ 'title' => __( 'View form entries', 'sureforms' ) ],
 			]
