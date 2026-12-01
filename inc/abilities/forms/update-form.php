@@ -37,7 +37,7 @@ class Update_Form extends Abstract_Ability {
 	public function __construct() {
 		$this->id          = 'sureforms/update-form';
 		$this->label       = __( 'Update SureForms Form', 'sureforms' );
-		$this->description = __( 'Update an existing SureForms form title, status (publish/draft/private/trash), fields, and/or metadata settings. Use status "trash" to trash a form, or change from "trash" to another status to restore it. Providing formFields replaces all existing fields.', 'sureforms' );
+		$this->description = __( 'Update an existing SureForms form title, status (publish/draft/private/trash), fields, and/or metadata settings. Use status "trash" to trash a form (requires Delete Abilities to be enabled), or change from "trash" to another status to restore it. Providing formFields replaces all existing fields.', 'sureforms' );
 		$this->capability  = 'manage_options';
 		$this->gated       = 'srfm_abilities_api_edit';
 	}
@@ -295,10 +295,18 @@ class Update_Form extends Abstract_Ability {
 
 		$previous_status = $post->post_status;
 		$updated_fields  = [];
+		$new_status      = sanitize_text_field( Helper::get_string_value( $input['status'] ?? '' ) );
+
+		// Checked before any write so a refused call changes nothing.
+		if ( 'trash' === $new_status ) {
+			$removal_error = $this->get_removal_gate_error();
+			if ( $removal_error ) {
+				return $removal_error;
+			}
+		}
 
 		// Handle status changes.
-		if ( ! empty( $input['status'] ) ) {
-			$new_status     = sanitize_text_field( Helper::get_string_value( $input['status'] ) );
+		if ( '' !== $new_status ) {
 			$allowed_status = [ 'publish', 'draft', 'private', 'trash' ];
 
 			if ( in_array( $new_status, $allowed_status, true ) ) {
