@@ -147,13 +147,26 @@ class Post_Types {
 	 * Normalize the _srfm_form_confirmation meta before it's sent to the REST API.
 	 * Ensures the meta data is type-safe and includes necessary defaults like `hide_copy`.
 	 *
+	 * Only replaces a `_srfm_form_confirmation` key that core already placed in the
+	 * prepared response. Core drops that key when the request's context or `_fields`
+	 * excludes it (the meta is registered for the edit context only), and this filter
+	 * runs after that, so a response without the key is returned unchanged.
+	 *
 	 * @param WP_REST_Response $response The REST response object.
 	 * @param WP_Post          $post     The post object.
 	 *
 	 * @return WP_REST_Response Modified REST response with normalized meta.
 	 * @since 1.7.3
+	 * @since x.x.x Leaves responses without the confirmation key untouched.
 	 */
 	public function sureforms_normalize_meta_for_rest( $response, $post ) {
+		$response_data = $response->get_data();
+
+		// array_key_exists, not isset: core reports legacy string-stored values as null.
+		if ( ! is_array( $response_data ) || ! isset( $response_data['meta'] ) || ! is_array( $response_data['meta'] ) || ! array_key_exists( '_srfm_form_confirmation', $response_data['meta'] ) ) {
+			return $response;
+		}
+
 		$meta_raw = get_post_meta( $post->ID, '_srfm_form_confirmation', true );
 		// Meta may be a PHP array (new forms stored via update_post_meta with an array)
 		// or a serialized/JSON string (legacy forms). Handle both.
@@ -191,15 +204,9 @@ class Post_Types {
 			}
 		}
 
-		$response_data = $response->get_data();
-		if ( is_array( $response_data ) ) {
-			if ( ! isset( $response_data['meta'] ) || ! is_array( $response_data['meta'] ) ) {
-				$response_data['meta'] = [];
-			}
+		$response_data['meta']['_srfm_form_confirmation'] = $form_confirmation;
+		$response->set_data( $response_data );
 
-			$response_data['meta']['_srfm_form_confirmation'] = $form_confirmation;
-			$response->set_data( $response_data );
-		}
 		return $response;
 	}
 

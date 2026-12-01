@@ -89,7 +89,7 @@ class Test_Post_Types extends TestCase {
 		update_post_meta( $form_id, '_srfm_form_confirmation', $confirmation );
 
 		$post     = get_post( $form_id );
-		$response = new WP_REST_Response( [ 'meta' => [] ] );
+		$response = new WP_REST_Response( [ 'meta' => [ '_srfm_form_confirmation' => [] ] ] );
 
 		$result = $post_types->sureforms_normalize_meta_for_rest( $response, $post );
 
@@ -122,7 +122,7 @@ class Test_Post_Types extends TestCase {
 		];
 
 		try {
-			$declared = $post_types->sureforms_normalize_meta_for_rest( new WP_REST_Response( [ 'meta' => [] ] ), $post )->get_data();
+			$declared = $post_types->sureforms_normalize_meta_for_rest( new WP_REST_Response( [ 'meta' => [ '_srfm_form_confirmation' => [] ] ] ), $post )->get_data();
 
 			$this->assertFalse( $declared['meta']['_srfm_form_confirmation'][0]['hide_copy'] );
 			$this->assertFalse( $declared['meta']['_srfm_form_confirmation'][0]['hide_download_all'] );
@@ -157,7 +157,7 @@ class Test_Post_Types extends TestCase {
 		update_post_meta( $form_id, '_srfm_form_confirmation', $confirmation );
 
 		$post     = get_post( $form_id );
-		$response = new WP_REST_Response( [ 'meta' => [] ] );
+		$response = new WP_REST_Response( [ 'meta' => [ '_srfm_form_confirmation' => [] ] ] );
 
 		$result = $post_types->sureforms_normalize_meta_for_rest( $response, $post );
 
@@ -427,6 +427,110 @@ class Test_Post_Types extends TestCase {
 		wp_set_current_user( 0 );
 		if ( function_exists( 'wp_delete_user' ) && ! is_wp_error( $admin ) ) {
 			wp_delete_user( (int) $admin );
+		}
+	}
+
+	/**
+	 * The filter must not add confirmation meta that core left out of the prepared
+	 * response (view context, restricted _fields, or no edit access).
+	 */
+	public function test_sureforms_normalize_meta_for_rest_skips_meta_absent_from_response() {
+		$post_types = new Post_Types();
+
+		$form_id = wp_insert_post(
+			[
+				'post_type'   => 'sureforms_form',
+				'post_status' => 'publish',
+				'post_title'  => 'Absent Meta Test',
+			]
+		);
+		update_post_meta( $form_id, '_srfm_form_confirmation', [ [ 'id' => 1, 'message' => '<p>Thanks</p>' ] ] );
+
+		$post = get_post( $form_id );
+
+		try {
+			$no_meta = $post_types->sureforms_normalize_meta_for_rest( new WP_REST_Response( [ 'id' => $form_id ] ), $post )->get_data();
+			$this->assertArrayNotHasKey( 'meta', $no_meta );
+
+			$other_meta = $post_types->sureforms_normalize_meta_for_rest( new WP_REST_Response( [ 'meta' => [ '_srfm_form_class_name' => '' ] ] ), $post )->get_data();
+			$this->assertArrayNotHasKey( '_srfm_form_confirmation', $other_meta['meta'] );
+		} finally {
+			wp_delete_post( $form_id, true );
+		}
+	}
+
+	/**
+	 * End to end through the REST server: an anonymous view-context request for a
+	 * published (or password-protected) form carries no confirmation meta, while an
+	 * administrator's edit-context request still gets the normalized value.
+	 */
+	public function test_sureforms_normalize_meta_for_rest_respects_rest_context() {
+		$original_user = get_current_user_id();
+		$admin_id      = wp_insert_user(
+			[
+				'user_login' => 'srfm_rest_ctx_admin_' . wp_generate_password( 6, false ),
+				'user_pass'  => wp_generate_password(),
+				'role'       => 'administrator',
+			]
+		);
+
+		$form_ids = [];
+		foreach ( [ '', 'secret' ] as $password ) {
+			$form_id = wp_insert_post(
+				[
+					'post_type'     => 'sureforms_form',
+					'post_status'   => 'publish',
+					'post_title'    => 'REST Context Test',
+					'post_password' => $password,
+				]
+			);
+			update_post_meta(
+				$form_id,
+				'_srfm_form_confirmation',
+				[
+					[
+						'id'      => 1,
+						'message' => '<img src="image/svg+xml;base64,abc123" />',
+					],
+				]
+			);
+			$form_ids[] = $form_id;
+		}
+
+		try {
+			wp_set_current_user( 0 );
+			foreach ( $form_ids as $form_id ) {
+				$data = rest_get_server()->dispatch( new WP_REST_Request( 'GET', '/wp/v2/sureforms_form/' . $form_id ) )->get_data();
+				$this->assertArrayNotHasKey( '_srfm_form_confirmation', $data['meta'] ?? [], 'Anonymous single-item response exposed confirmation meta.' );
+			}
+
+			$collection = rest_get_server()->dispatch( new WP_REST_Request( 'GET', '/wp/v2/sureforms_form' ) )->get_data();
+			$this->assertIsArray( $collection );
+			foreach ( $collection as $item ) {
+				$this->assertArrayNotHasKey( '_srfm_form_confirmation', $item['meta'] ?? [], 'Anonymous collection response exposed confirmation meta.' );
+			}
+
+			wp_set_current_user( $admin_id );
+			$request = new WP_REST_Request( 'GET', '/wp/v2/sureforms_form/' . $form_ids[0] );
+			$request->set_param( 'context', 'edit' );
+			$data = rest_get_server()->dispatch( $request )->get_data();
+
+			$this->assertStringContainsString( 'data:image/svg+xml;base64', $data['meta']['_srfm_form_confirmation'][0]['message'] );
+
+			// Legacy forms hold a serialized string, which core reports as null; the editor still gets the array.
+			update_post_meta( $form_ids[0], '_srfm_form_confirmation', serialize( [ [ 'id' => 2, 'message' => '<p>Legacy</p>' ] ] ) ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_serialize -- Reproduces the legacy stored shape.
+			$data = rest_get_server()->dispatch( $request )->get_data();
+
+			$this->assertSame( '<p>Legacy</p>', $data['meta']['_srfm_form_confirmation'][0]['message'] );
+		} finally {
+			wp_set_current_user( $original_user );
+			foreach ( $form_ids as $form_id ) {
+				wp_delete_post( $form_id, true );
+			}
+			if ( ! function_exists( 'wp_delete_user' ) ) {
+				require_once ABSPATH . 'wp-admin/includes/user.php';
+			}
+			wp_delete_user( $admin_id );
 		}
 	}
 }
