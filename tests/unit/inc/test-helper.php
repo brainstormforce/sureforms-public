@@ -2130,6 +2130,22 @@ class Test_Helper extends TestCase {
     }
 
     /**
+     * Test that the result never contains a CSS comment marker.
+     */
+    public function test_sanitize_css_value_neutralizes_comment_markers() {
+        foreach ( [ 'red/*', 'red/;*', 'red//**', 'red*//*/', 'red*;/' ] as $value ) {
+            $sanitized = Helper::sanitize_css_value( $value );
+            $this->assertStringNotContainsString( '/*', $sanitized, $value );
+            $this->assertStringNotContainsString( '*/', $sanitized, $value );
+        }
+        $this->assertSame(
+            'calc( var( --srfm-dropdown-padding-right ) + 20px )',
+            Helper::sanitize_css_value( 'calc( var( --srfm-dropdown-padding-right ) + 20px )' )
+        );
+        $this->assertSame( 'hsl( from #fff h s l / 0.05 )', Helper::sanitize_css_value( 'hsl( from #fff h s l / 0.05 )' ) );
+    }
+
+    /**
      * Test that non-string values are handled gracefully.
      */
     public function test_sanitize_css_value_handles_non_string_values() {

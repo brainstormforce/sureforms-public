@@ -300,6 +300,10 @@ class Helper {
 		$value = self::get_string_value( $value );
 		// Strip characters that can break out of a CSS property value context.
 		$value = preg_replace( '/[{}<>;\\\\"\'`]/', '', $value ) ?? '';
+		// Leave no CSS comment marker, so the value cannot comment out the declarations after it.
+		while ( preg_match( '#/\*|\*/#', $value ) ) {
+			$value = preg_replace( '#(/)(\*)|(\*)(/)#', '$1$3 $2$4', $value ) ?? '';
+		}
 		// Remove dangerous CSS functions (url, expression, import, etc.) while preserving safe ones (rgb, hsl, linear-gradient, etc.).
 		return preg_replace( '/\b(url|expression|import|javascript)\s*\(/i', '(', $value ) ?? '';
 	}
