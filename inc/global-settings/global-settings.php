@@ -273,6 +273,20 @@ class Global_Settings {
 		$srfm_email_sent_to   = sanitize_email( $setting_options['srfm_email_sent_to'] ?? get_option( 'admin_email' ) );
 		$srfm_schedule_report = $setting_options['srfm_schedule_report'] ?? __( 'Monday', 'sureforms' );
 
+		$new_options = [
+			'srfm_email_summary'   => $srfm_email_summary,
+			'srfm_email_sent_to'   => $srfm_email_sent_to,
+			'srfm_schedule_report' => $srfm_schedule_report,
+		];
+
+		// Persist first: the scheduler reads the stored option, so it must already hold these values.
+		$saved = update_option( 'srfm_email_summary_settings_options', $new_options );
+
+		// update_option() also returns false for an unchanged value; only a real write failure keeps the existing schedule.
+		if ( ! $saved && get_option( 'srfm_email_summary_settings_options' ) !== $new_options ) {
+			return false;
+		}
+
 		Events_Scheduler::unschedule_events( 'srfm_weekly_scheduled_events' );
 
 		// The summary reads the entries table and its handler only boots with Entries on;
@@ -281,14 +295,7 @@ class Global_Settings {
 			Email_Summary::schedule_weekly_entries_email();
 		}
 
-		return update_option(
-			'srfm_email_summary_settings_options',
-			[
-				'srfm_email_summary'   => $srfm_email_summary,
-				'srfm_email_sent_to'   => $srfm_email_sent_to,
-				'srfm_schedule_report' => $srfm_schedule_report,
-			]
-		);
+		return $saved;
 	}
 
 	/**
