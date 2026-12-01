@@ -53,12 +53,12 @@ class Post_Types {
 	 * mode on, block themes show the post type's template (a preview with Edit and
 	 * Create new) in the form sidebar from WordPress 7.2.
 	 *
-	 * @param array<string,mixed>      $settings Block editor settings.
-	 * @param \WP_Block_Editor_Context $context  Block editor context.
+	 * @param array<string,mixed>           $settings Block editor settings.
+	 * @param \WP_Block_Editor_Context|null $context  Block editor context. Settings are returned unchanged without one.
 	 * @since 2.14.4
 	 * @return array<string,mixed>
 	 */
-	public function disable_template_mode_for_forms( $settings, $context ) {
+	public function disable_template_mode_for_forms( $settings, $context = null ) {
 		if ( isset( $context->post ) && $context->post instanceof \WP_Post && SRFM_FORMS_POST_TYPE === $context->post->post_type ) {
 			$settings['supportsTemplateMode'] = false;
 		}

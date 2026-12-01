@@ -459,18 +459,30 @@ class Test_Post_Types extends TestCase {
 			]
 		);
 
-		$on = [ 'supportsTemplateMode' => true ];
+		$on         = [ 'supportsTemplateMode' => true ];
+		$post_types = Post_Types::get_instance();
 
-		$form_settings = apply_filters( 'block_editor_settings_all', $on, new WP_Block_Editor_Context( [ 'post' => get_post( $form_id ) ] ) );
-		$post_settings = apply_filters( 'block_editor_settings_all', $on, new WP_Block_Editor_Context( [ 'post' => get_post( $post_id ) ] ) );
-		$site_settings = apply_filters( 'block_editor_settings_all', $on, new WP_Block_Editor_Context( [ 'name' => 'core/edit-site' ] ) );
+		$form_settings = $post_types->disable_template_mode_for_forms( $on, new WP_Block_Editor_Context( [ 'post' => get_post( $form_id ) ] ) );
+		$post_settings = $post_types->disable_template_mode_for_forms( $on, new WP_Block_Editor_Context( [ 'post' => get_post( $post_id ) ] ) );
+		$site_settings = $post_types->disable_template_mode_for_forms( $on, new WP_Block_Editor_Context( [ 'name' => 'core/edit-site' ] ) );
 
 		wp_delete_post( $form_id, true );
 		wp_delete_post( $post_id, true );
 
+		$this->assertSame( 10, has_filter( 'block_editor_settings_all', [ $post_types, 'disable_template_mode_for_forms' ] ) );
 		$this->assertFalse( $form_settings['supportsTemplateMode'] );
 		$this->assertTrue( $post_settings['supportsTemplateMode'] );
 		$this->assertTrue( $site_settings['supportsTemplateMode'] );
+	}
+
+	/**
+	 * A caller that applies block_editor_settings_all with the settings only
+	 * gets them back unchanged.
+	 */
+	public function test_disable_template_mode_for_forms_without_context() {
+		$on = [ 'supportsTemplateMode' => true ];
+
+		$this->assertSame( $on, Post_Types::get_instance()->disable_template_mode_for_forms( $on ) );
 	}
 
 	/**
