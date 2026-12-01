@@ -557,22 +557,7 @@ if ( ! class_exists( 'Spec_Gb_Helper' ) ) {
 						continue;
 					}
 					if ( 'core/block' === $block['blockName'] ) {
-						$id = ( isset( $block['attrs']['ref'] ) ) ? $block['attrs']['ref'] : 0;
-
-						$is_block_seen = in_array( $id, self::$seen_refs, true );
-
-						if ( $id && ! $is_block_seen ) {
-							self::$seen_refs[] = $id;
-							$content           = get_post_field( 'post_content', $id );
-
-							$reusable_blocks = $this->parse( $content );
-
-							$assets = $this->get_assets( $reusable_blocks );
-
-							self::$stylesheet .= $assets['css'];
-							self::$script     .= $assets['js'];
-
-						}
+						$this->add_block_ref_assets( $block );
 					} else {
 
 						$block_assets = $this->get_block_css_and_js( $block );
@@ -611,6 +596,38 @@ if ( ! class_exists( 'Spec_Gb_Helper' ) ) {
 				'css' => $desktop . $tab_styling_css . $mob_styling_css,
 				'js'  => $js,
 			];
+		}
+
+		/**
+		 * Append the assets of the synced pattern a core/block references.
+		 *
+		 * Every core/block ref, top-level or nested, goes through here. Each ref
+		 * is expanded at most once per request (self::$seen_refs), which bounds
+		 * the walk for refs that cycle back to themselves, and only a published,
+		 * non-password wp_block is expanded, matching what core's
+		 * render_block_core_block() will render.
+		 *
+		 * @param array $block A core/block block.
+		 * @since x.x.x
+		 * @return void
+		 */
+		private function add_block_ref_assets( $block ) {
+			$ref = isset( $block['attrs']['ref'] ) && is_scalar( $block['attrs']['ref'] ) ? absint( $block['attrs']['ref'] ) : 0;
+
+			if ( ! $ref || in_array( $ref, self::$seen_refs, true ) ) {
+				return;
+			}
+			self::$seen_refs[] = $ref;
+
+			$ref_post = get_post( $ref );
+			if ( ! $ref_post instanceof \WP_Post || 'wp_block' !== $ref_post->post_type || 'publish' !== $ref_post->post_status || ! empty( $ref_post->post_password ) ) {
+				return;
+			}
+
+			$assets = $this->get_assets( $this->parse( $ref_post->post_content ) );
+
+			self::$stylesheet .= $assets['css'];
+			self::$script     .= $assets['js'];
 		}
 
 		/**
@@ -977,18 +994,7 @@ if ( ! class_exists( 'Spec_Gb_Helper' ) ) {
 				if ( isset( $block['innerBlocks'] ) ) {
 					foreach ( $block['innerBlocks'] as $j => $inner_block ) {
 						if ( 'core/block' === $inner_block['blockName'] ) {
-							$id = ( isset( $inner_block['attrs']['ref'] ) ) ? $inner_block['attrs']['ref'] : 0;
-
-							if ( $id ) {
-								$content = get_post_field( 'post_content', $id );
-
-								$reusable_blocks = $this->parse( $content );
-
-								$assets = $this->get_assets( $reusable_blocks );
-
-								self::$stylesheet .= $assets['css'];
-								self::$script     .= $assets['js'];
-							}
+							$this->add_block_ref_assets( $inner_block );
 						} else {
 							// Get CSS for the Block.
 							$inner_assets    = $this->get_block_css_and_js( $inner_block );
