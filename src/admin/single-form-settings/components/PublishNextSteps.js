@@ -34,6 +34,7 @@ import { cn } from '@Utils/Helpers';
 import {
 	mailStepCopy,
 	siteStepCopy,
+	stripeStepCopy,
 	testStepCopy,
 } from '@Admin/components/get-started/step-copy';
 
@@ -465,6 +466,8 @@ const PublishNextSteps = ( { formId } ) => {
 	// a page opened from "Add your form to your site": they may have updated it.
 	const [ placement, setPlacement ] = useState( data.embedded_on || null );
 	const siteOpened = useRef( false );
+	// Stripe is connected in another tab, so it is read again on return too.
+	const stripeOpened = useRef( false );
 	useEffect( () => {
 		apiFetch( {
 			path: `/sureforms/v1/get-started/editor?form_id=${ formId }`,
@@ -480,13 +483,19 @@ const PublishNextSteps = ( { formId } ) => {
 	}, [ formId ] );
 	useEffect( () => {
 		const refresh = () => {
-			if ( ! siteOpened.current ) {
+			if ( ! siteOpened.current && ! stripeOpened.current ) {
 				return;
 			}
 			apiFetch( {
 				path: `/sureforms/v1/get-started/editor?form_id=${ formId }`,
 			} )
-				.then( ( res ) => setPlacement( res?.embedded_on || null ) )
+				.then( ( res ) => {
+					if ( ! res ) {
+						return;
+					}
+					setPlacement( res.embedded_on || null );
+					setData( ( now ) => ( { ...now, stripe: res.stripe } ) );
+				} )
 				.catch( () => {} );
 		};
 		window.addEventListener( 'focus', refresh );
@@ -940,6 +949,11 @@ const PublishNextSteps = ( { formId } ) => {
 	// Visitors can reach the form: it is on a published page, or its own
 	// Instant Form page is on.
 	const siteState = placement || instantForm ? 'done' : 'open';
+	// Only on a payment form: it takes no money until Stripe is connected.
+	let stripeState = null;
+	if ( data.stripe ) {
+		stripeState = data.stripe.connected ? 'done' : 'open';
+	}
 	let siteDetail = siteStepCopy().text;
 	if ( placement?.title ) {
 		siteDetail = sprintf(
@@ -994,6 +1008,7 @@ const PublishNextSteps = ( { formId } ) => {
 	const required = [
 		'done',
 		...( mailNeededSetup.current ? [ mailOk ? 'done' : mailState ] : [] ),
+		...( stripeState ? [ stripeState ] : [] ),
 		siteState,
 	];
 	const doneCount = required.filter( ( state ) => 'done' === state ).length;
@@ -1113,6 +1128,29 @@ const PublishNextSteps = ( { formId } ) => {
 										</Button>
 									)
 								) }
+							</Step>
+						) }
+
+						{ stripeState && (
+							<Step
+								state={ stripeState }
+								title={ stripeStepCopy().title }
+								detail={ stripeStepCopy().text }
+							>
+								<Button
+									size="sm"
+									variant="outline"
+									tag="a"
+									href={ data.stripe.url }
+									target="_blank"
+									rel="noopener noreferrer"
+									onClick={ () => {
+										stripeOpened.current = true;
+									} }
+									className="no-underline hover:no-underline focus:no-underline"
+								>
+									{ stripeStepCopy().action }
+								</Button>
 							</Step>
 						) }
 
@@ -1521,7 +1559,16 @@ const PublishNextSteps = ( { formId } ) => {
 											{ __( 'View test response', 'sureforms' ) }
 										</Button>
 									) }
-									<Button variant="primary" onClick={ closeTest }>
+									<Button
+										variant="primary"
+										onClick={ () => {
+											closeTest();
+											// Straight on to the fix it names, when there is one.
+											if ( 'warning' === mailState && mailFixUrl ) {
+												setPopup( 'mail' );
+											}
+										} }
+									>
 										{ 'warning' === mailState
 											? __( 'Next: fix email delivery', 'sureforms' )
 											: __( 'Next: check your notification email', 'sureforms' ) }

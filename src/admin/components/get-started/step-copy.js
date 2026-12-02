@@ -53,6 +53,21 @@ export const mailStepCopy = ( state ) => {
 };
 
 /**
+ * The step a payment form needs before it can take money.
+ *
+ * @since x.x.x
+ * @return {{title: string, text: string, action: string}} Title, detail and button.
+ */
+export const stripeStepCopy = () => ( {
+	title: __( 'Connect Stripe to take payments', 'sureforms' ),
+	text: __(
+		'Your payment form can only collect money once Stripe is connected',
+		'sureforms'
+	),
+	action: __( 'Connect Stripe', 'sureforms' ),
+} );
+
+/**
  * The step that puts the form where visitors can reach it.
  *
  * @since x.x.x

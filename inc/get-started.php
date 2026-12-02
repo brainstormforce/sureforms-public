@@ -379,7 +379,14 @@ class Get_Started {
 		$user_id = wp_validate_auth_cookie( '', 'logged_in' );
 		$is_test = $user_id && user_can( $user_id, 'manage_options' );
 		$key     = $is_test ? 'test_entry_at' : 'real_entry_at';
-		$saved   = $this->get_saved();
+
+		// Without Stripe a payment form saves the entry but takes no money, so
+		// it is not the form working yet: no "first real entry" for it.
+		if ( ! $is_test && ! Stripe_Helper::is_stripe_connected() && $this->form_has_payment( absint( $form_id ) ) ) {
+			return;
+		}
+
+		$saved = $this->get_saved();
 
 		if ( ! empty( $saved[ $key ] ) ) {
 			return;
@@ -1105,6 +1112,11 @@ class Get_Started {
 				'mail_url'    => $this->get_mail_url( $mail ),
 				// The first published page or post the form is on, for its status line.
 				'embedded_on' => $form_id ? Form_Placement::find( Helper::get_integer_value( $form_id ) ) : null,
+				// A payment form takes no money until Stripe is connected.
+				'stripe'      => $this->form_has_payment( Helper::get_integer_value( $form_id ) ) ? [
+					'connected' => Stripe_Helper::is_stripe_connected(),
+					'url'       => Stripe_Helper::get_stripe_settings_url(),
+				] : null,
 			];
 		}
 
@@ -1767,6 +1779,17 @@ class Get_Started {
 		if ( 'payments' === $this->get_goal() ) {
 			return true;
 		}
+		return $this->form_has_payment( $form_id );
+	}
+
+	/**
+	 * Whether a form has a payment field.
+	 *
+	 * @param int $form_id Form ID, 0 for none.
+	 * @since x.x.x
+	 * @return bool
+	 */
+	private function form_has_payment( $form_id ) {
 		return $form_id && has_block( 'srfm/payment', Helper::get_string_value( get_post_field( 'post_content', $form_id ) ) );
 	}
 
