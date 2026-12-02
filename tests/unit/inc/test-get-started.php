@@ -510,6 +510,54 @@ class Test_Get_Started extends WP_UnitTestCase {
 		$this->assertArrayHasKey( 'stripe', $this->items() );
 	}
 
+	/**
+	 * Without Stripe a payment form keeps the entry but takes no money: that
+	 * is not the form working, so it is not its first real entry. Once Stripe
+	 * is connected it is.
+	 */
+	public function test_record_entry_a_payment_form_without_stripe_is_not_a_real_entry() {
+		$form = $this->make_form( 'publish', 'template' );
+		wp_update_post(
+			[
+				'ID'           => $form,
+				'post_content' => '<!-- wp:srfm/payment {"block_id":"a1"} /-->',
+			]
+		);
+		unset( $_COOKIE[ LOGGED_IN_COOKIE ] );
+
+		Get_Started::get_instance()->record_entry( 1, $form );
+		$this->assertFalse( $this->items()['entry']['done'], 'No money taken, no first real entry.' );
+		$this->assertFalse( Get_Started::get_instance()->get_state()['ask_feedback'] );
+
+		Helper::update_srfm_option( 'payment_settings', [ 'stripe' => [ 'stripe_connected' => true ] ] );
+		Get_Started::get_instance()->record_entry( 2, $form );
+		$this->assertTrue( $this->items()['entry']['done'] );
+	}
+
+	/**
+	 * The editor panel gets a Stripe step for a payment form only, done once
+	 * Stripe is connected.
+	 */
+	public function test_get_editor_data_has_a_stripe_step_for_a_payment_form_only() {
+		wp_set_current_user( self::factory()->user->create( [ 'role' => 'administrator' ] ) );
+		$plain = $this->make_form( 'publish', 'template' );
+		$this->assertNull( Get_Started::get_instance()->get_editor_data( $plain )['stripe'] );
+
+		$paid = $this->make_form( 'publish', 'template' );
+		wp_update_post(
+			[
+				'ID'           => $paid,
+				'post_content' => '<!-- wp:srfm/payment {"block_id":"a1"} /-->',
+			]
+		);
+		$stripe = Get_Started::get_instance()->get_editor_data( $paid )['stripe'];
+		$this->assertFalse( $stripe['connected'] );
+		$this->assertNotEmpty( $stripe['url'] );
+
+		Helper::update_srfm_option( 'payment_settings', [ 'stripe' => [ 'stripe_connected' => true ] ] );
+		$this->assertTrue( Get_Started::get_instance()->get_editor_data( $paid )['stripe']['connected'] );
+	}
+
 	public function test_unknown_answers_are_refused() {
 		$this->assertSame( 400, $this->post( 'get-started/mood', [ 'mood' => 'meh' ] )->get_status() );
 		$this->assertSame( 400, $this->post( 'get-started/entry-feedback', [ 'answer' => 'maybe' ] )->get_status() );

@@ -8,6 +8,7 @@ import AddToSiteDialog from '@Admin/components/share-form/AddToSiteDialog';
 import {
 	mailStepCopy,
 	siteStepCopy,
+	stripeStepCopy,
 	testStepCopy,
 } from '@Admin/components/get-started/step-copy';
 
@@ -137,14 +138,7 @@ const describe = ( item ) => {
 				action: __( 'View guide', 'sureforms' ),
 			};
 		case 'stripe':
-			return {
-				title: __( 'Connect Stripe to take payments', 'sureforms' ),
-				text: __(
-					'Your payment form can only collect money once Stripe is connected',
-					'sureforms'
-				),
-				action: __( 'Connect Stripe', 'sureforms' ),
-			};
+			return stripeStepCopy();
 		case 'entry':
 			return {
 				title: __( 'Get your first real entry', 'sureforms' ),
@@ -388,7 +382,8 @@ const GetStartedList = () => {
 						{ __( 'Set up with SureMail (free)', 'sureforms' ) }
 					</Button>
 				) }
-				{ ! item.done && 'site' === item.id && (
+				{ /* Nothing to place until a form is published. */ }
+				{ ! item.done && 'site' === item.id && !! item.form_id && (
 					<Button
 						size="sm"
 						variant={ isCurrent ? 'primary' : 'outline' }
