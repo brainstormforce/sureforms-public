@@ -838,6 +838,10 @@ class Test_Helper extends TestCase {
                 'input'    => '',
                 'expected' => '',
             ],
+            'content after svg with unclosed child' => [
+                'input'    => '<p>Before</p><svg><path d="M0 0"></svg><p>After</p>',
+                'expected' => '<p>Before</p><p>After</p>',
+            ],
         ];
 
 
@@ -3507,6 +3511,39 @@ class Test_Helper extends TestCase {
         }
 
         $this->assertSame( 1, Helper::hit_rate_counter( 'srfm_t5_', $key ), 'Once released, the bucket counts normally and the denied hit was not stored.' );
+    }
+
+    /**
+     * Helper::kses_post() keeps the content after a disallowed SVG and still sanitizes.
+     * Edge cases and the save paths that use it are in test-kses-post.php.
+     */
+    public function test_kses_post() {
+        $out = Helper::kses_post( '<p>Before</p><svg><path d="M0 0"></svg><p>After</p><script>x</script>' );
+
+        $this->assertStringContainsString( '<p>After</p>', $out );
+        $this->assertStringNotContainsString( '<svg', $out );
+        $this->assertStringNotContainsString( '<script', $out );
+        $this->assertSame( '', Helper::kses_post( null ) );
+    }
+
+    /**
+     * Helper::admin_bar_icon() gives core's icon when it is registered and the
+     * Dashicon span otherwise. The nodes that use it are in test-admin-bar-icons.php.
+     */
+    public function test_admin_bar_icon() {
+        $fallback = Helper::admin_bar_icon( 'srfm-test/not-registered', 'dashicons-edit' );
+        $this->assertFalse( $fallback['icon'] );
+        $this->assertStringContainsString( 'ab-icon dashicons dashicons-edit', $fallback['prefix'] );
+
+        if ( class_exists( '\WP_Icons_Registry' ) && \WP_Icons_Registry::get_instance()->is_registered( 'core-admin/pencil' ) ) {
+            $this->assertSame(
+                [
+                    'icon'   => 'core-admin/pencil',
+                    'prefix' => '',
+                ],
+                Helper::admin_bar_icon( 'core-admin/pencil', 'dashicons-edit' )
+            );
+        }
     }
 
 }
