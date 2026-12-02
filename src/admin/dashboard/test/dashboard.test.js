@@ -17,6 +17,9 @@ jest.mock(
 jest.mock( '../FormsOverview', () => () => 'forms-overview' );
 // jest.mock() is only hoisted as a top-level call, so one per module.
 jest.mock( '../GetStarted', () => () => null );
+jest.mock( '../GetStartedList', () => () => null );
+jest.mock( '../FirstEntryQuestion', () => () => null );
+jest.mock( '../ResumeSetup', () => () => null );
 jest.mock( '../ExtendTab', () => () => null );
 jest.mock( '../ActionItems', () => () => null );
 jest.mock( '../QuickAccessTab', () => () => null );
