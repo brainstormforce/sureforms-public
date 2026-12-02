@@ -288,6 +288,162 @@ class Block_Templates {
 	}
 
 	/**
+	 * Build a srfm/address container block with its inner sub-fields.
+	 *
+	 * The free `srfm/address` block is an InnerBlocks container whose saved
+	 * markup must carry the sub-fields, so they are emitted here as nested
+	 * `srfm/input` blocks plus a Country `srfm/dropdown` whose options come
+	 * from the server-readable `inc/fields/countries.json`.
+	 *
+	 * Args:
+	 *  - `label`, `help`, `slug`, `block_id` (optional, else generated), `required`.
+	 *  - `fields` (optional) list of sub-fields, each
+	 *    `{key, label, required, placeholder, slug, block_id, options}`. The
+	 *    `country` key becomes a dropdown (country list when `options` is
+	 *    empty). When omitted, the native six-field template is used, with
+	 *    child slugs derived as `<parent slug>-<key>` so they stay unique.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param array<string,mixed> $args Field args.
+	 * @return string Block markup with innerBlocks.
+	 */
+	public static function address( array $args ) {
+		$required    = self::bool( $args, 'required' );
+		$parent_slug = self::slug_from_args( $args, 'address' );
+		$block_id    = self::str( $args, 'block_id' );
+		$attrs       = self::strip_empty(
+			[
+				'label'    => self::str( $args, 'label', 'Address' ),
+				'help'     => self::str( $args, 'help' ),
+				'slug'     => $parent_slug,
+				'block_id' => '' !== $block_id ? $block_id : self::block_id(),
+			]
+		);
+
+		$fields = isset( $args['fields'] ) && is_array( $args['fields'] ) ? $args['fields'] : [];
+		if ( empty( $fields ) ) {
+			$defaults = [
+				'address_line_1' => 'Address Line 1',
+				'address_line_2' => 'Address Line 2',
+				'city'           => 'City',
+				'state'          => 'State',
+				'zip'            => 'Postal Code',
+				'country'        => 'Country',
+			];
+			foreach ( $defaults as $key => $label ) {
+				$fields[] = [
+					'key'      => $key,
+					'label'    => $label,
+					'required' => 'address_line_2' === $key ? false : $required,
+				];
+			}
+		}
+
+		$children = '';
+		foreach ( $fields as $field ) {
+			if ( ! is_array( $field ) ) {
+				continue;
+			}
+			$key        = self::str( $field, 'key', 'field' );
+			$child_slug = self::str( $field, 'slug' );
+			$child_id   = self::str( $field, 'block_id' );
+			$child      = [
+				'label'       => self::str( $field, 'label', 'Field' ),
+				'placeholder' => self::str( $field, 'placeholder' ),
+				'required'    => self::bool( $field, 'required' ),
+				'fieldWidth'  => 50,
+				'slug'        => '' !== $child_slug ? $child_slug : $parent_slug . '-' . str_replace( '_', '-', sanitize_title( $key ) ),
+				'block_id'    => '' !== $child_id ? $child_id : self::block_id(),
+			];
+			if ( 'country' === $key ) {
+				$options          = isset( $field['options'] ) && is_array( $field['options'] ) && ! empty( $field['options'] )
+					? self::format_options( $field, 'label' )
+					: self::country_options();
+				$child['options'] = $options;
+				$children        .= "\t" . self::serialize_block( 'srfm/dropdown', self::strip_empty( $child ) );
+				continue;
+			}
+			$children .= "\t" . self::serialize_block( 'srfm/input', self::strip_empty( $child ) );
+		}
+
+		$json = self::encode_attrs( $attrs );
+		return "<!-- wp:srfm/address {$json} -->\n{$children}<!-- /wp:srfm/address -->\n";
+	}
+
+	/**
+	 * Build a srfm/advanced-heading block (title + optional description).
+	 *
+	 * Both strings are run through `wp_kses_post()` because the heading block
+	 * prints `headingTitle` / `headingDesc` without escaping.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param array<string,mixed> $args Args: `label` (title), `description`, `align`, `tag`, `block_id`.
+	 * @return string
+	 */
+	public static function heading( array $args ) {
+		$title    = wp_kses_post( self::str( $args, 'label' ) );
+		$desc     = wp_kses_post( self::str( $args, 'description' ) );
+		$align    = self::str( $args, 'align', 'left' );
+		$tag      = self::str( $args, 'tag', 'h3' );
+		$block_id = self::str( $args, 'block_id' );
+		$attrs    = [
+			'block_id'           => '' !== $block_id ? $block_id : self::block_id(),
+			'headingTitleToggle' => '' !== $title,
+			'headingTitle'       => $title,
+			'headingTag'         => in_array( $tag, [ 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'div' ], true ) ? $tag : 'h3',
+			'headingAlign'       => in_array( $align, [ 'left', 'center', 'right' ], true ) ? $align : 'left',
+		];
+		if ( '' !== $desc ) {
+			$attrs['headingDescToggle'] = true;
+			$attrs['headingDesc']       = $desc;
+		}
+		return self::serialize_block( 'srfm/advanced-heading', $attrs );
+	}
+
+	/**
+	 * Merge attributes into the FIRST block opener of a markup string.
+	 *
+	 * Lets importers post-process emitter output (deterministic `block_id`,
+	 * `fieldWidth`, `isConditionalLogic`, block-specific extras) without each
+	 * emitter growing an arg for every attribute. The merged attributes are
+	 * re-encoded with the same JSON_HEX_* flags as every emitter, so hostile
+	 * strings still cannot terminate the block comment. Only the first opener
+	 * is touched — inner blocks of a container are left as-is. Markup without
+	 * a parseable opener is returned unchanged.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param string              $markup Serialized block markup.
+	 * @param array<string,mixed> $attrs  Attributes to merge (override existing keys).
+	 * @return string
+	 */
+	public static function merge_attrs( $markup, array $attrs ) {
+		$markup = (string) $markup;
+		if ( empty( $attrs ) || ! preg_match( '/<!--\s+wp:([a-z0-9-]+(?:\/[a-z0-9-]+)?)(\s+(\{.*?\}))?\s+(\/)?-->/s', $markup, $m, PREG_OFFSET_CAPTURE ) ) {
+			return $markup;
+		}
+		$existing = [];
+		if ( isset( $m[3] ) && is_array( $m[3] ) && '' !== $m[3][0] ) {
+			$decoded = json_decode( $m[3][0], true );
+			if ( ! is_array( $decoded ) ) {
+				return $markup;
+			}
+			/**
+			 * Decoded attributes.
+			 *
+			 * @var array<string,mixed> $existing
+			 */
+			$existing = $decoded;
+		}
+		$merged      = array_merge( $existing, $attrs );
+		$self_close  = isset( $m[4] ) && is_array( $m[4] ) && '/' === $m[4][0];
+		$replacement = '<!-- wp:' . $m[1][0] . ' ' . self::encode_attrs( $merged ) . ( $self_close ? ' /-->' : ' -->' );
+		return substr_replace( $markup, $replacement, (int) $m[0][1], strlen( $m[0][0] ) );
+	}
+
+	/**
 	 * Generate a deterministic Gutenberg-style block id.
 	 *
 	 * @since 2.11.0
@@ -296,6 +452,33 @@ class Block_Templates {
 	 */
 	public static function block_id() {
 		return substr( md5( wp_generate_uuid4() ), 0, 8 );
+	}
+
+	/**
+	 * ISO-2 (upper-case) → country name map from `inc/fields/countries.json`.
+	 *
+	 * @since x.x.x
+	 *
+	 * @return array<string,string>
+	 */
+	public static function countries() {
+		static $cache = null;
+		if ( is_array( $cache ) ) {
+			return $cache;
+		}
+		$cache = [];
+		$path  = SRFM_DIR . 'inc/fields/countries.json';
+		// Local bundled catalogue — wp_remote_get() is for remote URLs only.
+		$raw  = is_readable( $path ) ? file_get_contents( $path ) : false; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+		$list = is_string( $raw ) ? json_decode( $raw, true ) : null;
+		if ( is_array( $list ) ) {
+			foreach ( $list as $entry ) {
+				if ( is_array( $entry ) && isset( $entry['name'], $entry['code'] ) && is_string( $entry['name'] ) && is_string( $entry['code'] ) ) {
+					$cache[ strtoupper( $entry['code'] ) ] = $entry['name'];
+				}
+			}
+		}
+		return $cache;
 	}
 
 	/**
@@ -488,5 +671,20 @@ class Block_Templates {
 			}
 		}
 		return empty( $out ) ? [ [ $label_key => 'Option 1' ] ] : $out;
+	}
+
+	/**
+	 * Country dropdown options read from the bundled `inc/fields/countries.json`.
+	 *
+	 * @since x.x.x
+	 *
+	 * @return array<int,array<string,string>>
+	 */
+	private static function country_options() {
+		$out = [];
+		foreach ( self::countries() as $name ) {
+			$out[] = [ 'label' => $name ];
+		}
+		return empty( $out ) ? [ [ 'label' => 'Option 1' ] ] : $out;
 	}
 }
