@@ -386,6 +386,13 @@ class Form_Templates {
 		 * (step titles for multi-step forms), `features` (extra "Included"
 		 * feature ids, such as `calculation`) and the Pro keys in PRO_FEATURE_KEYS.
 		 *
+		 * A template with a look of its own may set `colors` (hex overrides for
+		 * its theme's `page`, `background`, `primary`, `text` and `on_primary`),
+		 * `styling` (values of the `_srfm_forms_styling` meta, such as the form's
+		 * padding and corners), `instant_form` (values for the form's own page,
+		 * keys of the `_srfm_instant_form_settings` meta) and `custom_css` (saved
+		 * as the new form's custom CSS).
+		 *
 		 * `email_all_data => false` leaves the answers out of the site owner's
 		 * email, so it only sends `email_intro` (a template without an intro
 		 * keeps them).
@@ -1606,6 +1613,14 @@ class Form_Templates {
 		$metas['_srfm_form_confirmation'] = self::confirmation_meta( $template );
 		$metas                            = array_merge( $metas, self::settings_metas( $template ), self::build_style_metas( $template, $style ) );
 
+		// A template's own stylesheet becomes the form's custom CSS. Only here,
+		// for a new form and its preview: applying a template to an open form
+		// keeps the CSS that form already has.
+		$custom_css = self::get_template_custom_css( $template );
+		if ( '' !== $custom_css ) {
+			$metas['_srfm_form_custom_css'] = $custom_css;
+		}
+
 		$metas['_srfm_compliance']       = $registered['_srfm_compliance']['default'] ?? [];
 		$metas[ self::CREATED_VIA_META ] = 'template';
 		$metas[ self::TEMPLATE_ID_META ] = $template['id'];
@@ -1667,11 +1682,17 @@ class Form_Templates {
 			$styling[ 'instant_form_border_radius_' . $side ] = $theme['radius'];
 		}
 
+		// A template may set its own styling values (`styling`), known keys only.
+		$styling = array_merge( $styling, array_intersect_key( Helper::get_array_value( $template['styling'] ?? [] ), $styling ) );
+
 		// The form's own page (Instant Form) shows the form title above the
 		// form, on the template's page color.
-		$instant_form = array_merge(
-			Helper::get_array_value( $registered['_srfm_instant_form_settings']['default'] ?? [] ),
-			self::instant_form_style( $theme )
+		$instant_defaults = Helper::get_array_value( $registered['_srfm_instant_form_settings']['default'] ?? [] );
+		$instant_form     = array_merge(
+			$instant_defaults,
+			self::instant_form_style( $theme ),
+			// A template may set its own page (`instant_form`), known keys only.
+			array_intersect_key( Helper::get_array_value( $template['instant_form'] ?? [] ), $instant_defaults )
 		);
 
 		return [
@@ -1939,7 +1960,10 @@ class Form_Templates {
 			return $built;
 		}
 
-		$style_metas = self::build_style_metas( $template, $style );
+		// A template's own box (`styling`) goes with its stylesheet (`custom_css`),
+		// which is only saved on a new form: an open form keeps its custom CSS,
+		// so it gets the theme's usual padding and corners.
+		$style_metas = self::build_style_metas( array_diff_key( $template, [ 'styling' => true ] ), $style );
 		$has_entries = $form_id > 0 && Entries::get_total_entries_by_status( 'all', $form_id ) > 0;
 		$has_mapping = $form_id > 0 && self::has_field_mappings( $form_id );
 
@@ -2261,7 +2285,7 @@ class Form_Templates {
 		$markup = Helper::get_string_value( Generate_Form_Markup::get_form_markup( self::get_preview_post_id(), false ) );
 		$width  = Helper::get_integer_value( Create_New_Form::get_default_meta_keys()['_srfm_form_container_width'] ?? 650 );
 
-		self::render_preview_document( $markup, $width );
+		self::render_preview_document( $markup, $width, Helper::get_string_value( $built['metas']['_srfm_form_custom_css'] ?? '' ) );
 		exit;
 	}
 
@@ -3143,7 +3167,48 @@ class Form_Templates {
 	private static function get_template_theme( $template ) {
 		$themes = self::get_themes();
 		$key    = Helper::get_string_value( $template['theme'] ?? '' );
-		return $themes[ $key ] ?? $themes['ocean'];
+		$theme  = $themes[ $key ] ?? $themes['ocean'];
+
+		// A template with a look of its own names its colors (`colors`), which
+		// replace its theme's, dark `default` included.
+		$colors = self::get_template_colors( $template );
+		if ( ! empty( $colors ) ) {
+			unset( $theme['default'] );
+			$theme = array_merge( $theme, $colors );
+		}
+
+		return $theme;
+	}
+
+	/**
+	 * The colors a template sets for itself in `colors`: any of `page`,
+	 * `background`, `primary`, `text` and `on_primary`, as hex.
+	 *
+	 * @param array<string, mixed> $template Template.
+	 * @since x.x.x
+	 * @return array<string, string>
+	 */
+	private static function get_template_colors( $template ) {
+		$colors = [];
+		foreach ( Helper::get_array_value( $template['colors'] ?? [] ) as $key => $value ) {
+			$color = sanitize_hex_color( Helper::get_string_value( $value ) );
+			if ( in_array( $key, [ 'page', 'background', 'primary', 'text', 'on_primary' ], true ) && ! empty( $color ) ) {
+				$colors[ $key ] = strtoupper( $color );
+			}
+		}
+		return $colors;
+	}
+
+	/**
+	 * The custom CSS a template ships with (`custom_css`), cleaned up like the
+	 * `_srfm_form_custom_css` meta is when it is saved.
+	 *
+	 * @param array<string, mixed> $template Template.
+	 * @since x.x.x
+	 * @return string
+	 */
+	private static function get_template_custom_css( $template ) {
+		return trim( wp_strip_all_tags( Helper::get_string_value( $template['custom_css'] ?? '' ) ) );
 	}
 
 	/**
@@ -3420,12 +3485,14 @@ class Form_Templates {
 	 * Submitting is switched off: this is a picture of the form, and the
 	 * in-memory form it renders cannot take entries.
 	 *
-	 * @param string $markup Rendered form markup.
-	 * @param int    $width  Form container width in px.
+	 * @param string $markup     Rendered form markup.
+	 * @param int    $width      Form container width in px.
+	 * @param string $custom_css The template's own CSS (`custom_css`), printed like the
+	 *                           form's page prints a form's custom CSS.
 	 * @since 2.13.0
 	 * @return void
 	 */
-	private static function render_preview_document( $markup, $width ) {
+	private static function render_preview_document( $markup, $width, $custom_css = '' ) {
 		?>
 <!DOCTYPE html>
 <html <?php language_attributes(); ?>>
@@ -3446,6 +3513,11 @@ class Form_Templates {
 		.srfm-template-preview__payment-note { margin: 0; font-size: 14px; line-height: 20px; color: var(--srfm-color-input-description, #6b7280); }
 		.srfm-template-preview__wrap { box-sizing: border-box; max-width: <?php echo esc_attr( (string) $width ); ?>px; margin: 0 auto; padding: 40px 24px; }
 	</style>
+		<?php if ( '' !== $custom_css ) { ?>
+	<style id="srfm-template-preview-custom-css">
+			<?php echo wp_strip_all_tags( $custom_css ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- CSS inside <style>: with every tag removed it cannot close the element. ?>
+	</style>
+		<?php } ?>
 </head>
 <body <?php body_class( 'srfm-template-preview' ); ?>>
 	<div class="srfm-template-preview__wrap">

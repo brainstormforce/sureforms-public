@@ -18,6 +18,16 @@ if ( ! defined( 'ABSPATH' ) ) {
 $c         = Catalog::common_fields();
 $no_search = [ 'searchable' => false ];
 
+// The Secret Santa card is drawn by its stylesheet, so the form's own box sits
+// exactly behind it: no padding, and the card's corners.
+$santa_box = [];
+foreach ( [ 'top', 'right', 'bottom', 'left' ] as $side ) {
+	$santa_box[ 'form_padding_' . $side ]               = 0;
+	$santa_box[ 'instant_form_padding_' . $side ]       = 0;
+	$santa_box[ 'form_border_radius_' . $side ]         = 28;
+	$santa_box[ 'instant_form_border_radius_' . $side ] = 28;
+}
+
 return [
 	[
 		'id'            => 'newsletter-signup',
@@ -185,6 +195,80 @@ return [
 			'lines'    => [
 				__( 'Thank you for applying for the {form:position} role at {site_title}.', 'sureforms' ),
 				__( 'Our team reviews every application. If your experience is a good match, we will contact you about next steps.', 'sureforms' ),
+			],
+		],
+	],
+	[
+		'id'            => 'secret-santa',
+		'category'      => 'signup',
+		'theme'         => 'mint',
+		'icon'          => 'gift',
+		'title'         => __( 'Secret Santa Sign-Up', 'sureforms' ),
+		'description'   => __( 'Collect names and wish lists for a festive gift exchange.', 'sureforms' ),
+		'submit_text'   => __( 'Add me to the list', 'sureforms' ),
+		// A festive look of its own: evergreen page, and a cream card, sleigh and
+		// snowflakes drawn by the stylesheet. The form itself stays white, like
+		// every template, so it also sits well on a page that loads no custom CSS.
+		'colors'        => [
+			'page'       => '#0B3B2E',
+			'primary'    => '#B3122B',
+			'text'       => '#1F2A24',
+			'on_primary' => '#FFFFFF',
+		],
+		'styling'       => $santa_box,
+		'instant_form'  => [
+			'enable_instant_form'           => true,
+			'form_container_width'          => 680,
+			'use_banner_as_page_background' => false,
+			'bg_type'                       => 'color',
+			'bg_color'                      => '#FFFAF0',
+		],
+		'custom_css'    => Catalog::css( 'secret-santa' ),
+		'fields'        => [
+			Catalog::field( 'input', 'your-name', __( 'Your name', 'sureforms' ), true, [ 'helpText' => __( 'The name your Secret Santa will see.', 'sureforms' ) ] ),
+			// One sign-up per person, so nobody is drawn twice.
+			Catalog::attrs(
+				array_merge(
+					$c['email'],
+					[
+						'label'       => __( 'Email address', 'sureforms' ),
+						'placeholder' => '',
+						'helpText'    => __( 'We\'ll send your match here. One sign-up per person.', 'sureforms' ),
+					]
+				),
+				[ 'isUnique' => true ]
+			),
+			Catalog::field( 'input', 'team-or-group', __( 'Team or group', 'sureforms' ), false, [ 'helpText' => __( 'Optional: department, class, or family branch.', 'sureforms' ) ] ),
+			Catalog::field( 'multi-choice', 'are-you-in', __( 'Are you in?', 'sureforms' ), true, Catalog::choice_options( [ __( '🎁 Yes, count me in', 'sureforms' ), __( '🙈 Not this year', 'sureforms' ) ], true ) ),
+			Catalog::field( 'textarea', 'wish-list', __( 'Your wish list', 'sureforms' ), true, [ 'helpText' => __( 'Share three gift ideas within the budget. Links are welcome.', 'sureforms' ) ] ),
+			Catalog::field(
+				'multi-choice',
+				'gifts-you-would-love',
+				__( 'Gifts you\'d love', 'sureforms' ),
+				false,
+				array_merge(
+					Catalog::choice_options( [ __( '☕ Cozy and comfy', 'sureforms' ), __( '📚 Books and stationery', 'sureforms' ), __( '🍫 Food and treats', 'sureforms' ), __( '🎧 Tech and gadgets', 'sureforms' ), __( '🕯️ Self-care', 'sureforms' ), __( '😂 Funny and quirky', 'sureforms' ), __( '✨ Surprise me', 'sureforms' ) ], false ),
+					[ 'helpText' => __( 'Pick as many as you like.', 'sureforms' ) ]
+				)
+			),
+			Catalog::field( 'textarea', 'anything-to-avoid', __( 'Anything to avoid?', 'sureforms' ), false, [ 'helpText' => __( 'Allergies, dislikes, or things you already own.', 'sureforms' ) ] ),
+			Catalog::attrs( Catalog::field( 'dropdown', 'gift-delivery', __( 'How should your gift reach you?', 'sureforms' ), true, Catalog::dropdown_options( [ __( 'Hand it to me at the party', 'sureforms' ), __( 'Leave it on my desk', 'sureforms' ), __( 'Mail it to me', 'sureforms' ) ] ) ), $no_search ),
+			Catalog::field( 'textarea', 'mailing-address', __( 'Mailing address', 'sureforms' ), false, [ 'helpText' => __( 'Only needed if you chose mail.', 'sureforms' ) ] ),
+			Catalog::field( 'checkbox', 'budget-promise', __( 'I\'ll stick to the budget and keep my match a secret 🤫', 'sureforms' ), true ),
+			array_merge( $c['consent'], [ 'label' => __( 'I agree to have this website store my details so the gift exchange can be organized.', 'sureforms' ) ] ),
+		],
+		'confirmation'  => [
+			'heading' => __( 'You\'re on the nice list! 🎄', 'sureforms' ),
+			'text'    => __( 'Thanks for signing up, {form:your-name}. Names will be drawn soon and your match will land in your inbox. Until then, keep it secret.', 'sureforms' ),
+		],
+		'email_subject' => __( 'New Secret Santa sign-up: {form:your-name}', 'sureforms' ),
+		'email_intro'   => __( '{form:your-name} joined the gift exchange. Their wish list and delivery choice are below.', 'sureforms' ),
+		'autoresponder' => [
+			'subject'  => __( 'You are in the Secret Santa, {form:your-name}', 'sureforms' ),
+			'greeting' => __( 'Hi {form:your-name},', 'sureforms' ),
+			'lines'    => [
+				__( 'Thanks for signing up for the gift exchange. We have your wish list.', 'sureforms' ),
+				__( 'Names will be drawn soon, and we will email you your match. Until then, keep it secret.', 'sureforms' ),
 			],
 		],
 	],

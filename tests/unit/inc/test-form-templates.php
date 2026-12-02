@@ -545,6 +545,87 @@ class Test_Form_Templates extends TestCase {
 	}
 
 	/**
+	 * A template with a look of its own (`colors`, `instant_form`, `custom_css`)
+	 * hands it to the form it creates.
+	 */
+	public function test_a_template_can_bring_its_own_look() {
+		$this->login_admin();
+
+		$template = Form_Templates::get_template( 'secret-santa' );
+		$this->assertNotEmpty( $template['custom_css'], 'The stylesheet in catalog/css/ was not read.' );
+		// Saved through wp_strip_all_tags(), so the drawings are URL-encoded SVG.
+		$this->assertSame( trim( $template['custom_css'] ), wp_strip_all_tags( $template['custom_css'] ) );
+		// Custom CSS is printed nested when the form is embedded, where `&` is escaped.
+		$this->assertStringNotContainsString( '&', $template['custom_css'] );
+
+		$theme = Form_Templates::resolve_theme( $template );
+		$this->assertSame( '#0B3B2E', $theme['page'] );
+		$this->assertSame( '#B3122B', $theme['primary'] );
+		$this->assertSame( '#FFFFFF', $theme['background'] );
+
+		$post_id      = Form_Templates::create_form_from_template( 'secret-santa' );
+		$instant_form = get_post_meta( $post_id, '_srfm_instant_form_settings', true );
+
+		$this->assertSame( trim( $template['custom_css'] ), get_post_meta( $post_id, '_srfm_form_custom_css', true ) );
+		$this->assertSame( '#B3122B', get_post_meta( $post_id, '_srfm_forms_styling', true )['primary_color'] );
+		$this->assertSame( '#0B3B2E', $instant_form['cover_color'] );
+		$this->assertTrue( $instant_form['enable_instant_form'] );
+		$this->assertFalse( $instant_form['use_banner_as_page_background'] );
+		$this->assertEquals( 680, $instant_form['form_container_width'] );
+
+		// One sign-up per email address.
+		$this->assertStringContainsString( '"isUnique":true', get_post( $post_id )->post_content );
+	}
+
+	public function test_template_look_keys_are_cleaned_up() {
+		add_filter(
+			'srfm_form_templates',
+			static fn( $templates ) => array_merge(
+				$templates,
+				[
+					[
+						'id'           => 'own-look',
+						'theme'        => 'midnight',
+						'fields'       => [ Catalog::field( 'input', 'name', 'Name' ) ],
+						'colors'       => [
+							'primary' => '#abc',
+							'page'    => 'not-a-color',
+							'shadow'  => '#000000',
+						],
+						'styling'      => [
+							'form_padding_top' => 0,
+							'not_a_setting'    => 'x',
+						],
+						'instant_form' => [
+							'form_container_width' => 720,
+							'not_a_setting'        => 'x',
+						],
+						'custom_css'   => 'form.srfm-form{color:red}</style><script>alert(1)</script>',
+					],
+				]
+			)
+		);
+		$this->reset_template_cache();
+
+		$template = Form_Templates::get_template( 'own-look' );
+		$theme    = Form_Templates::resolve_theme( $template );
+		$this->assertSame( '#ABC', $theme['primary'] );
+		$this->assertSame( Form_Templates::get_themes()['midnight']['page'], $theme['page'] );
+		$this->assertArrayNotHasKey( 'shadow', $theme );
+
+		$metas = Form_Templates::build_metas( $template );
+		$this->assertEquals( 0, $metas['_srfm_forms_styling']['form_padding_top'] );
+		$this->assertEquals( 28, $metas['_srfm_forms_styling']['form_padding_left'] );
+		$this->assertArrayNotHasKey( 'not_a_setting', $metas['_srfm_forms_styling'] );
+		$this->assertEquals( 720, $metas['_srfm_instant_form_settings']['form_container_width'] );
+		$this->assertArrayNotHasKey( 'not_a_setting', $metas['_srfm_instant_form_settings'] );
+		$this->assertSame( 'form.srfm-form{color:red}', $metas['_srfm_form_custom_css'] );
+
+		// A template without a stylesheet leaves the form's custom CSS alone.
+		$this->assertSame( Form_Templates::build_metas( Form_Templates::get_template( 'rsvp' ) )['_srfm_form_custom_css'] ?? '', \SRFM\Inc\Create_New_Form::get_default_meta_keys()['_srfm_form_custom_css'] ?? '' );
+	}
+
+	/**
 	 * A template on a dark theme starts as a light form on a light page;
 	 * the dark look is only what the Midnight preset gives.
 	 */
