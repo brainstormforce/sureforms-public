@@ -43,6 +43,27 @@ class Post_Types {
 		add_filter( 'rest_prepare_sureforms_form', [ $this, 'sureforms_normalize_meta_for_rest' ], 10, 2 );
 		add_action( 'admin_bar_menu', [ $this, 'add_edit_form_to_admin_bar_menu' ], 100 );
 		add_action( 'admin_bar_menu', [ $this, 'add_new_form_to_admin_bar_menu' ], 100 );
+		add_filter( 'block_editor_settings_all', [ $this, 'disable_template_mode_for_forms' ], 10, 2 );
+	}
+
+	/**
+	 * Turn template mode off in the block editor for forms.
+	 *
+	 * A form is edited on its own and never through a theme template. With template
+	 * mode on, block themes show the post type's template (a preview with Edit and
+	 * Create new) in the form sidebar from WordPress 7.2.
+	 *
+	 * @param array<string,mixed>           $settings Block editor settings.
+	 * @param \WP_Block_Editor_Context|null $context  Block editor context. Settings are returned unchanged without one.
+	 * @since 2.14.4
+	 * @return array<string,mixed>
+	 */
+	public function disable_template_mode_for_forms( $settings, $context = null ) {
+		if ( isset( $context->post ) && $context->post instanceof \WP_Post && SRFM_FORMS_POST_TYPE === $context->post->post_type ) {
+			$settings['supportsTemplateMode'] = false;
+		}
+
+		return $settings;
 	}
 
 	/**
@@ -86,14 +107,16 @@ class Post_Types {
 			return;
 		}
 
+		$icon = Helper::admin_bar_icon( 'core-admin/pencil', 'dashicons-edit' );
+
 		$wp_admin_bar->add_node(
 			[
 				'id'    => 'edit-form',
-				'title' => sprintf(
-					'<span class="ab-icon dashicons dashicons-edit" style="line-height:1.2;margin-right:4px;"></span>
-				<span class="ab-label" style="position:relative;top:-1px;">%s</span>',
+				'title' => $icon['prefix'] . sprintf(
+					'<span class="ab-label" style="position:relative;top:-1px;">%s</span>',
 					esc_html__( 'Edit Form', 'sureforms' )
 				),
+				'icon'  => $icon['icon'],
 				'href'  => esc_url( $edit_link ),
 				'meta'  => [
 					'title' => esc_attr__( 'Edit this form', 'sureforms' ),
@@ -287,6 +310,8 @@ class Post_Types {
 				'public'            => true,
 				'show_in_rest'      => true,
 				'has_archive'       => true,
+				// Kept out of the /random/ redirect (WordPress 7.2+); ignored by earlier versions.
+				'randomable'        => false,
 				'show_ui'           => true,
 				'supports'          => [ 'title', 'author', 'editor', 'custom-fields' ],
 				'show_in_menu'      => false,
@@ -469,8 +494,10 @@ class Post_Types {
 				'auth_callback'     => static function() {
 					return Helper::current_user_can();
 				},
+				// CSS, not HTML: every tag is removed, which also rules out a `</style>`
+				// breakout where it is printed.
 				'sanitize_callback' => static function( $meta_value ) {
-					return wp_kses_post( $meta_value );
+					return wp_strip_all_tags( Helper::get_string_value( $meta_value ) );
 				},
 			]
 		);
@@ -976,7 +1003,7 @@ class Post_Types {
 							'email_cc'       => isset( $item['email_cc'] ) ? sanitize_text_field( $item['email_cc'] ) : '',
 							'email_bcc'      => isset( $item['email_bcc'] ) ? sanitize_text_field( $item['email_bcc'] ) : '',
 							'subject'        => isset( $item['subject'] ) ? sanitize_text_field( $item['subject'] ) : '',
-							'email_body'     => isset( $item['email_body'] ) ? wp_kses_post( $item['email_body'] ) : '',
+							'email_body'     => isset( $item['email_body'] ) ? Helper::kses_post( $item['email_body'] ) : '',
 						];
 					}
 					return $sanitized;
@@ -1144,7 +1171,7 @@ class Post_Types {
 							'confirmation_type'   => isset( $item['confirmation_type'] ) ? sanitize_text_field( $item['confirmation_type'] ) : '',
 							'page_url'            => isset( $item['page_url'] ) ? esc_url_raw( $item['page_url'] ) : '',
 							'custom_url'          => isset( $item['custom_url'] ) ? esc_url_raw( $item['custom_url'] ) : '',
-							'message'             => isset( $item['message'] ) ? wp_kses_post( $item['message'] ) : '',
+							'message'             => isset( $item['message'] ) ? Helper::kses_post( $item['message'] ) : '',
 							'submission_action'   => isset( $item['submission_action'] ) ? sanitize_text_field( $item['submission_action'] ) : '',
 							'enable_query_params' => isset( $item['enable_query_params'] ) ? filter_var( $item['enable_query_params'], FILTER_VALIDATE_BOOLEAN ) : false,
 							'query_params'        => isset( $item['query_params'] ) && is_array( $item['query_params'] )
