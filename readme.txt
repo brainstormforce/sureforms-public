@@ -429,9 +429,6 @@ You can report security issues through our [Bug Bounty Program](https://brainsto
 = 2.14.4 - 3rd December 2026 =
 * New: Import your Fluent Forms into SureForms from Settings → Migration, including multi-step layouts, conditional logic, confirmations, email notifications and form restrictions.
 * Improvement: Added compatibility with WordPress 7.2.
-* Fix: Content placed after an inline SVG in HTML is no longer removed on WordPress 7.2.
-* Fix: Field placeholders that contain quotes now display correctly on WordPress 7.2.
-* Fix: Form fields no longer crash in the block editor on WordPress 7.2.
 * Fix: Security hardening improvements.
 = 2.14.3 - 26th November 2026 =
 * Fix: Security hardening improvements.
