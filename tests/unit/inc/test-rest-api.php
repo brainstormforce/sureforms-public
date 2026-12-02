@@ -758,6 +758,84 @@ class Test_Rest_Api extends TestCase {
 	}
 
 	/**
+	 * The chart endpoint returns one {date, count} row per calendar day of the
+	 * stored created_at value, oldest first, honouring the date range and form
+	 * filter -- not one row per entry.
+	 */
+	public function test_get_entries_chart_data_returns_daily_counts() {
+		global $wpdb;
+
+		wp_set_current_user( $this->create_test_admin() );
+
+		$form_id  = 990001;
+		$other_id = 990002;
+		$created  = [
+			[ $form_id, '2001-03-10 00:00:00' ],
+			[ $form_id, '2001-03-10 23:59:59' ],
+			[ $form_id, '2001-03-12 08:15:00' ],
+			[ $form_id, '2001-03-20 09:00:00' ], // After the range.
+			[ $form_id, '2001-03-01 09:00:00' ], // Before the range.
+			[ $other_id, '2001-03-10 12:00:00' ], // Other form.
+		];
+		foreach ( $created as $row ) {
+			\SRFM\Inc\Database\Tables\Entries::add(
+				[
+					'form_id'    => $row[0],
+					'form_data'  => [],
+					'created_at' => $row[1],
+				]
+			);
+		}
+
+		$request = new \WP_REST_Request( 'GET', '/sureforms/v1/entries-chart-data' );
+		$request->set_header( 'X-WP-Nonce', wp_create_nonce( 'wp_rest' ) );
+		$request->set_param( 'after', '2001-03-05T00:00:00.000Z' );
+		$request->set_param( 'before', '2001-03-15T00:00:00.000Z' );
+		$request->set_param( 'form', (string) $form_id );
+
+		try {
+			$this->assertSame(
+				[
+					[
+						'date'  => '2001-03-10',
+						'count' => 2,
+					],
+					[
+						'date'  => '2001-03-12',
+						'count' => 1,
+					],
+				],
+				$this->rest_api->get_entries_chart_data( $request )
+			);
+
+			// Without the form filter every form in the range is counted.
+			$request->set_param( 'form', '' );
+			$this->assertSame(
+				[
+					[
+						'date'  => '2001-03-10',
+						'count' => 3,
+					],
+					[
+						'date'  => '2001-03-12',
+						'count' => 1,
+					],
+				],
+				$this->rest_api->get_entries_chart_data( $request )
+			);
+
+			// An empty range is an empty list.
+			$request->set_param( 'after', '2001-01-01T00:00:00.000Z' );
+			$request->set_param( 'before', '2001-01-31T00:00:00.000Z' );
+			$this->assertSame( [], $this->rest_api->get_entries_chart_data( $request ) );
+		} finally {
+			$table = \SRFM\Inc\Database\Tables\Entries::get_instance()->get_tablename();
+			$wpdb->query( $wpdb->prepare( "DELETE FROM {$table} WHERE form_id IN (%d, %d)", $form_id, $other_id ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			wp_set_current_user( 0 );
+		}
+	}
+
+	/**
 	 * Test set_onboarding_status is callable.
 	 */
 	public function test_set_onboarding_status() {
@@ -814,6 +892,72 @@ class Test_Rest_Api extends TestCase {
 	}
 
 	/**
+	 * Each textarea field says whether the form renders it as rich text, read from
+	 * the saved form, so the entry screen renders only those fields as HTML.
+	 */
+	public function test_get_entry_details_flags_rich_text_fields() {
+		wp_set_current_user( $this->create_test_admin() );
+
+		$pattern = wp_insert_post(
+			[
+				'post_type'    => 'wp_block',
+				'post_status'  => 'publish',
+				'post_title'   => 'Shared rich text',
+				'post_content' => '<!-- wp:srfm/textarea {"block_id":"rt000002","slug":"bio","label":"Bio","isRichText":true} /-->',
+			]
+		);
+		$form_id = wp_insert_post(
+			[
+				'post_type'    => 'sureforms_form',
+				'post_status'  => 'publish',
+				'post_title'   => 'Rich text flags',
+				'post_content' => '<!-- wp:srfm/textarea {"block_id":"rt000001","slug":"notes","label":"Notes","isRichText":true} /-->'
+					. '<!-- wp:srfm/textarea {"block_id":"pt000001","slug":"message","label":"Message"} /-->'
+					. '<!-- wp:srfm/input {"block_id":"ip000001","slug":"name","label":"Name"} /-->'
+					. '<!-- wp:block {"ref":' . $pattern . '} /-->',
+			]
+		);
+		$rich    = 'srfm-textarea-rt000001-lbl-' . \SRFM\Inc\Helper::encode( 'Notes' ) . '-notes';
+		$plain   = 'srfm-textarea-pt000001-lbl-' . \SRFM\Inc\Helper::encode( 'Message' ) . '-message';
+		$input   = 'srfm-input-ip000001-lbl-' . \SRFM\Inc\Helper::encode( 'Name' ) . '-name';
+		$shared  = 'srfm-textarea-rt000002-lbl-' . \SRFM\Inc\Helper::encode( 'Bio' ) . '-bio';
+		// A rich-text field whose block was rebuilt keeps its slug.
+		$drifted = 'srfm-textarea-zz999999-lbl-' . \SRFM\Inc\Helper::encode( 'Notes' ) . '-notes';
+
+		$entry_id = \SRFM\Inc\Database\Tables\Entries::add(
+			[
+				'form_id'   => $form_id,
+				'form_data' => [
+					$rich  => htmlspecialchars( '<p><em>Hi</em></p>' ),
+					$plain => htmlspecialchars( '<i>italic</i>' ),
+					$input  => 'Jane',
+					$shared => htmlspecialchars( '<p>Bio</p>' ),
+				],
+			]
+		);
+
+		$request = new WP_REST_Request( 'GET', '/sureforms/v1/entry/' . $entry_id . '/details' );
+		$request->set_header( 'X-WP-Nonce', wp_create_nonce( 'wp_rest' ) );
+		$data = rest_get_server()->dispatch( $request )->get_data();
+
+		$flags = array_column( $data['form_data'], 'is_rich_text', 'field_name' );
+		$this->assertTrue( $flags[ $rich ], 'A rich-text textarea is flagged.' );
+		$this->assertFalse( $flags[ $plain ], 'A plain textarea is not, whatever its value looks like.' );
+		$this->assertFalse( $flags[ $input ], 'Only textareas can be rich text.' );
+		$this->assertTrue( $flags[ $shared ], 'A rich-text textarea inside a reusable block is flagged.' );
+
+		\SRFM\Inc\Database\Tables\Entries::update( $entry_id, [ 'form_data' => [ $drifted => 'x' ] ] );
+		$data  = rest_get_server()->dispatch( $request )->get_data();
+		$flags = array_column( $data['form_data'], 'is_rich_text', 'field_name' );
+		$this->assertTrue( $flags[ $drifted ], 'A drifted block id falls back to the slug.' );
+
+		\SRFM\Inc\Database\Tables\Entries::delete( $entry_id );
+		wp_delete_post( $form_id, true );
+		wp_delete_post( $pattern, true );
+		wp_set_current_user( 0 );
+	}
+
+	/**
 	 * Test get_entry_logs is callable.
 	 */
 	public function test_get_entry_logs() {
@@ -825,6 +969,143 @@ class Test_Rest_Api extends TestCase {
 	 */
 	public function test_export_entries() {
 		$this->assertTrue( method_exists( $this->rest_api, 'export_entries' ) );
+	}
+
+	/**
+	 * Create a published form holding one entry whose single field is $value.
+	 *
+	 * @param string $value Field value written to the entry.
+	 * @return array{0: int, 1: int} Form ID and entry ID.
+	 */
+	private function make_export_entry( $value ) {
+		$form_id  = wp_insert_post(
+			[
+				'post_type'   => SRFM_FORMS_POST_TYPE,
+				'post_status' => 'publish',
+				'post_title'  => 'Export selection',
+			]
+		);
+		$entry_id = (int) \SRFM\Inc\Database\Tables\Entries::add(
+			[
+				'form_id'   => $form_id,
+				'form_data' => [ 'srfm-input-abc12345-lbl-' . rtrim( base64_encode( 'Name' ), '=' ) . '-input' => $value ],
+			]
+		);
+		return [ (int) $form_id, $entry_id ];
+	}
+
+	/**
+	 * Call export_entries() as an administrator with a valid REST nonce.
+	 *
+	 * @param array<string, mixed> $params Request params.
+	 * @return \WP_REST_Response
+	 */
+	private function call_export_entries( $params ) {
+		wp_set_current_user( $this->create_test_admin() );
+		$request = new WP_REST_Request( 'POST', '/sureforms/v1/entries/export' );
+		$request->set_header( 'X-WP-Nonce', wp_create_nonce( 'wp_rest' ) );
+		foreach ( $params as $key => $value ) {
+			$request->set_param( $key, $value );
+		}
+		$response = $this->rest_api->export_entries( $request );
+		wp_set_current_user( 0 );
+		$data = $response->get_data();
+		if ( ! empty( $data['filepath'] ) ) {
+			wp_delete_file( $data['filepath'] );
+		}
+		return $response;
+	}
+
+	public function test_validate_entry_ids() {
+		$valid = [ [], '', [ 1, 2 ], [ '7', 8 ], 42, '42', '1,2,3', '1, 2' ];
+		foreach ( $valid as $value ) {
+			$this->assertTrue( $this->rest_api->validate_entry_ids( $value ), 'Expected valid: ' . wp_json_encode( $value ) );
+		}
+
+		$invalid = [ 'not-an-id', [ 'abc' ], [ 0 ], 0, '0', [ 1, 'abc' ], '1,abc', '1,,2', [ -5 ], '-5', [ '1.5' ], 1.5, true, false, [ [ 1 ] ], new \stdClass() ];
+		foreach ( $invalid as $value ) {
+			$this->assertFalse( $this->rest_api->validate_entry_ids( $value ), 'Expected invalid: ' . wp_json_encode( $value ) );
+		}
+	}
+
+	public function test_export_entries_rejects_invalid_entry_selection() {
+		[ $form_id ] = $this->make_export_entry( 'MARKER_INVALID' );
+
+		foreach ( [ 'not-an-id', [ 'abc' ], [ 0 ], '0', '1,abc' ] as $entry_ids ) {
+			$response = $this->call_export_entries(
+				[
+					'entry_ids' => $entry_ids,
+					'form_id'   => $form_id,
+				]
+			);
+			$this->assertSame( 400, $response->get_status(), 'Selection must be rejected: ' . wp_json_encode( $entry_ids ) );
+			$this->assertArrayNotHasKey( 'filepath', $response->get_data() );
+		}
+	}
+
+	public function test_export_entries_exports_only_selected_or_all_when_empty() {
+		[ $form_id, $entry_a ] = $this->make_export_entry( 'MARKER_A' );
+		\SRFM\Inc\Database\Tables\Entries::add(
+			[
+				'form_id'   => $form_id,
+				'form_data' => [ 'srfm-input-abc12345-lbl-' . rtrim( base64_encode( 'Name' ), '=' ) . '-input' => 'MARKER_B' ],
+			]
+		);
+
+		wp_set_current_user( $this->create_test_admin() );
+		$request = new WP_REST_Request( 'POST', '/sureforms/v1/entries/export' );
+		$request->set_header( 'X-WP-Nonce', wp_create_nonce( 'wp_rest' ) );
+		$request->set_param( 'entry_ids', [ $entry_a ] );
+		$selected = $this->rest_api->export_entries( $request );
+
+		$request->set_param( 'entry_ids', [] );
+		$request->set_param( 'form_id', $form_id );
+		$all = $this->rest_api->export_entries( $request );
+		wp_set_current_user( 0 );
+
+		$this->assertSame( 200, $selected->get_status() );
+		$selected_csv = (string) file_get_contents( $selected->get_data()['filepath'] );
+		$this->assertStringContainsString( 'MARKER_A', $selected_csv );
+		$this->assertStringNotContainsString( 'MARKER_B', $selected_csv );
+
+		$this->assertSame( 200, $all->get_status() );
+		$all_csv = (string) file_get_contents( $all->get_data()['filepath'] );
+		$this->assertStringContainsString( 'MARKER_A', $all_csv );
+		$this->assertStringContainsString( 'MARKER_B', $all_csv );
+
+		wp_delete_file( $selected->get_data()['filepath'] );
+		wp_delete_file( $all->get_data()['filepath'] );
+	}
+
+	public function test_export_entries_nonexistent_selection_finds_no_entries() {
+		$response = $this->call_export_entries( [ 'entry_ids' => [ 999999999 ] ] );
+
+		$this->assertSame( 400, $response->get_status() );
+		$this->assertSame( 'No entries found to export.', $response->get_data()['error'] );
+	}
+
+	public function test_entries_export_route_rejects_invalid_entry_ids() {
+		[ $form_id ] = $this->make_export_entry( 'MARKER_ROUTE' );
+
+		wp_set_current_user( $this->create_test_admin() );
+		do_action( 'rest_api_init' );
+		$request = new WP_REST_Request( 'POST', '/sureforms/v1/entries/export' );
+		$request->set_header( 'X-WP-Nonce', wp_create_nonce( 'wp_rest' ) );
+		$request->set_body_params(
+			[
+				'entry_ids' => 'not-an-id',
+				'form_id'   => $form_id,
+			]
+		);
+		$response = rest_get_server()->dispatch( $request );
+		wp_set_current_user( 0 );
+
+		$data = $response->get_data();
+		if ( ! empty( $data['filepath'] ) ) {
+			wp_delete_file( $data['filepath'] );
+		}
+		$this->assertSame( 400, $response->get_status() );
+		$this->assertSame( 'rest_invalid_param', $data['code'] ?? '' );
 	}
 
 	/**

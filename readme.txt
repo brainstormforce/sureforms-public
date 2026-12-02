@@ -2,9 +2,9 @@
 Contributors: brainstormforce
 Tags: forms, ai forms, contact form, form builder, payment form
 Requires at least: 6.4
-Tested up to: 7.1.3
+Tested up to: 7.1.5
 Requires PHP: 7.4
-Stable tag: 2.13.0
+Stable tag: 2.14.3
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -147,7 +147,7 @@ SureForms includes built-in translations for:
 -   Polish
 -   Portuguese
 
-SureForms is also translation-ready and works with multilingual tools such as WPML, Polylang, and TranslatePress.
+SureForms is also translation-ready and works with multilingual tools such as WPML, Polylang, and TranslatePress. See SureForms in the [WPML compatibility directory](https://wpml.org/plugin/sureforms/).
 
 #### Developer-Friendly Customization
 
@@ -294,7 +294,7 @@ SureForms may connect to third-party services only when the related feature is e
 
 -   **ipinfo** may show visitor IP information when IP logging is enabled. [Terms](https://ipinfo.io/terms-of-service) and [Privacy Policy](https://ipinfo.io/privacy-policy)
 -   **Google Fonts** may load when a Google font is selected. [Terms](https://policies.google.com/terms) and [Privacy Policy](https://policies.google.com/privacy)
--   **ipapi** may detect a visitor's region for the phone field. [Terms](https://ipapi.co/terms/) and [Privacy Policy](https://ipapi.co/privacy/)
+-   **SureForms API** (api.sureforms.com) may detect a visitor's country from their IP address for the phone field. [Terms](https://sureforms.com/terms-and-conditions/) and [Privacy Policy](https://sureforms.com/privacy-policy/)
 -   **Google reCAPTCHA** may be used for spam prevention.
 -   **Stripe** is used to process Stripe payment forms. [Terms](https://stripe.com/legal/ssa) and [Privacy Policy](https://stripe.com/privacy)
 
@@ -426,24 +426,15 @@ Visit the [SureForms features page](https://sureforms.com/features/?utm_source=w
 You can report security issues through our [Bug Bounty Program](https://brainstormforce.com/bug-bounty-program/). We collaborate with Patchstack to validate, triage, and handle security reports.
 
 == Changelog ==
-= 2.13.0 - 26th October 2026 =
-* New: Start from 43 ready-made form templates covering contact, booking, payments, quizzes, calculators, agreements, sign-ups and more.
-* Fix: Default field labels now appear in the WPML Translation Editor and show translated on the form.
-= 2.12.9 - 13th October 2026 =
-* New: Added the `srfm_submission_accepted` developer action, fired as soon as a submission is accepted.
-* New: Forms that do not store entries now warn you when a failed notification loses a submission.
-* New: MCP Adapter can now be installed and activated in one click.
-* Improvement: Failed notifications are no longer silently retried through PHP's mail(); the reason now shows in Entry Logs and Form Checks. Use the `srfm_allow_php_mail_fallback` filter to restore it.
-* Improvement: Smart tags such as {get_input:name} now resolve only inside SureForms form content. A tag written in ordinary page or post content is shown as written.
-* Fix: Deleting an option in a duplicated Multiple Choice block no longer removes it from the original.
-* Fix: Form fields no longer fail accessibility scans for a missing error message reference.
-* Fix: The submit button now stays disabled while a form redirects, preventing duplicate submissions.
-* Fix: Unticked Checkbox fields now appear in entries and notification emails.
-* Fix: This update addressed a security bug. Props to dzaku from Patchstack for reporting it responsibly to our team.
-= 2.12.8 - 25th September 2026 =
-* Improvement: The debug log no longer records routine validation stops, such as an empty required field, keeping it focused on real failures.
-* Fix: Entry Logs now record the email notification sent when a form is submitted.
-* Fix: Resolved an editor crash that prevented forms containing a Register block from opening.
+= 2.14.3 - 26th November 2026 =
+* Fix: Security hardening improvements.
+= 2.14.2 - 24th November 2026 =
+* Fix: Apple Pay no longer shows "Unable to show Apple Pay" on sites where form checks take a moment to finish.
+* Fix: The Convert to SureForms button now appears on Custom HTML blocks that contain a form on WordPress 7.1 and later.
+* Fix: This update addressed security bugs. Props to dzaku and Santh from Patchstack for reporting them responsibly to our team.
+= 2.14.1 - 19th November 2026 =
+* Fix: This update addressed a security bug. Props to Dthangws from Patchstack for reporting it responsibly to our team.
+* Fix: WPML sites now send translated notification emails and redirect to the translated thank-you page.
 The full changelog is available [here](https://sureforms.com/whats-new/?utm_source=wordpress.org&utm_medium=whats_new).
 
 == Upgrade Notice ==

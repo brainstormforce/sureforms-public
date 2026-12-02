@@ -22,6 +22,7 @@ import GoogleMapsPage from './pages/GoogleMaps';
 import PaymentsPage from '../payment/global-setting-page';
 import MCPPage from './pages/MCP';
 import OttoKitPage from './pages/OttoKit';
+import FeaturesPage from './pages/Features';
 // region: form-migration — Phase P1 UI.
 import MigrationPage from './migration/MigrationPage';
 // endregion: form-migration.
@@ -58,6 +59,7 @@ const Component = ( { path, subpage } ) => {
 		srfm_v2_invisible_secret_key: '',
 		srfm_v3_site_key: '',
 		srfm_v3_secret_key: '',
+		srfm_v3_score_threshold: 0.5,
 		srfm_cf_appearance_mode: 'auto',
 		srfm_cf_turnstile_site_key: '',
 		srfm_cf_turnstile_secret_key: '',
@@ -741,6 +743,7 @@ const Component = ( { path, subpage } ) => {
 						setLogMeta={ setLogMeta }
 					/>
 				) }
+				{ 'features-settings' === path && <FeaturesPage /> }
 				{ 'global-defaults' === path && (
 					<GlobalDefaultsPage
 						loading={ loading }

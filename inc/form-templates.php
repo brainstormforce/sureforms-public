@@ -121,6 +121,13 @@ class Form_Templates {
 	public const CALCULATION_FALLBACK = '123.45';
 
 	/**
+	 * Post meta keys whose value maps a form's fields by slug.
+	 *
+	 * @since 2.13.0
+	 */
+	public const FIELD_MAPPING_META_KEYS = [ '_srfm_native_integrations', '_srfm_integrations_webhooks', '_srfm_user_registration_settings', '_srfm_raw_cpt_meta' ];
+
+	/**
 	 * Post ID of the in-memory form a preview renders. Never written to the database.
 	 *
 	 * @since 2.13.0
@@ -191,6 +198,13 @@ class Form_Templates {
 	 * @var int|null
 	 */
 	private static $preview_post_id = null;
+
+	/**
+	 * Metas of the in-memory preview form, in the post meta cache's shape.
+	 *
+	 * @var array<string, array<int, mixed>>
+	 */
+	private static $preview_meta = [];
 
 	/**
 	 * Constructor
@@ -426,9 +440,14 @@ class Form_Templates {
 	 * @return array<int, array<string, mixed>>
 	 */
 	public static function get_templates_for_js() {
-		$list = [];
-		$tier = Helper::get_pro_tier();
+		$list     = [];
+		$tier     = Helper::get_pro_tier();
+		$payments = Features::is_enabled( 'payments' );
 		foreach ( self::get_templates() as $template ) {
+			// A form built from it could not take submissions (Form_Restriction).
+			if ( ! $payments && self::needs_payments( $template ) ) {
+				continue;
+			}
 			$resolved = self::resolve_fields( $template, $tier );
 			$fields   = array_values(
 				array_filter(
@@ -617,6 +636,27 @@ class Form_Templates {
 	 */
 	public static function is_template_available( $template ) {
 		return '' === self::lock_reason( $template );
+	}
+
+	/**
+	 * Whether a template takes payments: it has a payment field in any plan's
+	 * version, or asks for a payment gateway to be set up.
+	 *
+	 * @param array<string, mixed> $template Template.
+	 * @since 2.14.0
+	 * @return bool
+	 */
+	public static function needs_payments( $template ) {
+		$setup = array_map( [ Helper::class, 'get_string_value' ], Helper::get_array_value( $template['setup'] ?? [] ) );
+		if ( array_intersect( [ 'stripe', 'paypal' ], $setup ) ) {
+			return true;
+		}
+		foreach ( self::resolve_fields( $template, 'business' ) as $field ) {
+			if ( 'payment' === ( $field['fieldType'] ?? '' ) ) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/**
@@ -1066,10 +1106,13 @@ class Form_Templates {
 		if ( isset( $messages['email_all_data'] ) ) {
 			$template['email_all_data'] = (bool) $messages['email_all_data'];
 		}
-		foreach ( [ 'email_subject', 'email_intro' ] as $key ) {
-			if ( isset( $messages[ $key ] ) && '' !== $messages[ $key ] ) {
-				$template[ $key ] = $messages[ $key ];
-			}
+		// An emptied subject keeps the template's, since an email needs one. An
+		// emptied intro stays empty, as the preview showed it.
+		if ( isset( $messages['email_subject'] ) && '' !== $messages['email_subject'] ) {
+			$template['email_subject'] = $messages['email_subject'];
+		}
+		if ( isset( $messages['email_intro'] ) ) {
+			$template['email_intro'] = $messages['email_intro'];
 		}
 		if ( ! empty( $messages['autoresponder'] ) && ! empty( $template['autoresponder'] ) ) {
 			$auto = Helper::get_array_value( $messages['autoresponder'] );
@@ -1784,6 +1827,53 @@ class Form_Templates {
 	}
 
 	/**
+	 * Post meta keys whose value maps a form's fields by slug: the built-in ones
+	 * plus any a filter adds. A filter can add keys, never remove one.
+	 *
+	 * @since 2.13.0
+	 * @return array<int, string>
+	 */
+	public static function get_field_mapping_meta_keys() {
+		/**
+		 * Filters the post meta keys whose value maps a form's fields by slug. A
+		 * form with any of them set gets a new form from a template instead of
+		 * having its fields replaced.
+		 *
+		 * @param array<int, string> $meta_keys Meta keys.
+		 * @since 2.13.0
+		 */
+		$filtered = apply_filters( 'srfm_field_mapping_meta_keys', self::FIELD_MAPPING_META_KEYS );
+		$keys     = array_merge( self::FIELD_MAPPING_META_KEYS, is_array( $filtered ) ? array_filter( $filtered, 'is_string' ) : [] );
+		return array_values( array_unique( $keys ) );
+	}
+
+	/**
+	 * Whether a form has something set up that maps its fields by slug: a
+	 * native integration, a webhook, a user registration or a post creation
+	 * feed (the last two from SureForms Pro). A value that cannot be read counts
+	 * as set up. A disabled one counts too, as it can be switched back on.
+	 *
+	 * @param int $form_id Form ID.
+	 * @since 2.13.0
+	 * @return bool
+	 */
+	public static function has_field_mappings( $form_id ) {
+		foreach ( self::get_field_mapping_meta_keys() as $meta_key ) {
+			$value = get_post_meta( $form_id, $meta_key, true );
+			if ( is_string( $value ) && '' !== trim( $value ) ) {
+				$value = json_decode( $value, true );
+				if ( ! is_array( $value ) ) {
+					return true;
+				}
+			}
+			if ( ! empty( $value ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
 	 * Whether the site-wide honeypot is on.
 	 *
 	 * @since 2.13.0
@@ -1873,28 +1963,28 @@ class Form_Templates {
 
 		$style_metas = self::build_style_metas( $template, $style );
 		$has_entries = $form_id > 0 && Entries::get_total_entries_by_status( 'all', $form_id ) > 0;
+		$has_mapping = $form_id > 0 && self::has_field_mappings( $form_id );
 
 		return new WP_REST_Response(
 			[
-				'id'           => $template['id'],
-				'title'        => self::get_form_title( $template ),
-				'content'      => $built['content'],
-				'has_entries'  => $has_entries,
-				// Applied over the open form's own settings in the editor.
-				// The background always goes along, also when it matches the
-				// default, so a form that had a gradient or image doesn't keep it.
-				'styling'      => array_merge(
-					self::changed_keys( $style_metas['_srfm_forms_styling'], Helper::get_array_value( get_registered_meta_keys( 'post', SRFM_FORMS_POST_TYPE )['_srfm_forms_styling']['default'] ?? [] ) ),
-					[
-						'bg_type'  => $style_metas['_srfm_forms_styling']['bg_type'],
-						'bg_color' => $style_metas['_srfm_forms_styling']['bg_color'],
-					]
-				),
-				'instant_form' => self::instant_form_style( self::resolve_theme( $template, $style ) ),
+				'id'                 => $template['id'],
+				'title'              => self::get_form_title( $template ),
+				'content'            => $built['content'],
+				'has_entries'        => $has_entries,
+				// Integrations and webhooks send fields by their slugs, which a
+				// swap replaces, so such a form is copied to a new one instead.
+				'has_field_mappings' => $has_mapping,
+				// The same keys, for the editor to check its unsaved values.
+				'mapping_meta_keys'  => self::get_field_mapping_meta_keys(),
+				// Applied over the open form's own settings in the editor: every
+				// value the template owns, also when it equals the default, so
+				// none of the form's old values survive the swap.
+				'styling'            => self::template_owned_styling( $style_metas['_srfm_forms_styling'] ),
+				'instant_form'       => self::instant_form_style( self::resolve_theme( $template, $style ) ),
 				// Button text, emails, thank-you message and steps the template sets.
 				// The editor only applies the get_message_meta_keys() ones when the
 				// user chooses to replace the form's messages too.
-				'settings'     => $built['metas'],
+				'settings'           => $built['metas'],
 			]
 		);
 	}
@@ -2050,6 +2140,48 @@ class Form_Templates {
 		}
 		wp_cache_delete( self::$preview_post_id, 'posts' );
 		wp_cache_delete( self::$preview_post_id, 'post_meta' );
+		remove_filter( 'get_post_metadata', [ self::class, 'get_preview_meta' ], 10 );
+		foreach ( [ 'add_post_metadata', 'update_post_metadata', 'delete_post_metadata' ] as $hook ) {
+			remove_filter( $hook, [ self::class, 'drop_preview_meta_write' ], 10 );
+		}
+		self::$preview_meta = [];
+	}
+
+	/**
+	 * Serve the in-memory preview form's metas, so they survive its meta
+	 * cache being cleared. Other posts, and keys the form has no value for,
+	 * read as usual.
+	 *
+	 * @param mixed  $value     Short-circuit value; null to read as usual.
+	 * @param int    $object_id Post ID.
+	 * @param string $meta_key  Meta key; empty for all metas.
+	 * @since 2.13.0
+	 * @return mixed
+	 */
+	public static function get_preview_meta( $value, $object_id, $meta_key ) {
+		if ( null !== $value || self::$preview_post_id !== (int) $object_id ) {
+			return $value;
+		}
+		if ( '' === $meta_key ) {
+			return self::$preview_meta;
+		}
+		if ( ! isset( self::$preview_meta[ $meta_key ] ) ) {
+			return null;
+		}
+		// The preview form stores one value per key, so single or not, it is a one-item list.
+		return [ maybe_unserialize( Helper::get_string_value( self::$preview_meta[ $meta_key ][0] ?? '' ) ) ];
+	}
+
+	/**
+	 * Drop a meta write to the in-memory preview form; it is never saved.
+	 *
+	 * @param mixed $check     Short-circuit value; null to write as usual.
+	 * @param int   $object_id Post ID.
+	 * @since 2.13.0
+	 * @return mixed False for the preview form, otherwise $check.
+	 */
+	public static function drop_preview_meta_write( $check, $object_id ) {
+		return self::$preview_post_id !== (int) $object_id ? $check : false;
 	}
 
 	/**
@@ -2115,17 +2247,22 @@ class Form_Templates {
 			\Spec_Gb_Helper::get_instance()->get_generated_stylesheet( get_post( self::get_preview_post_id() ) );
 		}
 
+		// The preview is the in-memory form's page, not whatever page the request
+		// URL resolved to. Rendering runs `the_content`, and page builders read the
+		// current post there: Elementor replaces the content with the current
+		// page's own layout when that page was built with it.
+		$preview_post = get_post( self::get_preview_post_id() );
+		if ( $preview_post instanceof \WP_Post ) {
+			$GLOBALS['post'] = $preview_post; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- The preview is this form's page.
+			setup_postdata( $preview_post );
+		}
+
 		// SureForms Pro draws the conversational layout on the form's own page
 		// only: it switches it on at template_redirect when the page's post is
 		// a conversational form. So such a template previews as that page:
-		// the in-memory form becomes the post, Pro's hook sees it, and the
-		// form's page template renders it once every hook has run.
+		// Pro's hook sees the in-memory form set above, and the form's page
+		// template renders it once every hook has run.
 		if ( self::is_conversational( $built['metas'] ) ) {
-			$preview_post = get_post( self::get_preview_post_id() );
-			if ( $preview_post instanceof \WP_Post ) {
-				$GLOBALS['post'] = $preview_post; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- The preview is this form's page.
-				setup_postdata( $preview_post );
-			}
 			// Only Pro's hook needs to see the form before it renders. Other
 			// plugins' redirects (maintenance mode, language, membership) would
 			// send the preview frame elsewhere, as the other previews exit
@@ -2444,7 +2581,9 @@ class Form_Templates {
 				];
 
 			case 'paypal':
-				$connected = [ '\SRFM_Pro\Inc\Business\Payments\PayPal\Helper', 'is_paypal_connected' ];
+				// Pro 2.13.1 moved the class; builds before it ship the Business name.
+				$helper    = class_exists( '\SRFM_Pro\Inc\Payments\PayPal\Helper' ) ? '\SRFM_Pro\Inc\Payments\PayPal\Helper' : '\SRFM_Pro\Inc\Business\Payments\PayPal\Helper';
+				$connected = [ $helper, 'is_paypal_connected' ];
 				if ( ! class_exists( $connected[0] ) || ! is_callable( $connected ) ) {
 					return null;
 				}
@@ -2475,6 +2614,14 @@ class Form_Templates {
 	 * @return WP_Error|null Null when the template can be used.
 	 */
 	private static function locked_error( $template ) {
+		if ( ! Features::is_enabled( 'payments' ) && self::needs_payments( $template ) ) {
+			return new WP_Error(
+				'srfm_template_needs_payments',
+				__( 'This template takes payments. Turn on Payments in Settings → Features to use it.', 'sureforms' ),
+				[ 'status' => 403 ]
+			);
+		}
+
 		$reason = self::lock_reason( $template );
 		if ( '' === $reason ) {
 			return null;
@@ -3122,19 +3269,24 @@ class Form_Templates {
 	}
 
 	/**
-	 * The entries of `$values` that differ from `$defaults`, so applying a
-	 * template in the editor keeps the form's other style choices.
+	 * The styling values a template sets (see build_style_metas()), so applying
+	 * a template in the editor keeps the form's other style choices.
 	 *
-	 * @param array<string, mixed> $values   Values.
-	 * @param array<string, mixed> $defaults Defaults.
+	 * Padding and corners go with their unit and link keys: the numbers mean
+	 * nothing without them. The background type and color go too, so a form
+	 * that had a gradient or image doesn't keep it.
+	 *
+	 * @param array<string, mixed> $styling From build_style_metas().
 	 * @since 2.13.0
 	 * @return array<string, mixed>
 	 */
-	private static function changed_keys( $values, $defaults ) {
+	private static function template_owned_styling( $styling ) {
+		$owned = [ 'primary_color', 'text_color', 'text_color_on_primary', 'field_spacing', 'submit_button_alignment', 'bg_type', 'bg_color' ];
+
 		return array_filter(
-			$values,
-			static fn( $value, $key ) => ! array_key_exists( $key, $defaults ) || $defaults[ $key ] !== $value,
-			ARRAY_FILTER_USE_BOTH
+			$styling,
+			static fn( $key ) => in_array( $key, $owned, true ) || 1 === preg_match( '/^(instant_)?form_(padding|border_radius)_/', $key ),
+			ARRAY_FILTER_USE_KEY
 		);
 	}
 
@@ -3198,6 +3350,17 @@ class Form_Templates {
 			$meta[ $key ] = [ is_scalar( $value ) ? (string) $value : maybe_serialize( Helper::get_array_value( $value ) ) ];
 		}
 		wp_cache_set( self::get_preview_post_id(), $meta, 'post_meta' );
+
+		// Any meta write to a post clears its meta cache, which would leave the
+		// renderer reading this form's defaults. The preview renders inside
+		// `the_content` as the current post, where themes write their own meta
+		// for it (Divi 5 caches its canvases), so its metas are served from
+		// memory and writes to it are dropped: the form is never saved.
+		self::$preview_meta = $meta;
+		add_filter( 'get_post_metadata', [ self::class, 'get_preview_meta' ], 10, 3 );
+		foreach ( [ 'add_post_metadata', 'update_post_metadata', 'delete_post_metadata' ] as $hook ) {
+			add_filter( $hook, [ self::class, 'drop_preview_meta_write' ], 10, 2 );
+		}
 	}
 
 	/**

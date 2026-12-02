@@ -738,6 +738,28 @@ class Test_Form_Templates extends TestCase {
 		$this->assertSame( '#FFFFFF', $styling['bg_color'] );
 	}
 
+	/**
+	 * Every style value the template owns goes to the editor, also when it
+	 * equals the default, so the form's old value can't survive the swap.
+	 * Units travel with their numbers, or padding 28 renders as 28em on a form
+	 * that used em. Unrelated settings (a background image) stay out.
+	 */
+	public function test_rest_get_template_content_sends_template_owned_style_values_that_equal_the_default() {
+		$this->login_admin();
+
+		$response = rest_do_request( new WP_REST_Request( 'GET', '/sureforms/v1/form-templates/contact-us' ) );
+		$this->assertSame( 200, $response->get_status() );
+		$styling  = $response->get_data()['styling'];
+		$defaults = get_registered_meta_keys( 'post', SRFM_FORMS_POST_TYPE )['_srfm_forms_styling']['default'];
+
+		foreach ( [ 'field_spacing', 'text_color_on_primary', 'form_padding_unit', 'form_border_radius_unit', 'instant_form_padding_unit', 'instant_form_border_radius_unit' ] as $key ) {
+			$this->assertArrayHasKey( $key, $styling, "{$key} belongs to the template's look" );
+		}
+		$this->assertSame( $defaults['form_padding_unit'], $styling['form_padding_unit'] );
+		$this->assertSame( 'medium', $styling['field_spacing'] );
+		$this->assertArrayNotHasKey( 'bg_image', $styling, 'settings the template does not set stay as the form has them' );
+	}
+
 	public function test_clean_demand_query_keeps_short_descriptions_only() {
 		$this->assertSame( 'gym membership', Form_Templates::clean_demand_query( '  Gym   <b>Membership</b> ' ) );
 		$this->assertSame( '', Form_Templates::clean_demand_query( 'a' ) );
@@ -759,7 +781,7 @@ class Test_Form_Templates extends TestCase {
 
 		$this->assertSame( 200, $response->get_status() );
 		$this->assertFalse( $response->get_data()['recorded'] );
-		$this->assertEmpty( \SRFM\Inc\Helper::get_srfm_option( 'form_template_demand', [] ) );
+		$this->assertEmpty( get_option( \SRFM\Admin\Analytics::FORM_TEMPLATE_DEMAND_OPTION, [] ) );
 	}
 
 	public function test_rest_record_action_tracks_steps_and_counts_locked_previews() {
@@ -767,7 +789,7 @@ class Test_Form_Templates extends TestCase {
 		add_filter( 'sureforms_tracking_enabled', '__return_true' );
 		$free = static fn() => 'free';
 		add_filter( 'srfm_pro_tier', $free );
-		\SRFM\Inc\Helper::update_srfm_option( 'form_template_usage', [] );
+		update_option( \SRFM\Admin\Analytics::FORM_TEMPLATE_USAGE_OPTION, [], false );
 
 		$track = static function ( $action, $template_id = '' ) {
 			$request = new WP_REST_Request( 'POST', '/sureforms/v1/form-templates/track' );
@@ -786,7 +808,7 @@ class Test_Form_Templates extends TestCase {
 		remove_filter( 'srfm_pro_tier', $free );
 		remove_filter( 'sureforms_tracking_enabled', '__return_true' );
 
-		$usage = \SRFM\Inc\Helper::get_srfm_option( 'form_template_usage', [] );
+		$usage = get_option( \SRFM\Admin\Analytics::FORM_TEMPLATE_USAGE_OPTION, [] );
 		$this->assertSame( 1, $usage['library_opens'] );
 		$this->assertSame( 2, $usage['previews'] );
 		$this->assertSame( 1, $usage['locked_previews'], 'Only the Business template counts as locked on a free site.' );
@@ -797,7 +819,7 @@ class Test_Form_Templates extends TestCase {
 	public function test_rest_record_action_records_nothing_without_usage_sharing() {
 		$this->login_admin();
 		add_filter( 'sureforms_tracking_enabled', '__return_false' );
-		\SRFM\Inc\Helper::update_srfm_option( 'form_template_usage', [] );
+		update_option( \SRFM\Admin\Analytics::FORM_TEMPLATE_USAGE_OPTION, [], false );
 
 		$request = new WP_REST_Request( 'POST', '/sureforms/v1/form-templates/track' );
 		$request->set_param( 'action', 'library_open' );
@@ -806,7 +828,7 @@ class Test_Form_Templates extends TestCase {
 		remove_filter( 'sureforms_tracking_enabled', '__return_false' );
 
 		$this->assertFalse( $response->get_data()['recorded'] );
-		$this->assertEmpty( \SRFM\Inc\Helper::get_srfm_option( 'form_template_usage', [] ) );
+		$this->assertEmpty( get_option( \SRFM\Admin\Analytics::FORM_TEMPLATE_USAGE_OPTION, [] ) );
 	}
 
 	public function test_template_requests_and_empty_searches_are_counted() {
@@ -822,18 +844,18 @@ class Test_Form_Templates extends TestCase {
 
 		remove_filter( 'sureforms_tracking_enabled', '__return_true' );
 
-		$demand = \SRFM\Inc\Helper::get_srfm_option( 'form_template_demand', [] );
+		$demand = get_option( \SRFM\Admin\Analytics::FORM_TEMPLATE_DEMAND_OPTION, [] );
 		$this->assertSame( 2, $demand['request']['gym_membership'] );
 		// A search with no results is only counted, never its text.
 		$this->assertSame( 1, $demand['searches'] );
 		$this->assertStringNotContainsString( 'pet', wp_json_encode( $demand ) );
-		\SRFM\Inc\Helper::update_srfm_option( 'form_template_demand', [] );
+		update_option( \SRFM\Admin\Analytics::FORM_TEMPLATE_DEMAND_OPTION, [], false );
 	}
 
 	public function test_rest_record_demand_counts_an_empty_search_without_text() {
 		$this->login_admin();
 		add_filter( 'sureforms_tracking_enabled', '__return_true' );
-		\SRFM\Inc\Helper::update_srfm_option( 'form_template_demand', [] );
+		update_option( \SRFM\Admin\Analytics::FORM_TEMPLATE_DEMAND_OPTION, [], false );
 
 		// What the library sends: no query at all.
 		$request = new WP_REST_Request( 'POST', '/sureforms/v1/form-templates/request' );
@@ -844,8 +866,8 @@ class Test_Form_Templates extends TestCase {
 
 		$this->assertSame( 200, $response->get_status() );
 		$this->assertTrue( $response->get_data()['recorded'] );
-		$this->assertSame( [ 'searches' => 1 ], \SRFM\Inc\Helper::get_srfm_option( 'form_template_demand', [] ) );
-		\SRFM\Inc\Helper::update_srfm_option( 'form_template_demand', [] );
+		$this->assertSame( [ 'searches' => 1 ], get_option( \SRFM\Admin\Analytics::FORM_TEMPLATE_DEMAND_OPTION, [] ) );
+		update_option( \SRFM\Admin\Analytics::FORM_TEMPLATE_DEMAND_OPTION, [], false );
 
 		// A request still needs its text.
 		$request = new WP_REST_Request( 'POST', '/sureforms/v1/form-templates/request' );
@@ -1625,13 +1647,32 @@ class Test_Form_Templates extends TestCase {
 		$this->assertSame( [], Form_Templates::get_setup( [] ) );
 
 		// A step SureForms Pro provides is left out without it.
-		if ( ! class_exists( '\SRFM_Pro\Inc\Business\Payments\PayPal\Helper' ) ) {
+		if ( ! class_exists( '\SRFM_Pro\Inc\Payments\PayPal\Helper' ) && ! class_exists( '\SRFM_Pro\Inc\Business\Payments\PayPal\Helper' ) ) {
 			$this->assertSame( [], Form_Templates::get_setup( [ 'setup' => [ 'paypal' ] ] ) );
 		}
 
 		update_option( 'srfm_google_maps_settings', [ 'srfm_google_maps_api_key' => 'AIza-test' ] );
 		$this->assertTrue( Form_Templates::get_setup( [ 'setup' => [ 'google_maps' ] ] )[0]['done'] );
 		delete_option( 'srfm_google_maps_settings' );
+	}
+
+	/**
+	 * The PayPal step is found under the class name Pro 2.13.1 uses, after
+	 * inc/business/ was flattened into inc/.
+	 */
+	public function test_get_setup_finds_paypal_under_its_2_13_1_name() {
+		if ( class_exists( '\SRFM_Pro\Inc\Business\Payments\PayPal\Helper' ) ) {
+			$this->markTestSkipped( 'A Pro build with the old class name is loaded.' );
+		}
+		if ( ! class_exists( '\SRFM_Pro\Inc\Payments\PayPal\Helper' ) ) {
+			// Stand-in for Pro 2.13.1's helper; is_paypal_connected() is all the step reads.
+			eval( 'namespace SRFM_Pro\\Inc\\Payments\\PayPal; class Helper { public static function is_paypal_connected() { return true; } }' ); // phpcs:ignore Squiz.PHP.Eval.Discouraged -- Declares a test double for a Pro class.
+		}
+
+		$setup = Form_Templates::get_setup( [ 'setup' => [ 'paypal' ] ] );
+
+		$this->assertSame( [ 'paypal' ], array_column( $setup, 'id' ) );
+		$this->assertSame( (bool) \SRFM_Pro\Inc\Payments\PayPal\Helper::is_paypal_connected(), $setup[0]['done'] );
 	}
 
 	public function test_get_result_tags_from_quiz_calculations_payments_and_polls() {
@@ -2346,6 +2387,80 @@ class Test_Form_Templates extends TestCase {
 		$this->assertStringNotContainsString( '{all_data}', $emails[1]['email_body'] );
 	}
 
+	public function test_has_field_mappings() {
+		$form_id = wp_insert_post( [ 'post_type' => SRFM_FORMS_POST_TYPE, 'post_status' => 'publish', 'post_title' => 'Mapped' ] );
+
+		// Nothing set up, or emptied.
+		$this->assertFalse( Form_Templates::has_field_mappings( $form_id ) );
+		update_post_meta( $form_id, '_srfm_native_integrations', '[]' );
+		update_post_meta( $form_id, '_srfm_integrations_webhooks', [] );
+		$this->assertFalse( Form_Templates::has_field_mappings( $form_id ) );
+
+		// A native integration (stored as JSON) or a webhook (stored as an array).
+		update_post_meta( $form_id, '_srfm_native_integrations', wp_json_encode( [ [ 'id' => 'wf1' ] ] ) );
+		$this->assertTrue( Form_Templates::has_field_mappings( $form_id ) );
+		delete_post_meta( $form_id, '_srfm_native_integrations' );
+		update_post_meta( $form_id, '_srfm_integrations_webhooks', [ [ 'id' => 'wh1' ] ] );
+		$this->assertTrue( Form_Templates::has_field_mappings( $form_id ) );
+
+		// A value that cannot be read counts as set up.
+		delete_post_meta( $form_id, '_srfm_integrations_webhooks' );
+		update_post_meta( $form_id, '_srfm_native_integrations', 'not json' );
+		$this->assertTrue( Form_Templates::has_field_mappings( $form_id ) );
+	}
+
+	public function test_has_field_mappings_counts_pro_registration_and_post_feeds() {
+		$form_id = wp_insert_post( [ 'post_type' => SRFM_FORMS_POST_TYPE, 'post_status' => 'publish', 'post_title' => 'Feeds' ] );
+
+		update_post_meta( $form_id, '_srfm_user_registration_settings', wp_json_encode( [ [ 'username' => '{form:email}' ] ] ) );
+		$this->assertTrue( Form_Templates::has_field_mappings( $form_id ), 'User registration maps fields by slug.' );
+		delete_post_meta( $form_id, '_srfm_user_registration_settings' );
+
+		update_post_meta( $form_id, '_srfm_raw_cpt_meta', wp_json_encode( [ [ 'postTitle' => '{form:name}' ] ] ) );
+		$this->assertTrue( Form_Templates::has_field_mappings( $form_id ), 'Post creation maps fields by slug.' );
+		delete_post_meta( $form_id, '_srfm_raw_cpt_meta' );
+
+		// An add-on can add its own key.
+		update_post_meta( $form_id, '_addon_feed', wp_json_encode( [ [ 'id' => 1 ] ] ) );
+		$this->assertFalse( Form_Templates::has_field_mappings( $form_id ) );
+		$add = static fn( $keys ) => array_merge( $keys, [ '_addon_feed' ] );
+		add_filter( 'srfm_field_mapping_meta_keys', $add );
+		$this->assertTrue( Form_Templates::has_field_mappings( $form_id ) );
+		remove_filter( 'srfm_field_mapping_meta_keys', $add );
+		delete_post_meta( $form_id, '_addon_feed' );
+	}
+
+	public function test_get_field_mapping_meta_keys() {
+		$this->assertSame( Form_Templates::FIELD_MAPPING_META_KEYS, Form_Templates::get_field_mapping_meta_keys() );
+
+		// A filter can add keys but never remove the built-in ones, nor break the list.
+		foreach ( [ static fn() => [], static fn() => 'oops', static fn() => [ 5, '_addon_feed' ] ] as $filter ) {
+			add_filter( 'srfm_field_mapping_meta_keys', $filter );
+			$keys = Form_Templates::get_field_mapping_meta_keys();
+			remove_filter( 'srfm_field_mapping_meta_keys', $filter );
+			foreach ( Form_Templates::FIELD_MAPPING_META_KEYS as $key ) {
+				$this->assertContains( $key, $keys );
+			}
+			$this->assertSame( array_values( array_filter( $keys, 'is_string' ) ), $keys );
+		}
+	}
+
+	public function test_rest_get_template_content_reports_field_mappings() {
+		$this->login_admin();
+		$post_id = Form_Templates::create_form_from_template( 'contact-us' );
+		$request = new WP_REST_Request( 'GET', '/sureforms/v1/form-templates/rsvp' );
+		$request->set_param( 'template_id', 'rsvp' );
+		$request->set_param( 'form_id', $post_id );
+
+		$this->assertFalse( Form_Templates::get_instance()->rest_get_template_content( $request )->get_data()['has_field_mappings'] );
+
+		update_post_meta( $post_id, '_srfm_integrations_webhooks', [ [ 'id' => 'wh1' ] ] );
+		$data = Form_Templates::get_instance()->rest_get_template_content( $request )->get_data();
+		$this->assertFalse( $data['has_entries'] );
+		$this->assertTrue( $data['has_field_mappings'], 'A form without entries but with a webhook is not swapped in place.' );
+		$this->assertSame( Form_Templates::get_field_mapping_meta_keys(), $data['mapping_meta_keys'], 'The editor checks its unsaved values for the same keys.' );
+	}
+
 	public function test_autoresponder_signoff_is_editable() {
 		$this->turn_on_spam_protection();
 		$template = Form_Templates::get_template( 'contact-us' );
@@ -2457,6 +2572,30 @@ class Test_Form_Templates extends TestCase {
 		$this->assertSame( 'jane@example.com', $answers[1]['sample'] );
 		$this->assertFalse( $answers[1]['required'] );
 		$this->assertSame( 'Sales', $answers[2]['sample'], 'Choices use their first option.' );
+	}
+
+	/**
+	 * An intro erased in the preview stays erased on the created form, so the
+	 * owner email matches what was previewed. The subject cannot be cleared,
+	 * since an email needs one.
+	 */
+	public function test_apply_messages_honours_a_cleared_intro() {
+		$this->turn_on_spam_protection();
+		$template = Form_Templates::get_template( 'contact-us' );
+		$this->assertNotEmpty( $template['email_intro'], 'Precondition: the template has an intro.' );
+
+		$messages = Form_Templates::sanitize_messages(
+			[
+				'email_subject' => '',
+				'email_intro'   => '',
+			]
+		);
+		$applied = Form_Templates::apply_messages( $template, $messages );
+		$emails  = Form_Templates::build_settings_metas( $applied )['_srfm_email_notification'];
+
+		$this->assertStringNotContainsString( esc_html( $template['email_intro'] ), $emails[0]['email_body'], 'the cleared intro must not come back' );
+		$this->assertStringContainsString( '{all_data}', $emails[0]['email_body'], 'without an intro the answers stay' );
+		$this->assertSame( $template['email_subject'], $applied['email_subject'], 'an empty subject keeps the template subject' );
 	}
 
 	public function test_apply_messages_can_leave_the_answers_out_of_the_owner_email() {
@@ -2651,6 +2790,72 @@ class Test_Form_Templates extends TestCase {
 		$this->assertFalse( wp_cache_get( 2147000001, 'posts' ) );
 		$this->assertFalse( wp_cache_get( 2147000001, 'post_meta' ) );
 		$property->setValue( null, null );
+	}
+
+	public function test_preview_form_metas_survive_a_meta_write_to_it() {
+		$template = Form_Templates::get_template( 'knowledge-quiz' );
+		$build    = new ReflectionMethod( Form_Templates::class, 'build' );
+		$build->setAccessible( true );
+		$built = $build->invoke( null, $template, [], 'preview' );
+		$seed  = new ReflectionMethod( Form_Templates::class, 'seed_preview_form' );
+		$seed->setAccessible( true );
+		$seed->invoke( null, $template, $built['content'], $built['metas'] );
+		$id = new ReflectionMethod( Form_Templates::class, 'get_preview_post_id' );
+		$id->setAccessible( true );
+		$preview_id = $id->invoke( null );
+
+		// A theme caching its own data on the current post (Divi 5 does, while
+		// the form renders inside the_content) clears that post's meta cache.
+		update_post_meta( $preview_id, '_theme_cache', 'x' );
+		wp_cache_delete( $preview_id, 'post_meta' );
+
+		$this->assertSame( $built['metas']['_srfm_forms_styling'], get_post_meta( $preview_id, '_srfm_forms_styling', true ) );
+		$this->assertSame( '', get_post_meta( $preview_id, '_theme_cache', true ) );
+
+		global $wpdb;
+		$this->assertSame( '0', $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->postmeta} WHERE post_id = %d", $preview_id ) ) );
+
+		// Once the request ends, the post reads as usual again.
+		Form_Templates::forget_preview_form();
+		$this->assertSame( '', get_post_meta( $preview_id, '_srfm_forms_styling', true ) );
+	}
+
+	public function test_get_preview_meta() {
+		$id   = new ReflectionProperty( Form_Templates::class, 'preview_post_id' );
+		$meta = new ReflectionProperty( Form_Templates::class, 'preview_meta' );
+		$id->setAccessible( true );
+		$meta->setAccessible( true );
+		$id->setValue( null, 2147000002 );
+		$meta->setValue( null, [ '_srfm_forms_styling' => [ maybe_serialize( [ 'primary_color' => '#111111' ] ) ] ] );
+
+		// A seeded key unserializes into a one-item list.
+		$this->assertSame( [ [ 'primary_color' => '#111111' ] ], Form_Templates::get_preview_meta( null, 2147000002, '_srfm_forms_styling' ) );
+		// No key: every seeded meta, in the cache's raw shape.
+		$this->assertSame( $meta->getValue(), Form_Templates::get_preview_meta( null, 2147000002, '' ) );
+		// A key the form has no value for, another post, or an earlier filter's value: untouched.
+		$this->assertNull( Form_Templates::get_preview_meta( null, 2147000002, '_srfm_missing' ) );
+		$this->assertNull( Form_Templates::get_preview_meta( null, 1, '_srfm_forms_styling' ) );
+		$this->assertSame( [ 'other' ], Form_Templates::get_preview_meta( [ 'other' ], 2147000002, '_srfm_forms_styling' ) );
+
+		Form_Templates::forget_preview_form();
+		$id->setValue( null, null );
+	}
+
+	public function test_drop_preview_meta_write() {
+		$id = new ReflectionProperty( Form_Templates::class, 'preview_post_id' );
+		$id->setAccessible( true );
+
+		// Nothing previewed: every write goes through.
+		$id->setValue( null, null );
+		$this->assertNull( Form_Templates::drop_preview_meta_write( null, 2147000003 ) );
+
+		$id->setValue( null, 2147000003 );
+		$this->assertFalse( Form_Templates::drop_preview_meta_write( null, 2147000003 ) );
+		$this->assertFalse( Form_Templates::drop_preview_meta_write( null, '2147000003' ) );
+		$this->assertNull( Form_Templates::drop_preview_meta_write( null, 1 ) );
+		$this->assertTrue( Form_Templates::drop_preview_meta_write( true, 1 ) );
+
+		$id->setValue( null, null );
 	}
 
 	public function test_maybe_render_preview_needs_the_query_var_and_capability() {
@@ -3050,5 +3255,39 @@ class Test_Form_Templates extends TestCase {
 
 		$this->assertArrayNotHasKey( 'contact', $locked );
 		$this->assertSame( $counts['feedback'] ?? 0, $locked['feedback'] ?? 0 );
+	}
+
+	/**
+	 * needs_payments() is true for a template that sets up a payment gateway or has
+	 * a payment field in any plan's version, including one only the Pro version adds.
+	 */
+	public function test_needs_payments() {
+		$this->assertTrue( Form_Templates::needs_payments( [ 'setup' => [ 'stripe' ] ] ), 'Stripe setup' );
+		$this->assertTrue( Form_Templates::needs_payments( [ 'setup' => [ 'paypal' ] ] ), 'PayPal setup' );
+		$this->assertTrue(
+			Form_Templates::needs_payments( [ 'fields' => [ [ 'fieldType' => 'payment' ] ] ] ),
+			'Payment field'
+		);
+		$this->assertTrue(
+			Form_Templates::needs_payments(
+				[
+					'fields' => [
+						[
+							'fieldType' => 'input',
+							'pro_tier'  => 'business',
+							'pro'       => [ 'fieldType' => 'payment' ],
+						],
+					],
+				]
+			),
+			'Payment field only in the Pro version'
+		);
+
+		$this->assertFalse( Form_Templates::needs_payments( [ 'setup' => [ 'webhook' ] ] ), 'Non-gateway setup' );
+		$this->assertFalse(
+			Form_Templates::needs_payments( [ 'fields' => [ [ 'fieldType' => 'email' ] ] ] ),
+			'No payment field'
+		);
+		$this->assertFalse( Form_Templates::needs_payments( [] ), 'Empty template' );
 	}
 }

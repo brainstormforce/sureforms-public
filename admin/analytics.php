@@ -7,10 +7,12 @@
 
 namespace SRFM\Admin;
 
+use SRFM\Inc\Admin\Promotion;
 use SRFM\Inc\AI_Form_Builder\AI_Helper;
 use SRFM\Inc\Database\Register;
 use SRFM\Inc\Database\Tables\Entries;
 use SRFM\Inc\Email_Delivery\Status as Email_Delivery_Status;
+use SRFM\Inc\Features;
 use SRFM\Inc\Form_Placement;
 use SRFM\Inc\Form_Start;
 use SRFM\Inc\Form_Templates;
@@ -37,6 +39,23 @@ class Analytics {
 	 * @since 2.13.0
 	 */
 	public const FORM_START_FUNNEL_OPTION = 'srfm_form_start_funnel';
+
+	/**
+	 * Option holding the template create, swap, view and upgrade counts. Like
+	 * the start funnel, it has its own row: counting rewrites the whole value,
+	 * and in srfm_options that would also rewrite every setting stored there.
+	 *
+	 * @since 2.13.0
+	 */
+	public const FORM_TEMPLATE_USAGE_OPTION = 'srfm_form_template_usage';
+
+	/**
+	 * Option holding the template library's search and request counts, in its
+	 * own row for the same reason.
+	 *
+	 * @since 2.13.0
+	 */
+	public const FORM_TEMPLATE_DEMAND_OPTION = 'srfm_form_template_demand';
 
 	/**
 	 * Ajax action backing the deactivation-survey checkbox.
@@ -345,6 +364,8 @@ class Analytics {
 		// Recount published template forms so this report carries current numbers.
 		self::refresh_form_template_usage();
 		self::refresh_form_start_funnel();
+		$this->track_manage_features();
+		$this->track_bfcm_banner();
 
 		// Flush pending events into payload (only if any exist).
 		$pending_events = self::events()->flush_pending();
@@ -1087,8 +1108,8 @@ class Analytics {
 	/**
 	 * Track forms started from a prebuilt template.
 	 *
-	 * Keeps cumulative counters in srfm_options and re-sends the latest totals
-	 * as the `form_template_usage` event, so template popularity and how often
+	 * Keeps cumulative counters in FORM_TEMPLATE_USAGE_OPTION and re-sends the
+	 * latest totals as the `form_template_usage` event, so template popularity and how often
 	 * templates are swapped inside the editor can be read from the warehouse.
 	 * Nothing is kept or queued unless the site shares usage data.
 	 *
@@ -1109,7 +1130,7 @@ class Analytics {
 			return;
 		}
 
-		$usage = Helper::get_srfm_option( 'form_template_usage', [] );
+		$usage = Helper::get_array_value( get_option( self::FORM_TEMPLATE_USAGE_OPTION, [] ) );
 		$usage = is_array( $usage ) ? $usage : [];
 
 		$counts = isset( $usage['templates'] ) && is_array( $usage['templates'] ) ? array_map( 'absint', $usage['templates'] ) : [];
@@ -1126,7 +1147,7 @@ class Analytics {
 		}
 
 		$usage['templates'] = $counts;
-		Helper::update_srfm_option( 'form_template_usage', $usage );
+		update_option( self::FORM_TEMPLATE_USAGE_OPTION, $usage, false );
 
 		self::send_form_template_usage( $usage );
 	}
@@ -1144,7 +1165,7 @@ class Analytics {
 	 * @return void
 	 */
 	public static function refresh_form_template_usage() {
-		$usage = Helper::get_srfm_option( 'form_template_usage', [] );
+		$usage = Helper::get_array_value( get_option( self::FORM_TEMPLATE_USAGE_OPTION, [] ) );
 		$usage = is_array( $usage ) ? $usage : [];
 
 		$used = 0;
@@ -1163,8 +1184,8 @@ class Analytics {
 	 * library being opened, a template previewed, a locked Premium template
 	 * previewed, or its "Upgrade to unlock" button clicked.
 	 *
-	 * Adds to the running totals in srfm_options and re-sends them with the
-	 * `form_template_usage` event. Locked previews and upgrade clicks are also
+	 * Adds to the running totals in FORM_TEMPLATE_USAGE_OPTION and re-sends them
+	 * with the `form_template_usage` event. Locked previews and upgrade clicks are also
 	 * counted per template.
 	 *
 	 * @param string $action      `library_open`, `preview`, `locked_preview` or `upgrade_click`.
@@ -1188,7 +1209,7 @@ class Analytics {
 			return false;
 		}
 
-		$usage = Helper::get_srfm_option( 'form_template_usage', [] );
+		$usage = Helper::get_array_value( get_option( self::FORM_TEMPLATE_USAGE_OPTION, [] ) );
 		$usage = is_array( $usage ) ? $usage : [];
 
 		$usage[ $totals[ $action ] ] = absint( $usage[ $totals[ $action ] ] ?? 0 ) + 1;
@@ -1206,7 +1227,7 @@ class Analytics {
 			$usage[ $per_template[ $action ] ] = $counts;
 		}
 
-		Helper::update_srfm_option( 'form_template_usage', $usage );
+		update_option( self::FORM_TEMPLATE_USAGE_OPTION, $usage, false );
 		self::send_form_template_usage( $usage );
 
 		return true;
@@ -1309,8 +1330,8 @@ class Analytics {
 	 * Count a step of the Add New Form start funnel: the start screen shown,
 	 * a choice made on it (with the position its card was shown in, or `link`
 	 * for the scratch link), or a step inside a path while a choice is in
-	 * play. Adds to the running totals in srfm_options and re-sends them with
-	 * the `form_start_funnel` event.
+	 * play. Adds to the running totals in FORM_START_FUNNEL_OPTION and re-sends
+	 * them with the `form_start_funnel` event.
 	 *
 	 * @param string $action   `view`, `choose`, or one of Form_Start::STEPS.
 	 * @param string $choice   Choice, required for `choose`.
@@ -1508,8 +1529,8 @@ class Analytics {
 	 * Track demand for templates that do not exist yet: what people request
 	 * from the template library, and how often a search finds nothing.
 	 *
-	 * Keeps cumulative counters in srfm_options and re-sends the latest totals
-	 * as the `form_template_demand` event, so the most wanted templates can be
+	 * Keeps cumulative counters in FORM_TEMPLATE_DEMAND_OPTION and re-sends the
+	 * latest totals as the `form_template_demand` event, so the most wanted templates can be
 	 * read from the warehouse. Only a request the user sends on purpose carries
 	 * its text (already cleaned by Form_Templates::clean_demand_query()); a
 	 * search with no results is only counted, never its text. Nothing is kept
@@ -1525,7 +1546,7 @@ class Analytics {
 			return;
 		}
 
-		$demand = Helper::get_srfm_option( 'form_template_demand', [] );
+		$demand = Helper::get_array_value( get_option( self::FORM_TEMPLATE_DEMAND_OPTION, [] ) );
 		$demand = is_array( $demand ) ? $demand : [];
 
 		if ( 'search' === $type ) {
@@ -1545,7 +1566,7 @@ class Analytics {
 			}
 			$demand['request'] = $counts;
 		}
-		Helper::update_srfm_option( 'form_template_demand', $demand );
+		update_option( self::FORM_TEMPLATE_DEMAND_OPTION, $demand, false );
 
 		$requests   = isset( $demand['request'] ) && is_array( $demand['request'] ) ? array_map( 'absint', $demand['request'] ) : [];
 		$properties = [
@@ -1814,6 +1835,79 @@ class Analytics {
 		$slug = isset( $query[ SRFM_FORMS_POST_TYPE ] ) && is_string( $query[ SRFM_FORMS_POST_TYPE ] ) ? $query[ SRFM_FORMS_POST_TYPE ] : '';
 
 		return '' !== $slug && get_post_field( 'post_name', $form_id ) === $slug ? 'instant_form' : 'page';
+	}
+
+	/**
+	 * Queue the Black Friday sale bar's counts as a `bfcm_2026_banner` event.
+	 *
+	 * One property per action and sale period (`shown_black_friday`,
+	 * `click_cyber_monday`, `dismiss_final_hours`, ...), each a count of users:
+	 * a user is counted at most once per action and period. The value is the
+	 * total of the click counts. Not queued until the bar has counted something.
+	 * Forced, so the running totals are re-sent every cycle, until
+	 * Promotion::is_reporting() says the reporting window after the sale has
+	 * closed. Each send carries the site's totals so far, so read the latest
+	 * event per site rather than adding events up.
+	 *
+	 * Temporary: remove with `Promotion` in the first release after the sale.
+	 *
+	 * @since 2.14.3
+	 * @param int|null $now Unix timestamp. Defaults to now.
+	 * @return void
+	 */
+	private function track_bfcm_banner( $now = null ) {
+		$promotion = Promotion::get_instance();
+		if ( ! $promotion->is_reporting( $now ) ) {
+			return;
+		}
+
+		$stats = $promotion->get_stats();
+
+		$properties = [];
+		foreach ( $stats as $action => $phases ) {
+			foreach ( $phases as $phase => $count ) {
+				$properties[ $action . '_' . str_replace( '-', '_', $phase ) ] = $count;
+			}
+		}
+
+		if ( 0 === array_sum( $properties ) ) {
+			return;
+		}
+
+		self::events()->track( 'bfcm_2026_banner', (string) array_sum( $stats['click'] ), $properties, true );
+	}
+
+	/**
+	 * Queue the site's Settings → Features switches as a `manage_features` event.
+	 *
+	 * One property per registered feature, `on` or `off`, read from its saved
+	 * switch (or its default when never saved) rather than its resolved state: a
+	 * feature kept off only because one it depends on is off still reads `on`, so
+	 * switching Entries off is not also counted against the features that depend
+	 * on it. The value is the number of features switched off. Rows added through
+	 * `srfm_features`, including Pro's, are reported the same way.
+	 *
+	 * Not queued for a site that never saved the tab, where every switch is at its
+	 * default. Forced, so the current snapshot is re-sent every cycle.
+	 *
+	 * @since 2.14.2
+	 * @return void
+	 */
+	private function track_manage_features() {
+		$saved = Features::get_saved();
+		if ( empty( $saved ) ) {
+			return;
+		}
+
+		$properties = [];
+		$off        = 0;
+		foreach ( Features::definitions() as $key => $row ) {
+			$on                                 = $saved[ $key ] ?? (bool) $row['default'];
+			$off                               += $on ? 0 : 1;
+			$properties[ sanitize_key( $key ) ] = $on ? 'on' : 'off';
+		}
+
+		self::events()->track( 'manage_features', (string) $off, $properties, true );
 	}
 
 	/**

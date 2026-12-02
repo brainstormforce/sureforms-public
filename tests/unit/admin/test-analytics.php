@@ -9,6 +9,8 @@
 
 use Yoast\PHPUnitPolyfills\TestCases\TestCase;
 use SRFM\Admin\Analytics;
+use SRFM\Inc\Admin\Promotion;
+use SRFM\Inc\Features;
 use SRFM\Inc\Helper;
 use SRFM\Inc\Onboarding;
 
@@ -81,6 +83,9 @@ class Test_Analytics extends TestCase {
 		delete_option( 'srfm_mcp_settings_options' );
 		Helper::update_srfm_option( 'usage_events_pushed', [] );
 		Helper::update_srfm_option( 'usage_events_pending', [] );
+
+		delete_option( Features::OPTION );
+		Features::reset();
 
 		// Only the onboarding_completed tests touch these, and this class has no
 		// DB rollback, so put back exactly what was there rather than blanketing
@@ -467,13 +472,13 @@ class Test_Analytics extends TestCase {
 	 * Template usage is counted and queued only while the site shares usage data.
 	 */
 	public function test_track_form_template_usage_needs_usage_sharing() {
-		Helper::update_srfm_option( 'form_template_usage', [] );
+		update_option( \SRFM\Admin\Analytics::FORM_TEMPLATE_USAGE_OPTION, [], false );
 
 		add_filter( 'sureforms_tracking_enabled', '__return_false' );
 		Analytics::track_form_template_usage( 'contact-us', 'create' );
 		remove_filter( 'sureforms_tracking_enabled', '__return_false' );
 
-		$this->assertEmpty( Helper::get_srfm_option( 'form_template_usage', [] ) );
+		$this->assertEmpty( get_option( \SRFM\Admin\Analytics::FORM_TEMPLATE_USAGE_OPTION, [] ) );
 		$this->assertNull( $this->pending_event( 'form_template_usage' ) );
 
 		add_filter( 'sureforms_tracking_enabled', '__return_true' );
@@ -489,7 +494,28 @@ class Test_Analytics extends TestCase {
 		$this->assertSame( '2', $event['properties']['template_contact-us'] );
 		$this->assertSame( '1', $event['properties']['template_badid'], 'Ids are cleaned before they become keys.' );
 
-		Helper::update_srfm_option( 'form_template_usage', [] );
+		update_option( \SRFM\Admin\Analytics::FORM_TEMPLATE_USAGE_OPTION, [], false );
+	}
+
+	/**
+	 * The template counters live in their own options: a count rewrites its whole
+	 * value, so it never rewrites the settings in srfm_options.
+	 */
+	public function test_track_form_template_usage_keeps_its_counts_out_of_srfm_options() {
+		add_filter( 'sureforms_tracking_enabled', '__return_true' );
+		Analytics::track_form_template_usage( 'contact-us', 'create' );
+		Analytics::track_form_template_action( 'view', 'contact-us' );
+		Analytics::track_form_template_demand( 'wedding rsvp', 'request' );
+		remove_filter( 'sureforms_tracking_enabled', '__return_true' );
+
+		$options = get_option( 'srfm_options', [] );
+		$this->assertArrayNotHasKey( 'form_template_usage', is_array( $options ) ? $options : [] );
+		$this->assertArrayNotHasKey( 'form_template_demand', is_array( $options ) ? $options : [] );
+		$this->assertSame( 1, get_option( Analytics::FORM_TEMPLATE_USAGE_OPTION )['templates']['contact-us'] ?? null );
+		$this->assertNotEmpty( get_option( Analytics::FORM_TEMPLATE_DEMAND_OPTION ) );
+
+		delete_option( Analytics::FORM_TEMPLATE_USAGE_OPTION );
+		delete_option( Analytics::FORM_TEMPLATE_DEMAND_OPTION );
 	}
 
 	/**
@@ -497,14 +523,14 @@ class Test_Analytics extends TestCase {
 	 * counted; nothing is kept without usage sharing.
 	 */
 	public function test_track_form_template_demand_counts_searches_without_text() {
-		Helper::update_srfm_option( 'form_template_demand', [] );
+		update_option( \SRFM\Admin\Analytics::FORM_TEMPLATE_DEMAND_OPTION, [], false );
 
 		add_filter( 'sureforms_tracking_enabled', '__return_false' );
 		Analytics::track_form_template_demand( 'gym membership', 'request' );
 		Analytics::track_form_template_demand( '', 'search' );
 		remove_filter( 'sureforms_tracking_enabled', '__return_false' );
 
-		$this->assertEmpty( Helper::get_srfm_option( 'form_template_demand', [] ) );
+		$this->assertEmpty( get_option( \SRFM\Admin\Analytics::FORM_TEMPLATE_DEMAND_OPTION, [] ) );
 		$this->assertNull( $this->pending_event( 'form_template_demand' ) );
 
 		add_filter( 'sureforms_tracking_enabled', '__return_true' );
@@ -520,9 +546,9 @@ class Test_Analytics extends TestCase {
 		$this->assertSame( '1', $event['properties']['request_gym_membership'] );
 		$this->assertSame( '2', $event['properties']['searches'] );
 		$this->assertStringNotContainsString( 'pet', wp_json_encode( $event ) );
-		$this->assertStringNotContainsString( 'pet', wp_json_encode( Helper::get_srfm_option( 'form_template_demand', [] ) ) );
+		$this->assertStringNotContainsString( 'pet', wp_json_encode( get_option( \SRFM\Admin\Analytics::FORM_TEMPLATE_DEMAND_OPTION, [] ) ) );
 
-		Helper::update_srfm_option( 'form_template_demand', [] );
+		update_option( \SRFM\Admin\Analytics::FORM_TEMPLATE_DEMAND_OPTION, [], false );
 	}
 
 	// ─── embed_styling_gutenberg_count ────────────────────────────
@@ -1282,7 +1308,7 @@ class Test_Analytics extends TestCase {
 			wp_delete_post( $id, true );
 		}
 		$this->template_forms = [];
-		Helper::update_srfm_option( 'form_template_usage', [] );
+		update_option( \SRFM\Admin\Analytics::FORM_TEMPLATE_USAGE_OPTION, [], false );
 		Analytics::events()->flush_pending();
 	}
 
@@ -1330,7 +1356,7 @@ class Test_Analytics extends TestCase {
 	 */
 	public function test_refresh_form_template_usage_counts_published_template_forms() {
 		Analytics::events()->flush_pending();
-		Helper::update_srfm_option( 'form_template_usage', [ 'created' => 4, 'templates' => [ 'contact-us' => 3, 'quote-request' => 1 ] ] );
+		update_option( \SRFM\Admin\Analytics::FORM_TEMPLATE_USAGE_OPTION, [ 'created' => 4, 'templates' => [ 'contact-us' => 3, 'quote-request' => 1 ] ], false );
 
 		$this->make_template_form( 'contact-us', 'publish' );
 		$this->make_template_form( 'contact-us', 'publish' );
@@ -1367,7 +1393,7 @@ class Test_Analytics extends TestCase {
 	 */
 	public function test_refresh_form_template_usage_sends_nothing_without_templates() {
 		Analytics::events()->flush_pending();
-		Helper::update_srfm_option( 'form_template_usage', [] );
+		update_option( \SRFM\Admin\Analytics::FORM_TEMPLATE_USAGE_OPTION, [], false );
 		$this->make_template_form( '', 'publish' );
 
 		Analytics::refresh_form_template_usage();
@@ -1384,7 +1410,7 @@ class Test_Analytics extends TestCase {
 	 */
 	public function test_track_form_template_usage_sends_published_counts() {
 		Analytics::events()->flush_pending();
-		Helper::update_srfm_option( 'form_template_usage', [] );
+		update_option( \SRFM\Admin\Analytics::FORM_TEMPLATE_USAGE_OPTION, [], false );
 		$this->make_template_form( 'rsvp', 'publish' );
 
 		// Template usage is only tracked while the site shares usage data.
@@ -1407,7 +1433,7 @@ class Test_Analytics extends TestCase {
 	 */
 	public function test_track_form_template_action_counts_library_steps() {
 		Analytics::events()->flush_pending();
-		Helper::update_srfm_option( 'form_template_usage', [] );
+		update_option( \SRFM\Admin\Analytics::FORM_TEMPLATE_USAGE_OPTION, [], false );
 
 		Analytics::track_form_template_action( 'library_open' );
 		Analytics::track_form_template_action( 'library_open' );
@@ -1435,12 +1461,12 @@ class Test_Analytics extends TestCase {
 	 * @return void
 	 */
 	public function test_track_form_template_action_ignores_invalid_steps() {
-		Helper::update_srfm_option( 'form_template_usage', [] );
+		update_option( \SRFM\Admin\Analytics::FORM_TEMPLATE_USAGE_OPTION, [], false );
 
 		$this->assertFalse( Analytics::track_form_template_action( 'delete_everything', 'contact-us' ) );
 		$this->assertFalse( Analytics::track_form_template_action( 'preview' ) );
 		$this->assertTrue( Analytics::track_form_template_action( 'library_open' ) );
-		$this->assertSame( 1, Helper::get_srfm_option( 'form_template_usage', [] )['library_opens'] );
+		$this->assertSame( 1, get_option( \SRFM\Admin\Analytics::FORM_TEMPLATE_USAGE_OPTION, [] )['library_opens'] );
 
 		$this->delete_template_forms();
 	}
@@ -1452,7 +1478,7 @@ class Test_Analytics extends TestCase {
 	 */
 	public function test_template_forms_with_entries_are_counted() {
 		Analytics::events()->flush_pending();
-		Helper::update_srfm_option( 'form_template_usage', [ 'created' => 3 ] );
+		update_option( \SRFM\Admin\Analytics::FORM_TEMPLATE_USAGE_OPTION, [ 'created' => 3 ], false );
 
 		$with_entry = $this->make_template_form( 'rsvp', 'publish' );
 		$this->make_template_form( 'rsvp', 'publish' );
@@ -1513,7 +1539,7 @@ class Test_Analytics extends TestCase {
 	 */
 	public function test_track_form_template_demand() {
 		Analytics::events()->flush_pending();
-		Helper::update_srfm_option( 'form_template_demand', [] );
+		update_option( \SRFM\Admin\Analytics::FORM_TEMPLATE_DEMAND_OPTION, [], false );
 
 		add_filter( 'sureforms_tracking_enabled', '__return_true' );
 		Analytics::track_form_template_demand( 'Gym Membership' );
@@ -1531,7 +1557,7 @@ class Test_Analytics extends TestCase {
 				],
 				'searches' => 1,
 			],
-			Helper::get_srfm_option( 'form_template_demand', [] ),
+			get_option( \SRFM\Admin\Analytics::FORM_TEMPLATE_DEMAND_OPTION, [] ),
 			'Unknown types count as requests; queries are normalised to keys; searches keep no text.'
 		);
 
@@ -1543,7 +1569,7 @@ class Test_Analytics extends TestCase {
 		$this->assertArrayNotHasKey( 'search_pet_adoption', $props );
 		$this->assertContains( $props['plan'], [ 'free', 'business' ] );
 
-		Helper::update_srfm_option( 'form_template_demand', [] );
+		update_option( \SRFM\Admin\Analytics::FORM_TEMPLATE_DEMAND_OPTION, [], false );
 		Analytics::events()->flush_pending();
 	}
 
@@ -2674,11 +2700,7 @@ class Test_Analytics extends TestCase {
 	 * @return void
 	 */
 	private function reset_table_cache() {
-		delete_transient( \SRFM\Inc\Database\Register::ENTRIES_TABLE_CHECK_TRANSIENT );
-
-		$memo = new ReflectionProperty( \SRFM\Inc\Database\Register::class, 'entries_table_present' );
-		$memo->setAccessible( true );
-		$memo->setValue( null, null );
+		\SRFM\Inc\Database\Register::flush_entries_table_cache();
 	}
 
 	/**
@@ -2922,7 +2944,7 @@ class Test_Analytics extends TestCase {
 		$present = new ReflectionProperty( \SRFM\Inc\Database\Register::class, 'entries_table_present' );
 		$present->setAccessible( true );
 		$was = $present->getValue();
-		$present->setValue( null, false );
+		$present->setValue( null, [ get_current_blog_id() => false ] );
 		$missing = Analytics::form_start_outcomes();
 		$present->setValue( null, $was );
 		$this->assertSame( $after['scratch']['published'], $missing['scratch']['published'] );
@@ -3226,5 +3248,211 @@ class Test_Analytics extends TestCase {
 		$this->assertNull( $this->pending_event( 'form_display' ) );
 		$this->assertNotFalse( $checked );
 		$this->assertSame( '', $tracked );
+	}
+
+	// ─── manage_features ─────────────────────────────────────────
+
+	/**
+	 * A site that never saved Settings → Features sends nothing: every switch is
+	 * at its default, so the event would only add a row per site saying so.
+	 */
+	public function test_track_manage_features_not_sent_when_tab_never_saved() {
+		delete_option( Features::OPTION );
+		Features::reset();
+
+		$this->assertNull( $this->manage_features_event( Analytics::get_instance()->add_srfm_analytics_data( [] ) ) );
+	}
+
+	/**
+	 * Each feature is reported as `on`/`off`, an unsaved key at its default, and the
+	 * value counts the features switched off.
+	 */
+	public function test_track_manage_features_reports_each_switch() {
+		Features::save(
+			[
+				'payments'   => false,
+				'ai_builder' => true,
+			]
+		);
+
+		$event = $this->manage_features_event( Analytics::get_instance()->add_srfm_analytics_data( [] ) );
+
+		$this->assertNotNull( $event );
+		$this->assertSame( '1', $event['event_value'] );
+		$this->assertSame( 'off', $event['properties']['payments'] );
+		$this->assertSame( 'on', $event['properties']['ai_builder'] );
+		$this->assertSame( 'on', $event['properties']['entries'], 'A key never saved reports its default.' );
+		$this->assertSame( 'on', $event['properties']['ottokit'] );
+	}
+
+	/**
+	 * Rows added through `srfm_features` (how Pro registers its features) are
+	 * reported by their own switch. Turning Entries off keeps a dependent feature
+	 * off, but the owner did not switch that one off, so it must not be counted.
+	 * Keys from the public filter go through sanitize_key().
+	 */
+	public function test_track_manage_features_reports_filter_rows_by_their_own_switch() {
+		$register = static function ( $rows ) {
+			$rows['quiz']    = [
+				'group'      => 'pro',
+				'depends_on' => [ 'entries' ],
+			];
+			$rows['Odd Key'] = [];
+			return $rows;
+		};
+		add_filter( 'srfm_features', $register );
+
+		try {
+			Features::reset();
+			Features::save( [ 'entries' => false ] );
+			$this->assertFalse( Features::is_enabled( 'quiz' ), 'Fixture: quiz must resolve off while Entries is off.' );
+
+			$event = $this->manage_features_event( Analytics::get_instance()->add_srfm_analytics_data( [] ) );
+		} finally {
+			remove_filter( 'srfm_features', $register );
+			Features::reset();
+		}
+
+		$this->assertNotNull( $event );
+		$this->assertSame( '1', $event['event_value'] );
+		$this->assertSame( 'off', $event['properties']['entries'] );
+		$this->assertSame( 'on', $event['properties']['quiz'] );
+		$this->assertSame( 'on', $event['properties']['oddkey'] );
+		$this->assertArrayNotHasKey( 'Odd Key', $event['properties'] );
+	}
+
+	/**
+	 * The snapshot is re-sent every cycle, so each day shows the site's current
+	 * switches rather than only the first report ever sent.
+	 */
+	public function test_track_manage_features_resent_every_cycle() {
+		Features::save( [ 'payments' => false ] );
+		$analytics = Analytics::get_instance();
+
+		$this->assertNotNull( $this->manage_features_event( $analytics->add_srfm_analytics_data( [] ) ) );
+		$this->assertNotNull( $this->manage_features_event( $analytics->add_srfm_analytics_data( [] ) ) );
+	}
+
+	// ─── bfcm_2026_banner ────────────────────────────────────────
+
+	/**
+	 * Nothing is queued while the sale bar has no counts.
+	 */
+	public function test_track_bfcm_banner_skips_without_counts() {
+		delete_option( Promotion::STATS_OPTION );
+
+		$this->track_bfcm_banner( strtotime( Promotion::STARTS_AT . ' UTC' ) + DAY_IN_SECONDS );
+
+		$this->assertNull( $this->pending_event( 'bfcm_2026_banner' ) );
+	}
+
+	/**
+	 * The counts are queued as one property per action and sale period, the
+	 * value is the total clicks, and the event is queued again after a send.
+	 */
+	public function test_track_bfcm_banner_reports_counts() {
+		$promotion = Promotion::get_instance();
+		$friday    = strtotime( Promotion::PHASES['black-friday'] . ' UTC' );
+		$cyber     = strtotime( Promotion::PHASES['cyber-monday'] . ' UTC' );
+		$promotion->record( 'shown', $friday );
+		$promotion->record( 'click', $friday );
+		$promotion->record( 'click', $cyber );
+		$promotion->record( 'dismiss', $cyber );
+
+		try {
+			$this->track_bfcm_banner( $cyber );
+			$event = $this->pending_event( 'bfcm_2026_banner' );
+
+			$this->assertNotNull( $event );
+			$this->assertSame( '2', $event['event_value'] );
+			$this->assertSame( 1, $event['properties']['shown_black_friday'] );
+			$this->assertSame( 1, $event['properties']['click_black_friday'] );
+			$this->assertSame( 1, $event['properties']['click_cyber_monday'] );
+			$this->assertSame( 1, $event['properties']['dismiss_cyber_monday'] );
+			$this->assertSame( 0, $event['properties']['click_final_hours'] );
+			$this->assertCount( 12, $event['properties'] );
+
+			Analytics::events()->flush_pending();
+			$this->assertNull( $this->pending_event( 'bfcm_2026_banner' ), 'Sent.' );
+
+			$this->track_bfcm_banner( $cyber );
+			$this->assertNotNull( $this->pending_event( 'bfcm_2026_banner' ), 'Queued again on the next cycle.' );
+		} finally {
+			delete_option( Promotion::STATS_OPTION );
+		}
+	}
+
+	/**
+	 * Once the reporting window after the sale has closed, the frozen totals
+	 * are no longer sent.
+	 */
+	public function test_track_bfcm_banner_stops_after_reporting_window() {
+		$friday = strtotime( Promotion::PHASES['black-friday'] . ' UTC' );
+		Promotion::get_instance()->record( 'click', $friday );
+		$closed = strtotime( Promotion::ENDS_AT . ' UTC' ) + Promotion::REPORTING_GRACE;
+
+		try {
+			$this->track_bfcm_banner( $closed - 1 );
+			$this->assertNotNull( $this->pending_event( 'bfcm_2026_banner' ), 'Still reported on the last day.' );
+
+			Analytics::events()->flush_pending();
+			$this->track_bfcm_banner( $closed );
+			$this->assertNull( $this->pending_event( 'bfcm_2026_banner' ), 'Not reported once the window closed.' );
+		} finally {
+			delete_option( Promotion::STATS_OPTION );
+		}
+	}
+
+	/**
+	 * The stats filter queues the event on its own and sends it in the same
+	 * payload.
+	 */
+	public function test_add_srfm_analytics_data_sends_bfcm_banner_while_reporting() {
+		Promotion::get_instance()->record( 'click', strtotime( Promotion::PHASES['black-friday'] . ' UTC' ) );
+
+		try {
+			$sent = null;
+			foreach ( Analytics::get_instance()->add_srfm_analytics_data( [] )['plugin_data']['sureforms']['events_record'] ?? [] as $event ) {
+				if ( 'bfcm_2026_banner' === ( $event['event_name'] ?? '' ) ) {
+					$sent = $event;
+				}
+			}
+
+			if ( Promotion::get_instance()->is_reporting() ) {
+				$this->assertNotNull( $sent );
+			} else {
+				// The window closes 2027-01-06; the pinned tests above keep
+				// covering the event after that.
+				$this->assertNull( $sent );
+			}
+		} finally {
+			delete_option( Promotion::STATS_OPTION );
+		}
+	}
+
+	/**
+	 * Run Analytics::track_bfcm_banner() at a given time.
+	 *
+	 * @param int $now Unix timestamp.
+	 */
+	private function track_bfcm_banner( $now ) {
+		$track = new \ReflectionMethod( Analytics::class, 'track_bfcm_banner' );
+		$track->setAccessible( true );
+		$track->invoke( Analytics::get_instance(), $now );
+	}
+
+	/**
+	 * The `manage_features` entry of a stats payload's events_record, if any.
+	 *
+	 * @param array<mixed> $stats Stats payload.
+	 * @return array<string,mixed>|null
+	 */
+	private function manage_features_event( $stats ) {
+		foreach ( $stats['plugin_data']['sureforms']['events_record'] ?? [] as $event ) {
+			if ( 'manage_features' === ( $event['event_name'] ?? '' ) ) {
+				return $event;
+			}
+		}
+		return null;
 	}
 }

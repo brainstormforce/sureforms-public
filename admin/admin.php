@@ -8,6 +8,7 @@
 namespace SRFM\Admin;
 
 use Astra_Notices;
+use SRFM\Inc\Admin\Promotion;
 use SRFM\Inc\AI_Form_Builder\AI_Helper;
 use SRFM\Inc\Client_Logger;
 use SRFM\Inc\Database\Register;
@@ -16,6 +17,7 @@ use SRFM\Inc\Email_Delivery\Lost_Submissions;
 use SRFM\Inc\Email_Delivery\Mailer;
 use SRFM\Inc\Email_Delivery\Status as Email_Delivery_Status;
 use SRFM\Inc\Email_Delivery\Suremail_Adapter;
+use SRFM\Inc\Features;
 use SRFM\Inc\Form_Start;
 use SRFM\Inc\Form_Templates;
 use SRFM\Inc\Generate_Form_Markup;
@@ -194,17 +196,22 @@ class Admin {
 	public function __construct() {
 		add_action( 'admin_menu', [ $this, 'add_menu_page' ], 9 );
 		add_action( 'admin_enqueue_scripts', [ $this, 'enqueue_scripts' ] );
-		add_action( 'admin_menu', [ $this, 'settings_page' ] );
-		add_action( 'admin_menu', [ $this, 'add_learn_page' ] );
 		add_action( 'admin_menu', [ $this, 'add_new_form' ] );
+		// Settings, Learn, SMTP and Upgrade are appended after every item added with a
+		// position (Forms through Partial Entries, including Pro's at priority 30).
+		// WordPress reads a position as an index into the items present at the time,
+		// so an item added earlier would move above a feature item whenever a switched
+		// off feature leaves its slot empty.
+		add_action( 'admin_menu', [ $this, 'settings_page' ], 100 );
+		add_action( 'admin_menu', [ $this, 'add_learn_page' ], 100 );
 		if ( ! Helper::hide_promotions() ) {
-			add_action( 'admin_menu', [ $this, 'add_suremail_page' ] );
+			add_action( 'admin_menu', [ $this, 'add_suremail_page' ], 100 );
 		}
 		if ( ! Helper::has_pro() ) {
 			add_action( 'admin_menu', [ $this, 'add_quiz_page' ] );
 			add_action( 'admin_menu', [ $this, 'add_survey_reports_page' ] );
 			add_action( 'admin_menu', [ $this, 'add_partial_entries_page' ] );
-			add_action( 'admin_menu', [ $this, 'add_upgrade_to_pro' ] );
+			add_action( 'admin_menu', [ $this, 'add_upgrade_to_pro' ], 100 );
 			add_action( 'admin_footer', [ $this, 'add_upgrade_to_pro_target_attr' ] );
 		}
 
@@ -242,13 +249,14 @@ class Admin {
 		$general_options       = get_option( 'srfm_general_settings_options', [] );
 		$admin_notification_on = isset( $general_options['srfm_admin_notification'] ) ? (bool) $general_options['srfm_admin_notification'] : true;
 
-		if ( $admin_notification_on ) {
+		if ( $admin_notification_on && Features::is_enabled( 'entries' ) ) {
 			add_action( 'admin_menu', [ $this, 'maybe_add_entries_badge' ], 99 );
 		}
 
 		add_filter( 'wpforms_current_user_can', [ $this, 'disable_wpforms_capabilities' ], 10, 3 );
 
 		add_action( 'admin_enqueue_scripts', [ $this, 'enqueue_admin_pointer' ] );
+		add_action( 'admin_enqueue_scripts', [ $this, 'localize_features' ] );
 		// Ajax callbacks for wp-pointer functionality.
 		add_action( 'wp_ajax_should_show_pointer', [ $this, 'pointer_should_show' ] );
 		add_action( 'wp_ajax_sureforms_dismiss_pointer', [ $this, 'pointer_dismissed' ] );
@@ -1207,7 +1215,7 @@ JS;
 			ob_start();
 			?>
 			<a href="<?php echo esc_url( $upsell_link ); ?>" target="_blank" rel="noreferrer" class="sureforms-plugins-go-pro">
-				<?php echo esc_html__( 'Get SureForms Pro', 'sureforms' ); ?>
+				<?php echo esc_html__( 'Get SureForms Business', 'sureforms' ); ?>
 			</a>
 			<?php
 			$links[] = trim( ob_get_clean() );
@@ -1382,6 +1390,10 @@ JS;
 	 * @since 2.7.0
 	 */
 	public function add_quiz_page() {
+		// Upsell for a Pro feature that reads stored entries, so not while Entries is off.
+		if ( ! Features::is_enabled( 'entries' ) ) {
+			return;
+		}
 		add_submenu_page(
 			'sureforms_menu',
 			__( 'Quiz Entries', 'sureforms' ),
@@ -1412,6 +1424,10 @@ JS;
 	 * @since 2.8.0
 	 */
 	public function add_survey_reports_page() {
+		// Upsell for a Pro feature that reads stored entries, so not while Entries is off.
+		if ( ! Features::is_enabled( 'entries' ) ) {
+			return;
+		}
 		add_submenu_page(
 			'sureforms_menu',
 			__( 'Survey Reports', 'sureforms' ),
@@ -1442,6 +1458,10 @@ JS;
 	 * @since 2.9.0
 	 */
 	public function add_partial_entries_page() {
+		// Upsell for a Pro feature that reads stored entries, so not while Entries is off.
+		if ( ! Features::is_enabled( 'entries' ) ) {
+			return;
+		}
 		add_submenu_page(
 			'sureforms_menu',
 			__( 'Partial Entries', 'sureforms' ),
@@ -1530,6 +1550,26 @@ JS;
 	}
 
 	/**
+	 * Expose the feature switches to every admin and editor script as
+	 * `window.srfmFeatures`, read through `window.srfmIsFeatureEnabled()`.
+	 * A key that is not listed reads as on, matching Features::is_enabled().
+	 *
+	 * Attached to `wp-hooks`, which every SureForms and SureForms Pro bundle
+	 * depends on, so it prints before any of them on any screen they load.
+	 *
+	 * @since 2.14.0
+	 * @return void
+	 */
+	public function localize_features() {
+		if ( ! Helper::current_user_can( 'edit_posts' ) ) {
+			return;
+		}
+		$script  = 'window.srfmFeatures = ' . wp_json_encode( Features::for_js() ) . ';';
+		$script .= 'window.srfmIsFeatureEnabled = function ( key ) { var f = window.srfmFeatures && window.srfmFeatures[ key ]; return ! f || false !== f.enabled; };';
+		wp_add_inline_script( 'wp-hooks', $script, 'before' );
+	}
+
+	/**
 	 * Add Learn submenu page.
 	 *
 	 * @return void
@@ -1574,6 +1614,8 @@ JS;
 			[ $this, 'render_forms' ],
 			1
 		);
+		// With the AI form builder off this still opens: the start screen leaves out its
+		// AI card and never routes to the AI screen (getAddNewFormScreen()).
 		add_submenu_page(
 			'sureforms_menu',
 			__( 'New Form', 'sureforms' ),
@@ -1583,7 +1625,7 @@ JS;
 			[ $this, 'add_new_form_callback' ],
 			2
 		);
-		$entries_hook = add_submenu_page(
+		$entries_hook = Features::is_enabled( 'entries' ) ? add_submenu_page(
 			'sureforms_menu',
 			__( 'Entries', 'sureforms' ),
 			__( 'Entries', 'sureforms' ),
@@ -1591,17 +1633,19 @@ JS;
 			SRFM_ENTRIES,
 			[ $this, 'render_entries' ],
 			3
-		);
+		) : false;
 
-		add_submenu_page(
-			'sureforms_menu',
-			__( 'Payments', 'sureforms' ),
-			__( 'Payments', 'sureforms' ),
-			self::$sureforms_page_default_capability,
-			SRFM_PAYMENTS,
-			[ $this, 'render_payments' ],
-			4
-		);
+		if ( Features::is_enabled( 'payments' ) ) {
+			add_submenu_page(
+				'sureforms_menu',
+				__( 'Payments', 'sureforms' ),
+				__( 'Payments', 'sureforms' ),
+				self::$sureforms_page_default_capability,
+				SRFM_PAYMENTS,
+				[ $this, 'render_payments' ],
+				4
+			);
+		}
 
 		if ( $entries_hook ) {
 			add_action( 'load-' . $entries_hook, [ $this, 'mark_entries_page_visit' ] );
@@ -1891,7 +1935,7 @@ JS;
 			'check_three_days_threshold'   => self::check_first_form_creation_threshold(),
 			'check_eight_days_threshold'   => self::check_first_form_creation_threshold( 8 ),
 			'pro_plugin_version'           => Helper::has_pro() ? SRFM_PRO_VER : '',
-			'pro_plugin_name'              => Helper::has_pro() && defined( 'SRFM_PRO_PRODUCT' ) ? SRFM_PRO_PRODUCT : 'SureForms Pro',
+			'pro_plugin_name'              => Helper::has_pro() && defined( 'SRFM_PRO_PRODUCT' ) ? SRFM_PRO_PRODUCT : 'SureForms Business',
 			'sureforms_pricing_page'       => Helper::get_sureforms_website_url( 'pricing' ),
 			'field_spacing_vars'           => Helper::get_css_vars(),
 			'is_ver_lower_than_6_7'        => version_compare( $wp_version, '6.6.2', '<=' ),
@@ -1899,6 +1943,8 @@ JS;
 			'hide_promotions'              => Helper::hide_promotions(),
 			// Null makes the dashboard's ExtendTab render nothing.
 			'rotating_plugin_banner'       => Helper::hide_promotions() ? null : Helper::get_rotating_plugin_banner(),
+			// Null unless the sale bar should show to this user right now.
+			'promotion'                    => Promotion::get_instance()->get_for_current_user(),
 			'ajax_url'                     => admin_url( 'admin-ajax.php' ),
 			'client_logs_nonce'            => Helper::current_user_can() ? wp_create_nonce( 'srfm_client_logs' ) : '',
 			'action_items'                 => $this->get_action_items(),
@@ -2435,9 +2481,9 @@ JS;
 
 		// Register version outdated notice for React pages.
 		if ( ! version_compare( SRFM_PRO_VER, SRFM_PRO_RECOMMENDED_VER, '>=' ) ) {
-			$pro_plugin_name        = defined( 'SRFM_PRO_PRODUCT' ) ? SRFM_PRO_PRODUCT : 'SureForms Pro';
+			$pro_plugin_name        = defined( 'SRFM_PRO_PRODUCT' ) ? SRFM_PRO_PRODUCT : 'SureForms Business';
 			$react_outdated_message = sprintf(
-				// translators: %1$s: SureForms version, %2$s: SureForms Pro Plugin Name, %3$s: SureForms Pro Version.
+				// translators: %1$s: SureForms version, %2$s: SureForms Business plugin name, %3$s: SureForms Business version.
 				esc_html__( 'SureForms %1$s requires minimum %2$s %3$s to work properly. Please update to the latest version.', 'sureforms' ),
 				esc_html( SRFM_VER ),
 				esc_html( $pro_plugin_name ),
@@ -2533,13 +2579,13 @@ JS;
 
 		Notice_Manager::register_notice(
 			[
-				'id'      => 'srfm-database-maintenance',
-				'variant' => 'warning',
-				'title'   => __( 'Database update needed', 'sureforms' ),
+				'id'          => 'srfm-database-maintenance',
+				'variant'     => 'warning',
+				'title'       => __( 'Database update needed', 'sureforms' ),
 				// Plain text only. AdminNotice.js renders this as a React child, so
 				// any markup here would show up as literal characters.
-				'message' => $this->get_database_notice_message(),
-				'actions' => [
+				'message'     => $this->get_database_notice_message(),
+				'actions'     => [
 					[
 						'label'  => __( 'Fix now', 'sureforms' ),
 						// Opaque identifier, resolved to a handler in AdminNotice.js.
@@ -2549,7 +2595,10 @@ JS;
 						'url'    => $this->get_database_repair_url(),
 					],
 				],
-				'pages'   => [ 'all' ],
+				// Submissions cannot be saved until this is fixed. It clears itself
+				// once the table exists, so there is nothing to wave away.
+				'dismissible' => false,
+				'pages'       => [ 'all' ],
 			]
 		);
 	}
@@ -2719,7 +2768,7 @@ JS;
 			update_option( 'srfm_pro_license_status', $srfm_pro_license_status );
 		}
 
-		$pro_plugin_name = defined( 'SRFM_PRO_PRODUCT' ) ? SRFM_PRO_PRODUCT : 'SureForms Pro';
+		$pro_plugin_name = defined( 'SRFM_PRO_PRODUCT' ) ? SRFM_PRO_PRODUCT : 'SureForms Business';
 		$message         = '';
 		$url             = admin_url( 'admin.php?page=sureforms_form_settings&tab=account-settings' );
 		if ( 'unlicensed' === $srfm_pro_license_status ) {
@@ -2728,7 +2777,7 @@ JS;
 			<p>
 				<?php
 				printf(
-					// translators: %1$s: Opening anchor tag with URL, %2$s: Closing anchor tag, %3$s: SureForms Pro Plugin Name.
+					// translators: %1$s: Opening anchor tag with URL, %2$s: Closing anchor tag, %3$s: SureForms Business plugin name.
 					esc_html__( 'Please %1$sactivate%2$s your copy of %3$s to get new features, access support, receive update notifications, and more.', 'sureforms' ),
 					'<a href="' . esc_url( $url ) . '">',
 					'</a>',
@@ -2746,7 +2795,7 @@ JS;
 			<p>
 				<?php
 				printf(
-					// translators: %1$s: SureForms version, %2$s: SureForms Pro Plugin Name, %3$s: SureForms Pro Version, %4$s: Anchor tag open, %5$s: Closing anchor tag.
+					// translators: %1$s: SureForms version, %2$s: SureForms Business plugin name, %3$s: SureForms Business version, %4$s: Anchor tag open, %5$s: Closing anchor tag.
 					esc_html__( 'SureForms %1$s requires minimum %2$s %3$s to work properly. Please update to the latest version from %4$shere%5$s.', 'sureforms' ),
 					esc_html( SRFM_VER ),
 					esc_html( $pro_plugin_name ),
@@ -2926,6 +2975,9 @@ JS;
 			[
 				'ajaxurl'  => admin_url( 'admin-ajax.php' ),
 				'nonce'    => wp_create_nonce( 'srfm_notice_response' ),
+				// For the close cross on a notice that can be put away. Its own
+				// nonce, because srfm_dismiss_action_item checks a different action.
+				'dismiss'  => wp_create_nonce( 'srfm_dismiss_action_item' ),
 				// Carousel chrome. Built in the browser rather than printed here so
 				// that with JavaScript off every notice simply stays visible, which
 				// is the behaviour this replaced -- controls that cannot work must
@@ -3053,6 +3105,15 @@ JS;
 			if ( 'form_submission_error' === $notice_id ) {
 				Client_Logger::acknowledge_failures();
 			}
+		}
+
+		// Closing a fault notice on the Forms page. The React notice posts its
+		// close cross here; the classic notice and the dashboard panel close
+		// through srfm_dismiss_action_item, which does the same thing. Marked
+		// reported, so it stays closed until a new failure is recorded. Notices
+		// that cannot be closed are ignored by acknowledge_closed_fault().
+		if ( 'dismissed' === $button ) {
+			$this->acknowledge_closed_fault( $notice_id );
 		}
 
 		wp_send_json_success();
@@ -3207,7 +3268,13 @@ JS;
 		}
 
 		// Register the AI quick draft widget for capable users (the capability gate above applies); unlike the recent-entries widget below, it is not conditional on having entries.
-		add_action( 'wp_dashboard_setup', [ $this, 'register_ai_dashboard_widget' ] );
+		if ( Features::is_enabled( 'ai_builder' ) ) {
+			add_action( 'wp_dashboard_setup', [ $this, 'register_ai_dashboard_widget' ] );
+		}
+
+		if ( ! Features::is_enabled( 'entries' ) ) {
+			return;
+		}
 
 		// Quick check if there are any entries in the last 7 days.
 		$seven_days_ago = strtotime( '-7 days' );
@@ -3307,7 +3374,7 @@ JS;
 	 */
 	public function enqueue_ai_dashboard_widget_assets( $hook_suffix ) {
 		// Only on the main dashboard, and only for capable users (matches the widget gate).
-		if ( 'index.php' !== $hook_suffix || ! Helper::current_user_can() || Helper::hide_promotions() ) {
+		if ( 'index.php' !== $hook_suffix || ! Helper::current_user_can() || Helper::hide_promotions() || ! Features::is_enabled( 'ai_builder' ) ) {
 			return;
 		}
 
@@ -3648,6 +3715,14 @@ JS;
 			// A fault reads as an error; advice reads as a warning. Both are shown,
 			// but they are not the same kind of message and should not look alike.
 			$class = 'error' === $status ? 'notice-error' : 'notice-warning';
+
+			// A close cross only on what can be closed. A fault that must stay
+			// until it is reported carries dismissible => false and gets none.
+			$closable = ! empty( $item['dismissible'] );
+
+			if ( $closable ) {
+				$class .= ' srfm-action-item-closable';
+			}
 			?>
 			<div class="notice srfm-action-item-notice <?php echo esc_attr( $class ); ?>">
 				<?php
@@ -3719,12 +3794,26 @@ JS;
 							<?php echo esc_html( $item['cta_label'] ); ?>
 						</a>
 					<?php } ?>
-					<?php if ( ! empty( $item['dismissible'] ) ) { ?>
-						<a href="<?php echo esc_url( $this->get_dismiss_action_item_url( Helper::get_string_value( $item['id'] ) ) ); ?>" class="button">
-							<?php esc_html_e( 'Dismiss', 'sureforms' ); ?>
-						</a>
-					<?php } ?>
 				</p>
+				<?php
+				/*
+				 * Core's look for the cross, not core's is-dismissible: core's close
+				 * only hides the card for one page view, and the carousel has to
+				 * know when a card leaves. notice-response.js closes it through
+				 * srfm_dismiss_action_item;
+				 * without JavaScript the link is the nonced admin-post URL, which
+				 * records the same dismissal.
+				 */
+				?>
+				<?php if ( $closable ) { ?>
+					<a
+						href="<?php echo esc_url( $this->get_dismiss_action_item_url( Helper::get_string_value( $item['id'] ) ) ); ?>"
+						class="notice-dismiss srfm-action-item-close"
+						data-srfm-dismiss-item="<?php echo esc_attr( Helper::get_string_value( $item['id'] ) ); ?>"
+					>
+						<span class="screen-reader-text"><?php esc_html_e( 'Dismiss this notice.', 'sureforms' ); ?></span>
+					</a>
+				<?php } ?>
 			</div>
 			<?php
 		}
@@ -3816,9 +3905,10 @@ JS;
 	 * front end has no rules of its own to keep in sync -- adding a new item here
 	 * makes it appear with no JavaScript change.
 	 *
-	 * `dismissible` separates a fault from advice. A run of failed submissions is
-	 * not something to wave away, and clears itself when a submission succeeds. A
-	 * caching plugin being present is information, so it can be dismissed.
+	 * `dismissible` marks what can be closed. A caching plugin being present is
+	 * information, so closing it hides it for good. A notification or submission
+	 * failure can be closed too, which marks it seen until the next one fails. An
+	 * integration failure cannot be closed.
 	 *
 	 * @since 2.12.6
 	 * @return array<int,array<string,mixed>>
@@ -3961,6 +4051,56 @@ JS;
 			}
 		}
 
+		// The Forms listing hides classic notices and has no Form Checks panel, so a
+		// failed notification reaches it through the React notice bar. Built here,
+		// from the filtered and normalised items, so the URLs it hands React are the
+		// same ones every other renderer uses. Not in get_first_party_action_items():
+		// that also backs has_action_item_warnings(), which must stay free of side
+		// effects. Each action names its srfm_notice_response button, because
+		// Contact Support is what retires the fault. The close cross does too:
+		// dismiss_response posts `dismissed`, which marks it seen the same way.
+		if ( Helper::validate_request_context( 'sureforms_forms', 'page' ) ) {
+			foreach ( $items as $item ) {
+				if ( ! is_array( $item ) || 'notification_error' !== ( $item['id'] ?? '' ) ) {
+					continue;
+				}
+
+				$react_actions = [];
+
+				foreach ( [ 'connect', 'guide', 'cta' ] as $prefix ) {
+					$label = Helper::get_string_value( $item[ $prefix . '_label' ] ?? '' );
+					$url   = Helper::get_string_value( $item[ $prefix . '_url' ] ?? '' );
+
+					if ( '' === $label || '' === $url ) {
+						continue;
+					}
+
+					$react_actions[] = [
+						'label'    => $label,
+						'url'      => $url,
+						// A mailto: must reach the mail client in place; _blank
+						// leaves an empty tab behind. The connect step stays in
+						// wp-admin.
+						'target'   => 'connect' === $prefix || 0 === stripos( $url, 'mailto:' ) ? '_self' : '_blank',
+						'response' => Helper::get_string_value( $item[ $prefix . '_action' ] ?? '' ),
+					];
+				}
+
+				Notice_Manager::register_notice(
+					[
+						'id'               => $item['id'],
+						'variant'          => Helper::get_string_value( $item['status'] ?? 'error' ),
+						'title'            => Helper::get_string_value( $item['title'] ?? '' ),
+						'message'          => Helper::get_string_value( $item['message'] ?? '' ),
+						'actions'          => $react_actions,
+						'dismissible'      => ! empty( $item['dismissible'] ),
+						'dismiss_response' => 'dismissed',
+						'pages'            => [ 'sureforms_forms' ],
+					]
+				);
+			}
+		}
+
 		self::$action_items_cache = $items;
 
 		return $items;
@@ -3971,8 +4111,9 @@ JS;
 	 *
 	 * Hooked - wp_ajax_srfm_dismiss_action_item.
 	 *
-	 * Only items get_action_items() marks dismissible can be dismissed, so a
-	 * crafted request cannot silence a genuine fault.
+	 * Allowlisted in dismiss_action_item(). A closed notification or submission
+	 * failure is only marked seen, so the next failure shows again; an
+	 * integration failure is refused.
 	 *
 	 * @since 2.12.6
 	 * @return void
@@ -4031,22 +4172,29 @@ JS;
 			return;
 		}
 
-		// Nothing to style unless the carousel is actually going to build. Cheap to
-		// ask: get_action_items() is memoised for the request.
+		// Nothing to style unless the carousel is actually going to build, or a
+		// notice carries the close cross. Cheap to ask: get_action_items() is
+		// memoised for the request.
 		//
-		// Two, not one: notice-response.js bails below two cards, so these rules
-		// have no consumer on a site with a single open fault.
-		$notices = 0;
+		// Two, not one, for the carousel: notice-response.js bails below two
+		// cards, so those rules have no consumer on a site with a single open
+		// fault. A single closable notice still needs its cross placed.
+		$notices  = 0;
+		$closable = 0;
 
 		foreach ( $this->get_action_items() as $item ) {
 			$status = Helper::get_string_value( is_array( $item ) ? $item['status'] ?? '' : '' );
 
 			if ( 'success' !== $status && '' !== $status ) {
 				$notices++;
+
+				if ( is_array( $item ) && ! empty( $item['dismissible'] ) ) {
+					$closable++;
+				}
 			}
 		}
 
-		if ( $notices < 2 ) {
+		if ( $notices < 2 && 0 === $closable ) {
 			return;
 		}
 
@@ -4069,6 +4217,14 @@ JS;
 	align-items: center;
 	gap: 8px;
 }
+/* The close cross. Core's .notice-dismiss supplies the look and its RTL flip;
+   the card is its positioning box, and 48px is core's is-dismissible reserve. */
+.srfm-action-item-closable { position: relative; padding-inline-end: 48px; }
+.srfm-action-item-notice .srfm-action-item-close { text-decoration: none; }
+/* With a cross on any card, the arrows sit beside it rather than under it, and
+   stay there while stepping so they do not jump sideways under the pointer. */
+.srfm-action-item-carousel--closable .srfm-action-item-carousel-nav { inset-inline-end: 44px; }
+.srfm-action-item-carousel.srfm-action-item-carousel--closable .srfm-action-item-notice { padding-inline-end: calc( var( --srfm-carousel-reserve, 130px ) + 32px ); }
 CSS;
 
 		wp_add_inline_style( 'srfm-action-items', $css );
@@ -4142,7 +4298,9 @@ CSS;
 			/* translators: %s: form title. */
 			$categories['notification']['title']   = __( 'A notification failed on %s, and the submission was not stored.', 'sureforms' );
 			$categories['notification']['generic'] = __( 'A notification failed, and the submission was not stored.', 'sureforms' );
-			$categories['notification']['message'] = __( 'This form is set to never store entries, so the email was the only copy of that submission and it could not be sent. Set up email delivery, or turn off "Never store entry data after form submission" for this form, so submissions are not lost.', 'sureforms' );
+			$categories['notification']['message'] = Features::is_enabled( 'entries' )
+				? __( 'This form is set to never store entries, so the email was the only copy of that submission and it could not be sent. Set up email delivery, or turn off "Never store entry data after form submission" for this form, so submissions are not lost.', 'sureforms' )
+				: __( 'The Entries feature is turned off, so the email was the only copy of that submission and it could not be sent. Set up email delivery, or turn Entries back on in Settings → Features, so submissions are not lost.', 'sureforms' );
 		}
 
 		foreach ( $categories as $category => $copy ) {
@@ -4179,7 +4337,10 @@ CSS;
 				'cta_label'   => __( 'Contact Support', 'sureforms' ),
 				'cta_url'     => $this->get_support_contact_url( $category, $form_title ),
 				'cta_action'  => 'contact_support',
-				'dismissible' => false,
+				// Notification and submission failures can be closed. Closing marks
+				// the failures so far as seen, so the notice comes back when the
+				// next one fails. A failed integration stays until it is reported.
+				'dismissible' => in_array( $category, [ 'notification', 'submission' ], true ),
 			];
 
 			// A second, optional action. Absent keys render nothing, so a category
@@ -4207,7 +4368,7 @@ CSS;
 		}
 
 		// Read here rather than at the top: with no caching plugin active nothing
-		// consults it, and this is the only dismissible item.
+		// consults it.
 		$dismissed = Helper::get_array_value( Helper::get_srfm_option( 'dismissed_action_items', [] ) );
 
 		if ( ! in_array( 'caching_plugin', $dismissed, true ) ) {
@@ -5262,11 +5423,11 @@ CSS;
 		// neither renderer has to trust what comes back.
 		$safe = esc_url_raw( $filtered, [ 'http', 'https', 'mailto' ] );
 
-		// Never empty. Contact Support is the only action that retires these
-		// notices and they are dismissible => false, so returning '' for a filter
-		// value that cannot survive escaping leaves an undismissable notice with
-		// nothing on it that works. The unfiltered URL is built here rather than
-		// supplied, so it always escapes.
+		// Never empty. Contact Support is the only action that retires the
+		// integration notice, which is dismissible => false, so returning '' for
+		// a filter value that cannot survive escaping leaves an undismissable
+		// notice with nothing on it that works. The unfiltered URL is built here
+		// rather than supplied, so it always escapes.
 		return '' !== $safe ? $safe : esc_url_raw( $url, [ 'mailto' ] );
 	}
 
@@ -5514,7 +5675,7 @@ CSS;
 				sprintf( 'Site: %s', home_url() ),
 				sprintf( 'SureForms: %s', SRFM_VER ),
 				sprintf(
-					'SureForms Pro: %s',
+					'SureForms Business: %s',
 					Helper::has_pro() && defined( 'SRFM_PRO_VER' ) ? SRFM_PRO_VER : 'not active'
 				),
 				sprintf( 'WordPress: %s', Helper::get_string_value( $wp_version ) ),
@@ -5580,7 +5741,9 @@ CSS;
 			}
 		}
 
-		$message = __( 'These forms are set to never store entries, and no email notification for them could be sent, so the submissions were not saved anywhere. Set up email delivery, or turn off "Never store entry data after form submission" on these forms.', 'sureforms' );
+		$message = Features::is_enabled( 'entries' )
+			? __( 'These forms are set to never store entries, and no email notification for them could be sent, so the submissions were not saved anywhere. Set up email delivery, or turn off "Never store entry data after form submission" on these forms.', 'sureforms' )
+			: __( 'The Entries feature is turned off, and no email notification for these forms could be sent, so the submissions were not saved anywhere. Set up email delivery, or turn Entries back on in Settings → Features.', 'sureforms' );
 		if ( ! empty( $titles ) ) {
 			/* translators: %s: comma-separated form titles. */
 			$message .= ' ' . sprintf( __( 'Forms: %s.', 'sureforms' ), implode( ', ', $titles ) );
@@ -5611,11 +5774,39 @@ CSS;
 	}
 
 	/**
+	 * Mark a closed fault notice as seen.
+	 *
+	 * Shared by the close cross on every surface. The failures recorded so far
+	 * count as seen, and the notice returns only when a new one is recorded.
+	 * Seen is not reported: the support email's "Previously reported" line is
+	 * left to Contact Support.
+	 *
+	 * @param string $item_id form_submission_error or notification_error.
+	 * @since 2.14.3
+	 * @return bool False for any other id, which is left untouched.
+	 */
+	private function acknowledge_closed_fault( $item_id ) {
+		$categories = [
+			'form_submission_error' => 'submission',
+			'notification_error'    => 'notification',
+		];
+
+		if ( ! isset( $categories[ $item_id ] ) ) {
+			return false;
+		}
+
+		Client_Logger::acknowledge_category( $categories[ $item_id ], false );
+
+		return true;
+	}
+
+	/**
 	 * Record one dismissal, shared by the AJAX and no-JS entry points.
 	 *
-	 * Allowlisted, so only advisory items can be dismissed. A run of failed
-	 * submissions is a fault and must stay put until it actually resolves --
-	 * otherwise a crafted request could silence the one message that matters.
+	 * Allowlisted. Advisory items are hidden for good. A closed notification or
+	 * submission failure is only marked seen, so a new failure brings it back
+	 * and a crafted request cannot hide one that has not happened yet. An
+	 * integration failure cannot be closed.
 	 *
 	 * @param string $item_id Item to dismiss.
 	 * @since 2.12.6
@@ -5627,6 +5818,21 @@ CSS;
 		if ( 'lost_submissions' === $item_id ) {
 			Lost_Submissions::acknowledge();
 			$this->track_notice_event( 'lost_submissions_notice_dismiss' );
+			return true;
+		}
+
+		// Closing a notification or submission failure means "I have seen it",
+		// as Contact Support does: the failures so far are marked reported, so
+		// the notice stays closed on every screen and comes back only when a new
+		// one fails. Integration failures stay off this list.
+		$closable_faults = [
+			'notification_error'    => 'notification_failure_notice_dismiss',
+			'form_submission_error' => 'submission_failure_notice_dismiss',
+		];
+
+		if ( isset( $closable_faults[ $item_id ] ) ) {
+			$this->acknowledge_closed_fault( $item_id );
+			$this->track_notice_event( $closable_faults[ $item_id ] );
 			return true;
 		}
 
