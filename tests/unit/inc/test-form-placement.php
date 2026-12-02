@@ -110,6 +110,20 @@ class Test_Form_Placement extends WP_UnitTestCase {
 		$this->assertFalse( Form_Placement::page_has_form( $br_page, $elementor ) );
 	}
 
+	public function test_a_bricks_page_with_an_integer_form_id_is_found() {
+		$form  = $this->form();
+		$other = $this->form();
+		$page  = $this->page();
+		// As an imported or code-built Bricks page can store it.
+		update_post_meta( $page, '_bricks_page_content_2', [ [ 'name' => 'sureforms', 'settings' => [ 'form-id' => $form ] ] ] );
+
+		$this->assertSame( $page, Form_Placement::find( $form )['page_id'] );
+		$this->assertSame( 'bricks', Form_Placement::find( $form )['method'] );
+		$this->assertTrue( Form_Placement::page_has_form( $page, $form ) );
+		$this->assertFalse( Form_Placement::page_has_form( $page, $other ) );
+		$this->assertNull( Form_Placement::find( $other ) );
+	}
+
 	public function test_only_published_pages_count_and_ids_do_not_overlap() {
 		$form  = $this->form();
 		$other = $this->form();

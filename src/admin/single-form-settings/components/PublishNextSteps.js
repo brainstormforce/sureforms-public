@@ -830,7 +830,15 @@ const PublishNextSteps = ( { formId } ) => {
 				if ( win ) {
 					win.location.href = response.data;
 				} else {
-					// Popups blocked: sign in in this tab instead.
+					// Popups blocked: sign in in this tab instead. The page the
+					// sign-in returns to can't close a tab no script opened, so
+					// it brings the owner back here (same tab, same origin).
+					try {
+						window.sessionStorage.setItem(
+							'srfm_ai_return',
+							window.location.href
+						);
+					} catch ( e ) {}
 					window.location.href = response.data;
 				}
 			} )

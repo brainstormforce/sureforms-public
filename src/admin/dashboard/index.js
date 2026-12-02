@@ -85,6 +85,30 @@ const APP = () => {
 };
 
 /**
+ * Where an AI sign-in that ran in the editor's own tab returns to: the page
+ * it started from when that is on this site, else the dashboard.
+ *
+ * @since x.x.x
+ * @return {string} URL.
+ */
+const aiReturnUrl = () => {
+	const fallback = window.location.pathname + '?page=sureforms_menu';
+	let stored = '';
+	try {
+		stored = window.sessionStorage.getItem( 'srfm_ai_return' ) || '';
+		window.sessionStorage.removeItem( 'srfm_ai_return' );
+	} catch ( e ) {}
+	try {
+		const url = new URL( stored, window.location.href );
+		return stored && url.origin === window.location.origin
+			? url.href
+			: fallback;
+	} catch ( e ) {
+		return fallback;
+	}
+};
+
+/**
  * The AI sign-in popup opened by the editor's after-publish panel comes back
  * here (`srfm_ai_popup`). Save the key, tell the editor, and close.
  *
@@ -98,11 +122,17 @@ const finishAiPopup = () => {
 	}
 
 	const done = ( success ) => {
-		window.opener?.postMessage(
-			{ type: 'srfm-ai-connected', success },
-			window.location.origin
-		);
-		window.close();
+		if ( window.opener ) {
+			window.opener.postMessage(
+				{ type: 'srfm-ai-connected', success },
+				window.location.origin
+			);
+			window.close();
+			return;
+		}
+		// Popups were blocked, so the sign-in ran in the editor's own tab,
+		// which can't be closed: go back to where it started.
+		window.location.replace( aiReturnUrl() );
 	};
 
 	const accessKey = params.get( 'access_key' );

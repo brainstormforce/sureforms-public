@@ -111,6 +111,15 @@ class Get_Started {
 	public const TEST_RECIPIENT_TTL    = 30 * MINUTE_IN_SECONDS;
 
 	/**
+	 * Most posts read per form plugin when looking for pages that still
+	 * show an imported form.
+	 *
+	 * @since x.x.x
+	 * @var int
+	 */
+	private const IMPORTED_SOURCE_SCAN_LIMIT = 500;
+
+	/**
 	 * Ways an owner shares a form once it is published, and where they did it
 	 * (Analytics::track_share_action). Adding to a page is recorded by its own
 	 * route, so it is not sent from the browser.
@@ -1634,6 +1643,8 @@ class Get_Started {
 	 * @return array<int,array{title:string,edit_url:string}>
 	 */
 	private function get_pages_with_imported_sources( array $imported ) {
+		global $wpdb;
+
 		$patterns = [];
 		foreach ( $imported as $form ) {
 			$id = preg_quote( Helper::get_string_value( $form['source_id'] ), '/' );
@@ -1666,36 +1677,39 @@ class Get_Started {
 		}
 		$regex = '/' . implode( '|', $patterns ) . '/i';
 
-		// Narrowed with a cheap search for each plugin's marker first.
+		// Narrowed to the content that holds each plugin's marker first. Matched
+		// in post_content only: a relevance search also hits titles and excerpts,
+		// so posts that merely mention the plugin could crowd out the real page.
 		$markers = [
 			'cf7'     => 'contact-form-7',
 			'wpforms' => 'wpforms',
 			'gravity' => 'gravityform',
 			'ninja'   => 'ninja',
 		];
-		$ids     = [];
+		$rows    = [];
 		foreach ( array_unique( array_column( $imported, 'source_key' ) ) as $key ) {
 			if ( ! isset( $markers[ $key ] ) ) {
 				continue;
 			}
-			$ids = array_merge(
-				$ids,
-				get_posts(
-					[
-						'post_type'      => [ 'page', 'post' ],
-						'post_status'    => 'publish',
-						's'              => $markers[ $key ],
-						'posts_per_page' => 20,
-						'fields'         => 'ids',
-						'no_found_rows'  => true,
-					]
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Dashboard checklist only, for sites with imported forms.
+			$found = $wpdb->get_results(
+				$wpdb->prepare(
+					"SELECT ID, post_content FROM {$wpdb->posts}
+					WHERE post_status = 'publish'
+					AND post_type IN ( 'page', 'post' )
+					AND post_content LIKE %s
+					ORDER BY ID ASC LIMIT %d",
+					'%' . $wpdb->esc_like( $markers[ $key ] ) . '%',
+					self::IMPORTED_SOURCE_SCAN_LIMIT
 				)
 			);
+			foreach ( is_array( $found ) ? $found : [] as $row ) {
+				$rows[ absint( $row->ID ) ] = Helper::get_string_value( $row->post_content );
+			}
 		}
 
 		$pages = [];
-		foreach ( array_unique( $ids ) as $post_id ) {
-			$content = Helper::get_string_value( get_post_field( 'post_content', $post_id ) );
+		foreach ( $rows as $post_id => $content ) {
 			if ( preg_match( $regex, $content ) ) {
 				$pages[] = [
 					'title'    => get_the_title( $post_id ),
