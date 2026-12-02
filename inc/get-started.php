@@ -16,7 +16,6 @@ namespace SRFM\Inc;
 
 use SRFM\Admin\Analytics;
 use SRFM\Inc\Email_Delivery\Status as Email_Delivery_Status;
-use SRFM\Inc\Features;
 use SRFM\Inc\Payments\Stripe\Stripe_Helper;
 use SRFM\Inc\Traits\Get_Instance;
 use WP_Error;
@@ -112,15 +111,6 @@ class Get_Started {
 	public const TEST_RECIPIENT_TTL    = 30 * MINUTE_IN_SECONDS;
 
 	/**
-	 * Most posts read per form plugin when looking for pages that still
-	 * show an imported form.
-	 *
-	 * @since x.x.x
-	 * @var int
-	 */
-	private const IMPORTED_SOURCE_SCAN_LIMIT = 500;
-
-	/**
 	 * Ways an owner shares a form once it is published, and where they did it
 	 * (Analytics::track_share_action). Adding to a page is recorded by its own
 	 * route, so it is not sent from the browser.
@@ -137,6 +127,14 @@ class Get_Started {
 	 * @since x.x.x
 	 */
 	public const ADD_FORM_PARAM = 'srfm_add_form';
+
+	/**
+	 * Most posts read per form plugin when looking for pages that still
+	 * show an imported form.
+	 *
+	 * @since x.x.x
+	 */
+	private const IMPORTED_SOURCE_SCAN_LIMIT = 500;
 
 	/**
 	 * Email delivery states where notification emails are expected to arrive.
