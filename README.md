@@ -4,7 +4,7 @@
 **Requires at least:** 6.4  
 **Tested up to:** 7.1.5  
 **Requires PHP:** 7.4  
-**Stable tag:** 2.14.3  
+**Stable tag:** 2.14.4  
 **License:** GPLv2 or later  
 **License URI:** http://www.gnu.org/licenses/gpl-2.0.html  
 
@@ -426,15 +426,16 @@ Visit the [SureForms features page](https://sureforms.com/features/?utm_source=w
 You can report security issues through our [Bug Bounty Program](https://brainstormforce.com/bug-bounty-program/). We collaborate with Patchstack to validate, triage, and handle security reports.
 
 ## Changelog ##
+### 2.14.4 - 3rd December 2026 ###
+* New: Import your Fluent Forms into SureForms.
+* Improvement: Added compatibility with WordPress 7.2.
+* Fix: This update addressed a security bug. Props to AndrewN from Patchstack for reporting it responsibly to our team.
 ### 2.14.3 - 26th November 2026 ###
 * Fix: Security hardening improvements.
 ### 2.14.2 - 24th November 2026 ###
 * Fix: Apple Pay no longer shows "Unable to show Apple Pay" on sites where form checks take a moment to finish.
 * Fix: The Convert to SureForms button now appears on Custom HTML blocks that contain a form on WordPress 7.1 and later.
 * Fix: This update addressed security bugs. Props to dzaku and Santh from Patchstack for reporting them responsibly to our team.
-### 2.14.1 - 19th November 2026 ###
-* Fix: This update addressed a security bug. Props to Dthangws from Patchstack for reporting it responsibly to our team.
-* Fix: WPML sites now send translated notification emails and redirect to the translated thank-you page.
 The full changelog is available [here](https://sureforms.com/whats-new/?utm_source=wordpress.org&utm_medium=whats_new).
 
 ## Upgrade Notice ##

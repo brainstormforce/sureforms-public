@@ -20,7 +20,7 @@
  *    meta-level notes too.
  *
  * @package sureforms
- * @since   x.x.x
+ * @since   2.14.4
  */
 
 namespace SRFM\Inc\Migrator\Importers;
@@ -35,27 +35,27 @@ if ( ! defined( 'ABSPATH' ) ) {
 /**
  * Fluent_Importer
  *
- * @since x.x.x
+ * @since 2.14.4
  */
 class Fluent_Importer extends Base_Migrator {
 	/**
 	 * Recursion guard for containers / accordions / repeaters.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.4
 	 */
 	private const MAX_NESTING_DEPTH = 5;
 
 	/**
 	 * Cap on OR-groups produced when container CL cascades onto a child.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.4
 	 */
 	private const MAX_CL_GROUPS = 50;
 
 	/**
 	 * Fluent CL operator → SureForms field-CL operator.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.4
 	 */
 	private const OPERATOR_MAP = [
 		'='             => '==',
@@ -74,7 +74,7 @@ class Fluent_Importer extends Base_Migrator {
 	/**
 	 * Fluent CL operator → date/time-picker operator.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.4
 	 */
 	private const DATE_OPERATOR_MAP = [
 		'>'  => 'isAfter',
@@ -86,7 +86,7 @@ class Fluent_Importer extends Base_Migrator {
 	/**
 	 * Fluent CL operator → SureForms Pro email / confirmation rule operator.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.4
 	 */
 	private const RULE_OPERATOR_MAP = [
 		'='             => '_EQUAL_',
@@ -105,14 +105,14 @@ class Fluent_Importer extends Base_Migrator {
 	/**
 	 * Allowed SureForms `fieldWidth` values.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.4
 	 */
 	private const WIDTHS = [ 100, 75, 66.66, 50, 33.33, 25 ];
 
 	/**
 	 * Pro's per-form login / password / IP / country / keyword restriction meta.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.4
 	 */
 	private const RESTRICTION_META = '_srfm_additional_form_restriction';
 
@@ -120,7 +120,7 @@ class Fluent_Importer extends Base_Migrator {
 	 * Meta recording which metas the last import of a form wrote, so a
 	 * re-import only clears settings it created itself.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.4
 	 */
 	private const WRITTEN_META = '_srfm_migrator_written_metas';
 
@@ -129,7 +129,7 @@ class Fluent_Importer extends Base_Migrator {
 	 * these the new import does not produce is deleted, so a setting removed
 	 * in Fluent falls back to the SureForms default instead of lingering.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.4
 	 */
 	private const OWNED_METAS = [
 		'_srfm_conditional_confirmation',
@@ -148,7 +148,7 @@ class Fluent_Importer extends Base_Migrator {
 	 * re-import clears one only when the previous import wrote it (see
 	 * WRITTEN_META); otherwise the admin's choice is kept.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.4
 	 */
 	private const SHARED_METAS = [
 		'_srfm_captcha_security_type',
@@ -162,7 +162,7 @@ class Fluent_Importer extends Base_Migrator {
 	 * What builds without WRITTEN_META treated as owned (and so may have
 	 * written), used for forms they imported.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.4
 	 */
 	private const LEGACY_WRITTEN = [
 		'_srfm_additional_form_restriction',
@@ -362,7 +362,7 @@ class Fluent_Importer extends Base_Migrator {
 	/**
 	 * Set source identifiers.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.4
 	 */
 	public function __construct() {
 		$this->key   = 'fluent';
@@ -374,7 +374,7 @@ class Fluent_Importer extends Base_Migrator {
 	 * forms table still exists with at least one row (plugin deactivated or
 	 * deleted). Cached per importer instance (one per request).
 	 *
-	 * @since x.x.x
+	 * @since 2.14.4
 	 *
 	 * @return bool
 	 */
@@ -407,7 +407,7 @@ class Fluent_Importer extends Base_Migrator {
 	 * `srfm_migrator_block_template` filter for them); the map is extended
 	 * through `srfm_migrator_tag_to_template_map`.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.4
 	 *
 	 * @return array<string,string>
 	 */
@@ -444,7 +444,7 @@ class Fluent_Importer extends Base_Migrator {
 	 * List Fluent forms — id + title only (the listing endpoint runs this for
 	 * every source, so the heavy JSON is loaded lazily in build_form_content).
 	 *
-	 * @since x.x.x
+	 * @since 2.14.4
 	 *
 	 * @return array<int,array<string,mixed>>
 	 */
@@ -480,7 +480,7 @@ class Fluent_Importer extends Base_Migrator {
 	/**
 	 * Fluent form id.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.4
 	 *
 	 * @param array<string,mixed> $form Source descriptor.
 	 * @return int
@@ -492,7 +492,7 @@ class Fluent_Importer extends Base_Migrator {
 	/**
 	 * Fluent form title.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.4
 	 *
 	 * @param array<string,mixed> $form Source descriptor.
 	 * @return string
@@ -510,7 +510,7 @@ class Fluent_Importer extends Base_Migrator {
 	 * array) and `meta` (meta_key → value|list); otherwise both are loaded
 	 * from Fluent's tables.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.4
 	 *
 	 * @param array<string,mixed> $form Source descriptor.
 	 * @return string
@@ -527,7 +527,7 @@ class Fluent_Importer extends Base_Migrator {
 		/**
 		 * Filter the decoded Fluent `form_fields` tree before iteration.
 		 *
-		 * @since x.x.x
+		 * @since 2.14.4
 		 *
 		 * @param array<string,mixed> $data Decoded form_fields (`fields`, `submitButton`, `stepsWrapper`).
 		 * @param string              $key  Migrator source key (`fluent`).
@@ -578,7 +578,7 @@ class Fluent_Importer extends Base_Migrator {
 	 * through `update_metadata()`, which unslashes (JSON-string metas would
 	 * otherwise lose their escapes).
 	 *
-	 * @since x.x.x
+	 * @since 2.14.4
 	 *
 	 * @param array<string,mixed> $form Source descriptor.
 	 * @return array<string,mixed>
@@ -621,7 +621,7 @@ class Fluent_Importer extends Base_Migrator {
 	 *   inside it, keeping password / IP / country / keyword settings.
 	 * - Styling is merged: only the submit alignment is changed.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.4
 	 *
 	 * @param int                 $post_id Existing post id.
 	 * @param array<string,mixed> $form    Source form descriptor.
@@ -665,7 +665,7 @@ class Fluent_Importer extends Base_Migrator {
 	/**
 	 * Insert, then apply the login restriction (it needs the post to exist).
 	 *
-	 * @since x.x.x
+	 * @since 2.14.4
 	 *
 	 * @param array<string,mixed> $form        Source form descriptor.
 	 * @param string              $markup      Block markup.
@@ -686,7 +686,7 @@ class Fluent_Importer extends Base_Migrator {
 	 * Whether the active SureForms Pro evaluates `_IN_` / `_NOT_IN_` (added
 	 * in 2.7.1; older builds treat unknown operators as a match).
 	 *
-	 * @since x.x.x
+	 * @since 2.14.4
 	 *
 	 * @return bool
 	 */
@@ -697,7 +697,7 @@ class Fluent_Importer extends Base_Migrator {
 	/**
 	 * Whether SureForms Premium is active but predates its Fluent overlay.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.4
 	 *
 	 * @return bool
 	 */
@@ -712,7 +712,7 @@ class Fluent_Importer extends Base_Migrator {
 	 * that Fluent no longer has is switched off; the rest of the row stays.
 	 * Nothing is touched while Premium is inactive.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.4
 	 *
 	 * @param int               $post_id  Form post id.
 	 * @param array<int,string> $previous What the previous import wrote.
@@ -750,7 +750,7 @@ class Fluent_Importer extends Base_Migrator {
 	 * alignment. When the previous import set an alignment and Fluent is back
 	 * to left (no styling produced), the alignment is reset to left.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.4
 	 *
 	 * @param int                 $post_id       Existing post id.
 	 * @param array<string,mixed> $metas         Meta payload (slashed).
@@ -789,7 +789,7 @@ class Fluent_Importer extends Base_Migrator {
 	 * When Fluent no longer requires login but the previous import turned it
 	 * on, only `login.status` is switched off; the rest of the row stays.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.4
 	 *
 	 * @param int  $post_id        Form post id.
 	 * @param bool $previous_wrote Whether the previous import wrote the login restriction.
@@ -843,7 +843,7 @@ class Fluent_Importer extends Base_Migrator {
 	/**
 	 * Reset per-form state.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.4
 	 *
 	 * @param array<string,mixed> $form Source descriptor.
 	 * @return void
@@ -882,7 +882,7 @@ class Fluent_Importer extends Base_Migrator {
 	/**
 	 * Load `form_fields` JSON for one form.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.4
 	 *
 	 * @param int $form_id Fluent form id.
 	 * @return string
@@ -901,7 +901,7 @@ class Fluent_Importer extends Base_Migrator {
 	 * (`notifications`, `confirmations`, feeds) become lists; JSON values are
 	 * decoded, scalars stay strings.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.4
 	 *
 	 * @param int $form_id Fluent form id.
 	 * @return array<string,mixed>
@@ -939,7 +939,7 @@ class Fluent_Importer extends Base_Migrator {
 	/**
 	 * Whether a Fluent meta key holds one row per item.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.4
 	 *
 	 * @param string $key Meta key.
 	 * @return bool
@@ -956,7 +956,7 @@ class Fluent_Importer extends Base_Migrator {
 	/**
 	 * Translate one Fluent element (recursing into containers).
 	 *
-	 * @since x.x.x
+	 * @since 2.14.4
 	 *
 	 * @param array<string,mixed>                                                            $el  Fluent element.
 	 * @param array{width:float,cl:array<int,array<int,array<string,mixed>>>|null,depth:int} $ctx Context.
@@ -1043,7 +1043,7 @@ class Fluent_Importer extends Base_Migrator {
 	/**
 	 * Flatten a container's columns row-wise, giving each child the column width.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.4
 	 *
 	 * @param array<string,mixed>                                                            $el     Container element.
 	 * @param array{width:float,cl:array<int,array<int,array<string,mixed>>>|null,depth:int} $ctx    Context.
@@ -1094,7 +1094,7 @@ class Fluent_Importer extends Base_Migrator {
 	/**
 	 * Emit a page break for a `form_step` boundary.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.4
 	 *
 	 * @param array<string,mixed> $el Step element.
 	 * @return void
@@ -1132,7 +1132,7 @@ class Fluent_Importer extends Base_Migrator {
 	/**
 	 * Emit a Fluent name field as one input per visible sub-field.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.4
 	 *
 	 * @param array<string,mixed>                                                            $el  Name element.
 	 * @param array{width:float,cl:array<int,array<int,array<string,mixed>>>|null,depth:int} $ctx Context.
@@ -1199,7 +1199,7 @@ class Fluent_Importer extends Base_Migrator {
 	/**
 	 * Emit a Fluent address as the free srfm/address block.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.4
 	 *
 	 * @param array<string,mixed>                                                            $el  Address element.
 	 * @param array{width:float,cl:array<int,array<int,array<string,mixed>>>|null,depth:int} $ctx Context.
@@ -1281,7 +1281,7 @@ class Fluent_Importer extends Base_Migrator {
 	/**
 	 * Emit a checkable grid as one multi-choice per row.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.4
 	 *
 	 * @param array<string,mixed>                                                            $el  Grid element.
 	 * @param array{width:float,cl:array<int,array<int,array<string,mixed>>>|null,depth:int} $ctx Context.
@@ -1331,7 +1331,7 @@ class Fluent_Importer extends Base_Migrator {
 	/**
 	 * Emit a section break as srfm/advanced-heading.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.4
 	 *
 	 * @param array<string,mixed>                                                            $el  Section element.
 	 * @param array{width:float,cl:array<int,array<int,array<string,mixed>>>|null,depth:int} $ctx Context.
@@ -1356,7 +1356,7 @@ class Fluent_Importer extends Base_Migrator {
 	 * Emit a terms / GDPR agreement. Required → srfm/gdpr (which has no
 	 * required toggle and is always enforced); optional → srfm/checkbox.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.4
 	 *
 	 * @param array<string,mixed>                                                            $el   Element.
 	 * @param string                                                                         $type Element type.
@@ -1394,7 +1394,7 @@ class Fluent_Importer extends Base_Migrator {
 	 * Emit a repeater (Business tier). Without a subscriber the columns are
 	 * inlined as top-level fields and noted.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.4
 	 *
 	 * @param array<string,mixed>                                                            $el  Repeater element.
 	 * @param array{width:float,cl:array<int,array<int,array<string,mixed>>>|null,depth:int} $ctx Context.
@@ -1482,7 +1482,7 @@ class Fluent_Importer extends Base_Migrator {
 	/**
 	 * Emit a single-block field through the field map.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.4
 	 *
 	 * @param array<string,mixed>                                                            $el   Element.
 	 * @param string                                                                         $type Normalised element type.
@@ -1493,7 +1493,7 @@ class Fluent_Importer extends Base_Migrator {
 		/**
 		 * Filter the Fluent element → template-method map.
 		 *
-		 * @since x.x.x
+		 * @since 2.14.4
 		 *
 		 * @param array<string,string> $map Fluent element → method name.
 		 * @param string               $key Migrator source key (`fluent`).
@@ -1686,7 +1686,7 @@ class Fluent_Importer extends Base_Migrator {
 	/**
 	 * Choice-field args: options, preselection, multi-select, selection bounds.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.4
 	 *
 	 * @param array<string,mixed> $el     Element.
 	 * @param string              $type   Element type.
@@ -1777,7 +1777,7 @@ class Fluent_Importer extends Base_Migrator {
 	 * Fluent choices: `advanced_options` (incl. option groups), else the legacy
 	 * `options` value→label map.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.4
 	 *
 	 * @param array<string,mixed> $el Element.
 	 * @return array{map:array<int|string,string>,options:array<int,array<string,string>>}
@@ -1799,7 +1799,7 @@ class Fluent_Importer extends Base_Migrator {
 	/**
 	 * Flatten `advanced_options` (option groups recurse one level).
 	 *
-	 * @since x.x.x
+	 * @since 2.14.4
 	 *
 	 * @param array<mixed> $list  Options.
 	 * @param int          $depth Depth guard.
@@ -1834,7 +1834,7 @@ class Fluent_Importer extends Base_Migrator {
 	/**
 	 * Country options (ISO-2 → name), filtered by Fluent's country_list.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.4
 	 *
 	 * @param array<string,mixed> $el Element (select_country or address country sub-field).
 	 * @return array<string,string>
@@ -1856,7 +1856,7 @@ class Fluent_Importer extends Base_Migrator {
 	/**
 	 * Snapshot of posts for a `cpt_selection` field (post id → title).
 	 *
-	 * @since x.x.x
+	 * @since 2.14.4
 	 *
 	 * @param array<string,mixed> $settings Element settings.
 	 * @return array<int|string,string>
@@ -1896,7 +1896,7 @@ class Fluent_Importer extends Base_Migrator {
 	/**
 	 * Phone block extras: auto country, default country, include/exclude filter.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.4
 	 *
 	 * @param array<string,mixed> $settings Element settings.
 	 * @return array<string,mixed>
@@ -1925,7 +1925,7 @@ class Fluent_Importer extends Base_Migrator {
 	/**
 	 * Upload args from Fluent validation rules.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.4
 	 *
 	 * @param array<string,mixed> $settings Element settings.
 	 * @param string              $type     `input_file` / `input_image`.
@@ -1976,7 +1976,7 @@ class Fluent_Importer extends Base_Migrator {
 	/**
 	 * Args shared by most fields.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.4
 	 *
 	 * @param array<string,mixed> $el        Element.
 	 * @param string              $slug_seed Slug seed (Fluent name).
@@ -2009,7 +2009,7 @@ class Fluent_Importer extends Base_Migrator {
 	/**
 	 * Dispatch a method through the `srfm_migrator_block_template` filter.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.4
 	 *
 	 * @param string              $method Template method.
 	 * @param array<string,mixed> $args   Args.
@@ -2022,7 +2022,7 @@ class Fluent_Importer extends Base_Migrator {
 	/**
 	 * Stamp the deterministic block id, width and extras onto the first opener.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.4
 	 *
 	 * @param string              $markup   Emitted markup.
 	 * @param string              $key      Id seed (`name` or `name:sub`).
@@ -2047,7 +2047,7 @@ class Fluent_Importer extends Base_Migrator {
 	/**
 	 * Deterministic, form-unique 8-hex block id.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.4
 	 *
 	 * @param string $key Seed (`name` or `name:sub`).
 	 * @return string
@@ -2067,7 +2067,7 @@ class Fluent_Importer extends Base_Migrator {
 	/**
 	 * Snap a percentage to the nearest SureForms fieldWidth.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.4
 	 *
 	 * @param float $width Width percent.
 	 * @return float|int
@@ -2088,7 +2088,7 @@ class Fluent_Importer extends Base_Migrator {
 	/**
 	 * Append a top-level segment.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.4
 	 *
 	 * @param string $markup Block markup.
 	 * @return int Segment index.
@@ -2101,7 +2101,7 @@ class Fluent_Importer extends Base_Migrator {
 	/**
 	 * Register a CL / smart-code reference.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.4
 	 *
 	 * @param string                   $ref      Fluent reference.
 	 * @param string                   $block_id Block id.
@@ -2128,7 +2128,7 @@ class Fluent_Importer extends Base_Migrator {
 	/**
 	 * Record a simple field in the persisted field map.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.4
 	 *
 	 * @param string                   $name     Fluent name.
 	 * @param string                   $block_id Block id.
@@ -2158,7 +2158,7 @@ class Fluent_Importer extends Base_Migrator {
 	/**
 	 * Normalise Fluent `conditional_logics` to OR-of-AND groups, or null.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.4
 	 *
 	 * @param mixed $cl Raw `conditional_logics` / `conditionals`.
 	 * @return array<int,array<int,array<string,mixed>>>|null
@@ -2193,7 +2193,7 @@ class Fluent_Importer extends Base_Migrator {
 	/**
 	 * Drop placeholder conditions (empty `field`).
 	 *
-	 * @since x.x.x
+	 * @since 2.14.4
 	 *
 	 * @param array<mixed> $conditions Raw conditions.
 	 * @return array<int,array<string,mixed>>
@@ -2212,7 +2212,7 @@ class Fluent_Importer extends Base_Migrator {
 	/**
 	 * Combine a field's own CL with its container's (AND of both).
 	 *
-	 * @since x.x.x
+	 * @since 2.14.4
 	 *
 	 * @param array<int,array<int,array<string,mixed>>>|null $own       Field groups.
 	 * @param array<int,array<int,array<string,mixed>>>|null $container Container groups.
@@ -2243,7 +2243,7 @@ class Fluent_Importer extends Base_Migrator {
 	/**
 	 * Queue CL for emitted segments.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.4
 	 *
 	 * @param array<int,int>                                 $segments Segment indexes.
 	 * @param array<int,array<int,array<string,mixed>>>|null $groups   Fluent groups.
@@ -2265,7 +2265,7 @@ class Fluent_Importer extends Base_Migrator {
 	 * Build `_srfm_conditional_logic` and flag surviving targets with
 	 * `isConditionalLogic: true` (the editor prunes rules otherwise).
 	 *
-	 * @since x.x.x
+	 * @since 2.14.4
 	 *
 	 * @return array<int,array<string,mixed>>
 	 */
@@ -2314,7 +2314,7 @@ class Fluent_Importer extends Base_Migrator {
 	/**
 	 * Convert one Fluent condition to a SureForms field-CL rule.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.4
 	 *
 	 * @param array<string,mixed> $condition Fluent condition.
 	 * @return array<string,mixed>|null
@@ -2373,7 +2373,7 @@ class Fluent_Importer extends Base_Migrator {
 	/**
 	 * Resolve a Fluent field reference (`name`, `name[sub]`, `name.sub`).
 	 *
-	 * @since x.x.x
+	 * @since 2.14.4
 	 *
 	 * @param string $ref Reference.
 	 * @return array{block_id:string,slug:string,bucket:string,options:array<int|string,string>,label:string,multiple?:bool}|null
@@ -2400,7 +2400,7 @@ class Fluent_Importer extends Base_Migrator {
 	/**
 	 * Merge translated calculation formulas onto number blocks (SureForms Pro attrs).
 	 *
-	 * @since x.x.x
+	 * @since 2.14.4
 	 *
 	 * @return void
 	 */
@@ -2444,7 +2444,7 @@ class Fluent_Importer extends Base_Migrator {
 	/**
 	 * Translate Fluent form meta into SureForms metas.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.4
 	 *
 	 * @param array<string,mixed> $meta        Grouped Fluent meta.
 	 * @param array<string,mixed> $steps_start stepStart settings.
@@ -2551,7 +2551,7 @@ class Fluent_Importer extends Base_Migrator {
 	/**
 	 * Translate `formSettings.confirmation`.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.4
 	 *
 	 * @param array<string,mixed> $conf Fluent confirmation.
 	 * @return array<string,mixed>
@@ -2601,7 +2601,7 @@ class Fluent_Importer extends Base_Migrator {
 	/**
 	 * Parse Fluent `query_strings` into `[ [ key => value ], … ]`.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.4
 	 *
 	 * @param string $query Query string (smart codes allowed).
 	 * @return array<int,array<string,string>>
@@ -2626,7 +2626,7 @@ class Fluent_Importer extends Base_Migrator {
 	/**
 	 * Translate Pro conditional confirmations (`confirmations` rows).
 	 *
-	 * @since x.x.x
+	 * @since 2.14.4
 	 *
 	 * @param array<mixed> $rows Fluent rows.
 	 * @return string JSON (empty when none).
@@ -2687,7 +2687,7 @@ class Fluent_Importer extends Base_Migrator {
 	 * Translate every notification row (routing rows fan out to one
 	 * notification each, gated by `_srfm_email_conditional_meta`).
 	 *
-	 * @since x.x.x
+	 * @since 2.14.4
 	 *
 	 * @param array<mixed> $rows   Fluent notification rows.
 	 * @param string       $review What Fluent waits for before sending ('' = nothing).
@@ -2861,7 +2861,7 @@ class Fluent_Importer extends Base_Migrator {
 	 * exist but some (or all) could not be converted, `dropped` counts them so
 	 * the caller can tell a looser rule set apart (see is_lossy()).
 	 *
-	 * @since x.x.x
+	 * @since 2.14.4
 	 *
 	 * @param mixed  $conditionals Fluent conditionals.
 	 * @param string $owner        Name for notes.
@@ -2906,7 +2906,7 @@ class Fluent_Importer extends Base_Migrator {
 	 * is kept; dropping from an `_AND_`, or dropping every rule, widens it
 	 * (an empty set matches every submission).
 	 *
-	 * @since x.x.x
+	 * @since 2.14.4
 	 *
 	 * @param array{logic:string,rules:array<int,array<string,string>>,dropped:int}|null $rules rule_list() result.
 	 * @return bool
@@ -2921,7 +2921,7 @@ class Fluent_Importer extends Base_Migrator {
 	/**
 	 * Convert one Fluent condition / routing row into a Pro email/confirmation rule.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.4
 	 *
 	 * @param array<string,mixed> $condition `{field, operator, value}`.
 	 * @return array<string,string>|null
@@ -2960,7 +2960,7 @@ class Fluent_Importer extends Base_Migrator {
 	 * whole-word, case-insensitive keywords. Fluent treats anything but
 	 * `fail_on_condition_met` as an allow list.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.4
 	 *
 	 * @param array<string,mixed> $restrict Fluent `restrictForm`.
 	 * @return void
@@ -3023,7 +3023,7 @@ class Fluent_Importer extends Base_Migrator {
 	/**
 	 * Translate entry limits, scheduling and login restriction.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.4
 	 *
 	 * @param array<string,mixed> $restrictions Fluent restrictions.
 	 * @return array<string,mixed>
@@ -3123,7 +3123,7 @@ class Fluent_Importer extends Base_Migrator {
 	/**
 	 * Split a Fluent schedule date-time into SureForms restriction parts.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.4
 	 *
 	 * @param string $value Date-time string.
 	 * @return array{date:string,hours:string,minutes:string,meridiem:string}|null
@@ -3149,7 +3149,7 @@ class Fluent_Importer extends Base_Migrator {
 	 * Captcha type — set only when SureForms already has keys for it, because
 	 * a captcha type without keys makes every submission fail.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.4
 	 *
 	 * @return array<string,string>
 	 */
@@ -3187,7 +3187,7 @@ class Fluent_Importer extends Base_Migrator {
 	/**
 	 * Labels for Fluent settings that are not imported.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.4
 	 *
 	 * @param array<string,mixed> $meta Grouped meta.
 	 * @return array<int,string>
@@ -3243,7 +3243,7 @@ class Fluent_Importer extends Base_Migrator {
 	 * Translate Fluent smart codes to SureForms smart tags. Only Fluent-shaped
 	 * tokens are touched; unknown Fluent codes are removed and noted once.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.4
 	 *
 	 * @param string $text    Source text.
 	 * @param string $context `email_body` (allows `{all_data}`) or `text`.
@@ -3281,7 +3281,7 @@ class Fluent_Importer extends Base_Migrator {
 	/**
 	 * Translate a bare `{code}`.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.4
 	 *
 	 * @param string $code    Code.
 	 * @param string $context Context.
@@ -3300,7 +3300,7 @@ class Fluent_Importer extends Base_Migrator {
 	/**
 	 * Translate a `{group.prop}` code.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.4
 	 *
 	 * @param string $group Group.
 	 * @param string $prop  Property path.
@@ -3349,7 +3349,7 @@ class Fluent_Importer extends Base_Migrator {
 	/**
 	 * `{inputs.name[.sub]}` → `{form:slug}` (composite fields expand to their subs).
 	 *
-	 * @since x.x.x
+	 * @since 2.14.4
 	 *
 	 * @param string $prop `name`, `name.sub`, `name.label`, `name.value`.
 	 * @return string|null
@@ -3385,7 +3385,7 @@ class Fluent_Importer extends Base_Migrator {
 	/**
 	 * Translate a jQuery-mask pattern (0/9/A/S) to Inputmask tokens (9/a/*).
 	 *
-	 * @since x.x.x
+	 * @since 2.14.4
 	 *
 	 * @param string $mask Fluent mask.
 	 * @return string
@@ -3404,7 +3404,7 @@ class Fluent_Importer extends Base_Migrator {
 	/**
 	 * Detect date / time tokens in a PHP/flatpickr format.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.4
 	 *
 	 * @param string $format Format.
 	 * @return array{date:bool,time:bool,twelve:bool}
@@ -3420,7 +3420,7 @@ class Fluent_Importer extends Base_Migrator {
 	/**
 	 * Normalise a Fluent date format to one of SureForms' three.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.4
 	 *
 	 * @param string $format Fluent format.
 	 * @return string
@@ -3440,7 +3440,7 @@ class Fluent_Importer extends Base_Migrator {
 	/**
 	 * Normalise element aliases.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.4
 	 *
 	 * @param string $type Element key.
 	 * @return string
@@ -3456,7 +3456,7 @@ class Fluent_Importer extends Base_Migrator {
 	/**
 	 * Translated label for Fluent elements SureForms cannot represent.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.4
 	 *
 	 * @param string $type Element.
 	 * @return string '' when supported.
@@ -3490,7 +3490,7 @@ class Fluent_Importer extends Base_Migrator {
 	/**
 	 * Label used when a Pro-only target had no subscriber.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.4
 	 *
 	 * @param string $type Element.
 	 * @return string
@@ -3522,7 +3522,7 @@ class Fluent_Importer extends Base_Migrator {
 	 * Why a Premium-only part was not imported: Premium is missing, or it is
 	 * active but older than the Fluent importer (its fields then drop too).
 	 *
-	 * @since x.x.x
+	 * @since 2.14.4
 	 *
 	 * @return string
 	 */
@@ -3535,7 +3535,7 @@ class Fluent_Importer extends Base_Migrator {
 	/**
 	 * Fluent field name (`attributes.name`) with a fallback.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.4
 	 *
 	 * @param array<string,mixed> $el       Element.
 	 * @param string              $fallback Fallback.
@@ -3552,7 +3552,7 @@ class Fluent_Importer extends Base_Migrator {
 	 * percent-encoded text (non-Latin labels), which then appears inside
 	 * `{form:…}` tags; such columns get `col-N` instead.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.4
 	 *
 	 * @param array<string,mixed> $col   Column element.
 	 * @param string              $label Column label.
@@ -3571,7 +3571,7 @@ class Fluent_Importer extends Base_Migrator {
 	/**
 	 * Visible label: `settings.label`, else `admin_field_label`.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.4
 	 *
 	 * @param array<string,mixed> $el Element.
 	 * @return string
@@ -3584,7 +3584,7 @@ class Fluent_Importer extends Base_Migrator {
 	/**
 	 * Placeholder: `settings.placeholder`, else `attributes.placeholder`.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.4
 	 *
 	 * @param array<string,mixed> $el Element.
 	 * @return string
@@ -3597,7 +3597,7 @@ class Fluent_Importer extends Base_Migrator {
 	/**
 	 * Whether `validation_rules.required.value` is set.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.4
 	 *
 	 * @param array<string,mixed> $el Element.
 	 * @return bool
@@ -3609,7 +3609,7 @@ class Fluent_Importer extends Base_Migrator {
 	/**
 	 * Key → label string map from a Fluent object.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.4
 	 *
 	 * @param mixed $value Raw map.
 	 * @return array<string,string>
@@ -3625,7 +3625,7 @@ class Fluent_Importer extends Base_Migrator {
 	/**
 	 * Fallback for empty strings.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.4
 	 *
 	 * @param string $value   Value.
 	 * @param string $default Default.
@@ -3639,7 +3639,7 @@ class Fluent_Importer extends Base_Migrator {
 	 * Push a per-form note (prefixed with form title + id; the unsupported
 	 * list is one flat list across all selected forms).
 	 *
-	 * @since x.x.x
+	 * @since 2.14.4
 	 *
 	 * @param string $detail Note text.
 	 * @return void
@@ -3659,7 +3659,7 @@ class Fluent_Importer extends Base_Migrator {
 	/**
 	 * Note a field-level loss: "<what> '<label>'".
 	 *
-	 * @since x.x.x
+	 * @since 2.14.4
 	 *
 	 * @param string $what  Field kind / reason.
 	 * @param string $label Field label.
@@ -3673,7 +3673,7 @@ class Fluent_Importer extends Base_Migrator {
 	/**
 	 * Read a dot path from an array.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.4
 	 *
 	 * @param array<mixed> $arr  Array.
 	 * @param string       $path Dot path.
@@ -3693,7 +3693,7 @@ class Fluent_Importer extends Base_Migrator {
 	/**
 	 * Coerce to array.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.4
 	 *
 	 * @param mixed $value Value.
 	 * @return array<mixed>
@@ -3705,7 +3705,7 @@ class Fluent_Importer extends Base_Migrator {
 	/**
 	 * Coerce scalar to string.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.4
 	 *
 	 * @param mixed $value Value.
 	 * @return string
@@ -3723,7 +3723,7 @@ class Fluent_Importer extends Base_Migrator {
 	/**
 	 * Fluent truthiness (`true`, `"yes"`, `1`, `"on"`).
 	 *
-	 * @since x.x.x
+	 * @since 2.14.4
 	 *
 	 * @param mixed $value Value.
 	 * @return bool
@@ -3738,7 +3738,7 @@ class Fluent_Importer extends Base_Migrator {
 	/**
 	 * Numeric value as int when whole, else float (keeps decimals).
 	 *
-	 * @since x.x.x
+	 * @since 2.14.4
 	 *
 	 * @param mixed $value Numeric value.
 	 * @return int|float
