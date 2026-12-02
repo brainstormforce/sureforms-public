@@ -1039,6 +1039,25 @@ class Test_Get_Started extends WP_UnitTestCase {
 	}
 
 	/**
+	 * With Entries off, responses are not stored and the Entries page is
+	 * gone, so the panel gets no link to it.
+	 */
+	public function test_get_editor_data_has_no_entries_link_while_entries_is_off() {
+		wp_set_current_user( self::factory()->user->create( [ 'role' => 'administrator' ] ) );
+		$off = static function ( $enabled, $key ) {
+			return 'entries' === $key ? false : $enabled;
+		};
+		add_filter( 'srfm_feature_enabled', $off, 10, 2 );
+		\SRFM\Inc\Features::reset();
+
+		$data = Get_Started::get_instance()->get_editor_data();
+
+		remove_filter( 'srfm_feature_enabled', $off, 10 );
+		\SRFM\Inc\Features::reset();
+		$this->assertSame( '', $data['entries_url'] );
+	}
+
+	/**
 	 * The full editor copy holds the panel's links, the admin address and
 	 * the "what slowed you down" help, as plain URLs for JS.
 	 */

@@ -598,17 +598,23 @@ const PublishNextSteps = ( { formId } ) => {
 			.then( setMail )
 			.catch( () => {} );
 
+	// Entries off: responses are not stored and the entries route is gone,
+	// so the form's own "submitted" message is the only signal.
+	const storesEntries = !! data.entries_url;
+
 	const checkEntries = () =>
-		apiFetch( { path: entriesPath } )
-			.then( ( res ) => {
-				if ( Number( res?.total ) > 0 ) {
+		! storesEntries
+			? Promise.resolve()
+			: apiFetch( { path: entriesPath } )
+				.then( ( res ) => {
+					if ( Number( res?.total ) > 0 ) {
 					// Done: the popup stays open and says so.
-					setEntryId( Number( res?.entries?.[ 0 ]?.ID ) || 0 );
-					setTest( 'received' );
-					return readMail();
-				}
-			} )
-			.catch( () => {} );
+						setEntryId( Number( res?.entries?.[ 0 ]?.ID ) || 0 );
+						setTest( 'received' );
+						return readMail();
+					}
+				} )
+				.catch( () => {} );
 
 	const openTest = () => {
 		polls.current = 0;
@@ -620,6 +626,10 @@ const PublishNextSteps = ( { formId } ) => {
 	const closeTest = () => {
 		setPopup( '' );
 		if ( 'received' === test ) {
+			return;
+		}
+		if ( ! storesEntries ) {
+			setTest( ( now ) => ( 'waiting' === now ? 'missed' : now ) );
 			return;
 		}
 		apiFetch( { path: entriesPath } )
@@ -643,13 +653,18 @@ const PublishNextSteps = ( { formId } ) => {
 				isFromOwnFrame( event ) &&
 				'srfm-test-submitted' === event.data?.type
 			) {
-				setTimeout( checkEntries, 800 );
+				if ( storesEntries ) {
+					setTimeout( checkEntries, 800 );
+					return;
+				}
+				setTest( 'received' );
+				readMail();
 			}
 		};
 		window.addEventListener( 'message', onMessage );
 		return () => window.removeEventListener( 'message', onMessage );
 		// eslint-disable-next-line react-hooks/exhaustive-deps -- checkEntries only reads entriesPath.
-	}, [ entriesPath ] );
+	}, [ entriesPath, storesEntries ] );
 
 	// When the email popup last closed: failures before it came from the
 	// setup the owner just replaced.
@@ -679,6 +694,9 @@ const PublishNextSteps = ( { formId } ) => {
 
 	// A form that already has an entry has been tried out.
 	useEffect( () => {
+		if ( ! storesEntries ) {
+			return;
+		}
 		apiFetch( { path: entriesPath } )
 			.then( ( res ) => {
 				if ( Number( res?.total ) > 0 ) {
@@ -687,7 +705,7 @@ const PublishNextSteps = ( { formId } ) => {
 				}
 			} )
 			.catch( () => {} );
-	}, [ entriesPath ] );
+	}, [ entriesPath, storesEntries ] );
 
 	useEffect( () => {
 		if ( 'waiting' !== test ) {
@@ -1470,30 +1488,39 @@ const PublishNextSteps = ( { formId } ) => {
 									<Check className="size-6" strokeWidth={ 3 } aria-hidden="true" />
 								</span>
 								<Text size={ 16 } weight={ 600 } color="primary">
-									{ __( 'Your test response was saved', 'sureforms' ) }
+									{ storesEntries
+										? __( 'Your test response was saved', 'sureforms' )
+										: __( 'Your test response was sent', 'sureforms' ) }
 								</Text>
 								<Text size={ 14 } color="secondary">
-									{ __(
-										'Open it in Entries to see where new responses appear.',
-										'sureforms'
-									) }
+									{ storesEntries
+										? __(
+											'Open it in Entries to see where new responses appear.',
+											'sureforms'
+										)
+										: __(
+											'Entries are turned off, so responses arrive by email only.',
+											'sureforms'
+										) }
 								</Text>
 								<div className="mt-2 flex gap-2">
-									<Button
-										variant="outline"
-										tag="a"
-										// Without an ID, the entries list rather than an empty entry.
-										href={
-											entryId
-												? `${ data.entries_url }#/entry/${ entryId }`
-												: data.entries_url
-										}
-										target="_blank"
-										rel="noopener noreferrer"
-										className="no-underline hover:no-underline focus:no-underline"
-									>
-										{ __( 'View test response', 'sureforms' ) }
-									</Button>
+									{ storesEntries && (
+										<Button
+											variant="outline"
+											tag="a"
+											// Without an ID, the entries list rather than an empty entry.
+											href={
+												entryId
+													? `${ data.entries_url }#/entry/${ entryId }`
+													: data.entries_url
+											}
+											target="_blank"
+											rel="noopener noreferrer"
+											className="no-underline hover:no-underline focus:no-underline"
+										>
+											{ __( 'View test response', 'sureforms' ) }
+										</Button>
+									) }
 									<Button variant="primary" onClick={ closeTest }>
 										{ 'warning' === mailState
 											? __( 'Next: fix email delivery', 'sureforms' )

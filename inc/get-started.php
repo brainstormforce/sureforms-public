@@ -16,6 +16,7 @@ namespace SRFM\Inc;
 
 use SRFM\Admin\Analytics;
 use SRFM\Inc\Email_Delivery\Status as Email_Delivery_Status;
+use SRFM\Inc\Features;
 use SRFM\Inc\Payments\Stripe\Stripe_Helper;
 use SRFM\Inc\Traits\Get_Instance;
 use WP_Error;
@@ -1115,7 +1116,8 @@ class Get_Started {
 			// Connecting adds 10 AI generations on the free plan.
 			'ai_bonus'            => ! Helper::has_pro(),
 			'dashboard_url'       => admin_url( 'admin.php?page=sureforms_menu' ),
-			'entries_url'         => admin_url( 'admin.php?page=sureforms_entries' ),
+			// Empty while Entries is off: responses are not stored and the page is gone.
+			'entries_url'         => Features::is_enabled( 'entries' ) ? admin_url( 'admin.php?page=sureforms_entries' ) : '',
 			// {admin_email} in a notification's recipients, shown as the address.
 			'admin_email'         => Helper::get_string_value( get_option( 'admin_email' ) ),
 			// The owner said the test's notification email arrived: on any
