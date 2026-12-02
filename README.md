@@ -429,7 +429,7 @@ You can report security issues through our [Bug Bounty Program](https://brainsto
 ### 2.14.4 - 3rd December 2026 ###
 * New: Import your Fluent Forms into SureForms from Settings → Migration, including multi-step layouts, conditional logic, confirmations, email notifications and form restrictions.
 * Improvement: Added compatibility with WordPress 7.2.
-* Fix: Security hardening improvements.
+* Fix: This update addressed a security bug. Props to AndrewN from Patchstack for reporting it responsibly to our team.
 ### 2.14.3 - 26th November 2026 ###
 * Fix: Security hardening improvements.
 ### 2.14.2 - 24th November 2026 ###
