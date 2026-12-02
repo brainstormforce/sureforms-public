@@ -99,13 +99,7 @@ class StripePayment {
 		// Read submit token from form element for server-side verification.
 		const formElement = paymentInput.closest( 'form' );
 		data.append( 'token', formElement?.getAttribute( 'data-submit-token' ) || '' );
-		// Handle zero-decimal currencies (JPY, KRW, etc.) - don't multiply by 100
-		const formattedAmount =
-			window?.srfmStripe?.zeroDecimalCurrencies?.includes(
-				currency.toUpperCase()
-			)
-				? parseInt( amount )
-				: parseInt( amount * 100 );
+		const formattedAmount = StripePayment.toMinorUnits( amount, currency );
 		data.append( 'amount', formattedAmount );
 		data.append( 'currency', currency );
 		data.append( 'description', description );
@@ -256,11 +250,24 @@ class StripePayment {
 
 		const stripe = StripePayment.stripeInstances[ compositeKey ];
 
-		// Build elements configuration based on payment type
+		// Build elements configuration based on payment type. The amount is what
+		// Apple Pay / Google Pay show in their sheet, so it is the form's real
+		// amount, kept current by syncElementsAmount(). A variable amount nobody
+		// has picked yet has no value, and Stripe needs one to mount. The
+		// stand-in must clear Stripe's minimum charge, or elements/sessions
+		// fails with amount_too_small and the card field never renders. It is
+		// replaced before the wallet sheet opens, so nobody is shown it.
+		// ponytail: one fixed stand-in; very weak currencies (e.g. IDR) can
+		// still fall under the minimum, use a per-currency table if they do.
+		const currency = paymentInput.dataset.currency || 'usd';
+		const initialAmount = StripePayment.getPaymentAmount( paymentInput );
 		const elementsConfig = {
 			mode: paymentType === 'subscription' ? 'subscription' : 'payment',
-			currency: paymentInput.dataset.currency || 'usd',
-			amount: 12000,
+			currency,
+			amount:
+				false === initialAmount
+					? 12000
+					: StripePayment.toMinorUnits( initialAmount, currency ),
 			appearance: {
 				theme: 'stripe',
 				variables: {
@@ -294,9 +301,13 @@ class StripePayment {
 			elementsConfig.paymentMethodTypes = [ 'card' ];
 		}
 
-		// Create and mount payment element
+		// Create and mount payment element. `wallets` follows the Stripe
+		// dashboard: with an explicit paymentMethodTypes list Stripe no longer
+		// reads it, and Apple Pay / Google Pay would show even when turned off.
 		const elements = stripe.elements( elementsConfig );
-		const paymentElement = elements.create( 'payment' );
+		const paymentElement = elements.create( 'payment', {
+			wallets: window?.srfmStripe?.wallets || {},
+		} );
 		paymentElement.mount( elementContainer );
 
 		// Store references (structure varies by payment type)
@@ -304,6 +315,7 @@ class StripePayment {
 			stripe,
 			elements,
 			paymentElement,
+			amount: elementsConfig.amount,
 			clientSecret: null, // Will be set when payment/subscription intent is created
 			paymentType,
 		};
@@ -332,6 +344,142 @@ class StripePayment {
 			if ( compositeKey ) {
 				StripePayment.reinitInProgress.delete( compositeKey );
 			}
+		} );
+	}
+
+	/**
+	 * An amount in the currency's minor units, as Stripe takes it.
+	 *
+	 * @param {number} amount   - Amount in major units.
+	 * @param {string} currency - Currency code.
+	 * @return {number} Amount in minor units.
+	 */
+	static toMinorUnits( amount, currency ) {
+		// Zero-decimal currencies (JPY, KRW, ...) are not multiplied by 100.
+		// Rounded, not truncated: 19.99 * 100 is 1998.9999999999998.
+		return window?.srfmStripe?.zeroDecimalCurrencies?.includes(
+			String( currency || '' ).toUpperCase()
+		)
+			? Math.round( amount )
+			: Math.round( amount * 100 );
+	}
+
+	/**
+	 * Tell Stripe Elements the form's current amount, so the Apple Pay /
+	 * Google Pay sheet shows what will be charged. Updating only the amount
+	 * keeps the card details the donor typed.
+	 *
+	 * @param {HTMLElement} paymentInput - The payment input element.
+	 * @return {void}
+	 */
+	static syncElementsAmount( paymentInput ) {
+		const form = paymentInput?.closest( 'form' );
+		const paymentBlock = paymentInput?.closest( '.srfm-payment-block' );
+		if ( ! form || ! paymentBlock ) {
+			return;
+		}
+
+		const compositeKey = getPaymentKey(
+			form,
+			paymentBlock.getAttribute( 'data-block-id' )
+		);
+		const elementData = StripePayment.paymentElements[ compositeKey ];
+		const amount = StripePayment.getPaymentAmount( paymentInput );
+
+		if ( ! elementData?.elements || false === amount ) {
+			return;
+		}
+
+		const minorAmount = StripePayment.toMinorUnits(
+			amount,
+			paymentInput.dataset.currency || 'usd'
+		);
+
+		if ( elementData.amount === minorAmount ) {
+			return;
+		}
+
+		elementData.elements.update( { amount: minorAmount } );
+		elementData.amount = minorAmount;
+	}
+
+	/**
+	 * Start Stripe's elements.submit() for the form's visible payment block,
+	 * synchronously, from the submit click.
+	 *
+	 * Safari shows the Apple Pay sheet only while the click that asked for it
+	 * is fresh, and Stripe.js reaches the sheet through a postMessage hop that
+	 * WebKit lets through for one second after the click. Field validation and
+	 * intent creation take longer than that on slower servers, so the submit
+	 * has to begin before them. srfmConfirmPayment() awaits the stored promise
+	 * instead of calling elements.submit() a second time.
+	 *
+	 * @since 2.14.2
+	 * @param {HTMLFormElement} form - The form being submitted.
+	 * @return {void}
+	 */
+	static startWalletSubmit( form ) {
+		if ( ! form ) {
+			return;
+		}
+
+		// A finished submit from an attempt that stopped before payment must
+		// not be reused by a later one, on any payment block of this form.
+		form.querySelectorAll( '.srfm-block.srfm-payment-block' ).forEach(
+			( block ) => {
+				const data =
+					StripePayment.paymentElements[
+						getPaymentKey( form, block.getAttribute( 'data-block-id' ) )
+					];
+				if ( data?.submitSettled ) {
+					delete data.submitPromise;
+					delete data.submitSettled;
+				}
+			}
+		);
+
+		const paymentBlock = form.querySelector(
+			'.srfm-block.srfm-payment-block:not(.hide-element)'
+		);
+		const paymentInput = paymentBlock?.querySelector(
+			'.srfm-payment-input'
+		);
+		const blockId = paymentBlock?.getAttribute( 'data-block-id' );
+		if ( ! paymentInput || ! blockId ) {
+			return;
+		}
+
+		const compositeKey = getPaymentKey( form, blockId );
+		const elementData = StripePayment.paymentElements[ compositeKey ];
+
+		// A submit still waiting on the wallet sheet holds the click; a second
+		// submission (reCAPTCHA v2-invisible callback) must not replace it.
+		if ( ! elementData?.elements || elementData.submitPromise ) {
+			return;
+		}
+
+		const manager = window.srfmPaymentManagers?.[ compositeKey ];
+		if ( manager && 'stripe' !== manager.getSelectedMethod() ) {
+			return;
+		}
+
+		// The sheet shows the Elements amount. Without a valid one it would
+		// show the mount-time stand-in, and payment would reject it anyway.
+		if (
+			false === StripePayment.getPaymentAmount( paymentInput ) ||
+			false === window.srfmValidatePaymentBlock?.( form )?.valid
+		) {
+			return;
+		}
+
+		StripePayment.syncElementsAmount( paymentInput );
+		const submitPromise = elementData.elements
+			.submit()
+			.catch( ( error ) => ( { error } ) );
+		elementData.submitPromise = submitPromise;
+		elementData.submitSettled = false;
+		submitPromise.then( () => {
+			elementData.submitSettled = true;
 		} );
 	}
 
@@ -627,9 +775,24 @@ class StripePayment {
 	static async srfmConfirmPayment( compositeKey, paymentData, form ) {
 		const { elements } = paymentData;
 
-		// Validate card details AFTER payment intent is created but BEFORE confirmation
-		// This is the correct timing to avoid card data loss
-		const { error: submitError } = await elements.submit();
+		// The Elements amount must match the amount the intent was created
+		// with. compositeKey is "instanceId-blockId".
+		const separator = compositeKey.indexOf( '-' );
+		const keyBlockId =
+			separator > -1 ? compositeKey.substring( separator + 1 ) : compositeKey;
+		StripePayment.syncElementsAmount(
+			form.querySelector(
+				`[data-block-id="${ keyBlockId }"] .srfm-payment-input`
+			)
+		);
+
+		// Use the submit startWalletSubmit() began in the submit click, so the
+		// Apple Pay sheet was asked for while the click still counted. Called
+		// here only by code that reaches payment without that click.
+		const submitPromise = paymentData.submitPromise || elements.submit();
+		delete paymentData.submitPromise;
+		delete paymentData.submitSettled;
+		const { error: submitError } = await submitPromise;
 
 		if ( submitError ) {
 			return {
@@ -1004,7 +1167,8 @@ const PAYMENT_UTILITY = {
 							getCurrencySymbol,
 							inputFormatType
 						);
-					getPlaceHolderElement.innerHTML = formattedMessage;
+					// Text, not markup: the template is decoded from a data attribute.
+					getPlaceHolderElement.textContent = formattedMessage;
 				} else {
 					// Fallback to simple amount display (backward compatible)
 					// Format the amount according to the number format type and currency position
@@ -1013,7 +1177,7 @@ const PAYMENT_UTILITY = {
 						inputFormatType
 					);
 
-					getPlaceHolderElement.innerHTML =
+					getPlaceHolderElement.textContent =
 						PAYMENT_UTILITY.formatAmountWithCurrencyPosition(
 							getCurrencySymbol,
 							formattedNumber
@@ -1032,6 +1196,9 @@ const PAYMENT_UTILITY = {
 			'data-dynamic-amount-format-type',
 			inputFormatType
 		);
+
+		// Keep the wallet sheet's amount in step with the form.
+		StripePayment.syncElementsAmount( paymentInput );
 	},
 	listenAmountChanges: () => {
 		const paymentInputs = PAYMENT_UTILITY.currentForm.querySelectorAll(
@@ -1352,8 +1519,13 @@ const PAYMENT_UTILITY = {
 				const label = choice.querySelector(
 					'.srfm-option-container label'
 				);
+				// data-option-text holds the submitted value; the visible text
+				// can be a translation.
+				const labelValue =
+					label?.getAttribute( 'data-option-text' ) ||
+					label?.innerText;
 				if (
-					normalizeStr( label?.innerText ) ===
+					normalizeStr( labelValue ) ===
 					normalizeStr( selectedOption )
 				) {
 					const input = choice.querySelector(

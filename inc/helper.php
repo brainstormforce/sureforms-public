@@ -1737,6 +1737,35 @@ class Helper {
 		// Disable parsing of style attributes.
 		return [];
 	}
+
+	/**
+	 * Follow every `{` and `[` in a string with a word joiner (U+2060), so the
+	 * smart tag pass and do_shortcode() read no token in it. A character
+	 * reference that decodes to either one is decoded and treated the same.
+	 * The text reads the same. A word joiner, not a character reference,
+	 * because kses decodes character references (in attribute values, and on
+	 * WordPress 7.2+ in text too). Running it twice changes nothing.
+	 *
+	 * @param string $text Text.
+	 * @since 2.14.3
+	 * @return string
+	 */
+	public static function neutralize_tokens( $text ) {
+		$text = (string) preg_replace_callback(
+			'/&#?[a-z0-9]+;?/i',
+			static function ( $reference ) {
+				$decoded = class_exists( 'WP_HTML_Decoder' )
+					? \WP_HTML_Decoder::decode_text_node( $reference[0] )
+					: html_entity_decode( $reference[0], ENT_QUOTES | ENT_HTML5 );
+				return false !== strpbrk( $decoded, '{[' ) ? $decoded : $reference[0];
+			},
+			self::get_string_value( $text )
+		);
+
+		// Byte pattern, not /u, so invalid UTF-8 cannot make it return nothing.
+		return (string) preg_replace( '/[{\[](?!\xE2\x81\xA0)/', "\$0\u{2060}", $text );
+	}
+
 	/**
 	 * Strips JavaScript attributes from HTML content.
 	 *
@@ -2155,11 +2184,15 @@ class Helper {
 	/**
 	 * The SureForms Pro plan this site runs: 'free', 'starter', 'pro' or 'business'.
 	 *
-	 * Read from the classes the Pro build ships, which is what decides the
-	 * features a site has; the licence does not. Detected once per request,
-	 * as checking a class loads it, so call it on `init` or later.
+	 * Read from the Pro build itself, which is what decides the features a site
+	 * has; the licence does not. Builds before Pro 2.13.1 shipped a loader class
+	 * per tier; from 2.13.1 there is one build, SureForms Business, so the product
+	 * name it defines (SRFM_PRO_PRODUCT) is the signal (see tier_from_product()).
+	 * Detected once per request, as checking a class loads it, so call it on
+	 * `init` or later.
 	 *
 	 * @since 2.13.0
+	 * @since 2.13.1 Reads SRFM_PRO_PRODUCT when the tier loader classes are absent.
 	 * @return string
 	 */
 	public static function get_pro_tier() {
@@ -2173,7 +2206,7 @@ class Helper {
 			} elseif ( class_exists( 'SRFM_Pro\Inc\Pro\Init' ) ) {
 				$detected = 'pro';
 			} else {
-				$detected = 'starter';
+				$detected = self::tier_from_product( defined( 'SRFM_PRO_PRODUCT' ) ? constant( 'SRFM_PRO_PRODUCT' ) : '' );
 			}
 		}
 
@@ -2187,6 +2220,26 @@ class Helper {
 		$tier = self::get_string_value( apply_filters( 'srfm_pro_tier', $detected ) );
 
 		return 0 === self::tier_rank( $tier ) ? 'free' : $tier;
+	}
+
+	/**
+	 * The plan tier a Pro build's product name stands for.
+	 *
+	 * Each build defines SRFM_PRO_PRODUCT as its product name: 'SureForms Starter',
+	 * 'SureForms Pro' or 'SureForms Business'. Any other value is read as
+	 * 'starter', the lowest paid tier, so an unknown build unlocks nothing extra.
+	 *
+	 * @param mixed $product Value of SRFM_PRO_PRODUCT.
+	 * @since 2.13.1
+	 * @return string 'starter', 'pro' or 'business'.
+	 */
+	public static function tier_from_product( $product ) {
+		$tiers = [
+			'SureForms Starter'  => 'starter',
+			'SureForms Pro'      => 'pro',
+			'SureForms Business' => 'business',
+		];
+		return is_string( $product ) && isset( $tiers[ $product ] ) ? $tiers[ $product ] : 'starter';
 	}
 
 	/**
@@ -2679,8 +2732,8 @@ class Helper {
 	 * Detect the visitor's 2-letter country code via server-side IP geolocation.
 	 *
 	 * Prefers a CDN/server-provided country header (Cloudflare, CloudFront, mod_geoip)
-	 * when present — free, instant and cache-safe. Otherwise calls ipapi.co once per
-	 * visitor IP and caches the result in a transient for 24 hours so subsequent
+	 * when present — free, instant and cache-safe. Otherwise calls the SureForms geo
+	 * API (api.sureforms.com/geo) once per visitor IP and caches the result in a transient for 24 hours so subsequent
 	 * lookups for the same IP resolve instantly. Failures are cached for a short TTL
 	 * (see get_geo_failure_ttl()) to avoid retry storms while still self-healing, and
 	 * a site-wide hourly cap (filterable via `srfm_geo_api_hourly_cap`, default 40)
@@ -2714,7 +2767,7 @@ class Helper {
 			return $fallback;
 		}
 
-		// Reject private/reserved IPs: ipapi.co cannot geolocate them, and accepting
+		// Reject private/reserved IPs: the geo API cannot geolocate them, and accepting
 		// them would let spoofed X-Forwarded-For headers flood the transient cache.
 		if ( ! filter_var( $ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE ) ) {
 			return $fallback;
@@ -2729,7 +2782,7 @@ class Helper {
 			return $cached;
 		}
 
-		// Site-wide hourly cap on outbound ipapi calls; the counter rolls over
+		// Site-wide hourly cap on outbound geo API calls; the counter rolls over
 		// every hour (key includes YmdH) so it never needs an explicit reset.
 		$quota_key = 'srfm_geo_quota_' . gmdate( 'YmdH' );
 		$quota_cap = self::get_integer_value( apply_filters( 'srfm_geo_api_hourly_cap', 40 ) );
@@ -2744,19 +2797,9 @@ class Helper {
 		}
 		set_transient( $quota_key, $count + 1, HOUR_IN_SECONDS );
 
-		// Pass the visitor's IP explicitly via /{ip}/json/ — the request originates
-		// from the server, so the bare /json/ endpoint would return the host's country.
-		$url = 'https://ipapi.co/' . rawurlencode( $ip ) . '/json/';
-
-		// ipapi.co's free (keyless) tier is heavily rate-limited, so unauthenticated
-		// lookups are best-effort and often fail to the configured fallback. Sites
-		// that need reliable IP-based detection can supply a paid ipapi.co key via
-		// this filter; CDN-fronted sites resolve earlier via get_cdn_country() and
-		// never reach this call.
-		$api_key = self::get_string_value( apply_filters( 'srfm_ipapi_api_key', '' ) );
-		if ( '' !== $api_key ) {
-			$url = add_query_arg( 'key', rawurlencode( $api_key ), $url );
-		}
+		// Pass the visitor's IP explicitly — the request originates from the server,
+		// so without it the API would return the host's country.
+		$url = 'https://api.sureforms.com/geo/?ip=' . rawurlencode( $ip );
 
 		$response = wp_remote_get(
 			$url,
@@ -2775,22 +2818,13 @@ class Helper {
 
 		$body = json_decode( wp_remote_retrieve_body( $response ), true );
 
-		// ipapi.co's free tier returns HTTP 200 with a JSON error body
-		// (e.g. {"error":true,"reason":"RateLimited"}) when throttled — treat as a failure.
-		if ( is_array( $body ) && ! empty( $body['error'] ) ) {
-			$reason = ! empty( $body['reason'] ) && is_string( $body['reason'] ) ? $body['reason'] : 'unknown';
-			self::srfm_log( $reason, 'SRFM geo lookup failed (ipapi error):' );
+		if ( ! is_array( $body ) || empty( $body['country'] ) || ! is_string( $body['country'] ) ) {
+			self::srfm_log( wp_remote_retrieve_response_code( $response ), 'SRFM geo lookup failed (no country):' );
 			set_transient( $cache_key, $fallback, self::get_geo_failure_ttl() );
 			return $fallback;
 		}
 
-		if ( ! is_array( $body ) || empty( $body['country_code'] ) || ! is_string( $body['country_code'] ) ) {
-			self::srfm_log( wp_remote_retrieve_response_code( $response ), 'SRFM geo lookup failed (no country_code):' );
-			set_transient( $cache_key, $fallback, self::get_geo_failure_ttl() );
-			return $fallback;
-		}
-
-		$country = strtolower( $body['country_code'] );
+		$country = strtolower( $body['country'] );
 
 		// Validate the external API response is a valid 2-letter country code.
 		if ( ! preg_match( '/^[a-z]{2}$/', $country ) ) {
@@ -2802,6 +2836,96 @@ class Helper {
 		set_transient( $cache_key, $country, DAY_IN_SECONDS );
 
 		return $country;
+	}
+
+	/**
+	 * Record one hit against a rate-limit bucket and return the bucket's count.
+	 *
+	 * The single counter behind the public rate limits (Form_Submit::is_rate_limited(),
+	 * Form_Views::is_rate_limited()). Callers compare the result to their own ceiling.
+	 *
+	 * Window: fixed, one minute from the bucket's first hit. Later hits never extend it.
+	 *
+	 * Concurrency: with a persistent object cache, wp_cache_add() + wp_cache_incr() make
+	 * the increment atomic. Without one the count lives in a transient, and the
+	 * read-increment-write is serialized per bucket on a MySQL advisory lock taken with
+	 * a zero timeout; a request that finds the lock held is answered as over the limit
+	 * and is not counted. Only a host whose database lacks GET_LOCK() falls back to an
+	 * unserialized read-increment-write.
+	 *
+	 * Failure: a cache increment error returns PHP_INT_MAX, so an unavailable backend
+	 * denies rather than admits.
+	 *
+	 * @param string $prefix Bucket namespace, unique per endpoint. Also the cache group.
+	 * @param string $key    Bucket key within the namespace (e.g. IP and form id).
+	 * @since 2.14.3
+	 * @return int The bucket's count after this hit, or PHP_INT_MAX when the hit is denied.
+	 */
+	public static function hit_rate_counter( $prefix, $key ) {
+		$hash = md5( $key );
+
+		if ( wp_using_ext_object_cache() ) {
+			// add() only succeeds for the first caller, so exactly one request opens the
+			// window and every other one increments atomically.
+			wp_cache_add( $hash, 0, $prefix, MINUTE_IN_SECONDS );
+
+			$count = wp_cache_incr( $hash, 1, $prefix );
+
+			// false = backend error, or the key was evicted between add() and incr().
+			return false === $count ? PHP_INT_MAX : self::get_integer_value( $count );
+		}
+
+		global $wpdb;
+
+		$transient_key = $prefix . $hash;
+		$lock          = substr( $transient_key, 0, 64 );
+		$locked        = $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK(%s, 0)', $lock ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Advisory lock; nothing to cache.
+
+		// '0' = another request holds this bucket right now. NULL or anything else means
+		// the database does not support GET_LOCK(); continue without the lock rather
+		// than deny every request on such a host.
+		if ( '0' === (string) $locked ) {
+			return PHP_INT_MAX;
+		}
+
+		try {
+			$count = self::get_integer_value( get_transient( $transient_key ) ) + 1;
+			$ttl   = MINUTE_IN_SECONDS;
+
+			if ( $count > 1 ) {
+				$remaining = self::get_integer_value( get_option( '_transient_timeout_' . $transient_key, 0 ) ) - time();
+				$ttl       = max( 1, $remaining );
+			}
+
+			set_transient( $transient_key, $count, $ttl );
+		} finally {
+			if ( '1' === (string) $locked ) {
+				$wpdb->query( $wpdb->prepare( 'SELECT RELEASE_LOCK(%s)', $lock ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Releasing the advisory lock; nothing to cache.
+			}
+		}
+
+		return $count;
+	}
+
+	/**
+	 * Read a hit_rate_counter() bucket's current count without writing anything.
+	 *
+	 * Reads the storage hit_rate_counter() writes for the same $prefix and $key.
+	 * Absent or expired reads as 0.
+	 *
+	 * @param string $prefix Bucket namespace, as passed to hit_rate_counter().
+	 * @param string $key    Bucket key, as passed to hit_rate_counter().
+	 * @since 2.14.3
+	 * @return int The bucket's current count.
+	 */
+	public static function peek_rate_counter( $prefix, $key ) {
+		$hash = md5( $key );
+
+		if ( wp_using_ext_object_cache() ) {
+			return self::get_integer_value( wp_cache_get( $hash, $prefix ) );
+		}
+
+		return self::get_integer_value( get_transient( $prefix . $hash ) );
 	}
 
 	/**
@@ -2844,7 +2968,7 @@ class Helper {
 		}
 
 		/**
-		 * Filters the CDN-derived visitor country code, before the ipapi.co fallback.
+		 * Filters the CDN-derived visitor country code, before the geo API fallback.
 		 *
 		 * Lets sites short-circuit detection with a server-side country code (e.g.
 		 * from a custom header) without any outbound API call.

@@ -128,6 +128,83 @@ class Test_Database_Base extends TestCase {
 	}
 
 
+	/**
+	 * A 4-byte character such as an emoji survives a JSON column whose charset is
+	 * not utf8mb4: it is stored as a JSON escape that decodes back to itself.
+	 * WordPress otherwise refuses the whole insert.
+	 *
+	 * The column is reported as utf8 through wpdb's own pre_get_col_charset filter,
+	 * which both wpdb's insert check and the plugin read, rather than altered: DDL
+	 * commits the test database's open transaction and leaks data into later tests.
+	 */
+	public function test_prepare_data_keeps_emoji_on_a_utf8_column() {
+		$table   = $this->entries_table->get_tablename();
+		$utf8    = static function ( $charset, $for_table, $column ) use ( $table ) {
+			return $for_table === $table && 'form_data' === $column ? 'utf8' : $charset;
+		};
+		$value   = "Hi \u{1F600} \u{65E5}\u{672C} \u{00FC}";
+		$key     = 'srfm-textarea-em000001-lbl-TWVzc2FnZQ-message';
+		$entries = $this->entries_table;
+
+		add_filter( 'pre_get_col_charset', $utf8, 10, 3 );
+		try {
+			$id = Entries::add(
+				[
+					'form_id'   => 1,
+					'form_data' => [ $key => $value ],
+				]
+			);
+		} finally {
+			remove_filter( 'pre_get_col_charset', $utf8, 10 );
+		}
+
+		$this->assertIsInt( $id, 'The insert is not refused.' );
+		$this->assertSame( $value, Entries::get( $id )['form_data'][ $key ], 'The emoji reads back unchanged.' );
+
+		$entries->delete( [ 'ID' => $id ] );
+	}
+
+	/**
+	 * On a utf8mb4 column the value is stored as it is, so nothing changes for the
+	 * usual install.
+	 */
+	public function test_prepare_data_leaves_utf8mb4_columns_unchanged() {
+		$method = new \ReflectionMethod( $this->entries_table, 'prepare_data' );
+		$method->setAccessible( true );
+		$value = "Hi \u{1F600}";
+
+		$prepared = $method->invoke( $this->entries_table, [ 'form_data' => [ 'k' => $value ] ] );
+
+		$this->assertStringContainsString( "\u{1F600}", $prepared['data']['form_data'] );
+	}
+
+	// ---------------------------------------------------------------
+	// encode_by_datatype
+	// ---------------------------------------------------------------
+
+	/**
+	 * encode_by_datatype() casts each value to the storage shape its data type
+	 * calls for: scalars to string / int / bool, an array to a JSON string, and
+	 * a datetime straight through.
+	 */
+	public function test_encode_by_datatype() {
+		$encode = new \ReflectionMethod( $this->entries_table, 'encode_by_datatype' );
+		$encode->setAccessible( true );
+
+		$this->assertSame( '42', $encode->invoke( $this->entries_table, 42, 'string' ) );
+		$this->assertSame( 42, $encode->invoke( $this->entries_table, '42', 'number' ) );
+		$this->assertTrue( $encode->invoke( $this->entries_table, 1, 'boolean' ) );
+		$this->assertFalse( $encode->invoke( $this->entries_table, 0, 'boolean' ) );
+
+		// 'array' is JSON-encoded so it round-trips back to the same array.
+		$json = $encode->invoke( $this->entries_table, [ 'a' => 1 ], 'array' );
+		$this->assertIsString( $json );
+		$this->assertSame( [ 'a' => 1 ], json_decode( $json, true ) );
+
+		// 'datetime' is already SQL-shaped, so it is returned untouched.
+		$this->assertSame( '2026-01-01 00:00:00', $encode->invoke( $this->entries_table, '2026-01-01 00:00:00', 'datetime' ) );
+	}
+
 	// ---------------------------------------------------------------
 	// get_total_count
 	// ---------------------------------------------------------------
@@ -674,6 +751,65 @@ class Test_Database_Base extends TestCase {
 
 		$this->assertSame( $wpdb->prefix . 'srfm_entries', $this->entries_table->get_tablename() );
 		$this->assertSame( $wpdb->prefix . 'srfm_payments', $this->base->get_tablename() );
+	}
+
+	/**
+	 * An instance built under one site's prefix must name the active site's table
+	 * after the prefix changes, as it does on switch_to_blog(), and the original
+	 * one again after it is restored. Singletons outlive the switch, so the name
+	 * cannot be fixed at construction.
+	 */
+	public function test_get_tablename_follows_prefix_change() {
+		global $wpdb;
+
+		$original = $wpdb->prefix;
+
+		// Build both singletons under the original prefix first.
+		$this->entries_table->get_tablename();
+		$this->base->get_tablename();
+
+		try {
+			// What wpdb::set_blog_id() does to the prefix on switch_to_blog().
+			$wpdb->prefix = $original . '7_';
+
+			$this->assertSame( $original . '7_srfm_entries', Entries::get_instance()->get_tablename() );
+			$this->assertSame( $original . '7_srfm_payments', Payments::get_instance()->get_tablename() );
+		} finally {
+			$wpdb->prefix = $original;
+		}
+
+		$this->assertSame( $original . 'srfm_entries', $this->entries_table->get_tablename() );
+		$this->assertSame( $original . 'srfm_payments', $this->base->get_tablename() );
+	}
+
+	/**
+	 * is_db_upgradable() reports what start_db_upgrade() decided from the stored
+	 * table versions: upgradable on a fresh install (no stored version),
+	 * not when the stored version is current.
+	 */
+	public function test_is_db_upgradable() {
+		$saved_option = get_option( 'srfm_database_table_versions', false );
+		$flag         = new \ReflectionProperty( \SRFM\Inc\Database\Base::class, 'db_upgradable' );
+		$flag->setAccessible( true );
+		$saved_flag = $flag->getValue( $this->base );
+
+		try {
+			delete_option( 'srfm_database_table_versions' );
+			$this->base->start_db_upgrade();
+			$this->assertTrue( $this->base->is_db_upgradable(), 'Fresh install must be upgradable.' );
+
+			update_option( 'srfm_database_table_versions', [ 'payments' => 1 ] );
+			$this->base->start_db_upgrade();
+			$this->assertFalse( $this->base->is_db_upgradable(), 'Current stored version must not be upgradable.' );
+
+			$this->base->stop_db_upgrade();
+			$this->assertSame( [ 'payments' => 1 ], get_option( 'srfm_database_table_versions' ), 'stop_db_upgrade() must not write when not upgradable.' );
+		} finally {
+			$flag->setValue( $this->base, $saved_flag );
+			false === $saved_option
+				? delete_option( 'srfm_database_table_versions' )
+				: update_option( 'srfm_database_table_versions', $saved_option );
+		}
 	}
 
 	/**

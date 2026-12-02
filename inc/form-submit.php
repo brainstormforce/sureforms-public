@@ -9,11 +9,13 @@
 namespace SRFM\Inc;
 
 use SRFM\Inc\Compatibility\Multilingual\Multilingual_Manager;
+use SRFM\Inc\Compatibility\Multilingual\String_Translator;
 use SRFM\Inc\Database\Tables\Entries;
 use SRFM\Inc\Email\Email_Template;
 use SRFM\Inc\Email_Delivery\Lost_Submissions;
 use SRFM\Inc\Email_Delivery\Mailer;
 use SRFM\Inc\Email_Delivery\Status as Email_Delivery_Status;
+use SRFM\Inc\Global_Settings\Global_Settings;
 use SRFM\Inc\Lib\Browser\Browser;
 use SRFM\Inc\Traits\Get_Instance;
 use WP_Error;
@@ -36,6 +38,13 @@ class Form_Submit {
 	use Get_Instance;
 
 	/**
+	 * Option listing forms that accepted submissions while set to reCAPTCHA without keys.
+	 *
+	 * @since 2.14.3
+	 */
+	private const RECAPTCHA_UNPROTECTED_OPTION = 'srfm_recaptcha_unprotected_forms';
+
+	/**
 	 * Namespace.
 	 *
 	 * @var string
@@ -43,12 +52,12 @@ class Form_Submit {
 	protected $namespace = 'sureforms/v1';
 
 	/**
-	 * Addresses.
+	 * Compact addresses for the current submission, address block slug => value.
 	 *
-	 * @var string
+	 * @var array<string,string>
 	 * @since 1.6.1
 	 */
-	private $addresses = '';
+	private $addresses = [];
 
 	/**
 	 * Constructor
@@ -74,6 +83,7 @@ class Form_Submit {
 		 * @param string $reason  Short description of what failed.
 		 */
 		add_action( 'srfm_integration_failed', [ $this, 'record_integration_failure' ], 10, 2 );
+		add_action( 'admin_notices', [ $this, 'recaptcha_unprotected_notice' ] );
 		add_action( 'wp_ajax_validation_ajax_action', [ $this, 'field_unique_validation' ] );
 		add_action( 'wp_ajax_nopriv_validation_ajax_action', [ $this, 'field_unique_validation' ] );
 		// for quick action bar.
@@ -130,7 +140,8 @@ class Form_Submit {
 					'form_title' => $form_id ? Helper::get_string_value( get_the_title( $form_id ) ) : '',
 					'message'    => 'Integration failed. ' . Helper::get_string_value( $reason ),
 				]
-			)
+			),
+			'server'
 		);
 
 		Client_Logger::record_failure(
@@ -211,6 +222,8 @@ class Form_Submit {
 
 		// Cap the batch as well as each entry: a single request must not be able to
 		// consume the whole file and evict the failure someone is trying to capture.
+		// append() holds each line to MAX_LINE_BYTES and these browser-reported lines
+		// to CLIENT_MAX_FILE_SIZE, so that holds in bytes and across requests too.
 		foreach ( array_slice( $entries, 0, 10 ) as $raw ) {
 			if ( ! is_array( $raw ) ) {
 				continue;
@@ -245,6 +258,17 @@ class Form_Submit {
 		$form_id = absint( $request->get_param( 'form-id' ) );
 
 		if ( ! Submit_Token::verify( $token, $form_id ) ) {
+			// Only a caller holding a genuine token for this form gets the specific
+			// answer, so it reveals nothing that caller did not already have. Refreshing
+			// cannot help while the form is offline, so the generic retry advice is wrong.
+			if ( Submit_Token::signature_matches( $token, $form_id ) && ! Submit_Token::is_form_open( $form_id ) ) {
+				return new WP_Error(
+					'srfm_form_unavailable',
+					__( 'This form is currently unavailable.', 'sureforms' ),
+					[ 'status' => 403 ]
+				);
+			}
+
 			return new WP_Error(
 				'srfm_token_invalid',
 				__( 'Security verification failed. Please refresh the page and try again.', 'sureforms' ),
@@ -377,7 +401,8 @@ class Form_Submit {
 	 * @return \WP_REST_Response|\WP_Error Response object on success, or WP_Error object on failure.
 	 */
 	public function handle_form_submission( $request ) {
-		$form_data = Helper::sanitize_by_field_type( $request->get_params() );
+		$raw_form_data = $request->get_params();
+		$form_data     = Helper::sanitize_by_field_type( $raw_form_data );
 
 		if ( empty( $form_data ) || ! is_array( $form_data ) ) {
 			wp_send_json_error( [ 'message' => __( 'Form data is not found.', 'sureforms' ) ] );
@@ -407,6 +432,10 @@ class Form_Submit {
 			$form_restriction_message = Form_Restriction::get_restriction_message_by_state( $scheduling_state, $form_restriction );
 
 			$form_restriction_message = apply_filters( 'srfm_form_restriction_message', $form_restriction_message, $form_id, $form_restriction );
+
+			if ( Form_Restriction::needs_disabled_payments( $form_id ) ) {
+				$form_restriction_message = Form_Restriction::payments_off_message();
+			}
 
 			wp_send_json_error(
 				[
@@ -438,7 +467,7 @@ class Form_Submit {
 		// rebuilt form (see #2665) stay fully readable on the read/export paths.
 		$form_data = Field_Validation::strip_unknown_field_keys( $form_data, $current_form_id );
 
-		$validated_form_data = Field_Validation::validate_form_data( $form_data, $current_form_id );
+		$validated_form_data = Field_Validation::validate_form_data( $form_data, $current_form_id, is_array( $raw_form_data ) ? $raw_form_data : [] );
 
 		if ( ! empty( $validated_form_data ) ) {
 			// Get the first error message to display as the main message.
@@ -462,22 +491,26 @@ class Form_Submit {
 		}
 
 		if ( 'g-recaptcha' === $security_type ) {
-			switch ( $selected_captcha_type ) {
-				case 'v2-checkbox':
-					$key = 'srfm_v2_checkbox_secret_key';
-					break;
-				case 'v2-invisible':
-					$key = 'srfm_v2_invisible_secret_key';
-					break;
-				case 'v3-reCAPTCHA':
-					$key = 'srfm_v3_secret_key';
-					break;
-				default:
-					$key = '';
-					break;
-			}
+			[ $google_captcha_site_key, $google_captcha_secret_key ] = self::recaptcha_keys( $selected_captcha_type, $global_setting_options );
 
-			$google_captcha_secret_key = is_array( $global_setting_options ) && isset( $global_setting_options[ $key ] ) ? $global_setting_options[ $key ] : '';
+			// With a site key the form renders the widget, so a submission must be verified,
+			// and without a secret it cannot be: it stops here, before siteverify, the entry,
+			// payments and emails. With neither key there is no widget for a visitor to
+			// complete, so the form is accepted unverified (as it was before keys were
+			// required) and named in an admin notice instead of refusing every visitor.
+			if ( '' === $google_captcha_secret_key ) {
+				if ( '' !== $google_captcha_site_key ) {
+					$this->recaptcha_error_response(
+						'g-recaptcha',
+						[
+							'success'     => false,
+							'error-codes' => [ 'secret-not-configured' ],
+						]
+					);
+				}
+
+				self::record_recaptcha_unprotected_form( Helper::get_integer_value( $current_form_id ) );
+			}
 		}
 
 		if ( 'cf-turnstile' === $security_type ) {
@@ -501,9 +534,9 @@ class Form_Submit {
 
 			$turnstile_validation_result = self::validate_turnstile_token( $srfm_cf_turnstile_secret_key, $cf_response, $remote_ip );
 
-			// If the cloudflare validation fails, return an error.
-			if ( is_array( $turnstile_validation_result ) && isset( $turnstile_validation_result['success'] ) && false === $turnstile_validation_result['success'] ) {
-				$this->recaptcha_error_response( 'cf-turnstile', $turnstile_validation_result );
+			// Anything short of a confirmed success is a failed validation.
+			if ( ! self::is_captcha_verified( $turnstile_validation_result ) ) {
+				$this->recaptcha_error_response( 'cf-turnstile', is_array( $turnstile_validation_result ) ? $turnstile_validation_result : [] );
 			}
 		}
 
@@ -526,9 +559,9 @@ class Form_Submit {
 			$remote_ip                  = $gdpr || ( ! $srfm_ip_log ) ? '' : ( isset( $_SERVER['REMOTE_ADDR'] ) ? filter_var( wp_unslash( $_SERVER['REMOTE_ADDR'] ), FILTER_VALIDATE_IP ) : '' );
 			$hcaptcha_validation_result = self::validate_hcaptcha_token( $srfm_hcaptcha_secret_key, $hcaptcha_response, $remote_ip );
 
-			// If the hcaptcha validation fails, return an error.
-			if ( is_array( $hcaptcha_validation_result ) && isset( $hcaptcha_validation_result['success'] ) && false === $hcaptcha_validation_result['success'] ) {
-				$this->recaptcha_error_response( 'hcaptcha', $hcaptcha_validation_result );
+			// Anything short of a confirmed success is a failed validation.
+			if ( ! self::is_captcha_verified( $hcaptcha_validation_result ) ) {
+				$this->recaptcha_error_response( 'hcaptcha', is_array( $hcaptcha_validation_result ) ? $hcaptcha_validation_result : [] );
 			}
 		}
 
@@ -557,8 +590,13 @@ class Form_Submit {
 						]
 					);
 				}
-				if ( isset( $sureforms_captcha_data['success'] ) && true === $sureforms_captcha_data['success'] ) {
+				if ( self::is_recaptcha_verified( $sureforms_captcha_data, $selected_captcha_type, Helper::get_integer_value( $current_form_id ) ) ) {
 					return rest_ensure_response( $this->handle_form_entry( $form_data ) );
+				}
+
+				// A confirmed token that still did not pass is a v3 score below the threshold; Google sends no code for it.
+				if ( self::is_captcha_verified( $sureforms_captcha_data ) ) {
+					$sureforms_captcha_data['error-codes'] = [ 'score-threshold-not-met' ];
 				}
 
 				$this->recaptcha_error_response( 'g-recaptcha', $sureforms_captcha_data );
@@ -602,8 +640,13 @@ class Form_Submit {
 						]
 					);
 				}
-				if ( true === $sureforms_captcha_data['success'] ) {
+				if ( self::is_recaptcha_verified( $sureforms_captcha_data, $selected_captcha_type, Helper::get_integer_value( $current_form_id ) ) ) {
 					return rest_ensure_response( $this->handle_form_entry( $form_data ) );
+				}
+
+				// A confirmed token that still did not pass is a v3 score below the threshold; Google sends no code for it.
+				if ( self::is_captcha_verified( $sureforms_captcha_data ) ) {
+					$sureforms_captcha_data['error-codes'] = [ 'score-threshold-not-met' ];
 				}
 
 				$this->recaptcha_error_response( 'g-recaptcha', $sureforms_captcha_data );
@@ -657,13 +700,9 @@ class Form_Submit {
 			$do_not_store_entries = $compliance[0]['do_not_store_entries'] ?? '';
 		}
 
-		// Check if the form data contains 'srfm_addresses' and is not empty.
-		if ( ! empty( $form_data['srfm_addresses'] ) ) {
-			// Assign the addresses to the class property for further processing.
-			$this->addresses = $form_data['srfm_addresses'];
-			// Remove the address data from the form data to avoid redundancy.
-			unset( $form_data['srfm_addresses'] );
-		}
+		// Reset on every submission so one form's map never reaches the next on this instance.
+		$this->addresses = self::get_compact_addresses( $form_data['srfm_addresses'] ?? '', $id );
+		unset( $form_data['srfm_addresses'] );
 
 		// A browser posts nothing for an unticked checkbox, so those keys never arrive
 		// and the field is missing from the entry and from notification emails while
@@ -691,11 +730,36 @@ class Form_Submit {
 		$name   = sanitize_text_field( get_the_title( intval( $id ) ) );
 		$emails = [];
 
+		// Resolve the language the visitor saw at form-render time (captured in a
+		// hidden srfm-form-language input) so the confirmation message and email
+		// notifications below can be rendered in it — WPML's language detection on
+		// the REST submit endpoint frequently falls back to the default. This value
+		// is used to switch_language() at submit time and is stored on the entry
+		// (extras.language) for later sends. The hidden input is client-supplied, so:
+		// 1. Validate shape with a BCP-47 regex.
+		// 2. Cross-check against the active multilingual provider's known
+		// languages (active + default) so a crafted request can't switch rendering
+		// to a code the site doesn't support.
+		// 3. Fall back to the provider's current_language() on either failure.
+		$entry_language     = Multilingual_Manager::get_instance()->provider()->current_language();
+		$submitted_language = isset( $form_data['srfm-form-language'] ) ? sanitize_text_field( Helper::get_string_value( $form_data['srfm-form-language'] ) ) : '';
+		if ( '' !== $submitted_language && preg_match( '/^[a-z]{2,3}([_-][A-Za-z0-9]{2,8})?$/', $submitted_language ) === 1 && $this->is_known_language( $submitted_language ) ) {
+			$entry_language = $submitted_language;
+		}
+
 		// Check if GDPR is enabled and do not store entries is enabled.
 		// If so, send email and do not store entries.
-		if ( $gdpr && $do_not_store_entries ) {
+		// The site-wide Entries switch wins over the form's own setting.
+		if ( ( $gdpr && $do_not_store_entries ) || ! Features::is_enabled( 'entries' ) ) {
 			/** This action is documented below, where the stored-entry path fires it. */
-			do_action( 'srfm_submission_accepted', 0, Helper::get_integer_value( $id ), $form_data );
+			do_action( 'srfm_submission_accepted', 0, Helper::get_integer_value( $id ), self::drop_fields_removed_by_processing( $form_data, $submission_data ) );
+
+			// Same language switch as the stored-entry path below, so the notification,
+			// confirmation and redirect follow the visitor's language here too.
+			$provider = Multilingual_Manager::get_instance()->provider();
+			if ( $provider->is_active() && '' !== $entry_language ) {
+				$provider->switch_language( $entry_language );
+			}
 
 			// Send email before early return. No entry is created in this path so {entry_id} will be empty — that is expected.
 			// The email is the only copy of this submission, so a failure is recorded as such.
@@ -704,12 +768,19 @@ class Form_Submit {
 				$emails = $send_email['emails'];
 			}
 
+			$confirmation_message = Generate_Form_Markup::get_confirmation_markup( $form_data, $submission_data );
+			$redirect_url         = Generate_Form_Markup::get_redirect_url( $form_data, $submission_data );
+
+			if ( $provider->is_active() && '' !== $entry_language ) {
+				$provider->restore_language();
+			}
+
 			$form_submit_response = [
 				'success'   => true,
 				'form_id'   => $id ? intval( $id ) : '',
 				'to_emails' => $emails,
 				'form_name' => $name ? esc_attr( $name ) : '',
-				'message'   => Generate_Form_Markup::get_confirmation_markup( $form_data, $submission_data ),
+				'message'   => $confirmation_message,
 				'data'      => $modified_message,
 			];
 
@@ -721,18 +792,21 @@ class Form_Submit {
 			 * @param array $form_data form data related to submission.
 			 */
 			$form_data['form_id'] = $id ? intval( $id ) : '';
-			do_action( 'srfm_after_submission_process', $form_data );
+			// Listeners get the field set that survived processing, as on the stored path.
+			do_action( 'srfm_after_submission_process', self::drop_fields_removed_by_processing( $form_data, $submission_data ) );
 
-			return [
+			$response = [
 				'success'      => true,
-				'message'      => Generate_Form_Markup::get_confirmation_markup( $form_data, $submission_data ),
+				'message'      => $confirmation_message,
 				'data'         => [
 					'name'         => $name,
 					'after_submit' => false,
 				],
-				'redirect_url' => Generate_Form_Markup::get_redirect_url( $form_data, $submission_data ),
+				'redirect_url' => $redirect_url,
 			];
 
+			/** This filter is documented below, where the stored-entry path applies it. */
+			return apply_filters( 'srfm_form_submission_response', $response, $form_data, $submission_data );
 		}
 
 		$global_setting_options = get_option( 'srfm_general_settings_options' );
@@ -767,22 +841,6 @@ class Form_Submit {
 			'device_name'    => $device_name,
 			'submission_url' => $submission_url,
 		];
-		// Resolve the language the visitor saw at form-render time (captured in a
-		// hidden srfm-form-language input) so the confirmation message and email
-		// notifications below can be rendered in it — WPML's language detection on
-		// the REST submit endpoint frequently falls back to the default. This value
-		// is used only to switch_language() at submit time; it is not persisted. The
-		// hidden input is client-supplied, so:
-		// 1. Validate shape with a BCP-47 regex.
-		// 2. Cross-check against the active multilingual provider's known
-		// languages (active + default) so a crafted request can't switch rendering
-		// to a code the site doesn't support.
-		// 3. Fall back to the provider's current_language() on either failure.
-		$entry_language     = Multilingual_Manager::get_instance()->provider()->current_language();
-		$submitted_language = isset( $form_data['srfm-form-language'] ) ? sanitize_text_field( Helper::get_string_value( $form_data['srfm-form-language'] ) ) : '';
-		if ( '' !== $submitted_language && preg_match( '/^[a-z]{2,3}([_-][A-Za-z0-9]{2,8})?$/', $submitted_language ) === 1 && $this->is_known_language( $submitted_language ) ) {
-			$entry_language = $submitted_language;
-		}
 
 		$entries_data = [
 			'form_id'         => $id,
@@ -808,6 +866,16 @@ class Form_Submit {
 			]
 		);
 
+		// Keep the validated submission language, so notifications sent later from
+		// this entry (e.g. a resend) use the language the visitor submitted in.
+		// Merged after the filter, so a filter that replaces extras keeps it.
+		if ( '' !== $entry_language && Multilingual_Manager::get_instance()->provider()->is_active() ) {
+			$entries_data['extras'] = array_merge(
+				Helper::get_array_value( $entries_data['extras'] ?? [] ),
+				[ 'language' => $entry_language ]
+			);
+		}
+
 		$entry_id = Entries::add( $entries_data );
 		if ( $entry_id ) {
 			// Inject entry_id so {entry_id} smart tag resolves in confirmation message, redirect URL, email notifications, and downstream integrations.
@@ -828,10 +896,12 @@ class Form_Submit {
 			 * @param int          $form_id   Form ID.
 			 * @param array<mixed> $form_data Parsed request data for the submission (JSON or
 			 *                                multipart), including any non-field keys a client
-			 *                                sent alongside the fields.
+			 *                                sent alongside the fields. Fields that
+			 *                                srfm_before_prepare_submission_data removed are
+			 *                                not included.
 			 * @since 2.12.9
 			 */
-			do_action( 'srfm_submission_accepted', intval( $entry_id ), Helper::get_integer_value( $id ), $form_data );
+			do_action( 'srfm_submission_accepted', intval( $entry_id ), Helper::get_integer_value( $id ), self::drop_fields_removed_by_processing( $form_data, $submission_data ) );
 
 			// Switch the multilingual provider to the entry's language so the
 			// confirmation message, redirect URL, and email notifications render
@@ -974,10 +1044,8 @@ class Form_Submit {
 			}
 
 			if ( ! empty( $parts[1] ) ) {
-				$tokens = explode( '-', $parts[1] );
-				if ( count( $tokens ) > 1 ) {
-					$label = implode( '-', array_slice( $tokens, 1 ) );
-				}
+				// The same slug the payment validator reads, so the stored value is the priced one.
+				$label = Field_Validation::get_slug_from_key( $key );
 
 				$fields = explode( '-', $parts[0] );
 
@@ -990,17 +1058,10 @@ class Form_Submit {
 			}
 		}
 
-		// If the address is not empty, add it to the submission data.
-		// We are providing this for third-party integrations like Ottokit.
-		// They can use compact addresses such as permanent address, temporary address, etc.
-		// The address will be structured as field 1, field 2, and so on.
-		if ( ! empty( $this->addresses ) ) {
-			// Address will be JSON stringified, so decode it.
-			$address = json_decode( wp_unslash( $this->addresses ), true );
-			if ( ! empty( $address ) && is_array( $address ) ) {
-				$modified_message = array_merge( $modified_message, $address );
-			}
-		}
+		// Compact addresses for third-party integrations like OttoKit (permanent address,
+		// temporary address, etc.), already limited to the form's address blocks by
+		// get_compact_addresses(). Added with `+` so a validated field always keeps its value.
+		$modified_message += $this->addresses;
 
 		return apply_filters( 'srfm_update_prepared_submission_data', $modified_message );
 	}
@@ -1017,7 +1078,7 @@ class Form_Submit {
 	public static function parse_email_notification_template( $submission_data, $item, $form_data = [] ) {
 		$smart_tags = Smart_Tags::get_instance();
 
-		$to            = Helper::get_string_value( $smart_tags->process_smart_tags( $item['email_to'], $submission_data ) );
+		$to            = Helper::get_string_value( $smart_tags->process_smart_tags( $item['email_to'], $submission_data, $form_data ) );
 		$subject       = Helper::get_string_value( $smart_tags->process_smart_tags( $item['subject'], $submission_data, $form_data ) );
 		$email_body    = Helper::get_string_value( $smart_tags->process_smart_tags( $item['email_body'], $submission_data, $form_data ) );
 		$is_raw_format = isset( $item['is_raw_format'] ) && true === $item['is_raw_format'];
@@ -1046,21 +1107,21 @@ class Form_Submit {
 		$headers       .= "Content-Type: text/html; charset=utf-8\r\n";
 
 		// Add the From: to the headers.
-		$headers .= self::add_from_data_in_header( $submission_data, $item, $smart_tags );
+		$headers .= self::add_from_data_in_header( $submission_data, $item, $smart_tags, $form_data );
 
 		// Handle Reply-To with proper sanitization.
 		if ( isset( $item['email_reply_to'] ) && ! empty( $item['email_reply_to'] ) ) {
-			$headers .= 'Reply-To: ' . Helper::sanitize_email_header( Helper::get_string_value( $smart_tags->process_smart_tags( $item['email_reply_to'], $submission_data ) ) ) . "\r\n";
+			$headers .= 'Reply-To: ' . Helper::sanitize_email_header( Helper::get_string_value( $smart_tags->process_smart_tags( $item['email_reply_to'], $submission_data, $form_data ) ) ) . "\r\n";
 		}
 
 		// Handle CC with proper sanitization.
 		if ( isset( $item['email_cc'] ) && ! empty( $item['email_cc'] ) ) {
-			$headers .= 'Cc: ' . Helper::sanitize_email_header( Helper::get_string_value( $smart_tags->process_smart_tags( $item['email_cc'], $submission_data ) ) ) . "\r\n";
+			$headers .= 'Cc: ' . Helper::sanitize_email_header( Helper::get_string_value( $smart_tags->process_smart_tags( $item['email_cc'], $submission_data, $form_data ) ) ) . "\r\n";
 		}
 
 		// Handle BCC with proper sanitization.
 		if ( isset( $item['email_bcc'] ) && ! empty( $item['email_bcc'] ) ) {
-			$headers .= 'Bcc: ' . Helper::sanitize_email_header( Helper::get_string_value( $smart_tags->process_smart_tags( $item['email_bcc'], $submission_data ) ) ) . "\r\n";
+			$headers .= 'Bcc: ' . Helper::sanitize_email_header( Helper::get_string_value( $smart_tags->process_smart_tags( $item['email_bcc'], $submission_data, $form_data ) ) ) . "\r\n";
 		}
 
 		return compact( 'to', 'subject', 'message', 'headers' );
@@ -1107,9 +1168,26 @@ class Form_Submit {
 			$entries_db_instance = Entries::get_instance();
 			$log_key             = $entries_db_instance->add_log( __( 'Email notification passed to the sending server', 'sureforms' ) );
 
+			$translator = String_Translator::get_instance();
+
 			foreach ( $email_notification as $notification ) {
-				foreach ( $notification as $item ) {
+				foreach ( $notification as $index => $item ) {
 					if ( true === $item['status'] ) {
+
+						// Translations are registered per notification index (see String_Collector),
+						// so each notification reads its own. Smart tags are resolved afterwards, so
+						// translated text keeps working tags.
+						$form_id = intval( $id );
+						$index   = Helper::get_integer_value( $index );
+						if ( isset( $item['subject'] ) && is_string( $item['subject'] ) ) {
+							$item['subject'] = $translator->translate_notification_subject( $form_id, $index, $item['subject'] );
+						}
+						if ( isset( $item['email_body'] ) && is_string( $item['email_body'] ) ) {
+							$item['email_body'] = $translator->translate_notification_body( $form_id, $index, $item['email_body'] );
+						}
+						if ( isset( $item['from_name'] ) && is_string( $item['from_name'] ) ) {
+							$item['from_name'] = $translator->translate_notification_from_name( $form_id, $index, $item['from_name'] );
+						}
 
 						$parsed = self::parse_email_notification_template( $submission_data, $item, $form_data );
 
@@ -1181,7 +1259,7 @@ class Form_Submit {
 							// even with debug logging switched off. A rejected
 							// recipient address (often what a visitor typed) is
 							// logged on the entry but says nothing about the site.
-							$recipients = self::get_visitor_recipients( $item, $submission_data );
+							$recipients = self::get_visitor_recipients( $item, $submission_data, $form_data );
 							if ( ! Mailer::is_visitor_recipient_failure( $email_report, $recipients['addresses'], $recipients['only_visitor'] ) ) {
 								$site_failed = true;
 								Email_Delivery_Status::record_outcome( false, intval( $id ), '' !== $email_report ? 'mailer_error' : $rejection['code'], $entry_saved );
@@ -1232,7 +1310,8 @@ class Form_Submit {
 											'form_title' => Helper::get_string_value( get_the_title( intval( $id ) ) ),
 											'message'    => 'Email notification failed to send. ' . $reason . ( $entry_saved ? '' : ' The form does not store entries, so this submission was not saved.' ),
 										]
-									)
+									),
+									'server'
 								);
 
 								// Its own category: the submission reached PHP, so this is
@@ -1271,10 +1350,9 @@ class Form_Submit {
 			}
 
 			// The notification fault clears when notifications work again. Nothing
-			// else retired it: Client_Logger::clear_category() had a single caller
-			// hardcoded to 'submission', and the notice is deliberately not
-			// dismissible, so a site that had fixed its SMTP kept an undismissable
-			// banner on every admin page until somebody opened a support ticket.
+			// else retires it for good: closing the notice only marks the failures
+			// so far as seen, so a site that had fixed its SMTP would otherwise keep
+			// the record until somebody reported it.
 			// Held until the loop is done because one recipient succeeding while
 			// another fails is still a failure.
 			//
@@ -1361,6 +1439,7 @@ class Form_Submit {
 		// Extract and validate field values from POST data.
 		$skip_keys  = [ 'action', 'token', 'id' ];
 		$duplicates = [];
+		$checked    = [];
 
 		foreach ( $_POST as $raw_key => $raw_value ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- HMAC token verified above.
 			if ( in_array( $raw_key, $skip_keys, true ) ) {
@@ -1385,6 +1464,14 @@ class Form_Submit {
 			if ( '' === $block_id || ! isset( $unique_block_ids[ $block_id ] ) ) {
 				continue;
 			}
+
+			// At most one entries lookup per unique block per request: the form renders
+			// one input per block, so any further key resolving to the same block is
+			// dropped. This bounds the queries to the number of unique fields on the form.
+			if ( isset( $checked[ $block_id ] ) ) {
+				continue;
+			}
+			$checked[ $block_id ] = true;
 
 			// Single optimized query per field instead of loading all entries.
 			if ( Entries::has_duplicate_field_value( $form_id, $field_key, $value ) ) {
@@ -1442,6 +1529,81 @@ class Form_Submit {
 	}
 
 	/**
+	 * Show users who manage options which forms are set to Google reCAPTCHA but have no
+	 * reCAPTCHA keys saved for their version, so their submissions are not spam checked.
+	 *
+	 * Forms are recorded at submission time. Each is checked again here, and one that
+	 * has been fixed, deleted or switched to other spam protection is dropped.
+	 *
+	 * @since 2.14.3
+	 * @return void
+	 */
+	public function recaptcha_unprotected_notice() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+
+		$recorded = get_option( self::RECAPTCHA_UNPROTECTED_OPTION );
+		if ( ! is_array( $recorded ) || [] === $recorded ) {
+			return;
+		}
+
+		$options = get_option( 'srfm_security_settings_options' );
+		$forms   = array_values(
+			array_filter(
+				array_map( 'absint', $recorded ),
+				static function ( $form_id ) use ( $options ) {
+					if ( SRFM_FORMS_POST_TYPE !== get_post_type( $form_id ) || 'g-recaptcha' !== Helper::get_meta_value( $form_id, '_srfm_captcha_security_type' ) ) {
+						return false;
+					}
+					[ $site_key, $secret_key ] = self::recaptcha_keys( Helper::get_string_value( get_post_meta( $form_id, '_srfm_form_recaptcha', true ) ), $options );
+					return '' === $site_key && '' === $secret_key;
+				}
+			)
+		);
+
+		if ( $forms !== $recorded ) {
+			if ( [] === $forms ) {
+				delete_option( self::RECAPTCHA_UNPROTECTED_OPTION );
+			} else {
+				update_option( self::RECAPTCHA_UNPROTECTED_OPTION, $forms, false );
+			}
+		}
+
+		if ( [] === $forms ) {
+			return;
+		}
+
+		$titles = implode(
+			', ',
+			array_map(
+				static function ( $form_id ) {
+					return '"' . get_the_title( $form_id ) . '"';
+				},
+				$forms
+			)
+		);
+		?>
+		<div class="notice notice-warning">
+			<p>
+				<?php
+				printf(
+					/* translators: 1: comma-separated form titles, 2: link to the Spam Protection settings */
+					esc_html__( 'SureForms: these forms are set to Google reCAPTCHA, but no reCAPTCHA keys are saved for the version they use, so their submissions are not checked for spam: %1$s. Add the keys in %2$s, or change the spam protection in each form\'s settings.', 'sureforms' ),
+					esc_html( $titles ),
+					sprintf(
+						'<a href="%s">%s</a>',
+						esc_url( admin_url( 'admin.php?page=sureforms_form_settings&tab=security-settings' ) ),
+						esc_html__( 'Settings > Spam Protection', 'sureforms' )
+					)
+				);
+				?>
+			</p>
+		</div>
+		<?php
+	}
+
+	/**
 	 * Send error response for reCAPTCHA validation failure.
 	 *
 	 * @param string       $type         The type of CAPTCHA used. Accepted values: 'g-recaptcha', 'hcaptcha', 'cf-turnstile'.
@@ -1487,12 +1649,16 @@ class Form_Submit {
 		// Google reCAPTCHA error codes.
 		// Reference: (https://developers.google.com/recaptcha/docs/verify#error-code-reference).
 		$google_recaptcha_error = [
-			'missing-input-secret'   => 'The secret parameter is missing.',
-			'invalid-input-secret'   => 'The secret parameter is invalid or malformed.',
-			'missing-input-response' => 'The response parameter is missing.',
-			'invalid-input-response' => 'The response parameter is invalid or malformed.',
-			'bad-request'            => 'The request is invalid or malformed.',
-			'timeout-or-duplicate'   => 'The response is no longer valid: either is too old or has been used previously.',
+			'missing-input-secret'    => 'The secret parameter is missing.',
+			'invalid-input-secret'    => 'The secret parameter is invalid or malformed.',
+			'missing-input-response'  => 'The response parameter is missing.',
+			'invalid-input-response'  => 'The response parameter is invalid or malformed.',
+			'bad-request'             => 'The request is invalid or malformed.',
+			'timeout-or-duplicate'    => 'The response is no longer valid: either is too old or has been used previously.',
+			// Set by SureForms, not Google: the v3 score was under srfm_recaptcha_v3_score_threshold.
+			'score-threshold-not-met' => 'The reCAPTCHA v3 score was below the accepted threshold.',
+			// Set by SureForms, not Google: no secret key is saved for the form's reCAPTCHA version.
+			'secret-not-configured'   => 'No secret key is saved for this form\'s reCAPTCHA version. Add it in SureForms > Settings > Spam Protection, or change the form\'s spam protection.',
 		];
 
 		// hCaptcha error codes.
@@ -1660,6 +1826,112 @@ class Form_Submit {
 	}
 
 	/**
+	 * The trimmed site key and secret saved for a reCAPTCHA version.
+	 *
+	 * An unknown, empty or 'none' version, a settings option that is not an array, and
+	 * a value that is not a string all read as an empty key.
+	 *
+	 * @param string $version Stored _srfm_form_recaptcha value.
+	 * @param mixed  $options Stored srfm_security_settings_options value.
+	 * @since 2.14.3
+	 * @return array{0: string, 1: string} Site key, secret.
+	 */
+	private static function recaptcha_keys( $version, $options ) {
+		$prefixes = [
+			'v2-checkbox'  => 'srfm_v2_checkbox_',
+			'v2-invisible' => 'srfm_v2_invisible_',
+			'v3-reCAPTCHA' => 'srfm_v3_',
+		];
+
+		if ( ! isset( $prefixes[ $version ] ) || ! is_array( $options ) ) {
+			return [ '', '' ];
+		}
+
+		$read = static function ( $key ) use ( $options ) {
+			return isset( $options[ $key ] ) && is_string( $options[ $key ] ) ? trim( $options[ $key ] ) : '';
+		};
+
+		return [ $read( $prefixes[ $version ] . 'site_key' ), $read( $prefixes[ $version ] . 'secret_key' ) ];
+	}
+
+	/**
+	 * Remember a form that accepted a submission while set to reCAPTCHA without keys,
+	 * for recaptcha_unprotected_notice(). Writes only the first time a form is seen.
+	 *
+	 * @param int $form_id Form ID.
+	 * @since 2.14.3
+	 * @return void
+	 */
+	private static function record_recaptcha_unprotected_form( $form_id ) {
+		$recorded = get_option( self::RECAPTCHA_UNPROTECTED_OPTION );
+		$recorded = is_array( $recorded ) ? array_map( 'absint', $recorded ) : [];
+
+		// Bounded so a site with many such forms cannot grow the option without limit.
+		if ( $form_id <= 0 || in_array( $form_id, $recorded, true ) || count( $recorded ) >= 20 ) {
+			return;
+		}
+
+		$recorded[] = $form_id;
+		update_option( self::RECAPTCHA_UNPROTECTED_OPTION, $recorded, false );
+	}
+
+	/**
+	 * The compact address map the browser sends, limited to the form's address blocks.
+	 *
+	 * Keys are kept only when they are the slug of an `srfm/address` block in the stored
+	 * form, and values only when scalar. Anything else in the map is dropped.
+	 *
+	 * @param mixed      $raw     The submitted `srfm_addresses` value, a slashed JSON object.
+	 * @param int|string $form_id The form being submitted.
+	 * @since 2.14.3
+	 * @return array<string,string> Address block slug => compact address.
+	 */
+	private static function get_compact_addresses( $raw, $form_id ) {
+		$allowed = Field_Validation::get_address_block_slugs( $form_id );
+		if ( empty( $allowed ) || ! is_string( $raw ) || '' === $raw ) {
+			return [];
+		}
+
+		$decoded = json_decode( wp_unslash( $raw ), true );
+		if ( ! is_array( $decoded ) ) {
+			return [];
+		}
+
+		$addresses = [];
+		foreach ( $decoded as $slug => $value ) {
+			if ( isset( $allowed[ $slug ] ) && is_scalar( $value ) ) {
+				$addresses[ (string) $slug ] = html_entity_decode( esc_attr( Helper::get_string_value( $value ) ) );
+			}
+		}
+
+		return $addresses;
+	}
+
+	/**
+	 * Drop from the request data every field that process_form_fields() left out of the submission data.
+	 *
+	 * A field that a srfm_before_prepare_submission_data callback removes (e.g. a password)
+	 * is then also missing from the returned copy. Keys without -lbl- are not fields and
+	 * are kept. Keys are compared after the same normalisation process_form_fields() applies.
+	 *
+	 * @param array<mixed> $form_data       Request data.
+	 * @param array<mixed> $submission_data Output of process_form_fields() for that request.
+	 * @since 2.14.3
+	 * @return array<mixed> Request data without the removed fields.
+	 */
+	private static function drop_fields_removed_by_processing( $form_data, $submission_data ) {
+		// A non-array from a misbehaving filter means no field survived.
+		$kept = is_array( $submission_data ) ? $submission_data : [];
+		foreach ( array_keys( $form_data ) as $key ) {
+			$key = strval( $key );
+			if ( str_contains( $key, '-lbl-' ) && ! array_key_exists( htmlspecialchars( str_replace( '_', ' ', $key ) ), $kept ) ) {
+				unset( $form_data[ $key ] );
+			}
+		}
+		return $form_data;
+	}
+
+	/**
 	 * Recipients of a notification that came from the visitor's own fields.
 	 *
 	 * A recipient template part with a {form:*} tag is filled in by the
@@ -1667,10 +1939,12 @@ class Form_Submit {
 	 *
 	 * @param array<mixed> $item            Notification settings.
 	 * @param array<mixed> $submission_data Submission data.
+	 * @param array<mixed> $form_data       Request context, resolved the same way as when the notification was parsed.
 	 * @since 2.12.9
+	 * @since 2.13.1 Added $form_data.
 	 * @return array{addresses:array<int,string>,only_visitor:bool}
 	 */
-	private static function get_visitor_recipients( $item, $submission_data ) {
+	private static function get_visitor_recipients( $item, $submission_data, $form_data = [] ) {
 		$smart_tags   = Smart_Tags::get_instance();
 		$addresses    = [];
 		$owner        = [];
@@ -1683,7 +1957,7 @@ class Form_Submit {
 				if ( '' === $part ) {
 					continue;
 				}
-				$resolved = array_map( 'trim', explode( ',', Helper::get_string_value( $smart_tags->process_smart_tags( $part, $submission_data ) ) ) );
+				$resolved = array_map( 'trim', explode( ',', Helper::get_string_value( $smart_tags->process_smart_tags( $part, $submission_data, $form_data ) ) ) );
 				if ( false === strpos( $part, '{form:' ) ) {
 					$only_visitor = false;
 					$owner        = array_merge( $owner, $resolved );
@@ -1892,8 +2166,7 @@ class Form_Submit {
 	/**
 	 * Check if the current request is rate-limited for unique validation.
 	 *
-	 * Uses transients keyed by IP + form ID to throttle requests.
-	 * Allows 10 requests per 60-second window per IP per form.
+	 * Allows 10 requests per one-minute window per IP per form.
 	 *
 	 * @param int $form_id The form ID being validated.
 	 * @since 2.7.0
@@ -1907,11 +2180,15 @@ class Form_Submit {
 	 * Throttle a public endpoint to 10 requests per minute per IP per form.
 	 *
 	 * Shared by the uniqueness check and the client log route rather than
-	 * duplicated, so a change to the window applies to both.
+	 * duplicated, so a change to the window applies to both. Each prefix and
+	 * form is its own bucket. The count and window come from
+	 * Helper::hit_rate_counter(), which also limits a request that arrives while
+	 * another request holds the same bucket.
 	 *
-	 * @param string $prefix  Transient key prefix, unique per endpoint.
+	 * @param string $prefix  Bucket prefix, unique per endpoint.
 	 * @param int    $form_id The form ID the request relates to.
 	 * @since 2.12.6
+	 * @since 2.14.3 Counts through Helper::hit_rate_counter(); fixed window from the first request.
 	 * @return bool True if rate-limited (should block), false if allowed.
 	 */
 	private function is_rate_limited( $prefix, $form_id ) {
@@ -1921,22 +2198,7 @@ class Form_Submit {
 			return true; // Fail closed if IP cannot be determined.
 		}
 
-		$transient_key = $prefix . md5( $ip . '_' . $form_id );
-		$attempts      = get_transient( $transient_key );
-
-		if ( false === $attempts ) {
-			set_transient( $transient_key, 1, MINUTE_IN_SECONDS );
-			return false;
-		}
-
-		$attempts_count = Helper::get_integer_value( $attempts );
-
-		if ( $attempts_count >= 10 ) {
-			return true;
-		}
-
-		set_transient( $transient_key, $attempts_count + 1, MINUTE_IN_SECONDS );
-		return false;
+		return Helper::hit_rate_counter( $prefix, $ip . '_' . $form_id ) > 10;
 	}
 
 	/**
@@ -2002,7 +2264,9 @@ class Form_Submit {
 				]
 			);
 
-			if ( is_array( $process_field_value ) && ! empty( $process_field_value['is_processed'] ) && ! empty( $process_field_value['value'] ) ) {
+			// Only a result a callback produced counts, so an unfiltered submitted value is never
+			// taken as processed. An empty processed value (e.g. a repeater with no rows) is kept.
+			if ( $process_field_value !== $value && is_array( $process_field_value ) && ! empty( $process_field_value['is_processed'] ) && array_key_exists( 'value', $process_field_value ) ) {
 				$submission_data[ $field_name ] = $process_field_value['value'];
 				continue;
 			}
@@ -2020,13 +2284,14 @@ class Form_Submit {
 			 */
 
 			// If the field is an array, encode the values. This is to add support for multi-upload field.
+			// Only scalar items are kept: nested arrays are dropped.
 			if ( is_array( $value ) ) {
 				$submission_data[ $field_name ] =
 					array_map(
 						static function ( $val ) {
-							return rawurlencode( $val );
+							return rawurlencode( (string) $val );
 						},
-						$value
+						array_filter( $value, 'is_scalar' )
 					);
 			} else {
 				$submission_data[ $field_name ] = is_string( $value ) ? htmlspecialchars( $value ) : $value;
@@ -2064,10 +2329,13 @@ class Form_Submit {
 	 * @param array<mixed>  $submission_data Submission data.
 	 * @param array<string> $item An associative array containing email settings, such as 'email_to', 'subject', 'email_body', and optional headers like 'email_reply_to', 'email_cc', and 'email_bcc'.
 	 * @param Smart_Tags    $smart_tags Smart Tags instance.
+	 * @param array<mixed>  $form_data Request context passed to smart tag resolution.
 	 * @since 1.6.1
+	 * @since 2.13.1 Added $form_data.
+	 * @since 2.14.3 The resolved From name is reduced to a single line.
 	 * @return string The formatted "From" email header.
 	 */
-	private static function add_from_data_in_header( $submission_data, $item, $smart_tags ) {
+	private static function add_from_data_in_header( $submission_data, $item, $smart_tags, $form_data = [] ) {
 		$from_name  = is_array( $item ) && ! empty( $item['from_name'] ) ? sanitize_text_field( Helper::get_string_value( $item['from_name'] ) ) : '{site_title}';
 		$from_email = is_array( $item ) && ! empty( $item['from_email'] ) ? Helper::get_string_value( $item['from_email'] ) : '{admin_email}';
 
@@ -2081,6 +2349,76 @@ class Form_Submit {
 			$from_email = Helper::get_string_value( get_option( 'admin_email' ) );
 		}
 
-		return 'From: ' . esc_html( Helper::get_string_value( $smart_tags->process_smart_tags( $from_name, $submission_data ) ) ) . ' <' . esc_html( Helper::get_string_value( $smart_tags->process_smart_tags( $from_email, $submission_data ) ) ) . '>' . "\r\n";
+		// A From address resolved from a smart tag gets the same admin_email fallback.
+		$resolved_from = Helper::get_string_value( $smart_tags->process_smart_tags( $from_email, $submission_data, $form_data ) );
+		if ( ! is_email( $resolved_from ) ) {
+			$resolved_from = Helper::get_string_value( get_option( 'admin_email' ) );
+		}
+
+		// The resolved name can carry submitted values (e.g. a textarea {form:} tag), and wp_mail()
+		// splits string headers on "\n". Control characters become spaces and sanitize_text_field()
+		// strips tags and collapses whitespace, so the name is always one header line.
+		$resolved_name = Helper::get_string_value( $smart_tags->process_smart_tags( $from_name, $submission_data, $form_data ) );
+		$resolved_name = sanitize_text_field( (string) preg_replace( '/[\x00-\x1F\x7F]+/', ' ', $resolved_name ) );
+
+		return 'From: ' . esc_html( $resolved_name ) . ' <' . esc_html( $resolved_from ) . '>' . "\r\n";
+	}
+
+	/**
+	 * Whether a captcha siteverify response proves the token is valid.
+	 *
+	 * The verdict comes from the decoded response only. A body that does not decode
+	 * to an array, an array without a success key, or any value other than boolean
+	 * true means the token was never confirmed, so it is not treated as verified.
+	 *
+	 * @param mixed $result Return value of one of the validate_*_token() methods.
+	 * @since 2.13.1
+	 * @return bool
+	 */
+	private static function is_captcha_verified( $result ) {
+		return is_array( $result ) && isset( $result['success'] ) && true === $result['success'];
+	}
+
+	/**
+	 * Whether a Google reCAPTCHA siteverify response is a pass for this form.
+	 *
+	 * Every variant needs a confirmed success. For v3, success only means the token
+	 * is valid; the verdict is the score, so a v3 response passes only when it carries
+	 * a numeric score at or above the srfm_recaptcha_v3_score_threshold value. A
+	 * missing or non-numeric score is not a pass.
+	 *
+	 * @param mixed  $result       Decoded siteverify response.
+	 * @param string $captcha_type The form's stored reCAPTCHA variant (_srfm_form_recaptcha).
+	 * @param int    $form_id      Form post ID.
+	 * @since 2.13.1
+	 * @return bool
+	 */
+	private static function is_recaptcha_verified( $result, $captcha_type, $form_id ) {
+		if ( ! self::is_captcha_verified( $result ) ) {
+			return false;
+		}
+
+		if ( 'v3-reCAPTCHA' !== $captcha_type ) {
+			return true;
+		}
+
+		$security_options = get_option( 'srfm_security_settings_options' );
+		$stored_threshold = is_array( $security_options ) ? Global_Settings::sanitize_recaptcha_v3_threshold( $security_options['srfm_v3_score_threshold'] ?? null ) : 0.5;
+
+		/**
+		 * Filter the lowest reCAPTCHA v3 score a submission is accepted at.
+		 *
+		 * Scores run from 0.0 (likely automated) to 1.0 (likely human). A return that
+		 * is not a finite number falls back to the global setting; the value is
+		 * clamped to 0-1.
+		 *
+		 * @param float $threshold Minimum score. Default is the global reCAPTCHA v3 setting (0.5 when unset).
+		 * @param int   $form_id   Form post ID.
+		 * @since 2.13.1
+		 */
+		$threshold = apply_filters( 'srfm_recaptcha_v3_score_threshold', $stored_threshold, $form_id );
+		$threshold = Global_Settings::sanitize_recaptcha_v3_threshold( $threshold, $stored_threshold );
+
+		return is_array( $result ) && isset( $result['score'] ) && is_numeric( $result['score'] ) && (float) $result['score'] >= $threshold;
 	}
 }

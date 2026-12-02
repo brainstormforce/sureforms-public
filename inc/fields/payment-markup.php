@@ -229,9 +229,11 @@ class Payment_Markup extends Base {
 
 		$this->payment_type      = $attributes['paymentType'] ?? 'one-time';
 		$this->subscription_plan = $attributes['subscriptionPlan'] ?? [];
-		$this->amount_type       = $attributes['amountType'] ?? 'fixed';
-		$this->fixed_amount      = $attributes['fixedAmount'] ?? 10;
-		$this->minimum_amount    = $attributes['minimumAmount'] ?? 0;
+		// Normalised exactly as the stored block config is, so the browser
+		// computes the amount for the same type the server validates.
+		$this->amount_type    = Payment_Helper::get_supported_amount_type( $attributes['amountType'] ?? 'fixed' );
+		$this->fixed_amount   = $attributes['fixedAmount'] ?? 10;
+		$this->minimum_amount = $attributes['minimumAmount'] ?? 0;
 
 		// Set customer field mappings.
 		$this->customer_name_field  = $attributes['customerNameField'] ?? '';
@@ -251,14 +253,14 @@ class Payment_Markup extends Base {
 		}
 
 		$this->one_time_config = [
-			'amount_type'    => $attributes['oneTimeAmountType'] ?? 'fixed',
+			'amount_type'    => Payment_Helper::get_supported_amount_type( $attributes['oneTimeAmountType'] ?? 'fixed' ),
 			'fixed_amount'   => isset( $attributes['oneTimeFixedAmount'] ) ? (float) $attributes['oneTimeFixedAmount'] : 10.0,
 			'minimum_amount' => isset( $attributes['oneTimeMinimumAmount'] ) ? (float) $attributes['oneTimeMinimumAmount'] : 0.0,
 			'variable_field' => $attributes['oneTimeVariableAmountField'] ?? '',
 		];
 
 		$this->subscription_config = [
-			'amount_type'    => $attributes['subscriptionAmountType'] ?? 'fixed',
+			'amount_type'    => Payment_Helper::get_supported_amount_type( $attributes['subscriptionAmountType'] ?? 'fixed' ),
 			'fixed_amount'   => isset( $attributes['subscriptionFixedAmount'] ) ? (float) $attributes['subscriptionFixedAmount'] : 10.0,
 			'minimum_amount' => isset( $attributes['subscriptionMinimumAmount'] ) ? (float) $attributes['subscriptionMinimumAmount'] : 0.0,
 			'variable_field' => $attributes['subscriptionVariableAmountField'] ?? '',
@@ -640,7 +642,7 @@ class Payment_Markup extends Base {
 					<?php
 					if ( 'subscription' === $payment_type && ! empty( $this->subscription_plan ) ) {
 						$interval       = $this->subscription_plan['interval'] ?? 'month';
-						$billing_cycles = $this->subscription_plan['billingCycles'] ?? 0;
+						$billing_cycles = $this->get_billing_cycles();
 						$interval_label = $this->get_interval_label( $interval );
 
 						if ( 'ongoing' === $billing_cycles ) {
@@ -684,7 +686,7 @@ class Payment_Markup extends Base {
 			$message_format = '{amount}';
 			if ( 'subscription' === $payment_type && ! empty( $this->subscription_plan ) ) {
 				$interval       = $this->subscription_plan['interval'] ?? 'month';
-				$billing_cycles = $this->subscription_plan['billingCycles'] ?? 0;
+				$billing_cycles = $this->get_billing_cycles();
 				$interval_label = $this->get_interval_label( $interval );
 
 				if ( 'ongoing' === $billing_cycles ) {
@@ -875,8 +877,12 @@ class Payment_Markup extends Base {
 	/**
 	 * Get the human-readable label for a payment interval slug.
 	 *
-	 * @param string $interval_slug The slug (e.g., 'day', 'week', 'month', 'quarter', 'yearly').
-	 * @return string The translated interval label, or the slug itself if not found.
+	 * Only labels from this map are returned, so the label is always plain
+	 * translated text. An unknown or non-string slug gets the 'month' label,
+	 * the same default the block attribute falls back to.
+	 *
+	 * @param mixed $interval_slug The slug (e.g., 'day', 'week', 'month', 'quarter', 'year').
+	 * @return string The translated interval label.
 	 * @since 2.0.0
 	 */
 	private function get_interval_label( $interval_slug ) {
@@ -885,10 +891,36 @@ class Payment_Markup extends Base {
 			'week'    => __( 'week', 'sureforms' ),
 			'month'   => __( 'month', 'sureforms' ),
 			'quarter' => __( 'quarter', 'sureforms' ),
+			'year'    => __( 'year', 'sureforms' ),
+			// Kept for blocks saved with the older slug.
 			'yearly'  => __( 'year', 'sureforms' ),
 		];
 
-		return $interval_labels[ $interval_slug ] ?? $interval_slug;
+		if ( is_string( $interval_slug ) && isset( $interval_labels[ $interval_slug ] ) ) {
+			return $interval_labels[ $interval_slug ];
+		}
+
+		return $interval_labels['month'];
+	}
+
+	/**
+	 * Get the subscription billing cycles for the amount display.
+	 *
+	 * Returns 'ongoing' or a non-negative integer count, the values the
+	 * block editor saves for subscriptionPlan.billingCycles; anything else
+	 * (including an empty custom count) is 0.
+	 *
+	 * @return string|int 'ongoing' or the number of billing cycles.
+	 * @since 2.14.2
+	 */
+	private function get_billing_cycles() {
+		$billing_cycles = $this->subscription_plan['billingCycles'] ?? 0;
+
+		if ( 'ongoing' === $billing_cycles ) {
+			return 'ongoing';
+		}
+
+		return is_numeric( $billing_cycles ) ? max( 0, (int) $billing_cycles ) : 0;
 	}
 
 	/**

@@ -88,24 +88,27 @@ class Form_Placement {
 			}
 		}
 
-		foreach ( self::meta_patterns( $form_id ) as $method => $pattern ) {
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- One lookup on the editor screen only.
-			$page_id = $wpdb->get_var(
-				$wpdb->prepare(
-					"SELECT p.ID FROM {$wpdb->posts} p
-					INNER JOIN {$wpdb->postmeta} pm ON pm.post_id = p.ID
-					WHERE p.post_status = 'publish'
-					AND p.post_type NOT IN ( %s, 'revision' )
-					AND pm.meta_key = %s
-					AND pm.meta_value LIKE %s
-					ORDER BY p.ID ASC LIMIT 1",
-					SRFM_FORMS_POST_TYPE,
-					$pattern[0],
-					'%' . $wpdb->esc_like( $pattern[1] ) . '%'
-				)
-			);
-			if ( $page_id ) {
-				$found[] = [ absint( $page_id ), $method ];
+		foreach ( self::meta_patterns( $form_id ) as $method => [ $meta_key, $patterns ] ) {
+			foreach ( $patterns as $pattern ) {
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- One lookup on the editor screen only.
+				$page_id = $wpdb->get_var(
+					$wpdb->prepare(
+						"SELECT p.ID FROM {$wpdb->posts} p
+						INNER JOIN {$wpdb->postmeta} pm ON pm.post_id = p.ID
+						WHERE p.post_status = 'publish'
+						AND p.post_type NOT IN ( %s, 'revision' )
+						AND pm.meta_key = %s
+						AND pm.meta_value LIKE %s
+						ORDER BY p.ID ASC LIMIT 1",
+						SRFM_FORMS_POST_TYPE,
+						$meta_key,
+						'%' . $wpdb->esc_like( $pattern ) . '%'
+					)
+				);
+				if ( $page_id ) {
+					$found[] = [ absint( $page_id ), $method ];
+					break;
+				}
 			}
 		}
 
@@ -146,12 +149,17 @@ class Form_Placement {
 			return true;
 		}
 
-		foreach ( self::meta_patterns( $form_id ) as $pattern ) {
-			$meta = get_post_meta( $page_id, $pattern[0], true );
+		foreach ( self::meta_patterns( $form_id ) as [ $meta_key, $patterns ] ) {
+			$meta = get_post_meta( $page_id, $meta_key, true );
 			// Bricks' elements come back unserialized: match them as stored.
 			$meta = is_array( $meta ) ? maybe_serialize( $meta ) : $meta;
-			if ( is_string( $meta ) && false !== strpos( $meta, $pattern[1] ) ) {
-				return true;
+			if ( ! is_string( $meta ) ) {
+				continue;
+			}
+			foreach ( $patterns as $pattern ) {
+				if ( false !== strpos( $meta, $pattern ) ) {
+					return true;
+				}
 			}
 		}
 
@@ -371,14 +379,21 @@ class Form_Placement {
 	 *
 	 * @param int $form_id Form ID.
 	 * @since x.x.x
-	 * @return array<string,array{0:string,1:string}>
+	 * @return array<string,array{0:string,1:array<int,string>}> Method => [ meta key, patterns ].
 	 */
 	private static function meta_patterns( $form_id ) {
 		$id = (string) absint( $form_id );
 		return [
-			'elementor' => [ '_elementor_data', '"srfm_form_block":"' . $id . '"' ],
-			// Bricks keeps its elements serialized: a string id, as saved by its editor.
-			'bricks'    => [ '_bricks_page_content_2', 's:7:"form-id";s:' . strlen( $id ) . ':"' . $id . '"' ],
+			'elementor' => [ '_elementor_data', [ '"srfm_form_block":"' . $id . '"' ] ],
+			// Bricks keeps its elements serialized. Its editor saves a string id;
+			// imported or code-built pages can hold an integer (as all() accepts).
+			'bricks'    => [
+				'_bricks_page_content_2',
+				[
+					's:7:"form-id";s:' . strlen( $id ) . ':"' . $id . '"',
+					's:7:"form-id";i:' . $id . ';',
+				],
+			],
 		];
 	}
 }

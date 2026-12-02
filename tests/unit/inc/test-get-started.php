@@ -127,6 +127,46 @@ class Test_Get_Started extends WP_UnitTestCase {
 		$this->assertTrue( Get_Started::get_instance()->get_state()['show'] );
 	}
 
+	public function test_pages_still_showing_an_imported_form_are_found_past_posts_about_the_plugin() {
+		wp_set_current_user( self::factory()->user->create( [ 'role' => 'administrator' ] ) );
+		// The page that still embeds the old WPForms form: the oldest post, no marker in its title.
+		$page = self::factory()->post->create(
+			[
+				'post_type'    => 'page',
+				'post_status'  => 'publish',
+				'post_title'   => 'Contact',
+				'post_content' => '[wpforms id="5"]',
+				'post_date'    => '2020-01-01 00:00:00',
+			]
+		);
+		// Newer posts that only talk about the plugin: a relevance search ranks them first.
+		for ( $i = 0; $i < 25; $i++ ) {
+			self::factory()->post->create(
+				[
+					'post_status'  => 'publish',
+					'post_title'   => 'WPForms review ' . $i,
+					'post_content' => 'Why we moved off wpforms.',
+				]
+			);
+		}
+
+		$method = new ReflectionMethod( Get_Started::class, 'get_pages_with_imported_sources' );
+		$method->setAccessible( true );
+		$pages = $method->invoke(
+			Get_Started::get_instance(),
+			[
+				[
+					'source_key' => 'wpforms',
+					'source_id'  => '5',
+				],
+			]
+		);
+
+		$this->assertCount( 1, $pages );
+		$this->assertSame( 'Contact', $pages[0]['title'] );
+		$this->assertStringContainsString( 'post=' . $page, $pages[0]['edit_url'] );
+	}
+
 	public function test_a_built_draft_then_a_published_form_tick_build_and_publish() {
 		$this->make_form( 'draft', 'template' );
 		$items = $this->items();
@@ -996,6 +1036,25 @@ class Test_Get_Started extends WP_UnitTestCase {
 		$this->assertStringContainsString( '#/onboarding/goal', $items['build']['url'] );
 		$this->assertSame( '', $items['publish']['url'] );
 		$this->assertTrue( $items['ai']['optional'] );
+	}
+
+	/**
+	 * With Entries off, responses are not stored and the Entries page is
+	 * gone, so the panel gets no link to it.
+	 */
+	public function test_get_editor_data_has_no_entries_link_while_entries_is_off() {
+		wp_set_current_user( self::factory()->user->create( [ 'role' => 'administrator' ] ) );
+		$off = static function ( $enabled, $key ) {
+			return 'entries' === $key ? false : $enabled;
+		};
+		add_filter( 'srfm_feature_enabled', $off, 10, 2 );
+		\SRFM\Inc\Features::reset();
+
+		$data = Get_Started::get_instance()->get_editor_data();
+
+		remove_filter( 'srfm_feature_enabled', $off, 10 );
+		\SRFM\Inc\Features::reset();
+		$this->assertSame( '', $data['entries_url'] );
 	}
 
 	/**

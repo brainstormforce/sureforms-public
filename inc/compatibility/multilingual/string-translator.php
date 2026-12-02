@@ -11,6 +11,7 @@
 
 namespace SRFM\Inc\Compatibility\Multilingual;
 
+use SRFM\Inc\Helper;
 use SRFM\Inc\Traits\Get_Instance;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -311,15 +312,17 @@ class String_Translator {
 	}
 
 	/**
-	 * Package-scoped block-option-label string name.
+	 * Package-scoped block-option string name.
 	 *
 	 * @param string $block_id     Stable block identifier.
 	 * @param int    $option_index Option index.
+	 * @param string $field        Option key: `label` (dropdown), `optionTitle` or `description` (multi-choice).
 	 * @since 2.11.0
+	 * @since 2.13.1 Added the $field parameter.
 	 * @return string
 	 */
-	public static function block_option_name( string $block_id, int $option_index ): string {
-		return 'block_' . $block_id . '_option_' . $option_index . '_label';
+	public static function block_option_name( string $block_id, int $option_index, string $field = 'label' ): string {
+		return 'block_' . $block_id . '_option_' . $option_index . '_' . $field;
 	}
 
 	/**
@@ -357,10 +360,16 @@ class String_Translator {
 	/**
 	 * Translate a per-confirmation message.
 	 *
+	 * A translation that differs from `$value` passes through wp_kses_post(), the
+	 * same allowlist the `_srfm_form_confirmation` meta applies on save, so the
+	 * rendered confirmation holds that allowlist whichever language it is in.
+	 * An untranslated value is returned unchanged.
+	 *
 	 * @param int    $form_id Form post ID.
 	 * @param int    $index   Zero-based index of the confirmation within the form's confirmation set.
 	 * @param string $value   Original value.
 	 * @since 2.11.0
+	 * @since 2.14.3 Translations are filtered through wp_kses_post().
 	 * @return string Translated value, or the original when no provider/translation is available.
 	 */
 	public function translate_confirmation_message( int $form_id, int $index, string $value ): string {
@@ -368,7 +377,10 @@ class String_Translator {
 			return $value;
 		}
 
-		return $this->dispatch_package( $form_id, self::confirmation_name( $index ), $value );
+		$translated = $this->dispatch_package( $form_id, self::confirmation_name( $index ), $value );
+
+		// Identical means no translation applied; the caller's value keeps any markup added upstream (quiz/survey output).
+		return $translated === $value ? $value : wp_kses_post( $translated );
 	}
 
 	/**
@@ -420,6 +432,33 @@ class String_Translator {
 		}
 
 		return $this->dispatch_package( $form_id, self::notification_name( $index, 'from_name' ), $value );
+	}
+
+	/**
+	 * Resolve a stored page URL to the same page in the current language.
+	 *
+	 * Uses WPML's `wpml_permalink` filter with object resolution, which returns the
+	 * translated post's permalink, or the URL unchanged when the page has no
+	 * translation or is not a post on this site. The URL is returned as given when
+	 * no multilingual plugin is active or the filter returns nothing usable.
+	 *
+	 * @param string $url Stored page URL.
+	 * @since 2.14.1
+	 * @return string URL of the page in the current language.
+	 */
+	public function translate_page_url( string $url ): string {
+		if ( '' === $url ) {
+			return $url;
+		}
+
+		$provider = Multilingual_Manager::get_instance()->provider();
+		if ( ! $provider->is_active() ) {
+			return $url;
+		}
+
+		$translated = apply_filters( 'wpml_permalink', $url, $provider->current_language(), true ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WPML's own filter; the name must match WPML exactly to integrate.
+
+		return is_string( $translated ) && '' !== $translated ? $translated : $url;
 	}
 
 	/**
@@ -521,6 +560,25 @@ class String_Translator {
 	}
 
 	/**
+	 * Translate one text key of an option, such as a multi-choice `optionTitle` or `description`.
+	 *
+	 * @param int    $form_id      Form post ID.
+	 * @param string $block_id     Stable block identifier from the block's `block_id` attribute.
+	 * @param int    $option_index Zero-based index of the option within the block's options array.
+	 * @param string $field        Option key being translated.
+	 * @param string $value        Original value.
+	 * @since 2.13.1
+	 * @return string Translated value, or the original when no provider/translation is available.
+	 */
+	public function translate_block_option_field( int $form_id, string $block_id, int $option_index, string $field, string $value ): string {
+		if ( '' === $value || '' === $block_id || '' === $field ) {
+			return $value;
+		}
+
+		return $this->dispatch_package( $form_id, self::block_option_name( $block_id, $option_index, $field ), $value );
+	}
+
+	/**
 	 * Pre-translate a form's raw block markup and also return the parsed top-level
 	 * blocks so the render path can derive its block count without re-parsing the
 	 * rendered HTML.
@@ -555,9 +613,10 @@ class String_Translator {
 			return [ $post_content, [] ];
 		}
 
+		// The `v2` in the key changes with how translations are processed, so markup cached by an older version is not served.
 		$language  = $provider->current_language();
 		$modified  = $post instanceof \WP_Post ? (string) $post->post_modified_gmt : '';
-		$cache_key = 'srfm_xl_form_' . $form_id . '_' . md5( $language . '|' . $modified . '|' . md5( $post_content ) );
+		$cache_key = 'srfm_xl_form_v2_' . $form_id . '_' . md5( $language . '|' . $modified . '|' . md5( $post_content ) );
 
 		$cached = wp_cache_get( $cache_key, 'srfm_multilingual' );
 		if ( is_string( $cached ) ) {
@@ -643,15 +702,31 @@ class String_Translator {
 			// Translate option labels for dropdown / multi-choice.
 			if ( '' !== $block_id && in_array( $block_name, $option_blocks, true ) && isset( $attrs['options'] ) && is_array( $attrs['options'] ) ) {
 				foreach ( $attrs['options'] as $option_index => $option ) {
-					if ( ! is_array( $option ) || ! isset( $option['label'] ) || ! is_string( $option['label'] ) ) {
+					if ( ! is_array( $option ) ) {
 						continue;
 					}
-					$attrs['options'][ $option_index ]['label'] = $this->translate_block_option_label(
-						$form_id,
-						$block_id,
-						(int) $option_index,
-						$option['label']
-					);
+					if ( isset( $option['label'] ) && is_string( $option['label'] ) ) {
+						$attrs['options'][ $option_index ]['label'] = $this->translate_block_option_label(
+							$form_id,
+							$block_id,
+							(int) $option_index,
+							$option['label']
+						);
+					}
+					// A multi-choice optionTitle is the submitted value and the
+					// conditional-logic key, so it stays as entered; the translation
+					// goes in translatedTitle, which only the visible label reads.
+					// This pass is its only source, so any stored value is dropped.
+					unset( $attrs['options'][ $option_index ]['translatedTitle'] );
+					if ( 'srfm/multi-choice' === $block_name && isset( $option['optionTitle'] ) && is_string( $option['optionTitle'] ) ) {
+						$translated_title = $this->translate_block_option_field( $form_id, $block_id, (int) $option_index, 'optionTitle', $option['optionTitle'] );
+						if ( $translated_title !== $option['optionTitle'] ) {
+							$attrs['options'][ $option_index ]['translatedTitle'] = $translated_title;
+						}
+					}
+					if ( 'srfm/multi-choice' === $block_name && ! empty( $attrs['showDescriptions'] ) && isset( $option['description'] ) && is_string( $option['description'] ) ) {
+						$attrs['options'][ $option_index ]['description'] = $this->translate_block_option_field( $form_id, $block_id, (int) $option_index, 'description', $option['description'] );
+					}
 				}
 			}
 
@@ -672,11 +747,12 @@ class String_Translator {
 	 * @param string $value Original value (used as fallback when no translation exists).
 	 * @param string $name  Fully built string name per the documented naming scheme.
 	 * @since 2.11.0
+	 * @since 2.14.3 Smart tags and shortcodes absent from `$value` are neutralized.
 	 * @return string Translated value, or the original value when the provider has no translation.
 	 */
 	private function dispatch( string $value, string $name ): string {
 		$provider = Multilingual_Manager::get_instance()->provider();
-		return $provider->translate( $value, $name, self::DOMAIN );
+		return self::neutralize_tokens_not_in( $provider->translate( $value, $name, self::DOMAIN ), $value );
 	}
 
 	/**
@@ -687,10 +763,14 @@ class String_Translator {
 	 * naming) when the provider can't do packages — keeping older WPML setups and
 	 * non-package providers working.
 	 *
+	 * The translation is passed through {@see neutralize_tokens_not_in()}, so it can
+	 * only carry the smart tags and shortcodes the form's own string already has.
+	 *
 	 * @param int    $form_id Form post ID.
 	 * @param string $name    Package-scoped string name (see the *_name() builders).
 	 * @param string $value   Original value (fallback when untranslated).
 	 * @since 2.11.0
+	 * @since 2.14.3 Smart tags and shortcodes absent from `$value` are neutralized.
 	 * @return string Translated value, or the original when no translation exists.
 	 */
 	private function dispatch_package( int $form_id, string $name, string $value ): string {
@@ -701,10 +781,44 @@ class String_Translator {
 		$provider = Multilingual_Manager::get_instance()->provider();
 
 		if ( $provider->supports_packages() ) {
-			return $provider->translate_package_string( self::form_package( $form_id ), $name, $value );
+			$translated = $provider->translate_package_string( self::form_package( $form_id ), $name, $value );
+		} else {
+			// Legacy / non-package fallback: flat string with the form-scoped name.
+			$translated = $provider->translate( $value, 'form_' . $form_id . '_' . $name, self::DOMAIN );
 		}
 
-		// Legacy / non-package fallback: flat string with the form-scoped name.
-		return $provider->translate( $value, 'form_' . $form_id . '_' . $name, self::DOMAIN );
+		return self::neutralize_tokens_not_in( $translated, $value );
+	}
+
+	/**
+	 * Neutralize every smart tag and shortcode in a translation with
+	 * Helper::neutralize_tokens(), except a `{…}` or `[…]` token that appears
+	 * verbatim in the original.
+	 *
+	 * Translations render with the form author's trust: the smart-tag pass and
+	 * do_shortcode() run over the form markup. Keeping only the original's tokens
+	 * means a translation can reword a string but not add a token to it.
+	 *
+	 * @param string $translation Provider output.
+	 * @param string $original    Form-authored source string.
+	 * @since 2.14.3
+	 * @return string The translation with every token not in `$original` neutralized.
+	 */
+	private static function neutralize_tokens_not_in( string $translation, string $original ): string {
+		if ( $translation === $original ) {
+			return $translation;
+		}
+
+		$result = Helper::neutralize_tokens( $translation );
+
+		// The original's shortcodes first (one may hold a smart tag), then its smart tags.
+		foreach ( [ '/\[[^\[\]]*\]/', '/\{[^{}\[\]]*\}/' ] as $pattern ) {
+			preg_match_all( $pattern, $original, $tokens );
+			foreach ( array_unique( $tokens[0] ) as $token ) {
+				$result = str_replace( Helper::neutralize_tokens( $token ), $token, $result );
+			}
+		}
+
+		return $result;
 	}
 }
