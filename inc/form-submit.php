@@ -1097,7 +1097,7 @@ class Form_Submit {
 		 *
 		 * @since 2.5.2
 		 */
-		$email_body = wp_kses_post( $email_body );
+		$email_body = Helper::kses_post( $email_body );
 
 		$email_template = new Email_Template();
 		$message        = $is_raw_format
