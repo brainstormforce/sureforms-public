@@ -2610,6 +2610,63 @@ class Form_Templates {
 	}
 
 	/**
+	 * Whether today, in the site's time zone, falls in a template's `season`
+	 * (`from` and `to` as `mm-dd`, both included; the window may wrap past New
+	 * Year, e.g. 12-01 to 01-01).
+	 *
+	 * @param array<string, mixed> $template Template.
+	 * @since x.x.x
+	 * @return bool
+	 */
+	public static function is_in_season( $template ) {
+		$season = Helper::get_array_value( $template['season'] ?? [] );
+		$from   = Helper::get_string_value( $season['from'] ?? '' );
+		$to     = Helper::get_string_value( $season['to'] ?? '' );
+		$valid  = '/^(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$/';
+		if ( ! preg_match( $valid, $from ) || ! preg_match( $valid, $to ) ) {
+			return false;
+		}
+
+		/**
+		 * Filters the day, as `mm-dd`, that seasonal templates are checked against.
+		 *
+		 * @since x.x.x
+		 * @param string $today Today in the site's time zone.
+		 */
+		$today = Helper::get_string_value( apply_filters( 'srfm_form_templates_today', (string) wp_date( 'm-d' ) ) );
+
+		return $from <= $to ? ( $today >= $from && $today <= $to ) : ( $today >= $from || $today <= $to );
+	}
+
+	/**
+	 * The look a template's festive card opens in: its `season.look`, while in
+	 * season and offered by the template.
+	 *
+	 * @param array<string, mixed> $template Template.
+	 * @since x.x.x
+	 * @return string Look id, '' when none.
+	 */
+	public static function get_season_look( $template ) {
+		$look = sanitize_key( Helper::get_string_value( Helper::get_array_value( $template['season'] ?? [] )['look'] ?? '' ) );
+
+		return '' !== $look && self::is_in_season( $template ) && isset( self::get_template_looks( $template )[ $look ] ) ? $look : '';
+	}
+
+	/**
+	 * The picture on a template's festive card: its `season.picture`, while in
+	 * season.
+	 *
+	 * @param array<string, mixed> $template Template.
+	 * @since x.x.x
+	 * @return string Unescaped URL, '' when none.
+	 */
+	public static function get_season_thumbnail_url( $template ) {
+		$picture = Helper::get_string_value( Helper::get_array_value( $template['season'] ?? [] )['picture'] ?? '' );
+
+		return '' !== $picture && self::is_in_season( $template ) ? self::get_preview_image_url( [ 'preview_image' => $picture ] ) : '';
+	}
+
+	/**
 	 * Whether the active SureForms Pro is too old for a template: older than its
 	 * `min_pro_version`, or without the template builder its Pro keys need.
 	 *
@@ -3262,63 +3319,6 @@ class Form_Templates {
 			}
 		}
 		return $colors;
-	}
-
-	/**
-	 * Whether today, in the site's time zone, falls in a template's `season`
-	 * (`from` and `to` as `mm-dd`, both included; the window may wrap past New
-	 * Year, e.g. 12-01 to 01-01).
-	 *
-	 * @param array<string, mixed> $template Template.
-	 * @since x.x.x
-	 * @return bool
-	 */
-	public static function is_in_season( $template ) {
-		$season = Helper::get_array_value( $template['season'] ?? [] );
-		$from   = Helper::get_string_value( $season['from'] ?? '' );
-		$to     = Helper::get_string_value( $season['to'] ?? '' );
-		$valid  = '/^(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$/';
-		if ( ! preg_match( $valid, $from ) || ! preg_match( $valid, $to ) ) {
-			return false;
-		}
-
-		/**
-		 * Filters the day, as `mm-dd`, that seasonal templates are checked against.
-		 *
-		 * @since x.x.x
-		 * @param string $today Today in the site's time zone.
-		 */
-		$today = Helper::get_string_value( apply_filters( 'srfm_form_templates_today', (string) wp_date( 'm-d' ) ) );
-
-		return $from <= $to ? ( $today >= $from && $today <= $to ) : ( $today >= $from || $today <= $to );
-	}
-
-	/**
-	 * The look a template's festive card opens in: its `season.look`, while in
-	 * season and offered by the template.
-	 *
-	 * @param array<string, mixed> $template Template.
-	 * @since x.x.x
-	 * @return string Look id, '' when none.
-	 */
-	public static function get_season_look( $template ) {
-		$look = sanitize_key( Helper::get_string_value( Helper::get_array_value( $template['season'] ?? [] )['look'] ?? '' ) );
-
-		return '' !== $look && self::is_in_season( $template ) && isset( self::get_template_looks( $template )[ $look ] ) ? $look : '';
-	}
-
-	/**
-	 * The picture on a template's festive card: its `season.picture`, while in
-	 * season.
-	 *
-	 * @param array<string, mixed> $template Template.
-	 * @since x.x.x
-	 * @return string Unescaped URL, '' when none.
-	 */
-	public static function get_season_thumbnail_url( $template ) {
-		$picture = Helper::get_string_value( Helper::get_array_value( $template['season'] ?? [] )['picture'] ?? '' );
-
-		return '' !== $picture && self::is_in_season( $template ) ? self::get_preview_image_url( [ 'preview_image' => $picture ] ) : '';
 	}
 
 	/**
