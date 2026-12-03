@@ -555,9 +555,13 @@ const TemplatePreview = ( {
 	// color behind the form, unless another color style has been picked.
 	// A template with looks to choose from (Christmas, New Year) paints the
 	// chosen one's.
-	const ownPage =
-		( template.looks || [] ).find( ( item ) => item.id === style.look )
-			?.page || template.page_color;
+	const looks = template.looks || [];
+	const chosenLook = style.look
+		? looks.find( ( item ) => item.id === style.look )
+		: looks[ 0 ];
+	const ownPage = chosenLook
+		? chosenLook.own && chosenLook.page
+		: template.page_color;
 	const stagePage =
 		ownPage && ! style.preset && ! style.background ? ownPage : look.page;
 	// Colors only change from the Customize panel, so the preview gets ready
@@ -745,7 +749,7 @@ const TemplatePreview = ( {
 			theme={ template.theme }
 			presets={ presets }
 			looks={ template.looks }
-			ownLook={ !! template.page_color }
+			ownLook={ !! ownPage }
 			onChange={ setStyle }
 			className={
 				isNarrow

@@ -3265,12 +3265,16 @@ class Form_Templates {
 	private static function get_look_choices( $template ) {
 		$choices = [];
 		foreach ( self::get_template_looks( $template ) as $id => $look ) {
-			$colors    = self::get_template_colors( $look );
+			$own       = ! empty( self::get_template_colors( $look ) );
+			$theme     = self::resolve_theme( self::with_look( $template, [ 'look' => Helper::get_string_value( $id ) ] ) );
 			$choices[] = [
 				'id'     => Helper::get_string_value( $id ),
 				'label'  => Helper::get_string_value( $look['label'] ?? $id ),
-				'page'   => $colors['page'] ?? '',
-				'accent' => Helper::get_string_value( $look['swatch'] ?? ( $colors['primary'] ?? '' ) ),
+				'page'   => Helper::get_string_value( $theme['page'] ?? '' ),
+				'accent' => Helper::get_string_value( $look['swatch'] ?? ( $theme['primary'] ?? '' ) ),
+				// A look with colors of its own (Christmas) paints its page
+				// behind the preview; one without (Classic) uses the presets'.
+				'own'    => $own,
 			];
 		}
 		return $choices;

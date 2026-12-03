@@ -584,31 +584,37 @@ class Test_Form_Templates extends TestCase {
 	public function test_a_template_can_offer_looks() {
 		$this->login_admin();
 
-		$template = Form_Templates::get_template( 'holiday-party-rsvp' );
-		$this->assertSame( [ 'christmas', 'new-year' ], array_keys( Form_Templates::get_template_looks( $template ) ) );
+		$template = Form_Templates::get_template( 'rsvp' );
+		$this->assertSame( [ 'classic', 'christmas', 'new-year' ], array_keys( Form_Templates::get_template_looks( $template ) ) );
 		$this->assertSame( [ 'look' => 'new-year' ], Form_Templates::sanitize_style( [ 'look' => 'New-Year' ] ) );
 
-		foreach ( Form_Templates::get_template_looks( $template ) as $look ) {
+		foreach ( [ 'christmas', 'new-year' ] as $id ) {
+			$look = Form_Templates::get_template_looks( $template )[ $id ];
 			$this->assertNotEmpty( $look['custom_css'] );
 			$this->assertSame( trim( $look['custom_css'] ), wp_strip_all_tags( $look['custom_css'] ) );
 			$this->assertStringNotContainsString( '&', $look['custom_css'] );
 		}
 
-		// Its own look, also for a look it does not have.
-		$this->assertSame( '#5E101C', Form_Templates::resolve_theme( Form_Templates::with_look( $template ) )['page'] );
-		$this->assertSame( '#5E101C', Form_Templates::resolve_theme( Form_Templates::with_look( $template, [ 'look' => 'easter' ] ) )['page'] );
+		// Classic, its first look, is the template as it always was, also for a
+		// look it does not have.
+		$sunset = Form_Templates::get_themes()['sunset']['page'];
+		$this->assertSame( $sunset, Form_Templates::resolve_theme( Form_Templates::with_look( $template ) )['page'] );
+		$this->assertSame( $sunset, Form_Templates::resolve_theme( Form_Templates::with_look( $template, [ 'look' => 'easter' ] ) )['page'] );
 
-		$christmas = Form_Templates::create_form_from_template( 'holiday-party-rsvp' );
-		$new_year  = Form_Templates::create_form_from_template( 'holiday-party-rsvp', [ 'look' => 'new-year' ] );
+		$classic   = Form_Templates::create_form_from_template( 'rsvp' );
+		$christmas = Form_Templates::create_form_from_template( 'rsvp', [ 'look' => 'christmas' ] );
+		$new_year  = Form_Templates::create_form_from_template( 'rsvp', [ 'look' => 'new-year' ] );
 
+		$this->assertEmpty( get_post_meta( $classic, '_srfm_form_custom_css', true ) );
 		$this->assertStringContainsString( 'srfm-hp-xmas', get_post_meta( $christmas, '_srfm_form_custom_css', true ) );
 		$this->assertStringContainsString( 'srfm-hp-ny', get_post_meta( $new_year, '_srfm_form_custom_css', true ) );
 		$this->assertSame( '#11163B', get_post_meta( $new_year, '_srfm_instant_form_settings', true )['cover_color'] );
 		$this->assertSame( '#C99A2E', get_post_meta( $new_year, '_srfm_forms_styling', true )['primary_color'] );
+		$this->assertEquals( 0, get_post_meta( $new_year, '_srfm_forms_styling', true )['form_padding_top'] );
 
 		// A template without looks is left as it is.
-		$rsvp = Form_Templates::get_template( 'rsvp' );
-		$this->assertSame( $rsvp, Form_Templates::with_look( $rsvp, [ 'look' => 'new-year' ] ) );
+		$contact = Form_Templates::get_template( 'contact-us' );
+		$this->assertSame( $contact, Form_Templates::with_look( $contact, [ 'look' => 'new-year' ] ) );
 	}
 
 	public function test_template_look_keys_are_cleaned_up() {
