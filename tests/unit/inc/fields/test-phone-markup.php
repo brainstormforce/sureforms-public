@@ -151,6 +151,8 @@ class Test_Phone_Markup extends TestCase {
 			]
 		);
 
+		// The allowlist drops the bare attribute (the bug's precondition) and keeps data-*.
+		$this->assertDoesNotMatchRegularExpression( '/\sdefault-country=/', $filtered );
 		$this->assertStringContainsString( 'data-default-country="GB"', $filtered );
 		// Kept for custom code that still reads the unprefixed attribute.
 		$this->assertMatchesRegularExpression( '/\sdefault-country="GB"/', $markup );
