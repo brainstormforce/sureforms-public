@@ -438,6 +438,97 @@ class Test_Post_Types extends TestCase {
 	}
 
 	/**
+	 * In the form editor the admin bar offers "View Form" instead of a link back to
+	 * the screen the user is already on (#3676). The front end keeps "Edit Form".
+	 */
+	public function test_admin_bar_shows_view_form_in_form_editor() {
+		if ( ! class_exists( 'WP_Admin_Bar' ) ) {
+			require_once ABSPATH . WPINC . '/class-wp-admin-bar.php';
+		}
+
+		$post_types = Post_Types::get_instance();
+		$post_types->register_post_types();
+		add_filter( 'show_admin_bar', '__return_true' );
+
+		$admin = wp_insert_user(
+			[
+				'user_login' => 'srfm_view_bar_' . wp_rand(),
+				'user_pass'  => 'password',
+				'user_email' => 'srfm_view_bar_' . wp_rand() . '@example.com',
+				'role'       => 'administrator',
+			]
+		);
+		wp_set_current_user( is_wp_error( $admin ) ? 0 : (int) $admin );
+
+		global $post;
+		$original_post = $post;
+		$published_id  = wp_insert_post( [ 'post_type' => SRFM_FORMS_POST_TYPE, 'post_status' => 'publish', 'post_title' => 'Bar view form' ] );
+		$draft_id      = wp_insert_post( [ 'post_type' => SRFM_FORMS_POST_TYPE, 'post_status' => 'draft', 'post_title' => 'Bar draft form' ] );
+
+		$render = static function ( $form_id, $action = '' ) use ( $post_types ) {
+			$GLOBALS['post'] = get_post( $form_id );
+			$screen          = WP_Screen::get( SRFM_FORMS_POST_TYPE );
+			$screen->action  = $action;
+			set_current_screen( $screen );
+
+			$bar = new WP_Admin_Bar();
+			$post_types->add_edit_form_to_admin_bar_menu( $bar );
+			return $bar;
+		};
+
+		try {
+			// Published form in the editor → "View Form" to its permalink, no "Edit Form".
+			$bar  = $render( $published_id );
+			$node = $bar->get_node( 'view-form' );
+			$this->assertTrue( is_admin(), 'The editor screen must count as wp-admin.' );
+			$this->assertSame( 'post', get_current_screen()->base );
+			$this->assertNull( $bar->get_node( 'edit-form' ), 'The form editor must not link to itself as "Edit Form".' );
+			$this->assertNotNull( $node, 'The form editor should offer a "View Form" node.' );
+			$this->assertStringContainsString( 'View Form', (string) $node->title );
+			$this->assertSame( esc_url( get_permalink( $published_id ) ), $node->href );
+			$this->assertSame( 'wp-preview-' . $published_id, $node->meta['target'] );
+
+			// Draft in the editor → the preview link, which an unpublished form needs.
+			$node = $render( $draft_id )->get_node( 'view-form' );
+			$this->assertNotNull( $node );
+			$this->assertSame( esc_url( get_preview_post_link( $draft_id ) ), $node->href );
+
+			// New-form screen → nothing to view yet, and nothing to edit.
+			$bar = $render( $draft_id, 'add' );
+			$this->assertNull( $bar->get_node( 'view-form' ) );
+			$this->assertNull( $bar->get_node( 'edit-form' ) );
+
+			// Other wp-admin screens that leave a form in $post → unchanged "Edit Form".
+			$GLOBALS['post'] = get_post( $published_id );
+			set_current_screen( 'dashboard' );
+			$bar = new WP_Admin_Bar();
+			$post_types->add_edit_form_to_admin_bar_menu( $bar );
+			$this->assertNull( $bar->get_node( 'view-form' ) );
+			$this->assertNotNull( $bar->get_node( 'edit-form' ) );
+
+			// Front end → unchanged "Edit Form".
+			$GLOBALS['current_screen'] = null;
+			$GLOBALS['post']           = get_post( $published_id );
+			$bar                       = new WP_Admin_Bar();
+			$post_types->add_edit_form_to_admin_bar_menu( $bar );
+			$this->assertFalse( is_admin() );
+			$this->assertNotNull( $bar->get_node( 'edit-form' ) );
+			$this->assertNull( $bar->get_node( 'view-form' ) );
+		} finally {
+			$GLOBALS['current_screen'] = null;
+			$post                      = $original_post;
+			remove_filter( 'show_admin_bar', '__return_true' );
+			unset( $GLOBALS['show_admin_bar'] );
+			wp_delete_post( $published_id, true );
+			wp_delete_post( $draft_id, true );
+			wp_set_current_user( 0 );
+			if ( function_exists( 'wp_delete_user' ) && ! is_wp_error( $admin ) ) {
+				wp_delete_user( (int) $admin );
+			}
+		}
+	}
+
+	/**
 	 * The block editor turns template mode off for forms only.
 	 *
 	 * With template mode on, block themes show the theme's template (preview,

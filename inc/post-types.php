@@ -84,8 +84,12 @@ class Post_Types {
 	/**
 	 * Add "Edit Form" link to the admin bar menu.
 	 *
+	 * In the form editor the user is already editing, so the node becomes
+	 * "View Form" instead (see add_view_form_to_admin_bar_menu()).
+	 *
 	 * @param WP_Admin_Bar $wp_admin_bar WP_Admin_Bar instance.
 	 * @since 2.0.0
+	 * @since 2.14.5 Shows "View Form" in the form editor.
 	 * @return void
 	 */
 	public function add_edit_form_to_admin_bar_menu( $wp_admin_bar ) {
@@ -104,6 +108,12 @@ class Post_Types {
 
 		$edit_link = get_edit_post_link( $post->ID );
 		if ( ! $edit_link ) {
+			return;
+		}
+
+		$screen = is_admin() && function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+		if ( $screen && 'post' === $screen->base ) {
+			$this->add_view_form_to_admin_bar_menu( $wp_admin_bar, $post, $screen );
 			return;
 		}
 
@@ -1485,6 +1495,49 @@ class Post_Types {
 
 		// Exclude the SureForms post type from AIOSEO's public post types.
 		add_filter( 'aioseo_public_post_types', [ $this, 'unset_sureforms_post_type' ] );
+	}
+
+	/**
+	 * Add a "View Form" link to the admin bar while editing a form.
+	 *
+	 * Mirrors core's "View Post" node: unpublished forms get the preview link,
+	 * which opens in the same named tab as the editor's own Preview button.
+	 * Adds nothing on the new-form screen, where there is nothing to view yet.
+	 *
+	 * @param WP_Admin_Bar $wp_admin_bar WP_Admin_Bar instance.
+	 * @param \WP_Post     $post         The form being edited.
+	 * @param \WP_Screen   $screen       The current editor screen.
+	 * @since 2.14.5
+	 * @return void
+	 */
+	private function add_view_form_to_admin_bar_menu( $wp_admin_bar, $post, $screen ) {
+		if ( 'add' === $screen->action ) {
+			return;
+		}
+
+		$view_link = is_post_publicly_viewable( $post ) ? get_permalink( $post ) : get_preview_post_link( $post );
+		$post_type = get_post_type_object( $post->post_type );
+		if ( ! $view_link || ! $post_type ) {
+			return;
+		}
+
+		$icon = Helper::admin_bar_icon( 'core-admin/external', 'dashicons-external' );
+
+		$wp_admin_bar->add_node(
+			[
+				'id'    => 'view-form',
+				'title' => $icon['prefix'] . sprintf(
+					'<span class="ab-label" style="position:relative;top:-1px;">%s</span>',
+					esc_html( $post_type->labels->view_item )
+				),
+				'icon'  => $icon['icon'],
+				'href'  => esc_url( $view_link ),
+				'meta'  => [
+					'target' => 'wp-preview-' . $post->ID,
+				],
+				'html'  => true,
+			]
+		);
 	}
 
 	/**
