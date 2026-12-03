@@ -7,6 +7,7 @@ import {
 	useState,
 } from '@wordpress/element';
 import { useNavigate } from 'react-router-dom';
+import { X } from 'lucide-react';
 import { Text, Title, Toaster, toast } from '@bsf/force-ui';
 import { cn } from '@Utils/Helpers';
 import {
@@ -91,6 +92,86 @@ const useEmptySearchSignal = ( search, noResult, enabled ) => {
 		}, NO_RESULTS_DELAY );
 		return () => clearTimeout( timer );
 	}, [ search, noResult, enabled ] );
+};
+
+// Remembers, per browser and per season, that the festive section was closed.
+const FESTIVE_HIDDEN_KEY = `srfm_festive_picks_hidden_${ new Date().getFullYear() }`;
+const readFestiveHidden = () => {
+	try {
+		return '1' === window.localStorage.getItem( FESTIVE_HIDDEN_KEY );
+	} catch ( error ) {
+		return false;
+	}
+};
+
+/**
+ * Seasonal templates, above the library while they're in season (`featured`,
+ * set by the template's `season`): the holiday picks from December 1 to
+ * January 1. Shown only on the full library, not for a search or filter, and
+ * closed for the season with its X.
+ *
+ * @param {Object}   props           Props.
+ * @param {Object[]} props.templates The seasonal templates, in library order.
+ * @param {Array}    props.presets   Style presets.
+ * @param {Function} props.onSelect  Called with a template id.
+ */
+const FestivePicks = ( { templates, presets, onSelect } ) => {
+	const [ hidden, setHidden ] = useState( readFestiveHidden );
+	if ( hidden || ! templates.length ) {
+		return null;
+	}
+	const hide = () => {
+		setHidden( true );
+		try {
+			window.localStorage.setItem( FESTIVE_HIDDEN_KEY, '1' );
+		} catch ( error ) {
+			// Hidden for this visit only.
+		}
+	};
+
+	return (
+		<section
+			className="flex flex-col gap-4 pb-8 mb-8 border-0 border-b border-solid border-[#E5E7EB]"
+			aria-labelledby="srfm-festive-picks-title"
+		>
+			<div className="flex items-start justify-between gap-3">
+				<div className="flex flex-col gap-1">
+					<h2
+						id="srfm-festive-picks-title"
+						className="m-0 flex items-center gap-2 text-lg font-semibold text-text-primary"
+					>
+						<span aria-hidden="true">🎄</span>
+						{ __( 'Festive Picks', 'sureforms' ) }
+					</h2>
+					<Text className="text-[13px] text-text-secondary">
+						{ __(
+							'Ready to publish for Christmas and New Year.',
+							'sureforms'
+						) }
+					</Text>
+				</div>
+				<button
+					type="button"
+					onClick={ hide }
+					aria-label={ __( 'Hide festive picks', 'sureforms' ) }
+					title={ __( 'Hide festive picks', 'sureforms' ) }
+					className="flex items-center justify-center size-8 p-0 text-text-tertiary bg-transparent border-0 rounded-md cursor-pointer hover:text-text-primary hover:bg-background-secondary focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#DC4809]"
+				>
+					<X className="size-4" aria-hidden="true" />
+				</button>
+			</div>
+			<div className="grid grid-cols-1 min-[601px]:grid-cols-2 min-[901px]:grid-cols-3 gap-7">
+				{ templates.map( ( template ) => (
+					<TemplateCard
+						key={ template.id }
+						template={ template }
+						presets={ presets }
+						onSelect={ onSelect }
+					/>
+				) ) }
+			</div>
+		</section>
+	);
 };
 
 /**
@@ -319,6 +400,23 @@ export const TemplateGrid = ( {
 
 			{ 0 === shownCount && (
 				<NoTemplates canCreate={ canCreate } onAi={ buildWithAi } />
+			) }
+
+			{ ! narrowed && (
+				<FestivePicks
+					templates={ ordered.filter(
+						( template ) => template.featured && isShown( template )
+					) }
+					presets={ presets }
+					onSelect={ ( id ) =>
+						onSelect(
+							id,
+							ordered.filter(
+								( template ) => template.featured && isShown( template )
+							)
+						)
+					}
+				/>
 			) }
 
 			<div

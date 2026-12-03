@@ -153,16 +153,17 @@ const Swatches = ( { colors, value, onChange, label } ) => {
  * rendered by the real form renderer, and the form is created with exactly
  * this style.
  *
- * @param {Object}   props           Props.
- * @param {Object}   props.style     { preset, background, accent }.
- * @param {Function} props.onChange  Called with the next style.
- * @param {string}   props.theme     The template's own preset id.
- * @param {Array}    props.presets   Style presets; defaults to the admin page's.
- * @param {Array}    props.looks     The template's own looks to choose from: { id, label, page, accent }.
- * @param {boolean}  props.ownLook   The template has a look of its own, which is none of the presets.
- * @param {string}   props.className Classes for the panel, e.g. to show it as a bottom sheet.
- * @param {Function} props.onClose   When given, shows a "Done" button that calls it.
- * @param {string}   props.id        Element id, for the button that toggles the panel.
+ * @param {Object}   props             Props.
+ * @param {Object}   props.style       { preset, background, accent }.
+ * @param {Function} props.onChange    Called with the next style.
+ * @param {string}   props.theme       The template's own preset id.
+ * @param {Array}    props.presets     Style presets; defaults to the admin page's.
+ * @param {Array}    props.looks       The template's own looks to choose from: { id, label, page, accent }.
+ * @param {string}   props.defaultLook The look the template opens in, when not its first.
+ * @param {boolean}  props.ownLook     The template has a look of its own, which is none of the presets.
+ * @param {string}   props.className   Classes for the panel, e.g. to show it as a bottom sheet.
+ * @param {Function} props.onClose     When given, shows a "Done" button that calls it.
+ * @param {string}   props.id          Element id, for the button that toggles the panel.
  */
 const TemplateStylePanel = ( {
 	style,
@@ -170,6 +171,7 @@ const TemplateStylePanel = ( {
 	theme,
 	presets: givenPresets,
 	looks = [],
+	defaultLook = '',
 	ownLook = false,
 	className,
 	onClose,
@@ -184,8 +186,8 @@ const TemplateStylePanel = ( {
 			? ''
 			: theme );
 	const isCustomized = Object.keys( style ).length > 0;
-	// The first look is the one shown until another is picked.
-	const activeLook = style.look || looks[ 0 ]?.id;
+	// The look it opens in (its first, or its seasonal one) until another is picked.
+	const activeLook = style.look || defaultLook || looks[ 0 ]?.id;
 
 	return (
 		<aside

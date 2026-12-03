@@ -205,6 +205,11 @@ return [
 		'icon'          => 'gift',
 		'title'         => __( 'Secret Santa Sign-Up', 'sureforms' ),
 		'description'   => __( 'Collect names and wish lists for a festive gift exchange.', 'sureforms' ),
+		// Featured for the holidays.
+		'season'        => [
+			'from' => '12-01',
+			'to'   => '01-01',
+		],
 		'submit_text'   => __( 'Add me to the list', 'sureforms' ),
 		// A festive look of its own: evergreen page, and a cream card, sleigh and
 		// snowflakes drawn by the stylesheet. The form itself stays white, like

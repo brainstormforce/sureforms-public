@@ -556,9 +556,10 @@ const TemplatePreview = ( {
 	// A template with looks to choose from (Christmas, New Year) paints the
 	// chosen one's.
 	const looks = template.looks || [];
-	const chosenLook = style.look
-		? looks.find( ( item ) => item.id === style.look )
-		: looks[ 0 ];
+	const chosenLook =
+		looks.find( ( item ) => item.id === style.look ) ||
+		looks.find( ( item ) => item.id === template.default_look ) ||
+		looks[ 0 ];
 	const ownPage = chosenLook
 		? chosenLook.own && chosenLook.page
 		: template.page_color;
@@ -749,6 +750,7 @@ const TemplatePreview = ( {
 			theme={ template.theme }
 			presets={ presets }
 			looks={ template.looks }
+			defaultLook={ template.default_look }
 			ownLook={ !! ownPage }
 			onChange={ setStyle }
 			className={

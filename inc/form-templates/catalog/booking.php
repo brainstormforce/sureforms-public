@@ -202,6 +202,13 @@ return [
 		'icon'          => 'party-popper',
 		'title'         => __( 'RSVP', 'sureforms' ),
 		'description'   => __( 'Find out who is coming to your party, wedding or gathering. Includes Christmas and New Year themes.', 'sureforms' ),
+		// Featured for the holidays, opening in its Christmas theme.
+		'season'        => [
+			'from'    => '12-01',
+			'to'      => '01-01',
+			'look'    => 'christmas',
+			'picture' => 'rsvp-christmas.webp',
+		],
 		'submit_text'   => __( 'Send my RSVP', 'sureforms' ),
 		// Themes to choose from in the preview. Classic is the template's own
 		// look; a festive theme brings its page colors and a stylesheet from
