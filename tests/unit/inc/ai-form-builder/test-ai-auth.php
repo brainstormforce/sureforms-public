@@ -257,4 +257,54 @@ class Test_AI_Auth extends TestCase {
 
 		delete_option( 'srfm_ai_auth_user_email' );
 	}
+
+	/**
+	 * After the cutoff the billing portal can drop the email: a payload with
+	 * only account_ref still connects.
+	 */
+	public function test_decrypt_access_key_accepts_account_ref_without_email() {
+		wp_set_current_user( $this->admin_id );
+		delete_option( 'srfm_ai_auth_user_email' );
+		$key = wp_generate_password( 16, false );
+		$ref = wp_generate_uuid4();
+
+		$data = $this->run_decrypt(
+			$this->build_access_key(
+				[
+					'account_ref' => $ref,
+					'nonce'       => wp_create_nonce( 'ai_auth_nonce' ),
+				],
+				$key
+			),
+			$key
+		);
+
+		$this->assertTrue( $data['success'] );
+		$this->assertSame( $ref, get_option( 'srfm_ai_auth_user_email' )['account_ref'] );
+
+		delete_option( 'srfm_ai_auth_user_email' );
+	}
+
+	/**
+	 * A payload with neither an email nor a valid account_ref is refused.
+	 */
+	public function test_decrypt_access_key_rejects_payload_without_account_details() {
+		wp_set_current_user( $this->admin_id );
+		delete_option( 'srfm_ai_auth_user_email' );
+		$key = wp_generate_password( 16, false );
+
+		$data = $this->run_decrypt(
+			$this->build_access_key(
+				[
+					'account_ref' => 'not-a-uuid',
+					'nonce'       => wp_create_nonce( 'ai_auth_nonce' ),
+				],
+				$key
+			),
+			$key
+		);
+
+		$this->assertFalse( $data['success'] );
+		$this->assertFalse( get_option( 'srfm_ai_auth_user_email' ) );
+	}
 }

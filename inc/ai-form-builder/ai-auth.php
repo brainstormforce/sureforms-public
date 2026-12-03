@@ -170,9 +170,16 @@ class AI_Auth {
 			wp_send_json_error( [ 'message' => __( 'Nonce verification failed.', 'sureforms' ) ] );
 		}
 
-		// check if the user email is present in the decrypted data.
-		if ( empty( $decrypted_data_array['user_email'] ) ) {
-			wp_send_json_error( [ 'message' => __( 'No user email found in the decrypted data.', 'sureforms' ) ] );
+		// account_ref is the per-account secret the AI credits service accepts.
+		// Keep it only when it is well formed, so a bad value can never be sent.
+		if ( isset( $decrypted_data_array['account_ref'] ) && ! AI_Helper::is_valid_account_ref( $decrypted_data_array['account_ref'] ) ) {
+			unset( $decrypted_data_array['account_ref'] );
+		}
+
+		// The billing portal sends account_ref, and the email only until the credits
+		// service stops accepting it. Either one identifies the account.
+		if ( empty( $decrypted_data_array['account_ref'] ) && empty( $decrypted_data_array['user_email'] ) ) {
+			wp_send_json_error( [ 'message' => __( 'No account details found in the decrypted data.', 'sureforms' ) ] );
 		}
 
 		// Extract is_subscribed value if present.
@@ -192,12 +199,6 @@ class AI_Auth {
 
 			// Remove is_subscribed from the decrypted data.
 			unset( $decrypted_data_array['is_subscribed'] );
-		}
-
-		// account_ref is the per-account secret the AI credits service accepts.
-		// Keep it only when it is well formed, so a bad value can never be sent.
-		if ( isset( $decrypted_data_array['account_ref'] ) && ! AI_Helper::is_valid_account_ref( $decrypted_data_array['account_ref'] ) ) {
-			unset( $decrypted_data_array['account_ref'] );
 		}
 
 		// remove the nonce from the decrypted data before saving it to the options.
