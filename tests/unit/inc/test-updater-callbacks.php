@@ -103,7 +103,13 @@ class Test_Updater_Callbacks extends TestCase {
 		}
 
 		try {
+			// Fill the meta cache, so a delete that skips the cache clear fails.
+			foreach ( $users as $user_id ) {
+				get_user_meta( $user_id );
+			}
+
 			Updater_Callbacks::remove_bfcm_2026_sale_bar_data();
+			Updater_Callbacks::remove_bfcm_2026_sale_bar_data(); // A rerun is harmless.
 
 			$this->assertFalse( get_option( 'srfm_bfcm_2026_banner_stats' ), 'Stats option must be deleted.' );
 			foreach ( $users as $user_id ) {

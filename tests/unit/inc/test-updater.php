@@ -48,4 +48,26 @@ class Test_Updater extends TestCase {
 			}
 		}
 	}
+
+	/**
+	 * Upgrading from a version that showed the 2026 sale bar runs its cleanup
+	 * through init(), and an install already past the key does not.
+	 */
+	public function test_init_removes_bfcm_2026_sale_bar_data_on_upgrade() {
+		$saved = get_option( 'srfm-version' );
+
+		try {
+			update_option( 'srfm_bfcm_2026_banner_stats', [ 'click' => [ 'black-friday' => 1 ] ], false );
+			update_option( 'srfm-version', '2.14.5' );
+			( new Updater() )->init();
+			$this->assertNotFalse( get_option( 'srfm_bfcm_2026_banner_stats' ), 'Not run once the saved version is at the key.' );
+
+			update_option( 'srfm-version', '2.14.3' );
+			( new Updater() )->init();
+			$this->assertFalse( get_option( 'srfm_bfcm_2026_banner_stats' ), 'Run when upgrading from 2.14.3.' );
+		} finally {
+			delete_option( 'srfm_bfcm_2026_banner_stats' );
+			update_option( 'srfm-version', $saved );
+		}
+	}
 }

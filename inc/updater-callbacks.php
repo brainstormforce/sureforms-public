@@ -129,7 +129,9 @@ class Updater_Callbacks {
 	/**
 	 * Delete the data kept by the 2026 Black Friday sale bar, which has been
 	 * removed: its counts option and each user's dismissed, shown and clicked
-	 * flags. Nothing reads them any more.
+	 * flags. Nothing reads them any more. On multisite the user meta is shared,
+	 * so the first site to upgrade clears it for the network; the option is per
+	 * site and goes on each site's first request after the upgrade.
 	 *
 	 * @since x.x.x
 	 * @return void
