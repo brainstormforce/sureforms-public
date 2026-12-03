@@ -194,6 +194,12 @@ class AI_Auth {
 			unset( $decrypted_data_array['is_subscribed'] );
 		}
 
+		// account_ref is the per-account secret the AI credits service accepts.
+		// Keep it only when it is well formed, so a bad value can never be sent.
+		if ( isset( $decrypted_data_array['account_ref'] ) && ! AI_Helper::is_valid_account_ref( $decrypted_data_array['account_ref'] ) ) {
+			unset( $decrypted_data_array['account_ref'] );
+		}
+
 		// remove the nonce from the decrypted data before saving it to the options.
 		unset( $decrypted_data_array['nonce'] );
 

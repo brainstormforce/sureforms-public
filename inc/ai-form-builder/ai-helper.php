@@ -190,6 +190,10 @@ class AI_Helper {
 				$title   = __( 'Invalid Website URL', 'sureforms' );
 				$message = __( 'AI Form Builder does not work on localhost. Please try on a live website.', 'sureforms' );
 				break;
+			case 'reconnect_required':
+				$title   = __( 'Reconnect Your Account', 'sureforms' );
+				$message = __( 'Please reconnect your SureForms account to keep using AI. Your remaining AI credits carry over.', 'sureforms' );
+				break;
 			case 'domain_verification_failed':
 				$title   = __( 'Domain Verification Failed', 'sureforms' );
 				$message = __( 'Domain Verification Failed on current site. Please try again on another website.', 'sureforms' );
@@ -405,10 +409,64 @@ class AI_Helper {
 			}
 		}
 
-		$user_email = get_option( 'srfm_ai_auth_user_email' );
+		// A connected account authenticates with its account_ref, a random
+		// per-account secret. The email is never sent: anyone can know it, so it
+		// cannot prove who is calling. The "ref:" prefix keeps the token apart
+		// from a license key, which is also a UUID.
+		$account_ref = self::get_account_ref();
+		if ( '' !== $account_ref ) {
+			return 'ref:' . $account_ref;
+		}
 
-		// if the license is not active then use the user email/site url as the token.
-		return ! empty( $user_email ) && is_array( $user_email ) ? $user_email['user_email'] : site_url();
+		// Not connected, or connected before account_ref existed: fall back to the
+		// anonymous site tier. The UI treats such a site as not connected, so the
+		// user sees the connect prompt and reconnecting restores the account tier.
+		return site_url();
+	}
+
+	/**
+	 * Get the account_ref of the connected SureForms account.
+	 *
+	 * @since x.x.x
+	 * @return string The account_ref (UUID v4), or an empty string when the site
+	 *                is not connected or was connected before account_ref existed.
+	 */
+	public static function get_account_ref() {
+		$auth_data = get_option( 'srfm_ai_auth_user_email' );
+
+		if ( ! is_array( $auth_data ) || empty( $auth_data['account_ref'] ) ) {
+			return '';
+		}
+
+		return self::is_valid_account_ref( $auth_data['account_ref'] ) ? strtolower( $auth_data['account_ref'] ) : '';
+	}
+
+	/**
+	 * Check whether the site is connected to a SureForms account that can use
+	 * the account tier of the AI credits service.
+	 *
+	 * A connection saved before account_ref existed does not count: the credits
+	 * service stops accepting it, so the user has to reconnect.
+	 *
+	 * @since x.x.x
+	 * @return bool
+	 */
+	public static function is_account_connected() {
+		return '' !== self::get_account_ref();
+	}
+
+	/**
+	 * Check whether a value is a well-formed account_ref (UUID v4).
+	 *
+	 * @param mixed $value Value to check.
+	 * @since x.x.x
+	 * @return bool
+	 */
+	public static function is_valid_account_ref( $value ) {
+		return is_string( $value ) && 1 === preg_match(
+			'/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i',
+			$value
+		);
 	}
 
 	/**

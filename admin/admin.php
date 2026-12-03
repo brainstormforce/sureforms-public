@@ -1979,7 +1979,7 @@ JS;
 		if ( $is_screen_sureforms_menu ) {
 			// If email is stored send the user type as registered else non-registered.
 			$localization_data['srfm_ai_details'] = [
-				'type' => ! empty( get_option( 'srfm_ai_auth_user_email' ) ) ? 'registered' : 'non-registered',
+				'type' => AI_Helper::is_account_connected() ? 'registered' : 'non-registered',
 			];
 		}
 
@@ -2278,7 +2278,6 @@ JS;
 					'srfm_ai_usage_details'         => AI_Helper::get_current_usage_details(),
 					'has_ai_generated_forms'        => AI_Helper::has_ai_generated_forms(),
 					'is_pro_license_active'         => AI_Helper::is_pro_license_active(),
-					'srfm_ai_auth_user_email'       => get_option( 'srfm_ai_auth_user_email' ),
 					'pricing_page_url'              => Helper::get_sureforms_website_url( 'pricing' ),
 					'licensing_nonce'               => wp_create_nonce( 'srfm_pro_licensing_nonce' ),
 					'form_templates'                => Form_Templates::get_templates_for_js(),

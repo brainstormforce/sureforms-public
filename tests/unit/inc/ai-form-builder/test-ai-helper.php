@@ -334,4 +334,119 @@ class Test_AI_Helper extends TestCase {
 
 		wp_delete_post( $post_id, true );
 	}
+
+	/**
+	 * Call the private get_user_token().
+	 *
+	 * @return string
+	 */
+	private function get_user_token() {
+		$method = new \ReflectionMethod( AI_Helper::class, 'get_user_token' );
+		$method->setAccessible( true );
+		return $method->invoke( null );
+	}
+
+	/**
+	 * Skip when a Pro license could supply the token first.
+	 */
+	private function skip_if_pro_licensed() {
+		if ( defined( 'SRFM_PRO_VER' ) && AI_Helper::is_pro_license_active() ) {
+			$this->markTestSkipped( 'An active Pro license takes precedence over the account token.' );
+		}
+	}
+
+	/**
+	 * A site that never connected uses the anonymous site tier.
+	 */
+	public function test_user_token_falls_back_to_site_url_when_not_connected() {
+		$this->skip_if_pro_licensed();
+		delete_option( 'srfm_ai_auth_user_email' );
+
+		$this->assertSame( site_url(), $this->get_user_token() );
+		$this->assertFalse( AI_Helper::is_account_connected() );
+	}
+
+	/**
+	 * A connection saved before account_ref existed never sends the email; it
+	 * counts as not connected so the user is asked to reconnect.
+	 */
+	public function test_user_token_never_sends_email_for_legacy_connection() {
+		$this->skip_if_pro_licensed();
+		update_option( 'srfm_ai_auth_user_email', [ 'user_email' => 'owner@example.com' ] );
+
+		$token = $this->get_user_token();
+
+		$this->assertStringNotContainsString( 'owner@example.com', $token );
+		$this->assertSame( site_url(), $token );
+		$this->assertFalse( AI_Helper::is_account_connected() );
+
+		delete_option( 'srfm_ai_auth_user_email' );
+	}
+
+	/**
+	 * A connected account sends "ref:" + its account_ref, lowercased.
+	 */
+	public function test_user_token_uses_account_ref_when_connected() {
+		$this->skip_if_pro_licensed();
+		$ref = '3F2A9C1E-5B7D-4E8A-9C21-7D4E5F6A8B90';
+		update_option(
+			'srfm_ai_auth_user_email',
+			[
+				'user_email'  => 'owner@example.com',
+				'account_ref' => $ref,
+			]
+		);
+
+		$this->assertSame( 'ref:' . strtolower( $ref ), $this->get_user_token() );
+		$this->assertTrue( AI_Helper::is_account_connected() );
+		$this->assertSame( strtolower( $ref ), AI_Helper::get_account_ref() );
+
+		delete_option( 'srfm_ai_auth_user_email' );
+	}
+
+	/**
+	 * A malformed account_ref is ignored rather than sent.
+	 */
+	public function test_malformed_account_ref_is_ignored() {
+		$this->skip_if_pro_licensed();
+		update_option(
+			'srfm_ai_auth_user_email',
+			[
+				'user_email'  => 'owner@example.com',
+				'account_ref' => 'owner@example.com',
+			]
+		);
+
+		$this->assertSame( '', AI_Helper::get_account_ref() );
+		$this->assertSame( site_url(), $this->get_user_token() );
+
+		delete_option( 'srfm_ai_auth_user_email' );
+	}
+
+	/**
+	 * is_valid_account_ref() accepts only UUID v4.
+	 */
+	public function test_is_valid_account_ref() {
+		$this->assertTrue( AI_Helper::is_valid_account_ref( wp_generate_uuid4() ) );
+		$this->assertFalse( AI_Helper::is_valid_account_ref( 'owner@example.com' ) );
+		$this->assertFalse( AI_Helper::is_valid_account_ref( '' ) );
+		$this->assertFalse( AI_Helper::is_valid_account_ref( null ) );
+		// UUID v1 (version nibble 1) is not an account_ref.
+		$this->assertFalse( AI_Helper::is_valid_account_ref( '3f2a9c1e-5b7d-1e8a-9c21-7d4e5f6a8b90' ) );
+	}
+
+	/**
+	 * The credits service's reconnect_required error asks the user to reconnect.
+	 */
+	public function test_get_error_message_reconnect_required() {
+		$response = [
+			'response' => [ 'code' => 401 ],
+			'body'     => wp_json_encode( [ 'code' => 'reconnect_required' ] ),
+		];
+
+		$result = AI_Helper::get_error_message( $response );
+
+		$this->assertSame( 'reconnect_required', $result['code'] );
+		$this->assertSame( 'Reconnect Your Account', $result['title'] );
+	}
 }
