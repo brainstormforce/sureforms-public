@@ -21,9 +21,6 @@
 .srfm-fn__actions{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
 .srfm-fn__cta{display:inline-flex;align-items:center;gap:8px;padding:11px 20px;border-radius:999px;background:linear-gradient(180deg,#F7D88A,#D9A443);color:#3A0911;font-weight:700;font-size:14px;text-decoration:none;box-shadow:0 8px 20px rgba(0,0,0,.3),0 1px 0 rgba(255,255,255,.6) inset;transition:transform .15s}
 .srfm-fn__cta:hover,.srfm-fn__cta:focus{transform:translateY(-1px);color:#3A0911}
-.srfm-fn__later{color:rgba(255,241,208,.75);font-size:13px;text-decoration:underline;text-underline-offset:3px}
-.srfm-fn__later:hover{color:#FFF1D0}
-.srfm-fn__deadline{font-size:12px;color:rgba(255,241,208,.6)}
 .srfm-fn__cards{position:relative;flex:0 0 330px;height:190px}
 .srfm-fn__cards img{position:absolute;top:10px;width:150px;height:auto;border-radius:10px;border:2px solid rgba(255,241,208,.85);box-shadow:0 14px 30px rgba(0,0,0,.45);transition:transform .25s}
 .srfm-fn__cards img:nth-child(1){left:0;transform:rotate(-8deg) translateY(14px)}
@@ -39,10 +36,6 @@
 .wrap .srfm-festive-notice p.srfm-fn__eyebrow,.srfm-festive-notice p.srfm-fn__eyebrow{color:#F4D58D;padding:4px 10px;margin:0 0 12px}
 .wrap .srfm-festive-notice h2.srfm-fn__title,.srfm-festive-notice h2.srfm-fn__title{color:#FFF1D0;margin:0 0 8px;padding:0}
 .wrap .srfm-festive-notice a.srfm-fn__cta,.srfm-festive-notice a.srfm-fn__cta{color:#3A0911;text-decoration:none}
-.wrap .srfm-festive-notice a.srfm-fn__later,.srfm-festive-notice a.srfm-fn__later{color:rgba(255,241,208,.75)}
-.wrap .srfm-festive-notice a.srfm-fn__later:hover,.srfm-festive-notice a.srfm-fn__later:hover{color:#FFF1D0}
-.srfm-festive-notice .srfm-fn__deadline{color:rgba(255,241,208,.6)}
-.srfm-festive-notice .srfm-fn__cta:focus-visible,.srfm-festive-notice .srfm-fn__later:focus-visible{outline:2px solid #F4D58D;outline-offset:2px}
 /* The notices library's container. */
 .srfm-festive-notice .astra-notice-container{display:block;padding:0;position:relative;z-index:1}
 .srfm-fn{padding:52px 40px 34px}

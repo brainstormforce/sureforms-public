@@ -4753,7 +4753,7 @@ class Test_Admin_Features extends TestCase {
 	}
 	/**
 	 * The festive templates notice is due only in the holiday season, on the
-	 * screens it belongs on, until it is dismissed or snoozed.
+	 * screens it belongs on, until it is dismissed.
 	 *
 	 * TODO: Remove with the festive notice after the 2026 holiday season.
 	 */
@@ -4776,10 +4776,6 @@ class Test_Admin_Features extends TestCase {
 		set_current_screen( 'edit-post' );
 		$this->assertFalse( $admin->is_festive_notice_due(), 'Only on the dashboard, Plugins and SureForms screens.' );
 		set_current_screen( 'dashboard' );
-
-		set_transient( Admin::FESTIVE_NOTICE_ID, true, DAY_IN_SECONDS );
-		$this->assertFalse( $admin->is_festive_notice_due(), 'Snoozed with Maybe later.' );
-		delete_transient( Admin::FESTIVE_NOTICE_ID );
 
 		update_user_meta( get_current_user_id(), Admin::FESTIVE_NOTICE_ID, 'notice-dismissed' );
 		$this->assertFalse( $admin->is_festive_notice_due(), 'Dismissed for the season.' );

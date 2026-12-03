@@ -1004,7 +1004,7 @@ JS;
 	/**
 	 * Whether the festive templates notice is due for the current user on this
 	 * screen: the holiday season (December 1 to January 1, site time), a user who
-	 * can make forms, not dismissed or snoozed, and a screen it belongs on.
+	 * can make forms, not dismissed, and a screen it belongs on.
 	 *
 	 * The rating and Getting Started notices yield to it while it is due, so only
 	 * one SureForms engagement notice is on screen at a time.
@@ -1034,8 +1034,8 @@ JS;
 			return false;
 		}
 
-		// Dismissed with the cross, or snoozed with "Maybe later".
-		if ( 'notice-dismissed' === get_user_meta( get_current_user_id(), self::FESTIVE_NOTICE_ID, true ) || false !== get_transient( self::FESTIVE_NOTICE_ID ) ) {
+		// Dismissed with the cross.
+		if ( 'notice-dismissed' === get_user_meta( get_current_user_id(), self::FESTIVE_NOTICE_ID, true ) ) {
 			return false;
 		}
 
@@ -1108,7 +1108,8 @@ JS;
 	 */
 	private static function build_festive_notice_markup() {
 		$library  = admin_url( 'admin.php?page=add-new-form&view=templates&srfm_festive=1' );
-		$pictures = [ 'donation-form-christmas.webp', 'rsvp-christmas.webp', 'secret-santa.webp' ];
+		// The green Secret Santa card sits in the middle, between the two crimson ones.
+		$pictures = [ 'donation-form-christmas.webp', 'secret-santa.webp', 'rsvp-christmas.webp' ];
 		ob_start();
 		?>
 		<div class="srfm-fn">
@@ -1128,8 +1129,6 @@ JS;
 				</p>
 				<div class="srfm-fn__actions">
 					<a class="srfm-fn__cta" href="<?php echo esc_url( $library ); ?>" data-srfm-notice-id="<?php echo esc_attr( self::FESTIVE_NOTICE_ID ); ?>" data-srfm-button="explore_templates"><?php esc_html_e( 'Explore festive templates →', 'sureforms' ); ?></a>
-					<a class="srfm-fn__later astra-notice-close" href="#" data-repeat-notice-after="<?php echo esc_attr( (string) ( 3 * DAY_IN_SECONDS ) ); ?>" data-srfm-notice-id="<?php echo esc_attr( self::FESTIVE_NOTICE_ID ); ?>" data-srfm-button="maybe_later"><?php esc_html_e( 'Maybe later', 'sureforms' ); ?></a>
-					<span class="srfm-fn__deadline"><?php esc_html_e( 'Featured until January 1', 'sureforms' ); ?></span>
 				</div>
 			</div>
 			<div class="srfm-fn__cards" aria-hidden="true">
@@ -3130,7 +3129,6 @@ JS;
 			// TODO: Remove after the 2026 holiday season (see FESTIVE_NOTICE_ID).
 			self::FESTIVE_NOTICE_ID       => [
 				'explore_templates' => 'festive_notice_cta',
-				'maybe_later'       => 'festive_notice_snooze',
 				'dismissed'         => 'festive_notice_dismiss',
 			],
 			'srfm-plugin-review-notice'   => [
