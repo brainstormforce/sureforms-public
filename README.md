@@ -2,7 +2,7 @@
 **Contributors:** [brainstormforce](https://profiles.wordpress.org/brainstormforce/)  
 **Tags:** forms, ai forms, contact form, form builder, payment form  
 **Requires at least:** 6.4  
-**Tested up to:** 7.1.5  
+**Tested up to:** 7.2  
 **Requires PHP:** 7.4  
 **Stable tag:** 2.14.4  
 **License:** GPLv2 or later  
