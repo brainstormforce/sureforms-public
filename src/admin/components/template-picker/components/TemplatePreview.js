@@ -551,6 +551,12 @@ const TemplatePreview = ( {
 		() => resolveLook( {}, template.theme, themePresets ),
 		[ template.theme, themePresets ]
 	);
+	// A template with a look of its own (Secret Santa) paints its own page
+	// color behind the form, unless another color style has been picked.
+	const stagePage =
+		template.page_color && ! style.preset && ! style.background
+			? template.page_color
+			: look.page;
 	// Colors only change from the Customize panel, so the preview gets ready
 	// to restyle once it has been open.
 	const canRestyle = showPanel && ! template.is_locked;
@@ -981,7 +987,7 @@ const TemplatePreview = ( {
 								fullScreen &&
 									'fixed inset-0 z-50 pt-16 rounded-none border-0'
 							) }
-							style={ { background: look.page } }
+							style={ { background: stagePage } }
 							role={ fullScreen ? 'region' : undefined }
 							aria-label={
 								fullScreen
@@ -1044,7 +1050,7 @@ const TemplatePreview = ( {
 						>
 							<div
 								className={ cn( stageClass, 'flex overflow-y-auto' ) }
-								style={ { background: look.page } }
+								style={ { background: stagePage } }
 							>
 								<div className="m-auto w-full px-3 sm:px-6 py-8 sm:py-10">
 									<ThankYouPanel
@@ -1066,7 +1072,7 @@ const TemplatePreview = ( {
 						>
 							<div
 								className={ cn( stageClass, 'flex overflow-y-auto' ) }
-								style={ { background: look.page } }
+								style={ { background: stagePage } }
 							>
 								<div className="m-auto w-full px-3 sm:px-6 py-8 sm:py-10">
 									<EmailsPanel

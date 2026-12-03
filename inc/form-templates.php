@@ -482,6 +482,8 @@ class Form_Templates {
 				'category'        => Helper::get_string_value( $template['category'] ?? 'other' ),
 				'icon'            => Helper::get_string_value( $template['icon'] ?? '' ),
 				'theme'           => isset( self::get_themes()[ $template['theme'] ?? '' ] ) ? Helper::get_string_value( $template['theme'] ) : 'ocean',
+				// Page color of a template with a look of its own (`colors`), '' otherwise.
+				'page_color'      => self::get_template_colors( $template )['page'] ?? '',
 				// Built from the same version as the messages: what this site gets, or the Premium version while locked.
 				'form_type'       => self::get_form_type( $template, $message_fields ),
 				'fields'          => $fields,
