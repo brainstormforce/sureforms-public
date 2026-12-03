@@ -2,14 +2,14 @@
 # This file is distributed under the GPLv2 or later.
 msgid ""
 msgstr ""
-"Project-Id-Version: SureForms 2.14.3\n"
+"Project-Id-Version: SureForms 2.14.4\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/sureforms\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-11-26T09:40:44+00:00\n"
+"POT-Creation-Date: 2026-12-03T04:12:50+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: sureforms\n"
@@ -199,7 +199,7 @@ msgstr ""
 
 #: admin/admin.php:1569
 #: admin/admin.php:1570
-#: inc/post-types.php:274
+#: inc/post-types.php:297
 #: assets/build/dashboard.js:172
 #: assets/build/entries.js:172
 #: assets/build/forms.js:172
@@ -216,7 +216,7 @@ msgstr ""
 
 #: admin/admin.php:1580
 #: admin/admin.php:1581
-#: inc/post-types.php:270
+#: inc/post-types.php:293
 msgid "New Form"
 msgstr ""
 
@@ -225,7 +225,7 @@ msgstr ""
 #: admin/admin.php:3573
 #: inc/features.php:516
 #: inc/generate-form-markup.php:236
-#: inc/generate-form-markup.php:249
+#: inc/generate-form-markup.php:250
 #: inc/global-settings/email-summary.php:225
 #: assets/build/dashboard.js:172
 #: assets/build/entries.js:172
@@ -1382,9 +1382,10 @@ msgstr ""
 
 #: inc/admin-ajax.php:438
 #: inc/create-new-form.php:65
-#: inc/migrator/importers/gravity-importer.php:289
-#: inc/migrator/importers/ninja-importer.php:309
-#: inc/migrator/importers/wpforms-importer.php:286
+#: inc/migrator/importers/fluent-importer.php:589
+#: inc/migrator/importers/gravity-importer.php:290
+#: inc/migrator/importers/ninja-importer.php:310
+#: inc/migrator/importers/wpforms-importer.php:287
 #: assets/build/blocks.js:172
 #: assets/build/formEditor.js:172
 msgid "Submit"
@@ -1437,8 +1438,8 @@ msgid "You are not allowed to perform this action."
 msgstr ""
 
 #: inc/admin/editor-nudge.php:237
-#: inc/helper.php:2311
-#: inc/helper.php:2319
+#: inc/helper.php:2380
+#: inc/helper.php:2388
 msgid "Invalid security token."
 msgstr ""
 
@@ -1472,7 +1473,7 @@ msgstr ""
 #: inc/form-submit.php:589
 #: inc/form-submit.php:639
 #: inc/form-submit.php:1415
-#: inc/migrator/bootstrap.php:357
+#: inc/migrator/bootstrap.php:359
 #: inc/payments/front-end.php:79
 #: inc/payments/front-end.php:272
 #: inc/rest-api.php:126
@@ -1516,11 +1517,11 @@ msgstr ""
 msgid "The SureForms AI service returned an unusable response. Try again or build the form manually."
 msgstr ""
 
-#: inc/admin/promotion.php:187
+#: inc/admin/promotion.php:200
 msgid "The promotion is not showing."
 msgstr ""
 
-#: inc/admin/promotion.php:215
+#: inc/admin/promotion.php:228
 msgid "Could not dismiss the promotion. Please try again."
 msgstr ""
 
@@ -1538,80 +1539,79 @@ msgid "Unknown promotion."
 msgstr ""
 
 #. translators: %s: lowest plan price, e.g. $49.
-#: inc/admin/promotion.php:527
+#: inc/admin/promotion.php:554
 #, php-format
 msgid "Plans start at %s"
 msgstr ""
 
 #. translators: %s: discount, e.g. "up to 50%".
-#: inc/admin/promotion.php:529
+#: inc/admin/promotion.php:556
 #, php-format
 msgid "Save %s"
 msgstr ""
 
-#: inc/admin/promotion.php:535
+#: inc/admin/promotion.php:562
 msgid "Final hours"
 msgstr ""
 
-#. translators: %s: discount, e.g. "up to 50%".
-#: inc/admin/promotion.php:536
-#: inc/admin/promotion.php:546
+#: inc/admin/promotion.php:563
+#: inc/admin/promotion.php:575
 msgid "up to 50%"
 msgstr ""
 
-#: inc/admin/promotion.php:539
+#: inc/admin/promotion.php:566
 msgid "Get the deal before it ends"
 msgstr ""
 
-#: inc/admin/promotion.php:544
+#: inc/admin/promotion.php:571
 msgid "Missed Cyber Monday?"
 msgstr ""
 
 #. translators: %s: discount, e.g. "up to 50%".
-#: inc/admin/promotion.php:546
+#: inc/admin/promotion.php:574
 #, php-format
 msgid "You can still save %s"
 msgstr ""
 
-#: inc/admin/promotion.php:549
+#: inc/admin/promotion.php:579
 msgid "Pick a plan and save"
 msgstr ""
 
-#: inc/admin/promotion.php:554
+#: inc/admin/promotion.php:584
 msgid "Cyber Monday Sale"
 msgstr ""
 
-#: inc/admin/promotion.php:555
+#: inc/admin/promotion.php:585
 msgid "Pay yearly or pay once."
 msgstr ""
 
-#: inc/admin/promotion.php:555
+#: inc/admin/promotion.php:585
 msgid "Save up to 50%"
 msgstr ""
 
-#: inc/admin/promotion.php:556
+#: inc/admin/promotion.php:586
 msgid "Save up to $500"
 msgstr ""
 
-#: inc/admin/promotion.php:558
+#: inc/admin/promotion.php:588
 msgid "View Cyber Monday deals"
 msgstr ""
 
-#: inc/admin/promotion.php:563
+#: inc/admin/promotion.php:593
 msgid "Black Friday Sale"
 msgstr ""
 
-#: inc/admin/promotion.php:564
+#: inc/admin/promotion.php:594
 msgid "Up to 50% off"
 msgstr ""
 
 #. translators: %s: lowest lifetime plan price, e.g. $199.
-#: inc/admin/promotion.php:567
+#: inc/admin/promotion.php:597
 #, php-format
 msgid "Lifetime plans from %s"
 msgstr ""
 
-#: inc/admin/promotion.php:569
+#: inc/admin/promotion.php:599
 msgid "View Black Friday deals"
 msgstr ""
 
@@ -1820,7 +1820,7 @@ msgstr ""
 #: inc/blocks/sform/block.php:42
 #: inc/page-builders/bricks/elements/form-widget.php:508
 #: inc/page-builders/elementor/form-widget.php:827
-#: inc/post-types.php:1356
+#: inc/post-types.php:1383
 #: assets/build/blocks.js:172
 msgid "This form has been deleted or is unavailable."
 msgstr ""
@@ -2226,9 +2226,9 @@ msgid "Form notifications are handed off to SureMail."
 msgstr ""
 
 #: inc/email/email-template.php:46
-#: inc/migrator/importers/gravity-importer.php:967
-#: inc/migrator/importers/ninja-importer.php:1159
-#: inc/migrator/importers/wpforms-importer.php:986
+#: inc/migrator/importers/gravity-importer.php:968
+#: inc/migrator/importers/ninja-importer.php:1160
+#: inc/migrator/importers/wpforms-importer.php:987
 msgid "New form submission"
 msgstr ""
 
@@ -2283,6 +2283,7 @@ msgstr ""
 
 #: inc/entries.php:913
 #: assets/build/formEditor.js:172
+#: assets/build/settings.js:172
 msgid "Date"
 msgstr ""
 
@@ -2426,7 +2427,7 @@ msgid "I consent to have this website store my information so they can respond t
 msgstr ""
 
 #: inc/fields/inlinebutton-markup.php:184
-#: inc/generate-form-markup.php:1026
+#: inc/generate-form-markup.php:1028
 msgid "Please verify that you are not a robot."
 msgstr ""
 
@@ -2536,8 +2537,8 @@ msgstr ""
 
 #: inc/form-restriction.php:195
 #: inc/form-restriction.php:196
-#: inc/post-types.php:1262
-#: inc/post-types.php:1302
+#: inc/post-types.php:1289
+#: inc/post-types.php:1329
 msgid "This form is not yet available. Check back after the scheduled start time."
 msgstr ""
 
@@ -2867,6 +2868,7 @@ msgid "Confirmation to the submitter"
 msgstr ""
 
 #: inc/form-templates.php:3028
+#: inc/migrator/importers/fluent-importer.php:2523
 msgid "Step 1"
 msgstr ""
 
@@ -4334,6 +4336,7 @@ msgid "Online store"
 msgstr ""
 
 #: inc/form-templates/catalog/calculators.php:80
+#: inc/migrator/importers/fluent-importer.php:3210
 msgid "Landing page"
 msgstr ""
 
@@ -5741,7 +5744,7 @@ msgstr ""
 #: inc/form-templates/catalog/quizzes.php:450
 #: inc/global-settings/global-settings.php:564
 #: inc/migrator/base-migrator.php:548
-#: inc/post-types.php:1119
+#: inc/post-types.php:1146
 #: assets/build/formEditor.js:172
 msgid "Thank you"
 msgstr ""
@@ -7990,51 +7993,51 @@ msgctxt "Quill link tooltip action"
 msgid "Remove"
 msgstr ""
 
-#: inc/generate-form-markup.php:239
+#: inc/generate-form-markup.php:240
 msgid "View entries for this form"
 msgstr ""
 
-#: inc/generate-form-markup.php:251
+#: inc/generate-form-markup.php:253
 msgid "View form entries"
 msgstr ""
 
 #. translators: %d: form ID.
-#: inc/generate-form-markup.php:264
+#: inc/generate-form-markup.php:266
 #, php-format
 msgid "Form #%d"
 msgstr ""
 
-#: inc/generate-form-markup.php:321
+#: inc/generate-form-markup.php:323
 msgid "Sorry, you are not allowed to render form markup."
 msgstr ""
 
-#: inc/generate-form-markup.php:348
+#: inc/generate-form-markup.php:350
 msgid "No form was found with the given ID."
 msgstr ""
 
-#: inc/generate-form-markup.php:356
+#: inc/generate-form-markup.php:358
 msgid "Sorry, you are not allowed to render this form."
 msgstr ""
 
-#: inc/generate-form-markup.php:1218
+#: inc/generate-form-markup.php:1220
 msgid "There was an error trying to submit your form. Please try again."
 msgstr ""
 
-#: inc/generate-form-markup.php:1583
+#: inc/generate-form-markup.php:1585
 #: inc/page-builders/elementor/form-widget.php:332
-#: inc/post-types.php:95
-#: inc/post-types.php:271
+#: inc/post-types.php:117
+#: inc/post-types.php:294
 #: assets/build/blocks.js:172
 msgid "Edit Form"
 msgstr ""
 
-#: inc/generate-form-markup.php:1584
+#: inc/generate-form-markup.php:1586
 #: assets/build/formEditor.js:172
 #: assets/build/templatePicker.js:172
 msgid "(opens in a new tab)"
 msgstr ""
 
-#: inc/generate-form-markup.php:1616
+#: inc/generate-form-markup.php:1618
 msgid "Submissions are disabled until this form is published."
 msgstr ""
 
@@ -8146,9 +8149,10 @@ msgid "Email Summary of your last week -  %1$s to %2$s"
 msgstr ""
 
 #: inc/global-settings/global-settings-defaults.php:166
-#: inc/migrator/importers/cf7-importer.php:168
-#: inc/migrator/importers/ninja-importer.php:1152
-#: inc/post-types.php:1036
+#: inc/migrator/importers/cf7-importer.php:169
+#: inc/migrator/importers/fluent-importer.php:2485
+#: inc/migrator/importers/ninja-importer.php:1153
+#: inc/post-types.php:1063
 msgid "Admin Notification Email"
 msgstr ""
 
@@ -8156,7 +8160,9 @@ msgstr ""
 #. translators: %s: {form_title} smart tag placeholder.
 #: inc/global-settings/global-settings-defaults.php:173
 #: inc/global-settings/global-settings.php:622
-#: inc/post-types.php:1043
+#: inc/migrator/importers/fluent-importer.php:2493
+#: inc/migrator/importers/fluent-importer.php:2719
+#: inc/post-types.php:1070
 #: assets/build/settings.js:172
 #, php-format,js-format
 msgid "New Form Submission - %s"
@@ -8185,7 +8191,7 @@ msgstr ""
 
 #: inc/global-settings/global-settings.php:565
 #: inc/migrator/base-migrator.php:549
-#: inc/post-types.php:1119
+#: inc/post-types.php:1146
 msgid "Your form has been submitted successfully. We'll review your details and get back to you soon."
 msgstr ""
 
@@ -8215,108 +8221,108 @@ msgstr ""
 msgid "%s sitekey is missing. Please contact your site administrator."
 msgstr ""
 
-#: inc/helper.php:1942
+#: inc/helper.php:2011
 msgid "SureDonation"
 msgstr ""
 
-#: inc/helper.php:1943
+#: inc/helper.php:2012
 msgid "Start Collecting Donations Today"
 msgstr ""
 
-#: inc/helper.php:1944
+#: inc/helper.php:2013
 msgid "Want to accept donations too? SureDonation makes it easy to collect contributions right on your WordPress site."
 msgstr ""
 
-#: inc/helper.php:1951
+#: inc/helper.php:2020
 #: assets/build/dashboard.js:172
 #: assets/build/suremail.js:172
 msgid "SureContact"
 msgstr ""
 
-#: inc/helper.php:1952
+#: inc/helper.php:2021
 msgid "Turn Emails Into Revenue with a CRM Built for Your Website!"
 msgstr ""
 
-#: inc/helper.php:1953
+#: inc/helper.php:2022
 msgid "Send newsletters, run campaigns, set up automations, manage contacts, and see exactly how much revenue your emails generate, all in one place."
 msgstr ""
 
-#: inc/helper.php:1960
+#: inc/helper.php:2029
 #: assets/build/suremail.js:172
 msgid "SureMail"
 msgstr ""
 
-#: inc/helper.php:1961
+#: inc/helper.php:2030
 msgid "Boost Your Email Deliverability Instantly!"
 msgstr ""
 
-#: inc/helper.php:1962
+#: inc/helper.php:2031
 msgid "Access a powerful, easy-to-use email delivery service that ensures your emails land in inboxes, not spam folders. Automate your WordPress email workflows confidently with SureMail."
 msgstr ""
 
-#: inc/helper.php:1969
+#: inc/helper.php:2038
 #: assets/build/formEditor.js:172
 #: assets/build/settings.js:172
 msgid "OttoKit"
 msgstr ""
 
-#: inc/helper.php:1970
+#: inc/helper.php:2039
 msgid "Automate your WordPress workflows effortlessly."
 msgstr ""
 
-#: inc/helper.php:1971
+#: inc/helper.php:2040
 msgid "Connect your WordPress plugins and favourite apps, automate tasks, and sync data effortlessly using OttoKit’s clean, visual workflow builder — no coding or complex setup required."
 msgstr ""
 
-#: inc/helper.php:1981
+#: inc/helper.php:2050
 msgid "Starter Templates"
 msgstr ""
 
-#: inc/helper.php:1982
+#: inc/helper.php:2051
 msgid "Launch Beautiful Websites in Minutes!"
 msgstr ""
 
-#: inc/helper.php:1983
+#: inc/helper.php:2052
 msgid "Choose from professionally designed templates, import with one click, and customize effortlessly to match your brand."
 msgstr ""
 
-#: inc/helper.php:1995
+#: inc/helper.php:2064
 msgid "Ultimate Addons for Elementor"
 msgstr ""
 
-#: inc/helper.php:1996
+#: inc/helper.php:2065
 msgid "Power Up Elementor to Build Stunning Websites Faster!"
 msgstr ""
 
-#: inc/helper.php:1997
+#: inc/helper.php:2066
 msgid "Enhance Elementor with powerful widgets and templates. Build stunning, high-performing websites faster with creative design elements and seamless customization."
 msgstr ""
 
-#: inc/helper.php:2005
+#: inc/helper.php:2074
 msgid "SureRank"
 msgstr ""
 
-#: inc/helper.php:2006
+#: inc/helper.php:2075
 msgid "Elevate Your SEO and Climb Search Rankings Effortlessly!"
 msgstr ""
 
-#: inc/helper.php:2007
+#: inc/helper.php:2076
 msgid "Boost your website's visibility with smart SEO automation. Optimize content, track keyword performance, and get actionable insights, all inside WordPress."
 msgstr ""
 
-#: inc/helper.php:2301
+#: inc/helper.php:2370
 msgid "Invalid nonce action or name."
 msgstr ""
 
-#: inc/helper.php:2326
+#: inc/helper.php:2395
 msgid "Invalid request type."
 msgstr ""
 
-#: inc/helper.php:2334
+#: inc/helper.php:2403
 msgid "You do not have permission to perform this action."
 msgstr ""
 
-#: inc/helper.php:2494
+#: inc/helper.php:2563
 msgid "Blank Form"
 msgstr ""
 
@@ -8445,82 +8451,539 @@ msgstr ""
 msgid "(unnamed field)"
 msgstr ""
 
-#: inc/migrator/bootstrap.php:198
-#: inc/migrator/bootstrap.php:231
+#: inc/migrator/bootstrap.php:200
+#: inc/migrator/bootstrap.php:233
 msgid "Unknown migration source."
 msgstr ""
 
-#: inc/migrator/bootstrap.php:204
-#: inc/migrator/bootstrap.php:237
+#: inc/migrator/bootstrap.php:206
+#: inc/migrator/bootstrap.php:239
 msgid "Source plugin is not active."
 msgstr ""
 
-#: inc/migrator/importers/cf7-importer.php:131
+#: inc/migrator/importers/cf7-importer.php:132
 msgid "Untitled Form"
 msgstr ""
 
 #. translators: %s: form title from the source CF7 form.
-#: inc/migrator/importers/cf7-importer.php:160
+#: inc/migrator/importers/cf7-importer.php:161
 #, php-format
 msgid "New submission: %s"
 msgstr ""
 
-#: inc/migrator/importers/cf7-importer.php:447
+#: inc/migrator/importers/cf7-importer.php:448
 msgid "Multi-Step Forms addon"
 msgstr ""
 
-#: inc/migrator/importers/cf7-importer.php:454
+#: inc/migrator/importers/cf7-importer.php:455
 msgid "Conditional Fields addon"
 msgstr ""
 
-#: inc/migrator/importers/gravity-importer.php:125
+#: inc/migrator/importers/fluent-importer.php:369
+msgid "Fluent Forms"
+msgstr ""
+
+#: inc/migrator/importers/fluent-importer.php:502
+msgid "(untitled Fluent form)"
+msgstr ""
+
+#. translators: %s: comma-separated list of Fluent smart codes.
+#: inc/migrator/importers/fluent-importer.php:566
+#, php-format
+msgid "smart codes with no SureForms equivalent were removed: %s"
+msgstr ""
+
+#: inc/migrator/importers/fluent-importer.php:971
+msgid "Nested field"
+msgstr ""
+
+#: inc/migrator/importers/fluent-importer.php:991
+msgid "Accordion (children imported without the accordion)"
+msgstr ""
+
+#. translators: %d: step number.
+#: inc/migrator/importers/fluent-importer.php:1114
+#, php-format
+msgid "Step %d"
+msgstr ""
+
+#. translators: %s: "needs SureForms Premium" or "update SureForms Premium".
+#: inc/migrator/importers/fluent-importer.php:1124
+#, php-format
+msgid "Multi-step layout (%s; all steps imported as one page)"
+msgstr ""
+
+#. translators: %d: column number.
+#: inc/migrator/importers/fluent-importer.php:1421
+#, php-format
+msgid "Column %d"
+msgstr ""
+
+#. translators: %s: "needs SureForms Premium" or "update SureForms Premium".
+#: inc/migrator/importers/fluent-importer.php:1456
+#, php-format
+msgid "Repeater (%s; columns imported as separate fields)"
+msgstr ""
+
+#: inc/migrator/importers/fluent-importer.php:1530
+msgid "Password (imported as a plain text field)"
+msgstr ""
+
+#: inc/migrator/importers/fluent-importer.php:1532
+msgid "Color Picker (imported as a text field)"
+msgstr ""
+
+#: inc/migrator/importers/fluent-importer.php:1598
+msgid "Date / Time (time part dropped; imported as a date picker)"
+msgstr ""
+
+#. translators: %d: number of stars in the source rating.
+#: inc/migrator/importers/fluent-importer.php:1615
+#, php-format
+msgid "Rating (%d-point scale imported as 5 stars)"
+msgstr ""
+
+#: inc/migrator/importers/fluent-importer.php:1639
+#: assets/build/formEditor.js:172
+#: assets/build/settings.js:172
+msgid "HTML"
+msgstr ""
+
+#. translators: %s: "needs SureForms Premium" or "update SureForms Premium".
+#: inc/migrator/importers/fluent-importer.php:1655
+#, php-format
+msgid "Date / Time (%s; imported as a text field)"
+msgstr ""
+
+#: inc/migrator/importers/fluent-importer.php:1708
+msgid "Post selection (imported as a fixed list of the current posts)"
+msgstr ""
+
+#: inc/migrator/importers/fluent-importer.php:1721
+msgid "\"Other\" option (not imported)"
+msgstr ""
+
+#: inc/migrator/importers/fluent-importer.php:1728
+msgid "Dynamic field (imported with a fixed snapshot of its options)"
+msgstr ""
+
+#. translators: %s: post type key
+#: inc/migrator/importers/fluent-importer.php:1870
+#, php-format
+msgid "Post selection for the non-public post type \"%s\" was imported empty"
+msgstr ""
+
+#. translators: %d: size limit in MB.
+#: inc/migrator/importers/fluent-importer.php:1963
+#, php-format
+msgid "Maximum file size rounded up to %d MB (SureForms sets limits in whole MB)"
+msgstr ""
+
+#: inc/migrator/importers/fluent-importer.php:2234
+msgid "Conditional logic (too complex; partially imported)"
+msgstr ""
+
+#: inc/migrator/importers/fluent-importer.php:2292
+msgid "Conditional logic (some rules could not be translated)"
+msgstr ""
+
+#: inc/migrator/importers/fluent-importer.php:2423
+msgid "Calculation formula references a field that was not imported"
+msgstr ""
+
+#: inc/migrator/importers/fluent-importer.php:2426
+msgid "Calculation uses choice \"calc values\"; verify the formula after import"
+msgstr ""
+
+#: inc/migrator/importers/fluent-importer.php:2469
+msgid "admin approval"
+msgstr ""
+
+#: inc/migrator/importers/fluent-importer.php:2471
+msgid "double opt-in confirmation"
+msgstr ""
+
+#: inc/migrator/importers/fluent-importer.php:2526
+#: inc/payments/payment-history-shortcode.php:600
+#: assets/build/blocks.js:172
+#: assets/build/dashboard.js:172
+#: assets/build/entries.js:172
+#: assets/build/formEditor.js:172
+#: assets/build/payments.js:172
+msgid "Next"
+msgstr ""
+
+#: inc/migrator/importers/fluent-importer.php:2527
+#: inc/payments/payment-history-shortcode.php:595
+#: assets/build/entries.js:172
+#: assets/build/formEditor.js:172
+#: assets/build/payments.js:172
+msgid "Previous"
+msgstr ""
+
+#. translators: %s: comma-separated list of Fluent settings.
+#: inc/migrator/importers/fluent-importer.php:2543
+#, php-format
+msgid "settings not imported: %s"
+msgstr ""
+
+#: inc/migrator/importers/fluent-importer.php:2578
+msgid "Confirmation redirect page no longer exists (message shown instead)"
+msgstr ""
+
+#: inc/migrator/importers/fluent-importer.php:2583
+msgid "Confirmation redirect URL contains smart codes (removed)"
+msgstr ""
+
+#. translators: %d: confirmation number.
+#: inc/migrator/importers/fluent-importer.php:2652
+#, php-format
+msgid "Confirmation %d"
+msgstr ""
+
+#. translators: %s: confirmation name.
+#: inc/migrator/importers/fluent-importer.php:2657
+#, php-format
+msgid "confirmation \"%s\" was imported switched off because some of its conditions could not be translated; review it before turning it on"
+msgstr ""
+
+#: inc/migrator/importers/fluent-importer.php:2712
+msgid "Notification"
+msgstr ""
+
+#. translators: %s: notification name.
+#: inc/migrator/importers/fluent-importer.php:2724
+#, php-format
+msgid "attachments on notification \"%s\" (not imported)"
+msgstr ""
+
+#. translators: %s: notification name.
+#: inc/migrator/importers/fluent-importer.php:2741
+#, php-format
+msgid "the \"send to\" field of notification \"%s\" could not be found; it was imported switched off and set to the admin email"
+msgstr ""
+
+#. translators: %s: notification name.
+#: inc/migrator/importers/fluent-importer.php:2756
+#, php-format
+msgid "a routing rule on notification \"%s\" could not be translated; that recipient was imported switched off"
+msgstr ""
+
+#. translators: %s: notification name.
+#: inc/migrator/importers/fluent-importer.php:2759
+#, php-format
+msgid "a routing recipient of notification \"%s\" could not be resolved; it was imported switched off and set to the admin email"
+msgstr ""
+
+#. translators: %s: notification name.
+#: inc/migrator/importers/fluent-importer.php:2774
+#, php-format
+msgid "the \"send to\" address of notification \"%s\" could not be resolved; it was imported switched off and set to the admin email"
+msgstr ""
+
+#. translators: %s: notification name.
+#: inc/migrator/importers/fluent-importer.php:2778
+#, php-format
+msgid "notification \"%s\" has no recipient in Fluent Forms; it was imported switched off and set to the admin email"
+msgstr ""
+
+#. translators: %s: notification name.
+#: inc/migrator/importers/fluent-importer.php:2788
+#, php-format
+msgid "notification \"%s\" is sent after a successful payment in Fluent Forms; payments are not imported, so it was imported switched off"
+msgstr ""
+
+#. translators: 1: notification name, 2: "admin approval" or "double opt-in confirmation".
+#: inc/migrator/importers/fluent-importer.php:2792
+#, php-format
+msgid "notification \"%1$s\" is sent only after %2$s in Fluent Forms, which SureForms does not have; it was imported switched off"
+msgstr ""
+
+#. translators: %s: notification name.
+#: inc/migrator/importers/fluent-importer.php:2798
+#, php-format
+msgid "notification \"%s\" was imported switched off because some of its conditions could not be translated; review it before turning it on"
+msgstr ""
+
+#. translators: %s: notification name.
+#: inc/migrator/importers/fluent-importer.php:2821
+#, php-format
+msgid "notification \"%s\" combines \"any\" conditions with a routing rule, which cannot be imported as-is; it was imported switched off"
+msgstr ""
+
+#. translators: %s: notification name.
+#: inc/migrator/importers/fluent-importer.php:2830
+#, php-format
+msgid "notification \"%s\" has conditions, which need Conditional Emails in SureForms Premium; it was imported switched off"
+msgstr ""
+
+#. translators: %s: notification / confirmation name.
+#: inc/migrator/importers/fluent-importer.php:2878
+#, php-format
+msgid "grouped conditions on \"%s\" were reduced to the first group"
+msgstr ""
+
+#. translators: %s: notification / confirmation name.
+#: inc/migrator/importers/fluent-importer.php:2889
+#, php-format
+msgid "a condition on \"%s\" could not be translated"
+msgstr ""
+
+#: inc/migrator/importers/fluent-importer.php:3006
+msgid "IP / country / keyword restrictions (needs SureForms Premium; not imported)"
+msgstr ""
+
+#. translators: %s: period (day/week/month/year).
+#: inc/migrator/importers/fluent-importer.php:3048
+#, php-format
+msgid "entry limit per %s imported; the recurring window needs SureForms Premium (otherwise the limit counts all entries)"
+msgstr ""
+
+#: inc/migrator/importers/fluent-importer.php:3056
+msgid "form schedule dates could not be read (not imported)"
+msgstr ""
+
+#: inc/migrator/importers/fluent-importer.php:3081
+msgid "schedule weekdays (not imported; the form is open every day in the window)"
+msgstr ""
+
+#: inc/migrator/importers/fluent-importer.php:3106
+msgid "require login (needs SureForms Premium; not imported)"
+msgstr ""
+
+#: inc/migrator/importers/fluent-importer.php:3115
+msgid "empty-submission blocking (not imported)"
+msgstr ""
+
+#: inc/migrator/importers/fluent-importer.php:3177
+msgid "CAPTCHA (add the keys in SureForms → Settings → Security, then enable it on the form)"
+msgstr ""
+
+#: inc/migrator/importers/fluent-importer.php:3199
+msgid "Form styles (colours, fonts, spacing)"
+msgstr ""
+
+#: inc/migrator/importers/fluent-importer.php:3200
+msgid "Save progress between steps"
+msgstr ""
+
+#: inc/migrator/importers/fluent-importer.php:3201
+msgid "Double opt-in"
+msgstr ""
+
+#: inc/migrator/importers/fluent-importer.php:3202
+msgid "Admin approval"
+msgstr ""
+
+#: inc/migrator/importers/fluent-importer.php:3203
+msgid "Advanced validation"
+msgstr ""
+
+#: inc/migrator/importers/fluent-importer.php:3204
+#: assets/build/formEditor.js:172
+msgid "Custom CSS"
+msgstr ""
+
+#: inc/migrator/importers/fluent-importer.php:3205
+msgid "Custom JavaScript"
+msgstr ""
+
+#: inc/migrator/importers/fluent-importer.php:3206
+msgid "Payment settings"
+msgstr ""
+
+#: inc/migrator/importers/fluent-importer.php:3207
+#: assets/build/templatePicker.js:172
+msgid "Quiz"
+msgstr ""
+
+#: inc/migrator/importers/fluent-importer.php:3208
+#: assets/build/formEditor.js:172
+#: assets/build/templatePicker.js:172
+msgid "Conversational form"
+msgstr ""
+
+#: inc/migrator/importers/fluent-importer.php:3209
+msgid "Save & Resume"
+msgstr ""
+
+#: inc/migrator/importers/fluent-importer.php:3219
+msgid "Labels beside fields (SureForms shows labels above fields)"
+msgstr ""
+
+#: inc/migrator/importers/fluent-importer.php:3226
+msgid "Webhooks"
+msgstr ""
+
+#: inc/migrator/importers/fluent-importer.php:3227
+msgid "Post creation"
+msgstr ""
+
+#: inc/migrator/importers/fluent-importer.php:3228
+#: inc/migrator/importers/fluent-importer.php:3229
+msgid "PDF feeds"
+msgstr ""
+
+#: inc/migrator/importers/fluent-importer.php:3230
+msgid "Slack"
+msgstr ""
+
+#: inc/migrator/importers/fluent-importer.php:3466
+msgid "Chained Select"
+msgstr ""
+
+#: inc/migrator/importers/fluent-importer.php:3467
+msgid "Ranking"
+msgstr ""
+
+#: inc/migrator/importers/fluent-importer.php:3468
+#: assets/build/forms.js:172
+msgid "Shortcode"
+msgstr ""
+
+#: inc/migrator/importers/fluent-importer.php:3469
+msgid "Action Hook"
+msgstr ""
+
+#: inc/migrator/importers/fluent-importer.php:3470
+msgid "Save & Resume button"
+msgstr ""
+
+#: inc/migrator/importers/fluent-importer.php:3471
+msgid "Quiz Score"
+msgstr ""
+
+#: inc/migrator/importers/fluent-importer.php:3472
+msgid "ChatGPT chat"
+msgstr ""
+
+#: inc/migrator/importers/fluent-importer.php:3473
+msgid "Welcome Screen"
+msgstr ""
+
+#: inc/migrator/importers/fluent-importer.php:3474
+msgid "Coupon"
+msgstr ""
+
+#: inc/migrator/importers/fluent-importer.php:3480
+msgid "Post field"
+msgstr ""
+
+#: inc/migrator/importers/fluent-importer.php:3483
+msgid "Payment field"
+msgstr ""
+
+#. translators: %s: "needs SureForms Premium" or "update SureForms Premium".
+#: inc/migrator/importers/fluent-importer.php:3502
+#, php-format
+msgid "Hidden field (%s)"
+msgstr ""
+
+#. translators: %s: "needs SureForms Premium" or "update SureForms Premium".
+#: inc/migrator/importers/fluent-importer.php:3504
+#, php-format
+msgid "File upload (%s)"
+msgstr ""
+
+#. translators: %s: "needs SureForms Premium" or "update SureForms Premium".
+#: inc/migrator/importers/fluent-importer.php:3506
+#, php-format
+msgid "Image upload (%s)"
+msgstr ""
+
+#. translators: %s: "needs SureForms Premium" or "update SureForms Premium".
+#: inc/migrator/importers/fluent-importer.php:3508
+#, php-format
+msgid "Rating (%s)"
+msgstr ""
+
+#. translators: %s: "needs SureForms Premium" or "update SureForms Premium".
+#: inc/migrator/importers/fluent-importer.php:3510
+#, php-format
+msgid "Net Promoter Score (%s)"
+msgstr ""
+
+#. translators: %s: "needs SureForms Premium" or "update SureForms Premium".
+#: inc/migrator/importers/fluent-importer.php:3512
+#, php-format
+msgid "Range slider (%s)"
+msgstr ""
+
+#. translators: %s: "needs SureForms Premium" or "update SureForms Premium".
+#: inc/migrator/importers/fluent-importer.php:3514
+#, php-format
+msgid "Custom HTML (%s)"
+msgstr ""
+
+#. translators: %s: "needs SureForms Premium" or "update SureForms Premium".
+#: inc/migrator/importers/fluent-importer.php:3516
+#, php-format
+msgid "Signature (%s)"
+msgstr ""
+
+#: inc/migrator/importers/fluent-importer.php:3531
+msgid "update SureForms Premium to import it"
+msgstr ""
+
+#: inc/migrator/importers/fluent-importer.php:3532
+msgid "needs SureForms Premium"
+msgstr ""
+
+#. translators: 1: form title, 2: Fluent form id, 3: what was not imported.
+#: inc/migrator/importers/fluent-importer.php:3651
+#, php-format
+msgid "%1$s (Fluent #%2$d): %3$s"
+msgstr ""
+
+#: inc/migrator/importers/gravity-importer.php:126
 msgid "Gravity Forms"
 msgstr ""
 
-#: inc/migrator/importers/gravity-importer.php:226
+#: inc/migrator/importers/gravity-importer.php:227
 msgid "(untitled Gravity form)"
 msgstr ""
 
-#: inc/migrator/importers/gravity-importer.php:965
-#: inc/migrator/importers/wpforms-importer.php:984
+#: inc/migrator/importers/gravity-importer.php:966
+#: inc/migrator/importers/wpforms-importer.php:985
 #: assets/build/settings.js:172
 msgid "Admin Notification"
 msgstr ""
 
-#: inc/migrator/importers/ninja-importer.php:136
+#: inc/migrator/importers/ninja-importer.php:137
 msgid "Ninja Forms"
 msgstr ""
 
-#: inc/migrator/importers/ninja-importer.php:236
+#: inc/migrator/importers/ninja-importer.php:237
 msgid "(untitled Ninja form)"
 msgstr ""
 
-#: inc/migrator/importers/ninja-importer.php:755
+#: inc/migrator/importers/ninja-importer.php:756
 msgid "(Time)"
 msgstr ""
 
-#: inc/migrator/importers/ninja-importer.php:756
+#: inc/migrator/importers/ninja-importer.php:757
+#: assets/build/settings.js:172
 msgid "Time"
 msgstr ""
 
-#: inc/migrator/importers/wpforms-importer.php:115
+#: inc/migrator/importers/wpforms-importer.php:116
 #: modules/gutenberg/icons/icons-v6-3.php:4932
 msgid "WPForms"
 msgstr ""
 
-#: inc/migrator/importers/wpforms-importer.php:210
+#: inc/migrator/importers/wpforms-importer.php:211
 msgid "(untitled WPForms form)"
 msgstr ""
 
-#: inc/migrator/importers/wpforms-importer.php:771
+#: inc/migrator/importers/wpforms-importer.php:772
 msgid "word limit converted to character heuristic"
 msgstr ""
 
-#: inc/migrator/importers/wpforms-importer.php:969
+#: inc/migrator/importers/wpforms-importer.php:970
 msgid "Additional email notifications (only the first was imported)"
 msgstr ""
 
-#: inc/migrator/importers/wpforms-importer.php:1007
+#: inc/migrator/importers/wpforms-importer.php:1008
 msgid "Additional confirmations (only the first was imported)"
 msgstr ""
 
@@ -10287,22 +10750,6 @@ msgstr[1] ""
 msgid "Showing %1$d–%2$d of %3$d transactions"
 msgstr ""
 
-#: inc/payments/payment-history-shortcode.php:595
-#: assets/build/entries.js:172
-#: assets/build/formEditor.js:172
-#: assets/build/payments.js:172
-msgid "Previous"
-msgstr ""
-
-#: inc/payments/payment-history-shortcode.php:600
-#: assets/build/blocks.js:172
-#: assets/build/dashboard.js:172
-#: assets/build/entries.js:172
-#: assets/build/formEditor.js:172
-#: assets/build/payments.js:172
-msgid "Next"
-msgstr ""
-
 #: inc/payments/payment-history-shortcode.php:909
 msgctxt "billing interval"
 msgid "day"
@@ -10912,80 +11359,80 @@ msgstr ""
 msgid "Created via subscription billing cycle"
 msgstr ""
 
-#: inc/post-types.php:99
+#: inc/post-types.php:122
 msgid "Edit this form"
 msgstr ""
 
-#: inc/post-types.php:247
+#: inc/post-types.php:270
 msgid "No records found"
 msgstr ""
 
-#: inc/post-types.php:248
+#: inc/post-types.php:271
 msgid "This is where your form entries will appear"
 msgstr ""
 
-#: inc/post-types.php:265
+#: inc/post-types.php:288
 msgctxt "post type general name"
 msgid "Forms"
 msgstr ""
 
-#: inc/post-types.php:266
+#: inc/post-types.php:289
 msgctxt "post type singular name"
 msgid "Form"
 msgstr ""
 
-#: inc/post-types.php:267
+#: inc/post-types.php:290
 msgctxt "admin menu"
 msgid "Forms"
 msgstr ""
 
-#: inc/post-types.php:268
+#: inc/post-types.php:291
 msgctxt "form"
 msgid "Add New"
 msgstr ""
 
-#: inc/post-types.php:269
+#: inc/post-types.php:292
 #: assets/build/forms.js:172
 #: assets/build/templatePicker.js:172
 msgid "Add New Form"
 msgstr ""
 
-#: inc/post-types.php:272
+#: inc/post-types.php:295
 #: assets/build/forms.js:172
 #: assets/build/payments.js:172
 msgid "View Form"
 msgstr ""
 
-#: inc/post-types.php:273
+#: inc/post-types.php:296
 msgid "View Forms"
 msgstr ""
 
-#: inc/post-types.php:275
+#: inc/post-types.php:298
 msgid "Search Forms"
 msgstr ""
 
-#: inc/post-types.php:276
+#: inc/post-types.php:299
 msgid "Parent Forms:"
 msgstr ""
 
-#: inc/post-types.php:277
+#: inc/post-types.php:300
 msgid "No forms found."
 msgstr ""
 
-#: inc/post-types.php:278
+#: inc/post-types.php:301
 msgid "No forms found in Trash."
 msgstr ""
 
-#: inc/post-types.php:279
+#: inc/post-types.php:302
 msgid "Form published."
 msgstr ""
 
-#: inc/post-types.php:280
+#: inc/post-types.php:303
 msgid "Form updated."
 msgstr ""
 
-#: inc/post-types.php:1263
-#: inc/post-types.php:1303
+#: inc/post-types.php:1290
+#: inc/post-types.php:1330
 msgid "This form is closed. The submission period has ended."
 msgstr ""
 
@@ -11239,6 +11686,7 @@ msgstr ""
 #: modules/gutenberg/classes/class-spec-block-config.php:585
 #: modules/gutenberg/icons/icons-v6-1.php:4571
 #: assets/build/formEditor.js:172
+#: assets/build/settings.js:172
 #: assets/build/templatePicker.js:172
 #: modules/gutenberg/build/blocks-placeholder.js:9
 #: modules/gutenberg/build/blocks.js:6
@@ -20954,6 +21402,7 @@ msgstr ""
 
 #: assets/build/entries.js:172
 #: assets/build/formEditor.js:172
+#: assets/build/settings.js:172
 msgid "Repeater"
 msgstr ""
 
@@ -21540,10 +21989,6 @@ msgid "Compliance Settings"
 msgstr ""
 
 #: assets/build/formEditor.js:172
-msgid "Custom CSS"
-msgstr ""
-
-#: assets/build/formEditor.js:172
 msgid "Add custom CSS rules to style this specific form independently of global styles."
 msgstr ""
 
@@ -21646,11 +22091,6 @@ msgstr ""
 #: assets/build/formEditor.js:172
 #: assets/build/settings.js:172
 msgid "Visual"
-msgstr ""
-
-#: assets/build/formEditor.js:172
-#: assets/build/settings.js:172
-msgid "HTML"
 msgstr ""
 
 #: assets/build/formEditor.js:172
@@ -22946,11 +23386,6 @@ msgstr ""
 
 #: assets/build/formEditor.js:172
 #: assets/build/templatePicker.js:172
-msgid "Conversational form"
-msgstr ""
-
-#: assets/build/formEditor.js:172
-#: assets/build/templatePicker.js:172
 msgid "Survey reports"
 msgstr ""
 
@@ -22995,6 +23430,7 @@ msgid "Repeatable fields"
 msgstr ""
 
 #: assets/build/formEditor.js:172
+#: assets/build/settings.js:172
 #: assets/build/templatePicker.js:172
 msgid "Slider"
 msgstr ""
@@ -23005,6 +23441,7 @@ msgid "Multi-step"
 msgstr ""
 
 #: assets/build/formEditor.js:172
+#: assets/build/settings.js:172
 #: assets/build/templatePicker.js:172
 msgid "File upload"
 msgstr ""
@@ -23025,6 +23462,7 @@ msgid "NPS score"
 msgstr ""
 
 #: assets/build/formEditor.js:172
+#: assets/build/settings.js:172
 #: assets/build/templatePicker.js:172
 msgid "Rating"
 msgstr ""
@@ -23156,6 +23594,7 @@ msgid "Time Picker"
 msgstr ""
 
 #: assets/build/formEditor.js:172
+#: assets/build/settings.js:172
 msgid "Hidden"
 msgstr ""
 
@@ -23192,6 +23631,7 @@ msgid "Customize with SureForms"
 msgstr ""
 
 #: assets/build/formEditor.js:172
+#: assets/build/settings.js:172
 msgid "Page break"
 msgstr ""
 
@@ -23370,10 +23810,6 @@ msgstr ""
 
 #: assets/build/forms.js:172
 msgid "(Draft)"
-msgstr ""
-
-#: assets/build/forms.js:172
-msgid "Shortcode"
 msgstr ""
 
 #: assets/build/forms.js:172
@@ -24261,7 +24697,7 @@ msgid "Migration"
 msgstr ""
 
 #: assets/build/settings.js:172
-msgid "Import forms from Contact Form 7, WPForms, Gravity Forms, and other plugins into SureForms."
+msgid "Import forms from Contact Form 7, WPForms, Gravity Forms, Fluent Forms, and other plugins into SureForms."
 msgstr ""
 
 #: assets/build/settings.js:172
@@ -25003,7 +25439,7 @@ msgid "Turn off anyway"
 msgstr ""
 
 #: assets/build/settings.js:172
-msgid "No supported form plugins are active on this site. Activate one (such as Contact Form 7) with at least one form to import it into SureForms."
+msgid "No forms to import were found on this site. Activate a supported form plugin (such as Contact Form 7 or Fluent Forms) with at least one form to import it into SureForms."
 msgstr ""
 
 #: assets/build/settings.js:172
@@ -25078,6 +25514,10 @@ msgstr ""
 
 #: assets/build/settings.js:172
 msgid "Consent"
+msgstr ""
+
+#: assets/build/settings.js:172
+msgid "Net Promoter Score"
 msgstr ""
 
 #: assets/build/settings.js:172
@@ -25573,10 +26013,6 @@ msgstr ""
 
 #: assets/build/templatePicker.js:172
 msgid "Boosts completion rates with a friendly interface"
-msgstr ""
-
-#: assets/build/templatePicker.js:172
-msgid "Quiz"
 msgstr ""
 
 #: assets/build/templatePicker.js:172

@@ -1,0 +1,2894 @@
+{
+    "form_fields": {
+        "fields": [
+            {
+                "index": 0,
+                "element": "input_name",
+                "attributes": {
+                    "autocomplete": "",
+                    "name": "names",
+                    "data-type": "name-element"
+                },
+                "settings": {
+                    "container_class": "",
+                    "admin_field_label": "Full Name",
+                    "conditional_logics": []
+                },
+                "fields": {
+                    "first_name": {
+                        "element": "input_text",
+                        "attributes": {
+                            "type": "text",
+                            "name": "first_name",
+                            "value": "",
+                            "id": "",
+                            "class": "",
+                            "placeholder": "Enter Your First Name",
+                            "maxlength": ""
+                        },
+                        "settings": {
+                            "container_class": "",
+                            "label": "First Name",
+                            "help_message": "",
+                            "visible": true,
+                            "label_placement": "top",
+                            "label_placement_options": [
+                                {
+                                    "value": "",
+                                    "label": "Default"
+                                },
+                                {
+                                    "value": "top",
+                                    "label": "Top"
+                                },
+                                {
+                                    "value": "right",
+                                    "label": "Right"
+                                },
+                                {
+                                    "value": "bottom",
+                                    "label": "Bottom"
+                                },
+                                {
+                                    "value": "left",
+                                    "label": "Left"
+                                },
+                                {
+                                    "value": "hide_label",
+                                    "label": "Hidden"
+                                }
+                            ],
+                            "validation_rules": {
+                                "required": {
+                                    "value": false,
+                                    "message": "This field is required",
+                                    "global_message": "This field is required",
+                                    "global": true
+                                }
+                            },
+                            "conditional_logics": []
+                        },
+                        "editor_options": {
+                            "template": "inputText"
+                        }
+                    },
+                    "middle_name": {
+                        "element": "input_text",
+                        "attributes": {
+                            "type": "text",
+                            "name": "middle_name",
+                            "value": "",
+                            "id": "",
+                            "class": "",
+                            "placeholder": "Enter Your Middle Name",
+                            "required": false,
+                            "maxlength": ""
+                        },
+                        "settings": {
+                            "container_class": "",
+                            "label": "Middle Name",
+                            "help_message": "",
+                            "error_message": "",
+                            "label_placement": "top",
+                            "label_placement_options": [
+                                {
+                                    "value": "",
+                                    "label": "Default"
+                                },
+                                {
+                                    "value": "top",
+                                    "label": "Top"
+                                },
+                                {
+                                    "value": "right",
+                                    "label": "Right"
+                                },
+                                {
+                                    "value": "bottom",
+                                    "label": "Bottom"
+                                },
+                                {
+                                    "value": "left",
+                                    "label": "Left"
+                                },
+                                {
+                                    "value": "hide_label",
+                                    "label": "Hidden"
+                                }
+                            ],
+                            "visible": false,
+                            "validation_rules": {
+                                "required": {
+                                    "value": false,
+                                    "message": "This field is required",
+                                    "global_message": "This field is required",
+                                    "global": true
+                                }
+                            },
+                            "conditional_logics": []
+                        },
+                        "editor_options": {
+                            "template": "inputText"
+                        }
+                    },
+                    "last_name": {
+                        "element": "input_text",
+                        "attributes": {
+                            "type": "text",
+                            "name": "last_name",
+                            "value": "",
+                            "id": "",
+                            "class": "",
+                            "placeholder": "Enter Your Last Name",
+                            "required": false,
+                            "maxlength": ""
+                        },
+                        "settings": {
+                            "container_class": "",
+                            "label": "Last Name",
+                            "help_message": "",
+                            "error_message": "",
+                            "label_placement": "top",
+                            "label_placement_options": [
+                                {
+                                    "value": "",
+                                    "label": "Default"
+                                },
+                                {
+                                    "value": "top",
+                                    "label": "Top"
+                                },
+                                {
+                                    "value": "right",
+                                    "label": "Right"
+                                },
+                                {
+                                    "value": "bottom",
+                                    "label": "Bottom"
+                                },
+                                {
+                                    "value": "left",
+                                    "label": "Left"
+                                },
+                                {
+                                    "value": "hide_label",
+                                    "label": "Hidden"
+                                }
+                            ],
+                            "visible": true,
+                            "validation_rules": {
+                                "required": {
+                                    "value": false,
+                                    "message": "This field is required",
+                                    "global_message": "This field is required",
+                                    "global": true
+                                }
+                            },
+                            "conditional_logics": []
+                        },
+                        "editor_options": {
+                            "template": "inputText"
+                        }
+                    }
+                },
+                "editor_options": {
+                    "title": "Name Fields",
+                    "element": "name-fields",
+                    "icon_class": "ff-edit-name",
+                    "template": "nameFields"
+                },
+                "uniqElKey": "el_ks1"
+            },
+            {
+                "index": 1,
+                "element": "input_email",
+                "attributes": {
+                    "autocomplete": "",
+                    "type": "email",
+                    "name": "email",
+                    "value": "",
+                    "id": "",
+                    "class": "",
+                    "placeholder": "Email Address"
+                },
+                "settings": {
+                    "container_class": "",
+                    "label": "Email",
+                    "label_placement": "",
+                    "help_message": "",
+                    "admin_field_label": "Email",
+                    "prefix_label": "",
+                    "suffix_label": "",
+                    "validation_rules": {
+                        "required": {
+                            "value": true,
+                            "message": "This field is required",
+                            "global_message": "This field is required",
+                            "global": true
+                        },
+                        "email": {
+                            "value": true,
+                            "message": "This field must contain a valid email",
+                            "global_message": "This field must contain a valid email",
+                            "global": true
+                        }
+                    },
+                    "conditional_logics": [],
+                    "is_unique": "no",
+                    "unique_validation_message": "Email address need to be unique."
+                },
+                "editor_options": {
+                    "title": "Email",
+                    "icon_class": "ff-edit-email",
+                    "template": "inputText"
+                },
+                "uniqElKey": "el_ks2"
+            },
+            {
+                "index": 2,
+                "element": "input_text",
+                "attributes": {
+                    "autocomplete": "",
+                    "type": "text",
+                    "name": "company",
+                    "data-mask": "",
+                    "value": "",
+                    "class": "",
+                    "placeholder": "",
+                    "maxlength": 60
+                },
+                "settings": {
+                    "container_class": "",
+                    "label": "Company",
+                    "label_placement": "",
+                    "admin_field_label": "Company",
+                    "help_message": "",
+                    "temp_mask": "",
+                    "prefix_label": "",
+                    "suffix_label": "",
+                    "mobile_keyboard_type": "",
+                    "data-mask-reverse": "no",
+                    "data-clear-if-not-match": "no",
+                    "validation_rules": {
+                        "required": {
+                            "value": false,
+                            "message": "This field is required",
+                            "global_message": "This field is required",
+                            "global": true
+                        }
+                    },
+                    "conditional_logics": []
+                },
+                "editor_options": {
+                    "title": "Mask Input",
+                    "icon_class": "ff-edit-mask",
+                    "template": "inputText"
+                },
+                "uniqElKey": "el_ks3"
+            },
+            {
+                "index": 2,
+                "element": "input_text",
+                "attributes": {
+                    "autocomplete": "",
+                    "type": "text",
+                    "name": "masked",
+                    "data-mask": "(999) 999-9999",
+                    "value": "",
+                    "class": "",
+                    "placeholder": ""
+                },
+                "settings": {
+                    "container_class": "",
+                    "label": "Masked Phone",
+                    "label_placement": "",
+                    "admin_field_label": "Masked Phone",
+                    "help_message": "",
+                    "temp_mask": "",
+                    "prefix_label": "",
+                    "suffix_label": "",
+                    "mobile_keyboard_type": "",
+                    "data-mask-reverse": "no",
+                    "data-clear-if-not-match": "no",
+                    "validation_rules": {
+                        "required": {
+                            "value": false,
+                            "message": "This field is required",
+                            "global_message": "This field is required",
+                            "global": true
+                        }
+                    },
+                    "conditional_logics": []
+                },
+                "editor_options": {
+                    "title": "Mask Input",
+                    "icon_class": "ff-edit-mask",
+                    "template": "inputText"
+                },
+                "uniqElKey": "el_ks4"
+            },
+            {
+                "index": 6,
+                "element": "container",
+                "attributes": [],
+                "settings": {
+                    "container_class": "",
+                    "conditional_logics": [],
+                    "container_width": "",
+                    "is_width_auto_calc": true
+                },
+                "columns": [
+                    {
+                        "width": 50,
+                        "fields": [
+                            {
+                                "index": 2,
+                                "element": "input_text",
+                                "attributes": {
+                                    "autocomplete": "",
+                                    "type": "text",
+                                    "name": "col_left",
+                                    "data-mask": "",
+                                    "value": "",
+                                    "class": "",
+                                    "placeholder": ""
+                                },
+                                "settings": {
+                                    "container_class": "",
+                                    "label": "Left Column",
+                                    "label_placement": "",
+                                    "admin_field_label": "Left Column",
+                                    "help_message": "",
+                                    "temp_mask": "",
+                                    "prefix_label": "",
+                                    "suffix_label": "",
+                                    "mobile_keyboard_type": "",
+                                    "data-mask-reverse": "no",
+                                    "data-clear-if-not-match": "no",
+                                    "validation_rules": {
+                                        "required": {
+                                            "value": false,
+                                            "message": "This field is required",
+                                            "global_message": "This field is required",
+                                            "global": true
+                                        }
+                                    },
+                                    "conditional_logics": []
+                                },
+                                "editor_options": {
+                                    "title": "Mask Input",
+                                    "icon_class": "ff-edit-mask",
+                                    "template": "inputText"
+                                },
+                                "uniqElKey": "el_ks5"
+                            }
+                        ]
+                    },
+                    {
+                        "width": 50,
+                        "fields": [
+                            {
+                                "index": 11,
+                                "element": "input_url",
+                                "attributes": {
+                                    "autocomplete": "",
+                                    "type": "url",
+                                    "name": "website",
+                                    "value": "",
+                                    "class": "",
+                                    "placeholder": ""
+                                },
+                                "settings": {
+                                    "container_class": "",
+                                    "label": "Website",
+                                    "admin_field_label": "Website",
+                                    "label_placement": "",
+                                    "help_message": "",
+                                    "prefix_label": "",
+                                    "suffix_label": "",
+                                    "validation_rules": {
+                                        "required": {
+                                            "value": false,
+                                            "message": "This field is required",
+                                            "global_message": "This field is required",
+                                            "global": true
+                                        },
+                                        "url": {
+                                            "value": true,
+                                            "message": "This field must contain a valid url",
+                                            "global_message": "This field must contain a valid url",
+                                            "global": true
+                                        }
+                                    },
+                                    "conditional_logics": []
+                                },
+                                "editor_options": {
+                                    "title": "Website URL",
+                                    "icon_class": "ff-edit-website-url",
+                                    "template": "inputText"
+                                },
+                                "uniqElKey": "el_ks6"
+                            }
+                        ]
+                    }
+                ],
+                "editor_options": {
+                    "title": "Six Column Container",
+                    "icon_class": "ff-edit-three-column"
+                },
+                "uniqElKey": "el_ks_cont"
+            },
+            {
+                "index": 7,
+                "element": "form_step",
+                "attributes": {
+                    "id": "",
+                    "class": ""
+                },
+                "settings": {
+                    "prev_btn": {
+                        "type": "default",
+                        "text": "Previous",
+                        "img_url": ""
+                    },
+                    "next_btn": {
+                        "type": "default",
+                        "text": "Next",
+                        "img_url": ""
+                    }
+                },
+                "editor_options": {
+                    "title": "Form Step",
+                    "icon_class": "ff-edit-step",
+                    "template": "formStep"
+                },
+                "uniqElKey": "el_ks7"
+            },
+            {
+                "index": 10,
+                "element": "select",
+                "attributes": {
+                    "autocomplete": "",
+                    "name": "dropdown",
+                    "value": [],
+                    "id": "",
+                    "class": "",
+                    "placeholder": "",
+                    "multiple": true
+                },
+                "settings": {
+                    "dynamic_default_value": "",
+                    "help_message": "",
+                    "container_class": "",
+                    "label": "Department",
+                    "admin_field_label": "Department",
+                    "label_placement": "",
+                    "placeholder": "",
+                    "max_selection": "",
+                    "advanced_options": [
+                        {
+                            "label": "Sales",
+                            "value": "sales"
+                        },
+                        {
+                            "label": "Support",
+                            "value": "support"
+                        },
+                        {
+                            "label": "Billing",
+                            "value": "billing"
+                        }
+                    ],
+                    "calc_value_status": false,
+                    "enable_image_input": false,
+                    "enable_option_groups": "no",
+                    "randomize_options": "no",
+                    "validation_rules": {
+                        "required": {
+                            "value": false,
+                            "message": "This field is required",
+                            "global_message": "This field is required",
+                            "global": true
+                        },
+                        "max_selection": {
+                            "value": "",
+                            "message": "You have selected more options than allowed",
+                            "global_message": "You have selected more options than allowed",
+                            "global": true
+                        },
+                        "min_selection": {
+                            "value": "",
+                            "message": "Please select at least the minimum number of options",
+                            "global_message": "Please select at least the minimum number of options",
+                            "global": true
+                        }
+                    },
+                    "conditional_logics": []
+                },
+                "editor_options": {
+                    "title": "Multiple Choice",
+                    "icon_class": "ff-edit-multiple-choice",
+                    "element": "select",
+                    "template": "select"
+                },
+                "uniqElKey": "el_ks8"
+            },
+            {
+                "index": 10,
+                "element": "select",
+                "attributes": {
+                    "autocomplete": "",
+                    "name": "multi_select",
+                    "value": [],
+                    "id": "",
+                    "class": "",
+                    "placeholder": "",
+                    "multiple": true
+                },
+                "settings": {
+                    "dynamic_default_value": "",
+                    "help_message": "",
+                    "container_class": "",
+                    "label": "Interests",
+                    "admin_field_label": "Interests",
+                    "label_placement": "",
+                    "placeholder": "",
+                    "max_selection": 2,
+                    "advanced_options": [
+                        {
+                            "label": "Option 1",
+                            "value": "Option 1",
+                            "calc_value": ""
+                        },
+                        {
+                            "label": "Option 2",
+                            "value": "Option 2",
+                            "calc_value": ""
+                        }
+                    ],
+                    "calc_value_status": false,
+                    "enable_image_input": false,
+                    "enable_option_groups": "no",
+                    "randomize_options": "no",
+                    "validation_rules": {
+                        "required": {
+                            "value": false,
+                            "message": "This field is required",
+                            "global_message": "This field is required",
+                            "global": true
+                        },
+                        "max_selection": {
+                            "value": "",
+                            "message": "You have selected more options than allowed",
+                            "global_message": "You have selected more options than allowed",
+                            "global": true
+                        },
+                        "min_selection": {
+                            "value": "",
+                            "message": "Please select at least the minimum number of options",
+                            "global_message": "Please select at least the minimum number of options",
+                            "global": true
+                        }
+                    },
+                    "conditional_logics": []
+                },
+                "editor_options": {
+                    "title": "Multiple Choice",
+                    "icon_class": "ff-edit-multiple-choice",
+                    "element": "select",
+                    "template": "select"
+                },
+                "uniqElKey": "el_ks9"
+            },
+            {
+                "index": 8,
+                "element": "input_radio",
+                "attributes": {
+                    "type": "radio",
+                    "name": "contact_pref",
+                    "value": ""
+                },
+                "settings": {
+                    "dynamic_default_value": "",
+                    "container_class": "",
+                    "label": "Contact Preference",
+                    "admin_field_label": "Contact Preference",
+                    "label_placement": "",
+                    "display_type": "",
+                    "help_message": "",
+                    "randomize_options": "no",
+                    "advanced_options": [
+                        {
+                            "label": "Yes",
+                            "value": "yes",
+                            "calc_value": "",
+                            "image": ""
+                        },
+                        {
+                            "label": "No",
+                            "value": "no",
+                            "calc_value": "",
+                            "image": ""
+                        }
+                    ],
+                    "calc_value_status": false,
+                    "enable_image_input": false,
+                    "values_visible": false,
+                    "enable_other_option": "no",
+                    "other_option_label": "Other",
+                    "other_option_placeholder": "Please specify...",
+                    "other_option_required_message": "Please specify a value for the selected \"Other\" option",
+                    "validation_rules": {
+                        "required": {
+                            "value": false,
+                            "message": "This field is required",
+                            "global_message": "This field is required",
+                            "global": true
+                        }
+                    },
+                    "conditional_logics": [],
+                    "layout_class": ""
+                },
+                "editor_options": {
+                    "title": "Radio Field",
+                    "icon_class": "ff-edit-radio",
+                    "element": "input-radio",
+                    "template": "inputCheckable"
+                },
+                "uniqElKey": "el_ks10"
+            },
+            {
+                "index": 9,
+                "element": "input_checkbox",
+                "attributes": {
+                    "type": "checkbox",
+                    "name": "checkbox",
+                    "value": []
+                },
+                "settings": {
+                    "dynamic_default_value": "",
+                    "container_class": "",
+                    "label": "Topics",
+                    "admin_field_label": "Topics",
+                    "label_placement": "",
+                    "display_type": "",
+                    "help_message": "",
+                    "advanced_options": [
+                        {
+                            "label": "Item 1",
+                            "value": "Item 1",
+                            "calc_value": "",
+                            "image": ""
+                        },
+                        {
+                            "label": "Item 2",
+                            "value": "Item 2",
+                            "calc_value": "",
+                            "image": ""
+                        },
+                        {
+                            "label": "Item 3",
+                            "value": "Item 3",
+                            "calc_value": "",
+                            "image": ""
+                        }
+                    ],
+                    "calc_value_status": false,
+                    "enable_image_input": false,
+                    "values_visible": false,
+                    "randomize_options": "no",
+                    "enable_other_option": "no",
+                    "other_option_label": "Other",
+                    "other_option_placeholder": "Please specify...",
+                    "other_option_required_message": "Please specify a value for the selected \"Other\" option",
+                    "validation_rules": {
+                        "required": {
+                            "value": false,
+                            "message": "This field is required",
+                            "global_message": "This field is required",
+                            "global": true
+                        },
+                        "max_selection": {
+                            "value": "",
+                            "message": "You have selected more options than allowed",
+                            "global_message": "You have selected more options than allowed",
+                            "global": true
+                        },
+                        "min_selection": {
+                            "value": "",
+                            "message": "Please select at least the minimum number of options",
+                            "global_message": "Please select at least the minimum number of options",
+                            "global": true
+                        }
+                    },
+                    "conditional_logics": {
+                        "status": true,
+                        "type": "any",
+                        "conditions": [
+                            {
+                                "field": "dropdown",
+                                "operator": "=",
+                                "value": "sales"
+                            },
+                            {
+                                "field": "dropdown",
+                                "operator": "=",
+                                "value": "billing"
+                            }
+                        ]
+                    },
+                    "layout_class": ""
+                },
+                "editor_options": {
+                    "title": "Checkbox",
+                    "icon_class": "ff-edit-checkbox-1",
+                    "template": "inputCheckable"
+                },
+                "uniqElKey": "el_ks11"
+            },
+            {
+                "index": 3,
+                "element": "textarea",
+                "attributes": {
+                    "autocomplete": "",
+                    "name": "support_details",
+                    "value": "",
+                    "id": "",
+                    "class": "",
+                    "placeholder": "",
+                    "rows": 3,
+                    "cols": 2,
+                    "maxlength": ""
+                },
+                "settings": {
+                    "container_class": "",
+                    "label": "Support Details",
+                    "admin_field_label": "Support Details",
+                    "label_placement": "",
+                    "help_message": "",
+                    "prefix_label": "",
+                    "suffix_label": "",
+                    "validation_rules": {
+                        "required": {
+                            "value": false,
+                            "message": "This field is required",
+                            "global_message": "This field is required",
+                            "global": true
+                        }
+                    },
+                    "conditional_logics": {
+                        "status": true,
+                        "type": "all",
+                        "conditions": [
+                            {
+                                "field": "dropdown",
+                                "operator": "=",
+                                "value": "support"
+                            },
+                            {
+                                "field": "email",
+                                "operator": "contains",
+                                "value": "@"
+                            }
+                        ]
+                    }
+                },
+                "editor_options": {
+                    "title": "Text Area",
+                    "icon_class": "ff-edit-textarea",
+                    "template": "inputTextarea"
+                },
+                "uniqElKey": "el_ks12"
+            },
+            {
+                "index": 6,
+                "element": "input_number",
+                "attributes": {
+                    "autocomplete": "",
+                    "type": "number",
+                    "name": "quantity",
+                    "value": "",
+                    "id": "",
+                    "class": "",
+                    "placeholder": ""
+                },
+                "settings": {
+                    "container_class": "",
+                    "label": "Quantity",
+                    "admin_field_label": "Quantity",
+                    "label_placement": "",
+                    "help_message": "",
+                    "number_step": "",
+                    "prefix_label": "",
+                    "suffix_label": "",
+                    "numeric_formatter": "",
+                    "mobile_keyboard_type_number": "",
+                    "validation_rules": {
+                        "required": {
+                            "value": false,
+                            "message": "This field is required",
+                            "global_message": "This field is required",
+                            "global": true
+                        },
+                        "numeric": {
+                            "value": true,
+                            "message": "This field must contain numeric value",
+                            "global_message": "This field must contain numeric value",
+                            "global": true
+                        },
+                        "min": {
+                            "value": "0.5",
+                            "message": "Validation fails for minimum value",
+                            "global_message": "Validation fails for minimum value",
+                            "global": true
+                        },
+                        "max": {
+                            "value": "99.5",
+                            "message": "Validation fails for maximum value",
+                            "global_message": "Validation fails for maximum value",
+                            "global": true
+                        },
+                        "digits": {
+                            "value": "",
+                            "message": "Validation fails for limited digits",
+                            "global_message": "Validation fails for limited digits",
+                            "global": true
+                        }
+                    },
+                    "conditional_logics": {
+                        "status": true,
+                        "type": "group",
+                        "conditions": [],
+                        "condition_groups": [
+                            {
+                                "rules": [
+                                    {
+                                        "field": "dropdown",
+                                        "operator": "=",
+                                        "value": "sales"
+                                    },
+                                    {
+                                        "field": "company",
+                                        "operator": "startsWith",
+                                        "value": "A"
+                                    }
+                                ]
+                            },
+                            {
+                                "rules": [
+                                    {
+                                        "field": "contact_pref",
+                                        "operator": "!=",
+                                        "value": ""
+                                    }
+                                ]
+                            }
+                        ]
+                    },
+                    "calculation_settings": {
+                        "status": false,
+                        "formula": ""
+                    }
+                },
+                "editor_options": {
+                    "title": "Numeric Field",
+                    "icon_class": "ff-edit-numeric",
+                    "template": "inputText"
+                },
+                "uniqElKey": "el_ks13"
+            },
+            {
+                "index": 5,
+                "element": "select_country",
+                "attributes": {
+                    "name": "country",
+                    "value": "",
+                    "id": "",
+                    "class": "",
+                    "placeholder": "Select Country"
+                },
+                "settings": {
+                    "container_class": "",
+                    "label": "Country",
+                    "admin_field_label": "Country",
+                    "label_placement": "",
+                    "help_message": "",
+                    "enable_select_2": "no",
+                    "validation_rules": {
+                        "required": {
+                            "value": false,
+                            "message": "This field is required",
+                            "global_message": "This field is required",
+                            "global": true
+                        }
+                    },
+                    "country_list": {
+                        "active_list": "all",
+                        "visible_list": [],
+                        "hidden_list": []
+                    },
+                    "conditional_logics": []
+                },
+                "options": {
+                    "US": "United States of America"
+                },
+                "editor_options": {
+                    "title": "Country List",
+                    "element": "country-list",
+                    "icon_class": "ff-edit-country",
+                    "template": "selectCountry"
+                },
+                "uniqElKey": "el_ks14"
+            },
+            {
+                "index": 9,
+                "element": "tabular_grid",
+                "attributes": {
+                    "name": "grid",
+                    "data-type": "tabular-element"
+                },
+                "settings": {
+                    "tabular_field_type": "checkbox",
+                    "container_class": "",
+                    "label": "Rate Us",
+                    "admin_field_label": "Rate Us",
+                    "label_placement": "",
+                    "help_message": "",
+                    "validation_rules": {
+                        "required": {
+                            "value": false,
+                            "message": "This field is required",
+                            "global_message": "This field is required",
+                            "global": true,
+                            "per_row": false
+                        }
+                    },
+                    "conditional_logics": [],
+                    "grid_columns": {
+                        "Column-1": "Column 1"
+                    },
+                    "grid_rows": {
+                        "Row-1": "Row 1"
+                    },
+                    "selected_grids": []
+                },
+                "editor_options": {
+                    "title": "Checkable Grid",
+                    "icon_class": "ff-edit-checkable-grid",
+                    "template": "checkableGrids"
+                },
+                "uniqElKey": "el_ks15"
+            },
+            {
+                "index": 4,
+                "element": "address",
+                "attributes": {
+                    "autocomplete": "",
+                    "id": "",
+                    "class": "",
+                    "name": "address_1",
+                    "data-type": "address-element"
+                },
+                "settings": {
+                    "label": "Billing Address",
+                    "enable_g_autocomplete": "no",
+                    "autocomplete_provider": "none",
+                    "enable_auto_locate": "on_click",
+                    "admin_field_label": "Billing Address",
+                    "field_order": [
+                        {
+                            "id": 1,
+                            "value": "address_line_1"
+                        },
+                        {
+                            "id": 2,
+                            "value": "address_line_2"
+                        },
+                        {
+                            "id": 3,
+                            "value": "city"
+                        },
+                        {
+                            "id": 4,
+                            "value": "state"
+                        },
+                        {
+                            "id": 5,
+                            "value": "zip"
+                        },
+                        {
+                            "id": 6,
+                            "value": "country"
+                        }
+                    ],
+                    "conditional_logics": []
+                },
+                "fields": {
+                    "address_line_1": {
+                        "element": "input_text",
+                        "attributes": {
+                            "type": "text",
+                            "name": "address_line_1",
+                            "value": "",
+                            "id": "",
+                            "class": "",
+                            "placeholder": "Address Line 1"
+                        },
+                        "settings": {
+                            "container_class": "",
+                            "label": "Address Line 1",
+                            "label_placement": "",
+                            "label_placement_options": [
+                                {
+                                    "value": "",
+                                    "label": "Default"
+                                },
+                                {
+                                    "value": "top",
+                                    "label": "Top"
+                                },
+                                {
+                                    "value": "right",
+                                    "label": "Right"
+                                },
+                                {
+                                    "value": "bottom",
+                                    "label": "Bottom"
+                                },
+                                {
+                                    "value": "left",
+                                    "label": "Left"
+                                },
+                                {
+                                    "value": "hide_label",
+                                    "label": "Hidden"
+                                }
+                            ],
+                            "admin_field_label": "",
+                            "help_message": "",
+                            "visible": true,
+                            "validation_rules": {
+                                "required": {
+                                    "value": false,
+                                    "message": "This field is required",
+                                    "global_message": "This field is required",
+                                    "global": true
+                                }
+                            },
+                            "conditional_logics": []
+                        },
+                        "editor_options": {
+                            "template": "inputText"
+                        }
+                    },
+                    "address_line_2": {
+                        "element": "input_text",
+                        "attributes": {
+                            "type": "text",
+                            "name": "address_line_2",
+                            "value": "",
+                            "id": "",
+                            "class": "",
+                            "placeholder": "Address Line 2"
+                        },
+                        "settings": {
+                            "container_class": "",
+                            "label": "Address Line 2",
+                            "label_placement": "",
+                            "label_placement_options": [
+                                {
+                                    "value": "",
+                                    "label": "Default"
+                                },
+                                {
+                                    "value": "top",
+                                    "label": "Top"
+                                },
+                                {
+                                    "value": "right",
+                                    "label": "Right"
+                                },
+                                {
+                                    "value": "bottom",
+                                    "label": "Bottom"
+                                },
+                                {
+                                    "value": "left",
+                                    "label": "Left"
+                                },
+                                {
+                                    "value": "hide_label",
+                                    "label": "Hide Label"
+                                }
+                            ],
+                            "admin_field_label": "",
+                            "help_message": "",
+                            "visible": true,
+                            "validation_rules": {
+                                "required": {
+                                    "value": false,
+                                    "message": "This field is required",
+                                    "global_message": "This field is required",
+                                    "global": true
+                                }
+                            },
+                            "conditional_logics": []
+                        },
+                        "editor_options": {
+                            "template": "inputText"
+                        }
+                    },
+                    "city": {
+                        "element": "input_text",
+                        "attributes": {
+                            "type": "text",
+                            "name": "city",
+                            "value": "",
+                            "id": "",
+                            "class": "",
+                            "placeholder": "City"
+                        },
+                        "settings": {
+                            "container_class": "",
+                            "label": "City",
+                            "label_placement": "",
+                            "label_placement_options": [
+                                {
+                                    "value": "",
+                                    "label": "Default"
+                                },
+                                {
+                                    "value": "top",
+                                    "label": "Top"
+                                },
+                                {
+                                    "value": "right",
+                                    "label": "Right"
+                                },
+                                {
+                                    "value": "bottom",
+                                    "label": "Bottom"
+                                },
+                                {
+                                    "value": "left",
+                                    "label": "Left"
+                                },
+                                {
+                                    "value": "hide_label",
+                                    "label": "Hide Label"
+                                }
+                            ],
+                            "admin_field_label": "",
+                            "help_message": "",
+                            "error_message": "",
+                            "visible": true,
+                            "validation_rules": {
+                                "required": {
+                                    "value": false,
+                                    "message": "This field is required",
+                                    "global_message": "This field is required",
+                                    "global": true
+                                }
+                            },
+                            "conditional_logics": []
+                        },
+                        "editor_options": {
+                            "template": "inputText"
+                        }
+                    },
+                    "state": {
+                        "element": "input_text",
+                        "attributes": {
+                            "type": "text",
+                            "name": "state",
+                            "value": "",
+                            "id": "",
+                            "class": "",
+                            "placeholder": "State"
+                        },
+                        "settings": {
+                            "container_class": "",
+                            "label": "State",
+                            "label_placement": "",
+                            "label_placement_options": [
+                                {
+                                    "value": "",
+                                    "label": "Default"
+                                },
+                                {
+                                    "value": "top",
+                                    "label": "Top"
+                                },
+                                {
+                                    "value": "right",
+                                    "label": "Right"
+                                },
+                                {
+                                    "value": "bottom",
+                                    "label": "Bottom"
+                                },
+                                {
+                                    "value": "left",
+                                    "label": "Left"
+                                },
+                                {
+                                    "value": "hide_label",
+                                    "label": "Hide Label"
+                                }
+                            ],
+                            "admin_field_label": "",
+                            "help_message": "",
+                            "error_message": "",
+                            "visible": true,
+                            "validation_rules": {
+                                "required": {
+                                    "value": false,
+                                    "message": "This field is required",
+                                    "global_message": "This field is required",
+                                    "global": true
+                                }
+                            },
+                            "conditional_logics": []
+                        },
+                        "editor_options": {
+                            "template": "inputText"
+                        }
+                    },
+                    "zip": {
+                        "element": "input_text",
+                        "attributes": {
+                            "type": "text",
+                            "name": "zip",
+                            "value": "",
+                            "id": "",
+                            "class": "",
+                            "placeholder": "Zip",
+                            "required": false
+                        },
+                        "settings": {
+                            "container_class": "",
+                            "label": "Zip Code",
+                            "label_placement": "",
+                            "label_placement_options": [
+                                {
+                                    "value": "",
+                                    "label": "Default"
+                                },
+                                {
+                                    "value": "top",
+                                    "label": "Top"
+                                },
+                                {
+                                    "value": "right",
+                                    "label": "Right"
+                                },
+                                {
+                                    "value": "bottom",
+                                    "label": "Bottom"
+                                },
+                                {
+                                    "value": "left",
+                                    "label": "Left"
+                                },
+                                {
+                                    "value": "hide_label",
+                                    "label": "Hide Label"
+                                }
+                            ],
+                            "admin_field_label": "",
+                            "help_message": "",
+                            "error_message": "",
+                            "visible": true,
+                            "validation_rules": {
+                                "required": {
+                                    "value": false,
+                                    "message": "This field is required",
+                                    "global_message": "This field is required",
+                                    "global": true
+                                }
+                            },
+                            "conditional_logics": []
+                        },
+                        "editor_options": {
+                            "template": "inputText"
+                        }
+                    },
+                    "country": {
+                        "element": "select_country",
+                        "attributes": {
+                            "name": "country",
+                            "value": "",
+                            "id": "",
+                            "class": "",
+                            "placeholder": "Select Country",
+                            "required": false
+                        },
+                        "settings": {
+                            "container_class": "",
+                            "label": "Country",
+                            "label_placement": "",
+                            "label_placement_options": [
+                                {
+                                    "value": "",
+                                    "label": "Default"
+                                },
+                                {
+                                    "value": "top",
+                                    "label": "Top"
+                                },
+                                {
+                                    "value": "right",
+                                    "label": "Right"
+                                },
+                                {
+                                    "value": "bottom",
+                                    "label": "Bottom"
+                                },
+                                {
+                                    "value": "left",
+                                    "label": "Left"
+                                },
+                                {
+                                    "value": "hide_label",
+                                    "label": "Hide Label"
+                                }
+                            ],
+                            "admin_field_label": "",
+                            "help_message": "",
+                            "error_message": "",
+                            "visible": true,
+                            "validation_rules": {
+                                "required": {
+                                    "value": false,
+                                    "message": "This field is required",
+                                    "global_message": "This field is required",
+                                    "global": true
+                                }
+                            },
+                            "country_list": {
+                                "active_list": "all",
+                                "visible_list": [],
+                                "hidden_list": []
+                            },
+                            "conditional_logics": []
+                        },
+                        "options": {
+                            "US": "US of America",
+                            "UK": "United Kingdom"
+                        },
+                        "editor_options": {
+                            "title": "Country List",
+                            "element": "country-list",
+                            "icon_class": "icon-text-width",
+                            "template": "selectCountry"
+                        }
+                    },
+                    "latitude": {
+                        "element": "input_hidden",
+                        "attributes": {
+                            "type": "hidden",
+                            "name": "latitude",
+                            "value": ""
+                        },
+                        "settings": {
+                            "label": "Latitude",
+                            "visible": false
+                        }
+                    },
+                    "longitude": {
+                        "element": "input_hidden",
+                        "attributes": {
+                            "type": "hidden",
+                            "name": "longitude",
+                            "value": ""
+                        },
+                        "settings": {
+                            "label": "Longitude",
+                            "visible": false
+                        }
+                    }
+                },
+                "editor_options": {
+                    "title": "Address Fields",
+                    "element": "address-fields",
+                    "icon_class": "ff-edit-address",
+                    "template": "addressFields"
+                },
+                "uniqElKey": "el_ks16"
+            },
+            {
+                "index": 4,
+                "element": "address",
+                "attributes": {
+                    "autocomplete": "",
+                    "id": "",
+                    "class": "",
+                    "name": "address_2",
+                    "data-type": "address-element"
+                },
+                "settings": {
+                    "label": "Shipping Address",
+                    "enable_g_autocomplete": "no",
+                    "autocomplete_provider": "none",
+                    "enable_auto_locate": "on_click",
+                    "admin_field_label": "Shipping Address",
+                    "field_order": [
+                        {
+                            "id": 1,
+                            "value": "address_line_1"
+                        },
+                        {
+                            "id": 2,
+                            "value": "address_line_2"
+                        },
+                        {
+                            "id": 3,
+                            "value": "city"
+                        },
+                        {
+                            "id": 4,
+                            "value": "state"
+                        },
+                        {
+                            "id": 5,
+                            "value": "zip"
+                        },
+                        {
+                            "id": 6,
+                            "value": "country"
+                        }
+                    ],
+                    "conditional_logics": []
+                },
+                "fields": {
+                    "address_line_1": {
+                        "element": "input_text",
+                        "attributes": {
+                            "type": "text",
+                            "name": "address_line_1",
+                            "value": "",
+                            "id": "",
+                            "class": "",
+                            "placeholder": "Address Line 1"
+                        },
+                        "settings": {
+                            "container_class": "",
+                            "label": "Address Line 1",
+                            "label_placement": "",
+                            "label_placement_options": [
+                                {
+                                    "value": "",
+                                    "label": "Default"
+                                },
+                                {
+                                    "value": "top",
+                                    "label": "Top"
+                                },
+                                {
+                                    "value": "right",
+                                    "label": "Right"
+                                },
+                                {
+                                    "value": "bottom",
+                                    "label": "Bottom"
+                                },
+                                {
+                                    "value": "left",
+                                    "label": "Left"
+                                },
+                                {
+                                    "value": "hide_label",
+                                    "label": "Hidden"
+                                }
+                            ],
+                            "admin_field_label": "",
+                            "help_message": "",
+                            "visible": true,
+                            "validation_rules": {
+                                "required": {
+                                    "value": false,
+                                    "message": "This field is required",
+                                    "global_message": "This field is required",
+                                    "global": true
+                                }
+                            },
+                            "conditional_logics": []
+                        },
+                        "editor_options": {
+                            "template": "inputText"
+                        }
+                    },
+                    "address_line_2": {
+                        "element": "input_text",
+                        "attributes": {
+                            "type": "text",
+                            "name": "address_line_2",
+                            "value": "",
+                            "id": "",
+                            "class": "",
+                            "placeholder": "Address Line 2"
+                        },
+                        "settings": {
+                            "container_class": "",
+                            "label": "Address Line 2",
+                            "label_placement": "",
+                            "label_placement_options": [
+                                {
+                                    "value": "",
+                                    "label": "Default"
+                                },
+                                {
+                                    "value": "top",
+                                    "label": "Top"
+                                },
+                                {
+                                    "value": "right",
+                                    "label": "Right"
+                                },
+                                {
+                                    "value": "bottom",
+                                    "label": "Bottom"
+                                },
+                                {
+                                    "value": "left",
+                                    "label": "Left"
+                                },
+                                {
+                                    "value": "hide_label",
+                                    "label": "Hide Label"
+                                }
+                            ],
+                            "admin_field_label": "",
+                            "help_message": "",
+                            "visible": true,
+                            "validation_rules": {
+                                "required": {
+                                    "value": false,
+                                    "message": "This field is required",
+                                    "global_message": "This field is required",
+                                    "global": true
+                                }
+                            },
+                            "conditional_logics": []
+                        },
+                        "editor_options": {
+                            "template": "inputText"
+                        }
+                    },
+                    "city": {
+                        "element": "input_text",
+                        "attributes": {
+                            "type": "text",
+                            "name": "city",
+                            "value": "",
+                            "id": "",
+                            "class": "",
+                            "placeholder": "City"
+                        },
+                        "settings": {
+                            "container_class": "",
+                            "label": "City",
+                            "label_placement": "",
+                            "label_placement_options": [
+                                {
+                                    "value": "",
+                                    "label": "Default"
+                                },
+                                {
+                                    "value": "top",
+                                    "label": "Top"
+                                },
+                                {
+                                    "value": "right",
+                                    "label": "Right"
+                                },
+                                {
+                                    "value": "bottom",
+                                    "label": "Bottom"
+                                },
+                                {
+                                    "value": "left",
+                                    "label": "Left"
+                                },
+                                {
+                                    "value": "hide_label",
+                                    "label": "Hide Label"
+                                }
+                            ],
+                            "admin_field_label": "",
+                            "help_message": "",
+                            "error_message": "",
+                            "visible": true,
+                            "validation_rules": {
+                                "required": {
+                                    "value": false,
+                                    "message": "This field is required",
+                                    "global_message": "This field is required",
+                                    "global": true
+                                }
+                            },
+                            "conditional_logics": []
+                        },
+                        "editor_options": {
+                            "template": "inputText"
+                        }
+                    },
+                    "state": {
+                        "element": "input_text",
+                        "attributes": {
+                            "type": "text",
+                            "name": "state",
+                            "value": "",
+                            "id": "",
+                            "class": "",
+                            "placeholder": "State"
+                        },
+                        "settings": {
+                            "container_class": "",
+                            "label": "State",
+                            "label_placement": "",
+                            "label_placement_options": [
+                                {
+                                    "value": "",
+                                    "label": "Default"
+                                },
+                                {
+                                    "value": "top",
+                                    "label": "Top"
+                                },
+                                {
+                                    "value": "right",
+                                    "label": "Right"
+                                },
+                                {
+                                    "value": "bottom",
+                                    "label": "Bottom"
+                                },
+                                {
+                                    "value": "left",
+                                    "label": "Left"
+                                },
+                                {
+                                    "value": "hide_label",
+                                    "label": "Hide Label"
+                                }
+                            ],
+                            "admin_field_label": "",
+                            "help_message": "",
+                            "error_message": "",
+                            "visible": true,
+                            "validation_rules": {
+                                "required": {
+                                    "value": false,
+                                    "message": "This field is required",
+                                    "global_message": "This field is required",
+                                    "global": true
+                                }
+                            },
+                            "conditional_logics": []
+                        },
+                        "editor_options": {
+                            "template": "inputText"
+                        }
+                    },
+                    "zip": {
+                        "element": "input_text",
+                        "attributes": {
+                            "type": "text",
+                            "name": "zip",
+                            "value": "",
+                            "id": "",
+                            "class": "",
+                            "placeholder": "Zip",
+                            "required": false
+                        },
+                        "settings": {
+                            "container_class": "",
+                            "label": "Zip Code",
+                            "label_placement": "",
+                            "label_placement_options": [
+                                {
+                                    "value": "",
+                                    "label": "Default"
+                                },
+                                {
+                                    "value": "top",
+                                    "label": "Top"
+                                },
+                                {
+                                    "value": "right",
+                                    "label": "Right"
+                                },
+                                {
+                                    "value": "bottom",
+                                    "label": "Bottom"
+                                },
+                                {
+                                    "value": "left",
+                                    "label": "Left"
+                                },
+                                {
+                                    "value": "hide_label",
+                                    "label": "Hide Label"
+                                }
+                            ],
+                            "admin_field_label": "",
+                            "help_message": "",
+                            "error_message": "",
+                            "visible": true,
+                            "validation_rules": {
+                                "required": {
+                                    "value": false,
+                                    "message": "This field is required",
+                                    "global_message": "This field is required",
+                                    "global": true
+                                }
+                            },
+                            "conditional_logics": []
+                        },
+                        "editor_options": {
+                            "template": "inputText"
+                        }
+                    },
+                    "country": {
+                        "element": "select_country",
+                        "attributes": {
+                            "name": "country",
+                            "value": "",
+                            "id": "",
+                            "class": "",
+                            "placeholder": "Select Country",
+                            "required": false
+                        },
+                        "settings": {
+                            "container_class": "",
+                            "label": "Country",
+                            "label_placement": "",
+                            "label_placement_options": [
+                                {
+                                    "value": "",
+                                    "label": "Default"
+                                },
+                                {
+                                    "value": "top",
+                                    "label": "Top"
+                                },
+                                {
+                                    "value": "right",
+                                    "label": "Right"
+                                },
+                                {
+                                    "value": "bottom",
+                                    "label": "Bottom"
+                                },
+                                {
+                                    "value": "left",
+                                    "label": "Left"
+                                },
+                                {
+                                    "value": "hide_label",
+                                    "label": "Hide Label"
+                                }
+                            ],
+                            "admin_field_label": "",
+                            "help_message": "",
+                            "error_message": "",
+                            "visible": true,
+                            "validation_rules": {
+                                "required": {
+                                    "value": false,
+                                    "message": "This field is required",
+                                    "global_message": "This field is required",
+                                    "global": true
+                                }
+                            },
+                            "country_list": {
+                                "active_list": "all",
+                                "visible_list": [],
+                                "hidden_list": []
+                            },
+                            "conditional_logics": []
+                        },
+                        "options": {
+                            "US": "US of America",
+                            "UK": "United Kingdom"
+                        },
+                        "editor_options": {
+                            "title": "Country List",
+                            "element": "country-list",
+                            "icon_class": "icon-text-width",
+                            "template": "selectCountry"
+                        }
+                    },
+                    "latitude": {
+                        "element": "input_hidden",
+                        "attributes": {
+                            "type": "hidden",
+                            "name": "latitude",
+                            "value": ""
+                        },
+                        "settings": {
+                            "label": "Latitude",
+                            "visible": false
+                        }
+                    },
+                    "longitude": {
+                        "element": "input_hidden",
+                        "attributes": {
+                            "type": "hidden",
+                            "name": "longitude",
+                            "value": ""
+                        },
+                        "settings": {
+                            "label": "Longitude",
+                            "visible": false
+                        }
+                    }
+                },
+                "editor_options": {
+                    "title": "Address Fields",
+                    "element": "address-fields",
+                    "icon_class": "ff-edit-address",
+                    "template": "addressFields"
+                },
+                "uniqElKey": "el_ks17"
+            },
+            {
+                "index": 7,
+                "element": "form_step",
+                "attributes": {
+                    "id": "",
+                    "class": ""
+                },
+                "settings": {
+                    "prev_btn": {
+                        "type": "default",
+                        "text": "Previous",
+                        "img_url": ""
+                    },
+                    "next_btn": {
+                        "type": "default",
+                        "text": "Next",
+                        "img_url": ""
+                    }
+                },
+                "editor_options": {
+                    "title": "Form Step",
+                    "icon_class": "ff-edit-step",
+                    "template": "formStep"
+                },
+                "uniqElKey": "el_ks18"
+            },
+            {
+                "index": 13,
+                "element": "input_date",
+                "attributes": {
+                    "autocomplete": "",
+                    "type": "text",
+                    "name": "date",
+                    "value": "",
+                    "id": "",
+                    "class": "",
+                    "placeholder": ""
+                },
+                "settings": {
+                    "container_class": "",
+                    "label": "Appointment Date",
+                    "admin_field_label": "Appointment Date",
+                    "label_placement": "",
+                    "date_config": "",
+                    "date_format": "d/m/Y",
+                    "help_message": "",
+                    "is_time_enabled": true,
+                    "validation_rules": {
+                        "required": {
+                            "value": false,
+                            "message": "This field is required",
+                            "global_message": "This field is required",
+                            "global": true
+                        }
+                    },
+                    "conditional_logics": []
+                },
+                "editor_options": {
+                    "title": "Time & Date",
+                    "icon_class": "ff-edit-date",
+                    "template": "inputText"
+                },
+                "uniqElKey": "el_ks19"
+            },
+            {
+                "index": 13,
+                "element": "input_date",
+                "attributes": {
+                    "autocomplete": "",
+                    "type": "text",
+                    "name": "time_only",
+                    "value": "",
+                    "id": "",
+                    "class": "",
+                    "placeholder": ""
+                },
+                "settings": {
+                    "container_class": "",
+                    "label": "Preferred Time",
+                    "admin_field_label": "Preferred Time",
+                    "label_placement": "",
+                    "date_config": "",
+                    "date_format": "H:i",
+                    "help_message": "",
+                    "is_time_enabled": true,
+                    "validation_rules": {
+                        "required": {
+                            "value": false,
+                            "message": "This field is required",
+                            "global_message": "This field is required",
+                            "global": true
+                        }
+                    },
+                    "conditional_logics": []
+                },
+                "editor_options": {
+                    "title": "Time & Date",
+                    "icon_class": "ff-edit-date",
+                    "template": "inputText"
+                },
+                "uniqElKey": "el_ks20"
+            },
+            {
+                "index": 13,
+                "element": "input_date",
+                "attributes": {
+                    "autocomplete": "",
+                    "type": "text",
+                    "name": "datetime",
+                    "value": "",
+                    "id": "",
+                    "class": "",
+                    "placeholder": ""
+                },
+                "settings": {
+                    "container_class": "",
+                    "label": "Date and Time",
+                    "admin_field_label": "Date and Time",
+                    "label_placement": "",
+                    "date_config": "",
+                    "date_format": "d/m/Y H:i",
+                    "help_message": "",
+                    "is_time_enabled": true,
+                    "validation_rules": {
+                        "required": {
+                            "value": false,
+                            "message": "This field is required",
+                            "global_message": "This field is required",
+                            "global": true
+                        }
+                    },
+                    "conditional_logics": []
+                },
+                "editor_options": {
+                    "title": "Time & Date",
+                    "icon_class": "ff-edit-date",
+                    "template": "inputText"
+                },
+                "uniqElKey": "el_ks21"
+            },
+            {
+                "index": 0,
+                "element": "input_hidden",
+                "attributes": {
+                    "type": "hidden",
+                    "name": "hidden",
+                    "value": ""
+                },
+                "settings": {
+                    "admin_field_label": ""
+                },
+                "editor_options": {
+                    "title": "Hidden Field",
+                    "icon_class": "ff-edit-hidden-field",
+                    "template": "inputHidden"
+                },
+                "uniqElKey": "el_ks22"
+            },
+            {
+                "index": 16,
+                "element": "input_file",
+                "attributes": {
+                    "type": "file",
+                    "name": "file_upload",
+                    "value": "",
+                    "id": "",
+                    "class": ""
+                },
+                "settings": {
+                    "container_class": "",
+                    "label": "File Upload",
+                    "admin_field_label": "",
+                    "label_placement": "",
+                    "btn_text": "Choose File",
+                    "help_message": "",
+                    "upload_file_location": "default",
+                    "file_location_type": "follow_global_settings",
+                    "upload_bttn_ui": "",
+                    "validation_rules": {
+                        "required": {
+                            "value": false,
+                            "message": "This field is required",
+                            "global_message": "This field is required",
+                            "global": true
+                        },
+                        "max_file_size": {
+                            "value": 1048576,
+                            "_valueFrom": "MB",
+                            "message": "Validation fails for maximum file size",
+                            "global_message": "Validation fails for maximum file size",
+                            "global": true
+                        },
+                        "max_file_count": {
+                            "value": 1,
+                            "message": "Validation fails for maximum file count",
+                            "global_message": "Validation fails for maximum file count",
+                            "global": true
+                        },
+                        "allowed_file_types": {
+                            "value": [],
+                            "message": "Allowed image types does not match",
+                            "global_message": "Allowed image types does not match",
+                            "global": true
+                        }
+                    },
+                    "conditional_logics": []
+                },
+                "editor_options": {
+                    "title": "File Upload",
+                    "icon_class": "ff-edit-files",
+                    "template": "inputFile"
+                },
+                "uniqElKey": "el_ks23"
+            },
+            {
+                "index": 15,
+                "element": "input_image",
+                "attributes": {
+                    "type": "file",
+                    "name": "image_upload",
+                    "value": "",
+                    "id": "",
+                    "class": "",
+                    "accept": "image/*"
+                },
+                "settings": {
+                    "container_class": "",
+                    "label": "Image Upload",
+                    "admin_field_label": "",
+                    "label_placement": "",
+                    "btn_text": "Choose File",
+                    "upload_file_location": "default",
+                    "file_location_type": "follow_global_settings",
+                    "help_message": "",
+                    "upload_bttn_ui": "",
+                    "enable_crop": "no",
+                    "crop_mode": "ratio",
+                    "crop_ratio": "free",
+                    "enforce_image_dimensions": "no",
+                    "crop_width": "",
+                    "crop_height": "",
+                    "validation_rules": {
+                        "required": {
+                            "value": false,
+                            "message": "This field is required",
+                            "global_message": "This field is required",
+                            "global": true
+                        },
+                        "max_file_size": {
+                            "value": 1048576,
+                            "_valueFrom": "MB",
+                            "message": "Validation fails for maximum file size",
+                            "global_message": "Validation fails for maximum file size",
+                            "global": true
+                        },
+                        "max_file_count": {
+                            "value": 1,
+                            "message": "Validation fails for maximum file count",
+                            "global_message": "Validation fails for maximum file count",
+                            "global": true
+                        },
+                        "allowed_image_types": {
+                            "value": [],
+                            "message": "Allowed image types does not match",
+                            "global_message": "Allowed image types does not match",
+                            "global": true
+                        }
+                    },
+                    "conditional_logics": []
+                },
+                "editor_options": {
+                    "title": "Image Upload",
+                    "icon_class": "ff-edit-images",
+                    "template": "inputFile"
+                },
+                "uniqElKey": "el_ks24"
+            },
+            {
+                "index": 18,
+                "element": "phone",
+                "attributes": {
+                    "name": "phone",
+                    "class": "",
+                    "value": "",
+                    "type": "tel",
+                    "placeholder": "Mobile Number"
+                },
+                "settings": {
+                    "container_class": "",
+                    "placeholder": "",
+                    "auto_select_country": "no",
+                    "label": "Phone/Mobile",
+                    "label_placement": "",
+                    "help_message": "",
+                    "admin_field_label": "",
+                    "phone_country_list": {
+                        "active_list": "all",
+                        "visible_list": [],
+                        "hidden_list": []
+                    },
+                    "default_country": "",
+                    "validation_rules": {
+                        "required": {
+                            "value": false,
+                            "global": true,
+                            "message": "This field is required",
+                            "global_message": "This field is required"
+                        },
+                        "valid_phone_number": {
+                            "value": false,
+                            "global": true,
+                            "message": "Phone number is not valid",
+                            "global_message": "Phone number is not valid"
+                        }
+                    },
+                    "conditional_logics": []
+                },
+                "editor_options": {
+                    "title": "Phone/Mobile",
+                    "icon_class": "el-icon-phone-outline",
+                    "template": "inputText"
+                },
+                "uniqElKey": "el_ks25"
+            },
+            {
+                "index": 8,
+                "element": "ratings",
+                "attributes": {
+                    "class": "",
+                    "value": 0,
+                    "name": "ratings"
+                },
+                "settings": {
+                    "label": "Ratings",
+                    "show_text": "no",
+                    "icon_source": "preset",
+                    "icon_type": "star",
+                    "custom_icon_svg": "",
+                    "inactive_color": "#d4d4d4",
+                    "active_color": "#ffb100",
+                    "help_message": "",
+                    "label_placement": "",
+                    "admin_field_label": "",
+                    "container_class": "",
+                    "conditional_logics": [],
+                    "validation_rules": {
+                        "required": {
+                            "value": false,
+                            "message": "This field is required",
+                            "global_message": "This field is required",
+                            "global": true
+                        }
+                    }
+                },
+                "options": {
+                    "1": "Nice",
+                    "2": "Good",
+                    "3": "Very Good",
+                    "4": "Awesome",
+                    "5": "Amazing"
+                },
+                "editor_options": {
+                    "title": "Ratings",
+                    "icon_class": "ff-edit-rating",
+                    "template": "ratings"
+                },
+                "uniqElKey": "el_ks26"
+            },
+            {
+                "index": 19,
+                "element": "net_promoter_score",
+                "attributes": {
+                    "name": "nps",
+                    "type": "radio",
+                    "value": "",
+                    "id": "",
+                    "class": ""
+                },
+                "settings": {
+                    "label": "Net Promoter Score",
+                    "start_text": "Not at all Likely",
+                    "end_text": "Extremely Likely",
+                    "start_number": 0,
+                    "end_number": 10,
+                    "help_message": "",
+                    "label_placement": "",
+                    "admin_field_label": "",
+                    "container_class": "",
+                    "conditional_logics": [],
+                    "validation_rules": {
+                        "required": {
+                            "value": false,
+                            "global": true,
+                            "message": "This field is required",
+                            "global_message": "This field is required"
+                        }
+                    }
+                },
+                "options": [
+                    "0",
+                    "1",
+                    "2",
+                    "3",
+                    "4",
+                    "5",
+                    "6",
+                    "7",
+                    "8",
+                    "9",
+                    "10"
+                ],
+                "editor_options": {
+                    "title": "Net Promoter Score",
+                    "icon_class": "ff-edit-rating",
+                    "template": "net_promoter"
+                },
+                "uniqElKey": "el_ks27"
+            },
+            {
+                "index": 15,
+                "element": "rangeslider",
+                "attributes": {
+                    "name": "slider",
+                    "class": "",
+                    "value": "",
+                    "min": 0,
+                    "max": 10,
+                    "type": "range"
+                },
+                "settings": {
+                    "number_step": "",
+                    "container_class": "",
+                    "placeholder": "",
+                    "label": "Range Slider",
+                    "label_placement": "",
+                    "help_message": "",
+                    "admin_field_label": "",
+                    "enable_target_product": "no",
+                    "target_product": "",
+                    "validation_rules": {
+                        "required": {
+                            "value": false,
+                            "global": true,
+                            "message": "This field is required",
+                            "global_message": "This field is required"
+                        }
+                    },
+                    "conditional_logics": []
+                },
+                "editor_options": {
+                    "title": "Range Slider",
+                    "icon_class": "dashicons dashicons-leftright",
+                    "template": "inputSlider"
+                },
+                "uniqElKey": "el_ks28"
+            },
+            {
+                "index": 15,
+                "element": "color_picker",
+                "attributes": {
+                    "name": "color",
+                    "class": "",
+                    "value": "",
+                    "type": "text",
+                    "placeholder": "Choose Color"
+                },
+                "settings": {
+                    "container_class": "",
+                    "placeholder": "",
+                    "label": "Color Picker",
+                    "label_placement": "",
+                    "help_message": "",
+                    "admin_field_label": "",
+                    "validation_rules": {
+                        "required": {
+                            "value": false,
+                            "global": true,
+                            "message": "This field is required",
+                            "global_message": "This field is required"
+                        }
+                    },
+                    "conditional_logics": []
+                },
+                "editor_options": {
+                    "title": "Color Picker",
+                    "icon_class": "ff-edit-tint",
+                    "template": "inputText"
+                },
+                "uniqElKey": "el_ks29"
+            },
+            {
+                "index": 20,
+                "element": "chained_select",
+                "attributes": {
+                    "name": "chained",
+                    "class": "",
+                    "value": "",
+                    "data-type": "chained-select",
+                    "type": "chained-select",
+                    "placeholder": "Select Parent | Select Child"
+                },
+                "settings": {
+                    "container_class": "",
+                    "label": "Chained Select",
+                    "label_placement": "",
+                    "help_message": "",
+                    "data_source": {
+                        "name": "",
+                        "url": "",
+                        "type": "file",
+                        "meta_key": null,
+                        "headers": [
+                            "Parent",
+                            "Child",
+                            "Grand Child"
+                        ],
+                        "options": []
+                    },
+                    "admin_field_label": "",
+                    "enable_select_2": "no",
+                    "validation_rules": {
+                        "required": {
+                            "value": false,
+                            "global": true,
+                            "message": "This field is required",
+                            "global_message": "This field is required"
+                        }
+                    },
+                    "conditional_logics": []
+                },
+                "editor_options": {
+                    "title": "Chained Select",
+                    "icon_class": "ff-edit-link",
+                    "template": "chainedSelect"
+                },
+                "uniqElKey": "el_ks30"
+            },
+            {
+                "index": 29,
+                "element": "cpt_selection",
+                "attributes": {
+                    "name": "cpt",
+                    "value": "",
+                    "id": "",
+                    "class": ""
+                },
+                "settings": {
+                    "dynamic_default_value": "",
+                    "label": "Post Selection",
+                    "admin_field_label": "",
+                    "help_message": "",
+                    "container_class": "",
+                    "label_placement": "",
+                    "placeholder": "- Select -",
+                    "post_type_selection": "post",
+                    "post_extra_query_params": "",
+                    "enable_select_2": "no",
+                    "validation_rules": {
+                        "required": {
+                            "value": false,
+                            "global": true,
+                            "message": "This field is required",
+                            "global_message": "This field is required"
+                        }
+                    },
+                    "conditional_logics": []
+                },
+                "editor_options": {
+                    "title": "Post/CPT Selection",
+                    "icon_class": "ff-edit-dropdown",
+                    "element": "select",
+                    "template": "select"
+                },
+                "uniqElKey": "el_ks31"
+            },
+            {
+                "index": 1,
+                "element": "rich_text_input",
+                "attributes": {
+                    "name": "rich_text",
+                    "value": "",
+                    "id": "",
+                    "class": "",
+                    "placeholder": "",
+                    "rows": 3,
+                    "cols": 2,
+                    "maxlength": ""
+                },
+                "settings": {
+                    "container_class": "",
+                    "placeholder": "",
+                    "label": "Rich Text Input",
+                    "label_placement": "",
+                    "help_message": "",
+                    "admin_field_label": "",
+                    "validation_rules": {
+                        "required": {
+                            "value": false,
+                            "global": true,
+                            "message": "This field is required",
+                            "global_message": "This field is required"
+                        }
+                    },
+                    "conditional_logics": []
+                },
+                "editor_options": {
+                    "title": "Rich Text Input",
+                    "icon_class": "ff-edit-textarea",
+                    "template": "inputTextarea"
+                },
+                "uniqElKey": "el_ks32"
+            },
+            {
+                "index": 11,
+                "element": "input_password",
+                "attributes": {
+                    "autocomplete": "",
+                    "type": "password",
+                    "name": "password",
+                    "value": "",
+                    "id": "",
+                    "class": "",
+                    "placeholder": ""
+                },
+                "settings": {
+                    "container_class": "",
+                    "label": "Password",
+                    "admin_field_label": "",
+                    "label_placement": "",
+                    "help_message": "",
+                    "prefix_label": "",
+                    "suffix_label": "",
+                    "validation_rules": {
+                        "required": {
+                            "value": false,
+                            "message": "This field is required",
+                            "global_message": "This field is required",
+                            "global": true
+                        }
+                    },
+                    "conditional_logics": []
+                },
+                "editor_options": {
+                    "title": "Password",
+                    "icon_class": "ff-edit-password",
+                    "template": "inputText"
+                },
+                "uniqElKey": "el_ks33"
+            },
+            {
+                "index": 17,
+                "element": "custom_html",
+                "attributes": [],
+                "settings": {
+                    "html_codes": "<p>Some description about this section</p>",
+                    "conditional_logics": [],
+                    "container_class": ""
+                },
+                "editor_options": {
+                    "title": "Custom HTML",
+                    "icon_class": "ff-edit-html",
+                    "template": "customHTML"
+                },
+                "uniqElKey": "el_ks34"
+            },
+            {
+                "index": 1,
+                "element": "section_break",
+                "attributes": {
+                    "id": "",
+                    "class": ""
+                },
+                "settings": {
+                    "label": "Section Break",
+                    "description": "Some description about this section",
+                    "align": "left",
+                    "conditional_logics": []
+                },
+                "editor_options": {
+                    "title": "Section Break",
+                    "icon_class": "ff-edit-section-break",
+                    "template": "sectionBreak"
+                },
+                "uniqElKey": "el_ks35"
+            },
+            {
+                "index": 4,
+                "element": "shortcode",
+                "attributes": {
+                    "id": "",
+                    "class": ""
+                },
+                "settings": {
+                    "shortcode": "[your_shortcode_here]",
+                    "conditional_logics": []
+                },
+                "editor_options": {
+                    "title": "Shortcode",
+                    "icon_class": "ff-edit-shortcode",
+                    "template": "shortcode"
+                },
+                "uniqElKey": "el_ks36"
+            },
+            {
+                "index": 6,
+                "element": "action_hook",
+                "attributes": {
+                    "id": "",
+                    "class": ""
+                },
+                "settings": {
+                    "hook_name": "YOUR_CUSTOM_HOOK_NAME",
+                    "conditional_logics": []
+                },
+                "editor_options": {
+                    "title": "Action Hook",
+                    "icon_class": "ff-edit-action-hook",
+                    "template": "actionHook"
+                },
+                "uniqElKey": "el_ks37"
+            },
+            {
+                "index": 15,
+                "element": "save_progress_button",
+                "attributes": {
+                    "class": ""
+                },
+                "settings": {
+                    "button_style": "default",
+                    "button_size": "md",
+                    "align": "left",
+                    "container_class": "",
+                    "current_state": "normal_styles",
+                    "background_color": "rgb(64, 158, 255)",
+                    "color": "rgb(255, 255, 255)",
+                    "hover_styles": {
+                        "backgroundColor": "#ffffff",
+                        "borderColor": "#1a7efb",
+                        "color": "#1a7efb",
+                        "borderRadius": "",
+                        "minWidth": "100%"
+                    },
+                    "normal_styles": {
+                        "backgroundColor": "#1a7efb",
+                        "borderColor": "#1a7efb",
+                        "color": "#ffffff",
+                        "borderRadius": "",
+                        "minWidth": ""
+                    },
+                    "button_ui": {
+                        "text": "Save & Resume",
+                        "type": "default",
+                        "img_url": ""
+                    },
+                    "conditional_logics": [],
+                    "email_resume_link_enabled": false,
+                    "save_success_message": "Your progress has been successfully saved. Resume anytime using the link below.",
+                    "email_subject": "Resume Form Submission : {form_name}",
+                    "email_body": "<p>Hello,</p>\n                <p>Your Progress has been saved as you have not completed filling out the {form_name}. Continue where you left off using the link below.</p>\n                <p><a style=\"color: #ffffff; background-color: #3f9eff; text-decoration: none; font-weight: normal; font-style: normal; padding: 0.5rem 1rem; border-color: #0072ff;\"\n                       href=\"{email_resume_link}\">\n                        Resume Form\n                    </a></p>\n                <p>Thank you</p>"
+                },
+                "editor_options": {
+                    "title": "Save & Resume",
+                    "icon_class": "dashicons dashicons-arrow-right-alt",
+                    "template": "customButton"
+                },
+                "uniqElKey": "el_ks38"
+            },
+            {
+                "index": 16,
+                "element": "repeater_field",
+                "attributes": {
+                    "name": "repeater",
+                    "data-type": "repeater_field"
+                },
+                "settings": {
+                    "label": "Repeater Field",
+                    "admin_field_label": "",
+                    "container_class": "",
+                    "label_placement": "",
+                    "validation_rules": [],
+                    "conditional_logics": [],
+                    "max_repeat_field": ""
+                },
+                "fields": [
+                    {
+                        "element": "input_text",
+                        "attributes": {
+                            "type": "text",
+                            "value": "",
+                            "placeholder": ""
+                        },
+                        "settings": {
+                            "label": "Column 1",
+                            "help_message": "",
+                            "validation_rules": {
+                                "required": {
+                                    "value": false,
+                                    "global": true,
+                                    "message": "This field is required",
+                                    "global_message": "This field is required"
+                                }
+                            }
+                        },
+                        "editor_options": []
+                    }
+                ],
+                "editor_options": {
+                    "title": "Repeat Field",
+                    "icon_class": "ff-edit-repeat",
+                    "template": "fieldsRepeatSettings"
+                },
+                "uniqElKey": "el_ks39"
+            },
+            {
+                "index": 2,
+                "element": "recaptcha",
+                "attributes": {
+                    "name": "g-recaptcha-response"
+                },
+                "settings": {
+                    "label": "",
+                    "label_placement": "",
+                    "validation_rules": [],
+                    "render_recaptcha_v3_badge": false
+                },
+                "editor_options": {
+                    "title": "reCaptcha",
+                    "icon_class": "ff-edit-recaptha",
+                    "why_disabled_modal": "recaptcha",
+                    "template": "recaptcha"
+                },
+                "uniqElKey": "el_ks40"
+            },
+            {
+                "index": 5,
+                "element": "terms_and_condition",
+                "attributes": {
+                    "type": "checkbox",
+                    "name": "terms",
+                    "value": false,
+                    "class": ""
+                },
+                "settings": {
+                    "tnc_html": "I have read and agree to the <a target=\"_blank\" rel=\"noopener\" href=\"#\">Terms and Conditions</a> and <a target=\"_blank\" rel=\"noopener\" href=\"#\">Privacy Policy</a>",
+                    "has_checkbox": true,
+                    "admin_field_label": "Terms and Conditions",
+                    "container_class": "",
+                    "validation_rules": {
+                        "required": {
+                            "value": false,
+                            "message": "This field is required",
+                            "global_message": "This field is required",
+                            "global": true
+                        }
+                    },
+                    "conditional_logics": []
+                },
+                "editor_options": {
+                    "title": "Terms & Conditions",
+                    "icon_class": "ff-edit-terms-condition",
+                    "template": "termsCheckbox"
+                },
+                "uniqElKey": "el_ks41"
+            },
+            {
+                "index": 10,
+                "element": "gdpr_agreement",
+                "attributes": {
+                    "type": "checkbox",
+                    "name": "gdpr",
+                    "value": false,
+                    "class": "ff_gdpr_field"
+                },
+                "settings": {
+                    "label": "GDPR Agreement",
+                    "tnc_html": "I consent to have this website store my submitted information so they can respond to my inquiry",
+                    "admin_field_label": "GDPR Agreement",
+                    "has_checkbox": true,
+                    "container_class": "",
+                    "validation_rules": {
+                        "required": {
+                            "value": true,
+                            "message": "This field is required",
+                            "global_message": "This field is required",
+                            "global": true
+                        }
+                    },
+                    "required_field_message": "",
+                    "conditional_logics": []
+                },
+                "editor_options": {
+                    "title": "GDPR Agreement",
+                    "icon_class": "ff-edit-gdpr",
+                    "template": "termsCheckbox"
+                },
+                "uniqElKey": "el_ks42"
+            },
+            {
+                "index": 12,
+                "element": "custom_submit_button",
+                "attributes": {
+                    "class": "",
+                    "type": "submit"
+                },
+                "settings": {
+                    "button_style": "",
+                    "button_size": "md",
+                    "align": "left",
+                    "container_class": "",
+                    "current_state": "normal_styles",
+                    "background_color": "rgb(64, 158, 255)",
+                    "color": "rgb(255, 255, 255)",
+                    "hover_styles": {
+                        "backgroundColor": "#ffffff",
+                        "borderColor": "#1a7efb",
+                        "color": "#1a7efb",
+                        "borderRadius": "",
+                        "minWidth": "100%"
+                    },
+                    "normal_styles": {
+                        "backgroundColor": "#1a7efb",
+                        "borderColor": "#1a7efb",
+                        "color": "#ffffff",
+                        "borderRadius": "",
+                        "minWidth": "100%"
+                    },
+                    "button_ui": {
+                        "text": "Submit",
+                        "type": "default",
+                        "img_url": ""
+                    },
+                    "conditional_logics": []
+                },
+                "editor_options": {
+                    "title": "Custom Submit Button",
+                    "icon_class": "dashicons dashicons-arrow-right-alt",
+                    "template": "customButton"
+                },
+                "uniqElKey": "el_ks43"
+            }
+        ],
+        "submitButton": {
+            "uniqElKey": "el_submit",
+            "element": "button",
+            "attributes": {
+                "type": "submit",
+                "class": ""
+            },
+            "settings": {
+                "align": "left",
+                "button_style": "default",
+                "container_class": "",
+                "help_message": "",
+                "background_color": "#1a7efb",
+                "button_size": "md",
+                "color": "#ffffff",
+                "button_ui": {
+                    "type": "default",
+                    "text": "Send It",
+                    "img_url": ""
+                }
+            },
+            "editor_options": {
+                "title": "Submit Button"
+            }
+        },
+        "stepsWrapper": {
+            "stepStart": {
+                "element": "step_start",
+                "attributes": {
+                    "id": "",
+                    "class": ""
+                },
+                "settings": {
+                    "progress_indicator": "",
+                    "step_titles": [
+                        "Basics",
+                        "Choices",
+                        "Advanced"
+                    ]
+                },
+                "editor_options": {
+                    "title": "Start Paging"
+                }
+            },
+            "stepEnd": {
+                "element": "step_end",
+                "attributes": {
+                    "id": "",
+                    "class": ""
+                },
+                "settings": {
+                    "prev_btn": {
+                        "type": "default",
+                        "text": "Previous",
+                        "img_url": ""
+                    }
+                },
+                "editor_options": {
+                    "title": "End Paging"
+                }
+            }
+        }
+    },
+    "meta_rows": [
+        {
+            "meta_key": "formSettings",
+            "value": "{\"confirmation\":{\"redirectTo\":\"customUrl\",\"messageToShow\":\"Thanks {inputs.names.first_name}!\",\"customPage\":null,\"samePageFormBehavior\":\"reset_form\",\"customUrl\":\"https:\\/\\/example.com\\/thanks\",\"enable_query_string\":\"yes\",\"query_strings\":\"name={inputs.names.first_name}&id={submission.id}\",\"redirectMessage\":\"\"},\"restrictions\":{\"limitNumberOfEntries\":{\"enabled\":true,\"numberOfEntries\":500,\"period\":\"total\",\"limitReachedMsg\":\"We are full.\"},\"scheduleForm\":{\"enabled\":true,\"start\":\"2026-12-01 09:00:00\",\"end\":\"2027-01-31 18:00:00\",\"selectedDays\":[\"Monday\",\"Tuesday\"],\"pendingMsg\":\"Not open yet.\",\"expiredMsg\":\"Closed now.\"},\"requireLogin\":{\"enabled\":true,\"requireLoginMsg\":\"Log in first.\"},\"denyEmptySubmission\":{\"enabled\":false,\"message\":\"\"}},\"layout\":{\"labelPlacement\":\"top\",\"helpMessagePlacement\":\"with_label\",\"errorMessagePlacement\":\"inline\",\"cssClassName\":\"\",\"asteriskPlacement\":\"asterisk-right\"},\"delete_entry_on_submission\":\"no\",\"delete_after_x_days\":\"yes\",\"auto_delete_days\":90}"
+        },
+        {
+            "meta_key": "notifications",
+            "value": "{\"name\":\"Admin Notification\",\"sendTo\":{\"type\":\"email\",\"email\":\"{wp.admin_email}, ops@example.com\",\"field\":\"\",\"routing\":[]},\"fromName\":\"{wp.site_title}\",\"fromEmail\":\"\",\"replyTo\":\"{inputs.email}\",\"bcc\":\"audit@example.com\",\"cc\":\"\",\"subject\":\"[{inputs.names}] New submission on {form_title}\",\"message\":\"<p>{all_data}<\\/p><p>Page: {embed_post.permalink} on {date.m\\/d\\/Y} from {ip}. {submission.serial_number}<\\/p>\",\"conditionals\":{\"status\":false,\"type\":\"all\",\"conditions\":[]},\"enabled\":true,\"asPlainText\":\"no\"}"
+        },
+        {
+            "meta_key": "notifications",
+            "value": "{\"name\":\"User Copy\",\"sendTo\":{\"type\":\"field\",\"email\":\"\",\"field\":\"email\",\"routing\":[]},\"fromName\":\"\",\"fromEmail\":\"\",\"replyTo\":\"\",\"bcc\":\"\",\"subject\":\"We got it, {inputs.names.first_name}\",\"message\":\"<p>Hi {inputs.names.first_name}, thanks!<\\/p>\",\"conditionals\":{\"status\":true,\"type\":\"all\",\"conditions\":[{\"field\":\"contact_pref\",\"operator\":\"!=\",\"value\":\"\"}]},\"enabled\":true,\"asPlainText\":\"yes\"}"
+        },
+        {
+            "meta_key": "notifications",
+            "value": "{\"name\":\"Routing\",\"sendTo\":{\"type\":\"routing\",\"email\":\"\",\"field\":\"\",\"routing\":[{\"email\":\"sales@example.com\",\"field\":\"dropdown\",\"operator\":\"=\",\"value\":\"sales\"},{\"input_value\":\"help@example.com, l2@example.com\",\"field\":\"dropdown\",\"operator\":\"=\",\"value\":\"support\"}]},\"fromName\":\"\",\"fromEmail\":\"\",\"replyTo\":\"\",\"bcc\":\"\",\"subject\":\"Routed: {inputs.dropdown}\",\"message\":\"{all_data}\",\"conditionals\":{\"status\":false,\"type\":\"all\",\"conditions\":[]},\"enabled\":false}"
+        },
+        {
+            "meta_key": "confirmations",
+            "value": "{\"name\":\"Support confirmation\",\"active\":true,\"redirectTo\":\"samePage\",\"messageToShow\":\"<p>Support will reply soon, {inputs.names.first_name}.<\\/p>\",\"customPage\":null,\"customUrl\":null,\"samePageFormBehavior\":\"hide_form\",\"conditionals\":{\"status\":true,\"type\":\"all\",\"conditions\":[{\"field\":\"dropdown\",\"operator\":\"=\",\"value\":\"support\"}]}}"
+        },
+        {
+            "meta_key": "double_optin_settings",
+            "value": "{\"status\":\"yes\"}"
+        },
+        {
+            "meta_key": "fluentform_webhook_feed",
+            "value": "{\"name\":\"Hook\",\"enabled\":true}"
+        },
+        {
+            "meta_key": "_custom_form_css",
+            "value": ".ff { color:red }"
+        }
+    ]
+}
