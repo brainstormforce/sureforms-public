@@ -393,6 +393,8 @@ class Test_Post_Types extends TestCase {
 		$post_types = Post_Types::get_instance();
 		$post_types->register_post_types();
 		add_filter( 'show_admin_bar', '__return_true' );
+		// A form editor screen left by an earlier test would show "View Form" instead.
+		set_current_screen( 'front' );
 
 		$admin = wp_insert_user(
 			[
@@ -438,6 +440,45 @@ class Test_Post_Types extends TestCase {
 	}
 
 	/**
+	 * Forms are kept out of AIOSEO's public post types only when AIOSEO is
+	 * installed, and not on AIOSEO's own admin pages.
+	 */
+	public function test_restrict_in_aioseo_plugin() {
+		$post_types  = Post_Types::get_instance();
+		$callback    = [ $post_types, 'unset_sureforms_post_type' ];
+		$request_uri = $_SERVER['REQUEST_URI'] ?? null;
+
+		remove_filter( 'aioseo_public_post_types', $callback );
+
+		try {
+			if ( ! defined( 'AIOSEO_DIR' ) ) {
+				$post_types->restrict_in_aioseo_plugin();
+				$this->assertFalse( has_filter( 'aioseo_public_post_types', $callback ), 'No filter without AIOSEO.' );
+				define( 'AIOSEO_DIR', __DIR__ );
+			}
+
+			$_SERVER['REQUEST_URI'] = '/wp-admin/admin.php?page=aioseo-settings';
+			$_GET['page']           = 'aioseo-settings';
+			$post_types->restrict_in_aioseo_plugin();
+			$this->assertFalse( has_filter( 'aioseo_public_post_types', $callback ), 'AIOSEO keeps forms on its own pages.' );
+
+			$_SERVER['REQUEST_URI'] = '/sample-page/';
+			unset( $_GET['page'] );
+			$post_types->restrict_in_aioseo_plugin();
+			$this->assertNotFalse( has_filter( 'aioseo_public_post_types', $callback ) );
+			$this->assertSame( [ 'post' => 'post' ], apply_filters( 'aioseo_public_post_types', [ 'post' => 'post', SRFM_FORMS_POST_TYPE => SRFM_FORMS_POST_TYPE ] ) );
+		} finally {
+			remove_filter( 'aioseo_public_post_types', $callback );
+			unset( $_GET['page'] );
+			if ( null === $request_uri ) {
+				unset( $_SERVER['REQUEST_URI'] );
+			} else {
+				$_SERVER['REQUEST_URI'] = $request_uri;
+			}
+		}
+	}
+
+	/**
 	 * In the form editor the admin bar offers "View Form" instead of a link back to
 	 * the screen the user is already on (#3676). The front end keeps "Edit Form".
 	 */
@@ -479,7 +520,7 @@ class Test_Post_Types extends TestCase {
 		try {
 			// Published form in the editor → "View Form" to its permalink, no "Edit Form".
 			$bar  = $render( $published_id );
-			$node = $bar->get_node( 'view-form' );
+			$node = $bar->get_node( 'view' );
 			$this->assertTrue( is_admin(), 'The editor screen must count as wp-admin.' );
 			$this->assertSame( 'post', get_current_screen()->base );
 			$this->assertNull( $bar->get_node( 'edit-form' ), 'The form editor must not link to itself as "Edit Form".' );
@@ -489,13 +530,13 @@ class Test_Post_Types extends TestCase {
 			$this->assertSame( 'wp-preview-' . $published_id, $node->meta['target'] );
 
 			// Draft in the editor → the preview link, which an unpublished form needs.
-			$node = $render( $draft_id )->get_node( 'view-form' );
+			$node = $render( $draft_id )->get_node( 'view' );
 			$this->assertNotNull( $node );
 			$this->assertSame( esc_url( get_preview_post_link( $draft_id ) ), $node->href );
 
 			// New-form screen → nothing to view yet, and nothing to edit.
 			$bar = $render( $draft_id, 'add' );
-			$this->assertNull( $bar->get_node( 'view-form' ) );
+			$this->assertNull( $bar->get_node( 'view' ) );
 			$this->assertNull( $bar->get_node( 'edit-form' ) );
 
 			// Other wp-admin screens that leave a form in $post → unchanged "Edit Form".
@@ -503,7 +544,7 @@ class Test_Post_Types extends TestCase {
 			set_current_screen( 'dashboard' );
 			$bar = new WP_Admin_Bar();
 			$post_types->add_edit_form_to_admin_bar_menu( $bar );
-			$this->assertNull( $bar->get_node( 'view-form' ) );
+			$this->assertNull( $bar->get_node( 'view' ) );
 			$this->assertNotNull( $bar->get_node( 'edit-form' ) );
 
 			// Front end → unchanged "Edit Form".
@@ -513,7 +554,7 @@ class Test_Post_Types extends TestCase {
 			$post_types->add_edit_form_to_admin_bar_menu( $bar );
 			$this->assertFalse( is_admin() );
 			$this->assertNotNull( $bar->get_node( 'edit-form' ) );
-			$this->assertNull( $bar->get_node( 'view-form' ) );
+			$this->assertNull( $bar->get_node( 'view' ) );
 		} finally {
 			$GLOBALS['current_screen'] = null;
 			$post                      = $original_post;

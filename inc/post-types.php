@@ -84,12 +84,8 @@ class Post_Types {
 	/**
 	 * Add "Edit Form" link to the admin bar menu.
 	 *
-	 * In the form editor the user is already editing, so the node becomes
-	 * "View Form" instead (see add_view_form_to_admin_bar_menu()).
-	 *
 	 * @param WP_Admin_Bar $wp_admin_bar WP_Admin_Bar instance.
 	 * @since 2.0.0
-	 * @since 2.14.5 Shows "View Form" in the form editor.
 	 * @return void
 	 */
 	public function add_edit_form_to_admin_bar_menu( $wp_admin_bar ) {
@@ -1501,7 +1497,10 @@ class Post_Types {
 	 * Add a "View Form" link to the admin bar while editing a form.
 	 *
 	 * Mirrors core's "View Post" node: unpublished forms get the preview link,
-	 * which opens in the same named tab as the editor's own Preview button.
+	 * which opens in the same named tab as the editor's own Preview button. The
+	 * node takes core's `view` id (core adds none for forms, which are not
+	 * show_in_admin_bar) so the block editor keeps its link current after a
+	 * publish or slug change.
 	 * Adds nothing on the new-form screen, where there is nothing to view yet.
 	 *
 	 * @param WP_Admin_Bar $wp_admin_bar WP_Admin_Bar instance.
@@ -1525,7 +1524,7 @@ class Post_Types {
 
 		$wp_admin_bar->add_node(
 			[
-				'id'    => 'view-form',
+				'id'    => 'view',
 				'title' => $icon['prefix'] . sprintf(
 					'<span class="ab-label" style="position:relative;top:-1px;">%s</span>',
 					esc_html( $post_type->labels->view_item )
