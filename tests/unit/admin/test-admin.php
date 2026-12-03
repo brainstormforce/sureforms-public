@@ -4782,4 +4782,35 @@ class Test_Admin_Features extends TestCase {
 
 		remove_filter( 'srfm_form_templates_today', $today );
 	}
+	/**
+	 * The festive pop-up opens in season, never with promotions hidden, and
+	 * hands the dashboard its picture and the festive library link.
+	 *
+	 * TODO: Remove with the festive pop-up after the 2026 holiday season.
+	 */
+	public function test_festive_popup_data() {
+		wp_set_current_user( self::factory()->user->create( [ 'role' => 'administrator' ] ) );
+		$admin = Admin::get_instance();
+		$day   = '12-20';
+		$today = static function () use ( &$day ) {
+			return $day;
+		};
+		add_filter( 'srfm_form_templates_today', $today );
+
+		$popup = $admin->get_festive_popup_data();
+		$this->assertTrue( $popup['show'] );
+		$this->assertSame( Admin::FESTIVE_POPUP_TESTING, $popup['testing'] );
+		$this->assertStringContainsString( 'festive-notice-cards.webp', $popup['image'] );
+		$this->assertStringContainsString( 'srfm_festive=1', $popup['library'] );
+
+		$day = '01-02';
+		$this->assertFalse( $admin->get_festive_popup_data()['show'], 'Off after January 1.' );
+		$day = '12-20';
+
+		add_filter( 'srfm_hide_promotions', '__return_true' );
+		$this->assertFalse( $admin->get_festive_popup_data()['show'], 'Never with promotions hidden.' );
+		remove_filter( 'srfm_hide_promotions', '__return_true' );
+
+		remove_filter( 'srfm_form_templates_today', $today );
+	}
 }
