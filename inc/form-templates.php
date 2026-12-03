@@ -428,11 +428,6 @@ class Form_Templates {
 			}
 			$id             = sanitize_key( Helper::get_string_value( $template['id'] ) );
 			$template['id'] = $id;
-			// In its season, a template opens in its seasonal theme.
-			$season_look = sanitize_key( Helper::get_string_value( Helper::get_array_value( $template['season'] ?? [] )['look'] ?? '' ) );
-			if ( '' !== $season_look && self::is_in_season( $template ) && isset( self::get_template_looks( $template )[ $season_look ] ) ) {
-				$template['default_look'] = $season_look;
-			}
 			self::$templates[ $id ] = $template;
 		}
 
@@ -495,11 +490,14 @@ class Form_Templates {
 				'theme'           => isset( self::get_themes()[ $template['theme'] ?? '' ] ) ? Helper::get_string_value( $template['theme'] ) : 'ocean',
 				// Page color of a template with a look of its own (`colors`), '' otherwise.
 				'page_color'      => self::get_template_colors( self::with_look( $template ) )['page'] ?? '',
-				// Themed versions the preview offers to choose from, and the one it opens in.
+				// Themed versions the preview offers to choose from.
 				'looks'           => self::get_look_choices( $template ),
-				'default_look'    => Helper::get_string_value( $template['default_look'] ?? '' ),
-				// In its season: shown in the library's festive section, with a badge.
+				// In its season: also shown in the library's festive section, with a
+				// badge, where it opens in its seasonal theme with that theme's picture.
+				// Everywhere else it keeps its regular look and picture.
 				'featured'        => self::is_in_season( $template ),
+				'season_look'     => self::get_season_look( $template ),
+				'season_image'    => self::get_season_thumbnail_url( $template ),
 				// Built from the same version as the messages: what this site gets, or the Premium version while locked.
 				'form_type'       => self::get_form_type( $template, $message_fields ),
 				'fields'          => $fields,
@@ -779,14 +777,6 @@ class Form_Templates {
 	 * @return string Unescaped URL, '' when the template has no picture.
 	 */
 	public static function get_thumbnail_url( $template, $tier = '' ) {
-		// In its season, the picture of its seasonal theme.
-		$picture = Helper::get_string_value( Helper::get_array_value( $template['season'] ?? [] )['picture'] ?? '' );
-		if ( '' !== $picture && self::is_in_season( $template ) ) {
-			$seasonal = self::get_preview_image_url( [ 'preview_image' => $picture ] );
-			if ( '' !== $seasonal ) {
-				return $seasonal;
-			}
-		}
 		$image = self::get_preview_image_url( $template );
 		if ( '' !== $image ) {
 			return $image;
@@ -1316,8 +1306,7 @@ class Form_Templates {
 
 	/**
 	 * A template with the chosen look's values in place: the look in
-	 * `$style['look']`, else the one it opens in (`default_look`, set in its
-	 * season), else its first. A template without looks is returned as it is.
+	 * `$style['look']`, else its first. A template without looks is returned as it is.
 	 *
 	 * @param array<string, mixed> $template Template.
 	 * @param array<string, mixed> $style    Style from sanitize_style().
@@ -1330,7 +1319,6 @@ class Form_Templates {
 			return $template;
 		}
 		$chosen = Helper::get_string_value( $style['look'] ?? '' );
-		$chosen = isset( $looks[ $chosen ] ) ? $chosen : Helper::get_string_value( $template['default_look'] ?? '' );
 		$look   = $looks[ $chosen ] ?? reset( $looks );
 
 		return array_merge( $template, array_intersect_key( $look, array_flip( [ 'colors', 'styling', 'instant_form', 'custom_css' ] ) ) );
@@ -3303,6 +3291,34 @@ class Form_Templates {
 		$today = Helper::get_string_value( apply_filters( 'srfm_form_templates_today', wp_date( 'm-d' ) ) );
 
 		return $from <= $to ? ( $today >= $from && $today <= $to ) : ( $today >= $from || $today <= $to );
+	}
+
+	/**
+	 * The look a template's festive card opens in: its `season.look`, while in
+	 * season and offered by the template.
+	 *
+	 * @param array<string, mixed> $template Template.
+	 * @since x.x.x
+	 * @return string Look id, '' when none.
+	 */
+	public static function get_season_look( $template ) {
+		$look = sanitize_key( Helper::get_string_value( Helper::get_array_value( $template['season'] ?? [] )['look'] ?? '' ) );
+
+		return '' !== $look && self::is_in_season( $template ) && isset( self::get_template_looks( $template )[ $look ] ) ? $look : '';
+	}
+
+	/**
+	 * The picture on a template's festive card: its `season.picture`, while in
+	 * season.
+	 *
+	 * @param array<string, mixed> $template Template.
+	 * @since x.x.x
+	 * @return string Unescaped URL, '' when none.
+	 */
+	public static function get_season_thumbnail_url( $template ) {
+		$picture = Helper::get_string_value( Helper::get_array_value( $template['season'] ?? [] )['picture'] ?? '' );
+
+		return '' !== $picture && self::is_in_season( $template ) ? self::get_preview_image_url( [ 'preview_image' => $picture ] ) : '';
 	}
 
 	/**

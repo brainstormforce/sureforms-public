@@ -45,6 +45,7 @@ import {
 	useInView,
 } from './LibraryControls.js';
 import useFocusTrap from '../use-focus-trap.js';
+import { styledPreviewUrl } from '../use-preview-restyle.js';
 
 export { TemplatePreview };
 
@@ -103,6 +104,29 @@ const readFestiveHidden = () => {
 		return false;
 	}
 };
+
+/**
+ * A template as its festive card shows it: in its seasonal theme
+ * (`season_look`) with that theme's picture (`season_image`). The same
+ * template in the grid below keeps its regular look and picture.
+ *
+ * @param {Object} template Template.
+ * @return {Object} Template.
+ */
+const asSeasonal = ( template ) => ( {
+	...template,
+	// Its card carries the Festive badge.
+	festive: true,
+	...( template.season_look && {
+		default_look: template.season_look,
+		// The preview renders in it too; a style picked later is added after
+		// this and wins.
+		preview_url: styledPreviewUrl( template, {
+			look: template.season_look,
+		} ),
+	} ),
+	...( template.season_image && { thumbnail: template.season_image } ),
+} );
 
 /**
  * Seasonal templates, above the library while they're in season (`featured`,
@@ -181,8 +205,8 @@ const FestivePicks = ( { templates, presets, onSelect } ) => {
  * @param {Object}   props                    Props.
  * @param {Array}    props.templates          Templates.
  * @param {Array}    props.categories         Categories.
- * @param {Function} props.onSelect           Called with a template id to preview it, and
- *                                            the templates shown, in order.
+ * @param {Function} props.onSelect           Called with a template id to preview it, the
+ *                                            templates shown, in order, and whether it is a festive card.
  * @param {Array}    props.presets            Style presets, for the cards' colors.
  * @param {Object}   props.children           Intro shown above the search, when there is no heading.
  * @param {string}   props.heading            Page title, shown centered above the search.
@@ -274,6 +298,11 @@ export const TemplateGrid = ( {
 	// says what is missing from it.
 	const searchFoundNothing = Boolean( search ) && 0 === matches.size;
 	useEmptySearchSignal( search, searchFoundNothing, requestsOn );
+
+	// Seasonal templates, as their festive cards show them.
+	const festive = ordered
+		.filter( ( template ) => template.featured && isShown( template ) )
+		.map( asSeasonal );
 
 	// The preview steps through the cards as they are shown now.
 	const selectTemplate = ( id ) =>
@@ -404,18 +433,9 @@ export const TemplateGrid = ( {
 
 			{ ! narrowed && (
 				<FestivePicks
-					templates={ ordered.filter(
-						( template ) => template.featured && isShown( template )
-					) }
+					templates={ festive }
 					presets={ presets }
-					onSelect={ ( id ) =>
-						onSelect(
-							id,
-							ordered.filter(
-								( template ) => template.featured && isShown( template )
-							)
-						)
-					}
+					onSelect={ ( id ) => onSelect( id, festive, true ) }
 				/>
 			) }
 
@@ -489,9 +509,12 @@ const TemplateLibrary = () => {
 	);
 
 	const closePreview = useCallback( () => setPreviewId( '' ), [] );
-	const openPreview = useCallback( ( id, shown = [] ) => {
+	// Opened from a festive card: preview the seasonal version.
+	const [ previewSeasonal, setPreviewSeasonal ] = useState( false );
+	const openPreview = useCallback( ( id, shown = [], seasonal = false ) => {
 		setPreviewList( shown );
 		setPreviewId( id );
+		setPreviewSeasonal( seasonal );
 	}, [] );
 
 	useEffect( () => {
@@ -500,7 +523,8 @@ const TemplateLibrary = () => {
 	}, [] );
 
 	const isRTL = srfm_admin?.is_rtl;
-	const preview = templates.find( ( t ) => t.id === previewId );
+	const found = templates.find( ( t ) => t.id === previewId );
+	const preview = found && previewSeasonal ? asSeasonal( found ) : found;
 
 	const createFromTemplate = async ( template, style = {}, options = {} ) => {
 		if ( creatingId ) {

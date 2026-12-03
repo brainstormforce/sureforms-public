@@ -308,7 +308,9 @@ const TemplateStylePanel = ( {
 									// on the template's chosen theme.
 									onChange( {
 										preset: preset.id,
-										...( style.look && { look: style.look } ),
+										...( ( style.look || defaultLook ) && {
+											look: style.look || defaultLook,
+										} ),
 									} )
 								}
 								className={ cn(

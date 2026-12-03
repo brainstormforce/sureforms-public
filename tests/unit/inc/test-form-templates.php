@@ -652,23 +652,28 @@ class Test_Form_Templates extends TestCase {
 		add_filter( 'srfm_form_templates_today', $christmas );
 		$this->reset_template_cache();
 
+		// The template itself keeps its regular look and picture.
 		$rsvp = Form_Templates::get_template( 'rsvp' );
-		$this->assertSame( 'christmas', $rsvp['default_look'] );
-		$this->assertStringContainsString( 'rsvp-christmas.webp', Form_Templates::get_thumbnail_url( $rsvp ) );
-		// Opens in its seasonal theme; another can still be picked.
-		$this->assertSame( '#5E101C', Form_Templates::resolve_theme( Form_Templates::with_look( $rsvp ) )['page'] );
-		$this->assertSame( Form_Templates::get_themes()['sunset']['page'], Form_Templates::resolve_theme( Form_Templates::with_look( $rsvp, [ 'look' => 'classic' ] ) )['page'] );
-		$this->assertStringContainsString( 'srfm-hp-xmas', get_post_meta( Form_Templates::create_form_from_template( 'rsvp' ), '_srfm_form_custom_css', true ) );
+		$this->assertStringContainsString( 'rsvp.webp', Form_Templates::get_thumbnail_url( $rsvp ) );
+		$this->assertSame( Form_Templates::get_themes()['sunset']['page'], Form_Templates::resolve_theme( Form_Templates::with_look( $rsvp ) )['page'] );
+		$this->assertStringNotContainsString( 'srfm-hp-xmas', get_post_meta( Form_Templates::create_form_from_template( 'rsvp' ), '_srfm_form_custom_css', true ) );
+		// Its festive card opens in the Christmas theme, with its picture.
+		$this->assertSame( '#5E101C', Form_Templates::resolve_theme( Form_Templates::with_look( $rsvp, [ 'look' => 'christmas' ] ) )['page'] );
 
 		$listed = array_column( Form_Templates::get_templates_for_js(), null, 'id' );
 		$this->assertTrue( $listed['rsvp']['featured'] );
 		$this->assertTrue( $listed['secret-santa']['featured'] );
-		$this->assertSame( 'christmas', $listed['rsvp']['default_look'] );
+		$this->assertSame( 'christmas', $listed['rsvp']['season_look'] );
+		$this->assertStringContainsString( 'rsvp-christmas.webp', $listed['rsvp']['season_image'] );
+		$this->assertSame( '', $listed['secret-santa']['season_look'] );
 		$this->assertFalse( $listed['contact-us']['featured'] );
 
 		remove_filter( 'srfm_form_templates_today', $christmas );
 		$this->reset_template_cache();
-		$this->assertArrayNotHasKey( 'default_look', Form_Templates::get_template( 'rsvp' ) );
+		$listed = array_column( Form_Templates::get_templates_for_js(), null, 'id' );
+		$this->assertFalse( $listed['rsvp']['featured'] );
+		$this->assertSame( '', $listed['rsvp']['season_look'] );
+		$this->assertSame( '', $listed['rsvp']['season_image'] );
 	}
 
 	public function test_template_look_keys_are_cleaned_up() {

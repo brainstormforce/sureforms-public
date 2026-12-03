@@ -728,13 +728,19 @@ const TemplatePreview = ( {
 			  }
 			: {};
 
+	// A seasonal preview's theme counts as chosen even when left untouched.
 	const use = () =>
-		onUse( template, style, {
-			enableSpamProtection: showSpamOption && protectFromSpam,
-			messages: canEditMessages
-				? buildMessageChanges( template.messages, messageValues )
-				: undefined,
-		} );
+		onUse(
+			template,
+			! style.look && template.default_look
+				? { ...style, look: template.default_look }
+				: style,
+			{
+				enableSpamProtection: showSpamOption && protectFromSpam,
+				messages: canEditMessages
+					? buildMessageChanges( template.messages, messageValues )
+					: undefined,
+			} );
 
 	const openFullScreen = () => {
 		setTab( 'form' );

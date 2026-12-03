@@ -349,7 +349,7 @@ const TemplateCard = ( { template, presets, hidden, onSelect } ) => {
 								: __( 'See plans', 'sureforms' ) }
 						</Button>
 					</span>
-					{ template.featured && <SeasonBadge /> }
+					{ template.festive && <SeasonBadge /> }
 					<PremiumCrown />
 				</span>
 				<CardBody template={ template } />
@@ -379,7 +379,7 @@ const TemplateCard = ( { template, presets, hidden, onSelect } ) => {
 			<span className={ cn( tileClass, 'w-full group/tile' ) } style={ tileStyle }>
 				<CardPicture template={ template } look={ look } />
 				<TileShade />
-				{ template.featured && <SeasonBadge /> }
+				{ template.festive && <SeasonBadge /> }
 				<span
 					className={ cn(
 						'absolute inset-0 z-[2] flex items-center justify-center bg-[rgba(17,24,39,.42)]',
