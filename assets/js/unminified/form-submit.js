@@ -136,7 +136,7 @@ function initializeFormHandlers() {
 
 				const formTarget = e.target;
 				if ( formTarget?.tagName === 'FORM' ) {
-				// If the submit button is hidden, prevent form submission.
+					// If the submit button is hidden, prevent form submission.
 					const getTheContainer = formTarget?.closest(
 						'.srfm-form-container'
 					);
