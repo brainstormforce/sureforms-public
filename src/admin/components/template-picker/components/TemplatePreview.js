@@ -553,10 +553,13 @@ const TemplatePreview = ( {
 	);
 	// A template with a look of its own (Secret Santa) paints its own page
 	// color behind the form, unless another color style has been picked.
+	// A template with looks to choose from (Christmas, New Year) paints the
+	// chosen one's.
+	const ownPage =
+		( template.looks || [] ).find( ( item ) => item.id === style.look )
+			?.page || template.page_color;
 	const stagePage =
-		template.page_color && ! style.preset && ! style.background
-			? template.page_color
-			: look.page;
+		ownPage && ! style.preset && ! style.background ? ownPage : look.page;
 	// Colors only change from the Customize panel, so the preview gets ready
 	// to restyle once it has been open.
 	const canRestyle = showPanel && ! template.is_locked;
@@ -741,6 +744,8 @@ const TemplatePreview = ( {
 			style={ style }
 			theme={ template.theme }
 			presets={ presets }
+			looks={ template.looks }
+			ownLook={ !! template.page_color }
 			onChange={ setStyle }
 			className={
 				isNarrow

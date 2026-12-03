@@ -17,6 +17,16 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 $c         = Catalog::common_fields();
+
+// The Holiday Party RSVP card is drawn by its look's stylesheet, so the form's
+// own box sits exactly behind it: no padding, and the card's corners.
+$holiday_box = [];
+foreach ( [ 'top', 'right', 'bottom', 'left' ] as $side ) {
+	$holiday_box[ 'form_padding_' . $side ]               = 0;
+	$holiday_box[ 'instant_form_padding_' . $side ]       = 0;
+	$holiday_box[ 'form_border_radius_' . $side ]         = 28;
+	$holiday_box[ 'instant_form_border_radius_' . $side ] = 28;
+}
 $no_search = [ 'searchable' => false ];
 
 // With SureForms Pro, the appointment date shares its row with a time picker.
@@ -267,6 +277,104 @@ return [
 			'lines'    => [
 				__( 'Thanks for enrolling in {form:course}. We have your details and will be in touch shortly to confirm your place and share the schedule.', 'sureforms' ),
 				__( 'Questions in the meantime? Just reply to this email.', 'sureforms' ),
+			],
+		],
+	],
+	[
+		'id'            => 'holiday-party-rsvp',
+		'category'      => 'booking',
+		'theme'         => 'sunset',
+		'icon'          => 'party-popper',
+		'title'         => __( 'Holiday Party RSVP', 'sureforms' ),
+		'description'   => __( 'A festive RSVP for your Christmas or New Year party. Pick the theme in the preview.', 'sureforms' ),
+		'submit_text'   => __( 'Send my RSVP', 'sureforms' ),
+		// Themed versions to choose from in the preview. Each brings its page
+		// colors and a stylesheet from catalog/css/; add one for another event
+		// (Easter, Diwali, Halloween) the same way.
+		'looks'         => [
+			'christmas' => [
+				'label'      => __( 'Christmas', 'sureforms' ),
+				'colors'     => [
+					'page'    => '#5E101C',
+					'primary' => '#0F5132',
+					'text'    => '#2B1A14',
+				],
+				'custom_css' => Catalog::css( 'holiday-rsvp-christmas' ),
+			],
+			'new-year'  => [
+				'label'      => __( 'New Year', 'sureforms' ),
+				'colors'     => [
+					'page'       => '#11163B',
+					'primary'    => '#C99A2E',
+					'text'       => '#141A3A',
+					'on_primary' => '#1A1405',
+				],
+				'custom_css' => Catalog::css( 'holiday-rsvp-new-year' ),
+			],
+		],
+		// The card is drawn by the look's stylesheet, so the form's own box sits
+		// exactly behind it: no padding, and the card's corners.
+		'styling'       => $holiday_box,
+		'instant_form'  => [
+			'enable_instant_form'           => true,
+			'form_container_width'          => 680,
+			'use_banner_as_page_background' => false,
+		],
+		'fields'        => [
+			$c['first_name'],
+			$c['last_name'],
+			$c['email'],
+			Catalog::attrs( Catalog::field( 'multi-choice', 'attending', __( 'Will you join us?', 'sureforms' ), true, Catalog::choice_options( [ __( '🎉 Yes, I\'ll be there', 'sureforms' ), __( '💌 Sorry, I can\'t make it', 'sureforms' ) ], true ) ), [ 'choiceWidth' => 50 ] ),
+			Catalog::width(
+				Catalog::number_field(
+					'guests',
+					__( 'Number of Guests', 'sureforms' ),
+					false,
+					1,
+					10,
+					[
+						'placeholder' => __( 'Including you', 'sureforms' ),
+					]
+				),
+				50
+			),
+			Catalog::width( Catalog::field( 'input', 'dietary', __( 'Dietary Requirements', 'sureforms' ), false, [ 'placeholder' => __( 'e.g. vegetarian, nut allergy', 'sureforms' ) ] ), 50 ),
+			Catalog::attrs(
+				Catalog::field(
+					'multi-choice',
+					'bringing',
+					__( 'What will you bring?', 'sureforms' ),
+					false,
+					array_merge(
+						Catalog::choice_options( [ __( '🍰 Dessert', 'sureforms' ), __( '🥗 A side dish', 'sureforms' ), __( '🥂 Drinks', 'sureforms' ), __( '🎶 A playlist', 'sureforms' ), __( '🎁 Just myself', 'sureforms' ) ], false ),
+						[ 'helpText' => __( 'Optional. Pick as many as you like.', 'sureforms' ) ]
+					)
+				),
+				[ 'choiceWidth' => 50 ]
+			),
+			Catalog::field( 'input', 'song-request', __( 'A song that gets you dancing', 'sureforms' ), false, [ 'placeholder' => __( 'We\'ll add it to the playlist', 'sureforms' ) ] ),
+			Catalog::attrs( Catalog::field( 'textarea', 'message', __( 'Message for the Host', 'sureforms' ), false, [ 'placeholder' => __( 'Anything you would like to share?', 'sureforms' ) ] ), [ 'rows' => 3 ] ),
+			$c['consent'],
+		],
+		'confirmation'  => [
+			'heading' => __( 'See you there, {form:first-name}! 🎉', 'sureforms' ),
+			'text'    => __( 'Your RSVP is saved. Thank you for letting us know.', 'sureforms' ),
+		],
+		// With SureForms Pro, guest questions only show for guests who are coming.
+		'conditions'    => [
+			'guests'       => [ 'logic' => [ [ [ 'attending', '==', __( '🎉 Yes, I\'ll be there', 'sureforms' ) ] ] ] ],
+			'dietary'      => [ 'logic' => [ [ [ 'attending', '==', __( '🎉 Yes, I\'ll be there', 'sureforms' ) ] ] ] ],
+			'bringing'     => [ 'logic' => [ [ [ 'attending', '==', __( '🎉 Yes, I\'ll be there', 'sureforms' ) ] ] ] ],
+			'song-request' => [ 'logic' => [ [ [ 'attending', '==', __( '🎉 Yes, I\'ll be there', 'sureforms' ) ] ] ] ],
+		],
+		'email_subject' => __( 'Party RSVP: {form:first-name} {form:last-name} – {form:attending}', 'sureforms' ),
+		'email_intro'   => __( '{form:first-name} {form:last-name} replied to your party invitation: {form:attending}. Reply to this email to get in touch with them.', 'sureforms' ),
+		'autoresponder' => [
+			'subject'  => __( 'We got your party RSVP', 'sureforms' ),
+			'greeting' => __( 'Hi {form:first-name},', 'sureforms' ),
+			'lines'    => [
+				__( 'Thanks for letting us know. Your reply: {form:attending}.', 'sureforms' ),
+				__( 'If your plans change, just reply to this email.', 'sureforms' ),
 			],
 		],
 	],

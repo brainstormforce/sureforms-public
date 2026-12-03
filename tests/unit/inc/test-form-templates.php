@@ -577,6 +577,40 @@ class Test_Form_Templates extends TestCase {
 		$this->assertStringContainsString( '"isUnique":true', get_post( $post_id )->post_content );
 	}
 
+	/**
+	 * A template can offer looks to choose from (`looks`): the first is its
+	 * own, and the one in the style is used when it exists.
+	 */
+	public function test_a_template_can_offer_looks() {
+		$this->login_admin();
+
+		$template = Form_Templates::get_template( 'holiday-party-rsvp' );
+		$this->assertSame( [ 'christmas', 'new-year' ], array_keys( Form_Templates::get_template_looks( $template ) ) );
+		$this->assertSame( [ 'look' => 'new-year' ], Form_Templates::sanitize_style( [ 'look' => 'New-Year' ] ) );
+
+		foreach ( Form_Templates::get_template_looks( $template ) as $look ) {
+			$this->assertNotEmpty( $look['custom_css'] );
+			$this->assertSame( trim( $look['custom_css'] ), wp_strip_all_tags( $look['custom_css'] ) );
+			$this->assertStringNotContainsString( '&', $look['custom_css'] );
+		}
+
+		// Its own look, also for a look it does not have.
+		$this->assertSame( '#5E101C', Form_Templates::resolve_theme( Form_Templates::with_look( $template ) )['page'] );
+		$this->assertSame( '#5E101C', Form_Templates::resolve_theme( Form_Templates::with_look( $template, [ 'look' => 'easter' ] ) )['page'] );
+
+		$christmas = Form_Templates::create_form_from_template( 'holiday-party-rsvp' );
+		$new_year  = Form_Templates::create_form_from_template( 'holiday-party-rsvp', [ 'look' => 'new-year' ] );
+
+		$this->assertStringContainsString( 'srfm-hp-xmas', get_post_meta( $christmas, '_srfm_form_custom_css', true ) );
+		$this->assertStringContainsString( 'srfm-hp-ny', get_post_meta( $new_year, '_srfm_form_custom_css', true ) );
+		$this->assertSame( '#11163B', get_post_meta( $new_year, '_srfm_instant_form_settings', true )['cover_color'] );
+		$this->assertSame( '#C99A2E', get_post_meta( $new_year, '_srfm_forms_styling', true )['primary_color'] );
+
+		// A template without looks is left as it is.
+		$rsvp = Form_Templates::get_template( 'rsvp' );
+		$this->assertSame( $rsvp, Form_Templates::with_look( $rsvp, [ 'look' => 'new-year' ] ) );
+	}
+
 	public function test_template_look_keys_are_cleaned_up() {
 		add_filter(
 			'srfm_form_templates',

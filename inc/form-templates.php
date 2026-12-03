@@ -391,7 +391,8 @@ class Form_Templates {
 		 * `styling` (values of the `_srfm_forms_styling` meta, such as the form's
 		 * padding and corners), `instant_form` (values for the form's own page,
 		 * keys of the `_srfm_instant_form_settings` meta) and `custom_css` (saved
-		 * as the new form's custom CSS).
+		 * as the new form's custom CSS). `looks` offers themed versions to choose
+		 * from in the preview: by id, each a `label` plus any of those four keys.
 		 *
 		 * `email_all_data => false` leaves the answers out of the site owner's
 		 * email, so it only sends `email_intro` (a template without an intro
@@ -483,7 +484,9 @@ class Form_Templates {
 				'icon'            => Helper::get_string_value( $template['icon'] ?? '' ),
 				'theme'           => isset( self::get_themes()[ $template['theme'] ?? '' ] ) ? Helper::get_string_value( $template['theme'] ) : 'ocean',
 				// Page color of a template with a look of its own (`colors`), '' otherwise.
-				'page_color'      => self::get_template_colors( $template )['page'] ?? '',
+				'page_color'      => self::get_template_colors( self::with_look( $template ) )['page'] ?? '',
+				// Themed versions the preview offers to choose from; the first is shown.
+				'looks'           => self::get_look_choices( $template ),
 				// Built from the same version as the messages: what this site gets, or the Premium version while locked.
 				'form_type'       => self::get_form_type( $template, $message_fields ),
 				'fields'          => $fields,
@@ -1260,8 +1263,55 @@ class Form_Templates {
 				$style[ $key ] = strtoupper( $color );
 			}
 		}
+		// A look of the template's own (`looks`), checked against it in with_look().
+		$look = isset( $raw['look'] ) && is_string( $raw['look'] ) ? sanitize_key( $raw['look'] ) : '';
+		if ( '' !== $look ) {
+			$style['look'] = $look;
+		}
 
 		return $style;
+	}
+
+	/**
+	 * The looks a template offers (`looks`), by id: themed versions of the same
+	 * form, such as Christmas and New Year, each with a `label` and any of
+	 * `colors`, `styling`, `instant_form` and `custom_css`. The first is the
+	 * template's own.
+	 *
+	 * @param array<string, mixed> $template Template.
+	 * @since x.x.x
+	 * @return array<string, array<string, mixed>>
+	 */
+	public static function get_template_looks( $template ) {
+		$looks = [];
+		foreach ( Helper::get_array_value( $template['looks'] ?? [] ) as $id => $look ) {
+			$id = sanitize_key( Helper::get_string_value( $id ) );
+			if ( '' !== $id && is_array( $look ) ) {
+				$looks[ $id ] = $look;
+			}
+		}
+		return $looks;
+	}
+
+	/**
+	 * A template with the chosen look's values in place: the look in
+	 * `$style['look']`, or the template's first one. A template without looks
+	 * is returned as it is.
+	 *
+	 * @param array<string, mixed> $template Template.
+	 * @param array<string, mixed> $style    Style from sanitize_style().
+	 * @since x.x.x
+	 * @return array<string, mixed>
+	 */
+	public static function with_look( $template, $style = [] ) {
+		$looks = self::get_template_looks( $template );
+		if ( empty( $looks ) ) {
+			return $template;
+		}
+		$chosen = Helper::get_string_value( $style['look'] ?? '' );
+		$look   = $looks[ $chosen ] ?? reset( $looks );
+
+		return array_merge( $template, array_intersect_key( $look, array_flip( [ 'colors', 'styling', 'instant_form', 'custom_css' ] ) ) );
 	}
 
 	/**
@@ -1609,6 +1659,7 @@ class Form_Templates {
 	 * @return array<string, mixed>
 	 */
 	public static function build_metas( $template, $style = [], $content = '', $context = 'create' ) {
+		$template = self::with_look( $template, $style );
 		$metas      = Create_New_Form::get_default_meta_keys();
 		$registered = get_registered_meta_keys( 'post', SRFM_FORMS_POST_TYPE );
 
@@ -1955,9 +2006,10 @@ class Form_Templates {
 			return $locked;
 		}
 
-		$style   = self::sanitize_style( $request->get_param( 'style' ) );
-		$form_id = Helper::get_integer_value( $request->get_param( 'form_id' ) );
-		$built   = self::build( $template, $style, 'swap', $form_id );
+		$style    = self::sanitize_style( $request->get_param( 'style' ) );
+		$template = self::with_look( $template, $style );
+		$form_id  = Helper::get_integer_value( $request->get_param( 'form_id' ) );
+		$built    = self::build( $template, $style, 'swap', $form_id );
 		if ( is_wp_error( $built ) ) {
 			return $built;
 		}
@@ -2907,6 +2959,7 @@ class Form_Templates {
 	 * @return array{content: string, metas: array<string, mixed>}|WP_Error
 	 */
 	private static function build( $template, $style, $context, $form_id = 0 ) {
+		$template = self::with_look( $template, $style );
 		$content = self::build_content( $template );
 		if ( is_wp_error( $content ) ) {
 			return $content;
@@ -3199,6 +3252,28 @@ class Form_Templates {
 			}
 		}
 		return $colors;
+	}
+
+	/**
+	 * A template's looks for the library: id, label and the two colors its
+	 * swatch is drawn with.
+	 *
+	 * @param array<string, mixed> $template Template.
+	 * @since x.x.x
+	 * @return array<int, array<string, string>>
+	 */
+	private static function get_look_choices( $template ) {
+		$choices = [];
+		foreach ( self::get_template_looks( $template ) as $id => $look ) {
+			$colors    = self::get_template_colors( $look );
+			$choices[] = [
+				'id'     => Helper::get_string_value( $id ),
+				'label'  => Helper::get_string_value( $look['label'] ?? $id ),
+				'page'   => $colors['page'] ?? '',
+				'accent' => Helper::get_string_value( $look['swatch'] ?? ( $colors['primary'] ?? '' ) ),
+			];
+		}
+		return $choices;
 	}
 
 	/**
