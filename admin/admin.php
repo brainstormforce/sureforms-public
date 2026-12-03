@@ -97,6 +97,18 @@ class Admin {
 	public const THANKYOU_PROMPT_NOTICE_ID = 'srfm-thankyou-prompt';
 
 	/**
+	 * Notice id for the festive templates notice. Carries the season's year so a
+	 * dismissal lasts for this holiday season only.
+	 *
+	 * TODO: Remove the festive templates notice (this constant, its methods, its
+	 * hook, admin/assets/css/festive-notice.css and its notice-response entry) in
+	 * the first release after January 1, 2027.
+	 *
+	 * @since x.x.x
+	 */
+	public const FESTIVE_NOTICE_ID = 'srfm-festive-notice-2026';
+
+	/**
 	 * Where the Contact Support button writes to.
 	 *
 	 * An inbox rather than a form, restoring the 2.12.6 behaviour. A mailto: opens
@@ -291,6 +303,10 @@ class Admin {
 		// "Finish setting up" prompt, shown as an Astra Notices admin notice on
 		// every admin screen except the dashboard (#3030).
 		add_action( 'admin_notices', [ $this, 'render_thankyou_prompt_notice' ] );
+
+		// Festive templates notice, from December 1 to January 1.
+		// TODO: Remove after the 2026 holiday season (see FESTIVE_NOTICE_ID).
+		add_action( 'admin_notices', [ $this, 'render_festive_notice' ] );
 
 		/**
 		 * Suppress foreign (third-party) admin notices on SureForms admin screens.
@@ -983,6 +999,147 @@ JS;
 		// Track clicks on the CTAs and the dismiss ✕ via the shared notice-response
 		// endpoint, enqueued only when the notice actually renders.
 		add_action( 'astra_notice_after_markup_' . $notice_id, [ $this, 'enqueue_thankyou_notice_tracking' ] );
+	}
+
+	/**
+	 * Whether the festive templates notice is due for the current user on this
+	 * screen: the holiday season (December 1 to January 1, site time), a user who
+	 * can make forms, not dismissed or snoozed, and a screen it belongs on.
+	 *
+	 * The rating and Getting Started notices yield to it while it is due, so only
+	 * one SureForms engagement notice is on screen at a time.
+	 *
+	 * TODO: Remove after the 2026 holiday season (see FESTIVE_NOTICE_ID).
+	 *
+	 * @since x.x.x
+	 * @return bool
+	 */
+	public function is_festive_notice_due() {
+		if ( ! Helper::current_user_can() || ! class_exists( 'Astra_Notices' ) ) {
+			return false;
+		}
+
+		/**
+		 * Short-circuit the festive templates notice.
+		 *
+		 * @param bool $show Whether to show the notice. Default true.
+		 *
+		 * @since x.x.x
+		 */
+		if ( ! apply_filters( 'srfm_show_festive_notice', true ) ) {
+			return false;
+		}
+
+		if ( ! Form_Templates::is_in_season( [ 'season' => [ 'from' => '12-01', 'to' => '01-01' ] ] ) ) {
+			return false;
+		}
+
+		// Dismissed with the cross, or snoozed with "Maybe later".
+		if ( 'notice-dismissed' === get_user_meta( get_current_user_id(), self::FESTIVE_NOTICE_ID, true ) || false !== get_transient( self::FESTIVE_NOTICE_ID ) ) {
+			return false;
+		}
+
+		// The WordPress dashboard, the Plugins screen and the SureForms screens,
+		// but not the template library it points to.
+		$screen = get_current_screen();
+		if ( ! $screen ) {
+			return false;
+		}
+		$page = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only screen detection, no state change.
+		if ( 'add-new-form' === $page ) {
+			return false;
+		}
+
+		return in_array( $screen->id, [ 'dashboard', 'plugins' ], true ) || $this->is_sureforms_owned_admin_page() || Helper::is_sureforms_admin_page();
+	}
+
+	/**
+	 * Register the festive templates notice: the holiday themes, with a link to
+	 * the template library's Festive Picks. Problems with the user's forms and the
+	 * "Finish setting up" prompt come first.
+	 *
+	 * TODO: Remove after the 2026 holiday season (see FESTIVE_NOTICE_ID).
+	 *
+	 * @since x.x.x
+	 * @return void
+	 */
+	public function render_festive_notice() {
+		if ( ! $this->is_festive_notice_due() || $this->has_action_item_warnings() || null !== $this->get_displayable_thankyou_prompt() ) {
+			return;
+		}
+
+		Astra_Notices::add_notice(
+			[
+				'id'                         => self::FESTIVE_NOTICE_ID,
+				'type'                       => '',
+				'message'                    => self::build_festive_notice_markup(),
+				'class'                      => 'srfm-festive-notice',
+				'is_dismissible'             => true,
+				'display-with-other-notices' => true,
+				'priority'                   => 100,
+			]
+		);
+
+		add_action( 'astra_notice_before_markup_' . self::FESTIVE_NOTICE_ID, [ $this, 'print_festive_notice_styles' ] );
+		add_action( 'astra_notice_after_markup_' . self::FESTIVE_NOTICE_ID, [ $this, 'enqueue_notice_response_script' ] );
+	}
+
+	/**
+	 * Print the festive notice's stylesheet right before the notice. The snow and
+	 * lights are drawn there, since the library strips styling from the message.
+	 *
+	 * TODO: Remove after the 2026 holiday season (see FESTIVE_NOTICE_ID).
+	 *
+	 * @since x.x.x
+	 * @return void
+	 */
+	public function print_festive_notice_styles() {
+		wp_enqueue_style( 'srfm-festive-notice', SRFM_URL . 'admin/assets/css/festive-notice.css', [], SRFM_VER );
+		wp_print_styles( [ 'srfm-festive-notice' ] );
+	}
+
+	/**
+	 * The festive notice's markup.
+	 *
+	 * TODO: Remove after the 2026 holiday season (see FESTIVE_NOTICE_ID).
+	 *
+	 * @since x.x.x
+	 * @return string
+	 */
+	private static function build_festive_notice_markup() {
+		$library  = admin_url( 'admin.php?page=add-new-form&view=templates&srfm_festive=1' );
+		$pictures = [ 'donation-form-christmas.webp', 'rsvp-christmas.webp', 'secret-santa.webp' ];
+		ob_start();
+		?>
+		<div class="srfm-fn">
+			<div class="srfm-fn__body">
+				<p class="srfm-fn__eyebrow"><?php esc_html_e( 'SureForms · Holiday edition', 'sureforms' ); ?></p>
+				<h2 class="srfm-fn__title"><?php esc_html_e( 'Your forms are ready for the holidays', 'sureforms' ); ?></h2>
+				<p class="srfm-fn__text">
+					<?php
+					echo wp_kses_post(
+						sprintf(
+							/* translators: %s: "Christmas and New Year themes", in bold. */
+							esc_html__( 'New %s for RSVPs, donations and Secret Santa gift exchanges. Pick one, publish in minutes, and give your visitors something festive to fill in.', 'sureforms' ),
+							'<strong>' . esc_html__( 'Christmas and New Year themes', 'sureforms' ) . '</strong>'
+						)
+					);
+					?>
+				</p>
+				<div class="srfm-fn__actions">
+					<a class="srfm-fn__cta" href="<?php echo esc_url( $library ); ?>" data-srfm-notice-id="<?php echo esc_attr( self::FESTIVE_NOTICE_ID ); ?>" data-srfm-button="explore_templates"><?php esc_html_e( 'Explore festive templates →', 'sureforms' ); ?></a>
+					<a class="srfm-fn__later astra-notice-close" href="#" data-repeat-notice-after="<?php echo esc_attr( (string) ( 3 * DAY_IN_SECONDS ) ); ?>" data-srfm-notice-id="<?php echo esc_attr( self::FESTIVE_NOTICE_ID ); ?>" data-srfm-button="maybe_later"><?php esc_html_e( 'Maybe later', 'sureforms' ); ?></a>
+					<span class="srfm-fn__deadline"><?php esc_html_e( 'Featured until January 1', 'sureforms' ); ?></span>
+				</div>
+			</div>
+			<div class="srfm-fn__cards" aria-hidden="true">
+				<?php foreach ( $pictures as $picture ) { ?>
+					<img src="<?php echo esc_url( SRFM_URL . 'images/templates/' . $picture ); ?>" alt="" loading="lazy" />
+				<?php } ?>
+			</div>
+		</div>
+		<?php
+		return (string) ob_get_clean();
 	}
 
 	/**
@@ -2820,7 +2977,7 @@ JS;
 				// notice does: a specific form to finish beats a recurring review ask,
 				// and a user with three forms who then imports a template would
 				// otherwise see both at once.
-				'show_if'                    => $this->maybe_display_rating_notice() && null === $this->get_displayable_thankyou_prompt() && ! $this->has_action_item_warnings(),
+				'show_if'                    => $this->maybe_display_rating_notice() && null === $this->get_displayable_thankyou_prompt() && ! $this->has_action_item_warnings() && ! $this->is_festive_notice_due(),
 				'display-with-other-notices' => true,
 			]
 		);
@@ -2884,7 +3041,7 @@ JS;
 				// ever on screen. The rating notice supersedes it once the user has real
 				// usage; the Thank You prompt supersedes it because "finish this specific
 				// form" is a concrete next step and this is a generic tour invitation.
-				'show_if'                    => ! $this->maybe_display_rating_notice() && null === $this->get_displayable_thankyou_prompt() && ! $this->has_action_item_warnings(),
+				'show_if'                    => ! $this->maybe_display_rating_notice() && null === $this->get_displayable_thankyou_prompt() && ! $this->has_action_item_warnings() && ! $this->is_festive_notice_due(),
 				'display-notice-after'       => WEEK_IN_SECONDS,
 				'display-with-other-notices' => true,
 			]
@@ -2969,6 +3126,12 @@ JS;
 				'go_to_dashboard' => 'getting_started_notice_cta',
 				'maybe_later'     => 'getting_started_notice_snooze',
 				'dismissed'       => 'getting_started_notice_dismiss',
+			],
+			// TODO: Remove after the 2026 holiday season (see FESTIVE_NOTICE_ID).
+			self::FESTIVE_NOTICE_ID       => [
+				'explore_templates' => 'festive_notice_cta',
+				'maybe_later'       => 'festive_notice_snooze',
+				'dismissed'         => 'festive_notice_dismiss',
 			],
 			'srfm-plugin-review-notice'   => [
 				'rate_sureforms' => 'rating_notice_cta',

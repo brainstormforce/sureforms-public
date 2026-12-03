@@ -99,6 +99,11 @@ const useEmptySearchSignal = ( search, noResult, enabled ) => {
 const FESTIVE_HIDDEN_KEY = `srfm_festive_picks_hidden_${ new Date().getFullYear() }`;
 const readFestiveHidden = () => {
 	try {
+		// Arriving from the festive admin notice brings the section back.
+		if ( '1' === new URLSearchParams( window.location.search ).get( 'srfm_festive' ) ) {
+			window.localStorage.removeItem( FESTIVE_HIDDEN_KEY );
+			return false;
+		}
 		return '1' === window.localStorage.getItem( FESTIVE_HIDDEN_KEY );
 	} catch ( error ) {
 		return false;
