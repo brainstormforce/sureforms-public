@@ -80,24 +80,6 @@ const FestivePopup = () => {
 		window.location.href = popup.library;
 	};
 
-	const templates = [
-		{
-			name: __( 'Donation Form', 'sureforms' ),
-			detail: __( 'Christmas theme', 'sureforms' ),
-			color: '#B3122B',
-		},
-		{
-			name: __( 'RSVP', 'sureforms' ),
-			detail: __( 'Christmas and New Year themes', 'sureforms' ),
-			color: '#B3122B',
-		},
-		{
-			name: __( 'Secret Santa Sign-Up', 'sureforms' ),
-			detail: __( 'New template', 'sureforms' ),
-			color: '#0F5132',
-		},
-	];
-
 	return (
 		<Dialog
 			design="simple"
@@ -157,26 +139,6 @@ const FestivePopup = () => {
 						) }
 					</Dialog.Description>
 				</Dialog.Header>
-				<Dialog.Body className="pb-4">
-					<ul className="m-0 p-0 list-none flex flex-col gap-2">
-						{ templates.map( ( template ) => (
-							<li
-								key={ template.name }
-								className="m-0 flex items-center gap-2.5 px-3 py-2.5 border border-solid border-border-subtle rounded-lg text-sm font-medium text-text-primary"
-							>
-								<span
-									aria-hidden="true"
-									className="size-2 rounded-full shrink-0"
-									style={ { background: template.color } }
-								/>
-								{ template.name }
-								<span className="ml-auto text-xs font-normal text-text-secondary">
-									{ template.detail }
-								</span>
-							</li>
-						) ) }
-					</ul>
-				</Dialog.Body>
 				<Dialog.Footer>
 					<Button variant="outline" onClick={ close }>
 						{ __( 'Close', 'sureforms' ) }
