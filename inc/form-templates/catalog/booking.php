@@ -16,7 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit; // Exit if accessed directly.
 }
 
-$c         = Catalog::common_fields();
+$c = Catalog::common_fields();
 
 // A festive RSVP theme draws its own card in its stylesheet, so the form's own
 // box sits exactly behind it: no padding, and the card's corners.

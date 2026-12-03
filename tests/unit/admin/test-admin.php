@@ -4431,6 +4431,10 @@ class Test_Thankyou_Prompt_Notice extends TestCase {
 			array_merge( is_array( $logs_option ) ? $logs_option : [], [ 'srfm_enable_logs' => false ] )
 		);
 
+		// In December the festive notice is due, and the Getting Started notice
+		// waits for it. Keep it out of the precedence being tested.
+		add_filter( 'srfm_show_festive_notice', '__return_false' );
+
 		try {
 			// No qualifying form: the Getting Started notice is free to register.
 			Admin::reset_thankyou_prompt_cache();
@@ -4463,6 +4467,7 @@ class Test_Thankyou_Prompt_Notice extends TestCase {
 
 			wp_delete_post( $form_id, true );
 		} finally {
+			remove_filter( 'srfm_show_festive_notice', '__return_false' );
 			update_option( 'srfm_general_settings_options', $logs_option );
 			$rating_memo->setValue( $admin, $previous_rating_memo );
 			$prop->setValue( null, is_array( $original ) ? $original : [] );
@@ -4755,10 +4760,10 @@ class Test_Admin_Features extends TestCase {
 	 * The festive templates notice is due only in the holiday season, on the
 	 * screens it belongs on, until it is dismissed.
 	 *
-	 * TODO: Remove with the festive notice after the 2026 holiday season.
+	 * Holiday 2026: remove with the festive notice after the 2026 holiday season.
 	 */
-	public function test_festive_notice_is_due_only_in_season() {
-		wp_set_current_user( self::factory()->user->create( [ 'role' => 'administrator' ] ) );
+	public function test_is_festive_notice_due() {
+		wp_set_current_user( $this->festive_admin() );
 		set_current_screen( 'dashboard' );
 		$admin = Admin::get_instance();
 		$day   = '12-20';
@@ -4786,10 +4791,10 @@ class Test_Admin_Features extends TestCase {
 	 * The festive pop-up opens in season, never with promotions hidden, and
 	 * hands the dashboard its picture and the festive library link.
 	 *
-	 * TODO: Remove with the festive pop-up after the 2026 holiday season.
+	 * Holiday 2026: remove with the festive pop-up after the 2026 holiday season.
 	 */
-	public function test_festive_popup_data() {
-		wp_set_current_user( self::factory()->user->create( [ 'role' => 'administrator' ] ) );
+	public function test_get_festive_popup_data() {
+		wp_set_current_user( $this->festive_admin() );
 		$admin = Admin::get_instance();
 		$day   = '12-20';
 		$today = static function () use ( &$day ) {
@@ -4812,5 +4817,104 @@ class Test_Admin_Features extends TestCase {
 		remove_filter( 'srfm_hide_promotions', '__return_true' );
 
 		remove_filter( 'srfm_form_templates_today', $today );
+	}
+	/**
+	 * Marking the festive templates seen records it on the user, which the notice
+	 * and the pop-up both read.
+	 *
+	 * Holiday 2026: remove with the festive notice after the holiday season.
+	 */
+	public function test_mark_festive_seen() {
+		wp_set_current_user( $this->festive_admin() );
+		$this->assertSame( '', get_user_meta( get_current_user_id(), Admin::FESTIVE_NOTICE_ID, true ) );
+
+		Admin::mark_festive_seen();
+
+		$this->assertSame( 'notice-dismissed', get_user_meta( get_current_user_id(), Admin::FESTIVE_NOTICE_ID, true ) );
+	}
+
+	/**
+	 * Opening the library from the festive link counts as seen, except while the
+	 * pop-up is being tested, and only from that link.
+	 *
+	 * Holiday 2026: remove with the festive notice after the holiday season.
+	 */
+	public function test_retire_festive_after_explore() {
+		wp_set_current_user( $this->festive_admin() );
+		$admin = Admin::get_instance();
+
+		$_GET = [ 'page' => 'add-new-form' ];
+		$admin->retire_festive_after_explore();
+		$this->assertSame( '', get_user_meta( get_current_user_id(), Admin::FESTIVE_NOTICE_ID, true ), 'Only the festive link counts.' );
+
+		$_GET = [
+			'page'         => 'add-new-form',
+			'srfm_festive' => '1',
+		];
+		$admin->retire_festive_after_explore();
+		$this->assertSame(
+			Admin::FESTIVE_POPUP_TESTING ? '' : 'notice-dismissed',
+			get_user_meta( get_current_user_id(), Admin::FESTIVE_NOTICE_ID, true )
+		);
+		$_GET = [];
+	}
+
+	/**
+	 * The festive notice registers with the notices library in season, and not
+	 * out of it.
+	 *
+	 * Holiday 2026: remove with the festive notice after the holiday season.
+	 */
+	public function test_render_festive_notice() {
+		wp_set_current_user( $this->festive_admin() );
+		set_current_screen( 'dashboard' );
+		$admin = Admin::get_instance();
+		$hook  = 'astra_notice_before_markup_' . Admin::FESTIVE_NOTICE_ID;
+		$day   = '06-15';
+		$today = static function () use ( &$day ) {
+			return $day;
+		};
+		add_filter( 'srfm_form_templates_today', $today );
+
+		$admin->render_festive_notice();
+		$this->assertFalse( has_action( $hook, [ $admin, 'print_festive_notice_styles' ] ), 'Not out of season.' );
+
+		$day = '12-20';
+		$admin->render_festive_notice();
+		if ( ! $admin->has_action_item_warnings() && null === $admin->get_displayable_thankyou_prompt() ) {
+			$this->assertNotFalse( has_action( $hook, [ $admin, 'print_festive_notice_styles' ] ) );
+		}
+
+		remove_filter( 'srfm_form_templates_today', $today );
+		remove_all_actions( $hook );
+	}
+
+	/**
+	 * The festive notice prints its stylesheet and the Figtree font where it renders.
+	 *
+	 * Holiday 2026: remove with the festive notice after the holiday season.
+	 */
+	public function test_print_festive_notice_styles() {
+		ob_start();
+		Admin::get_instance()->print_festive_notice_styles();
+		$output = (string) ob_get_clean();
+
+		$this->assertStringContainsString( 'admin/assets/css/festive-notice.css', $output );
+		$this->assertStringContainsString( 'family=Figtree', $output );
+	}
+	/**
+	 * A fresh administrator for the festive notice and pop-up tests, so no other
+	 * test's dismissal carries over.
+	 *
+	 * @return int User ID.
+	 */
+	private function festive_admin() {
+		return (int) wp_insert_user(
+			[
+				'user_login' => 'festive_' . wp_generate_password( 8, false ),
+				'user_pass'  => wp_generate_password(),
+				'role'       => 'administrator',
+			]
+		);
 	}
 }

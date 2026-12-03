@@ -426,8 +426,8 @@ class Form_Templates {
 			if ( ! is_array( $template ) || empty( $template['id'] ) || empty( $template['fields'] ) || ! is_array( $template['fields'] ) ) {
 				continue;
 			}
-			$id             = sanitize_key( Helper::get_string_value( $template['id'] ) );
-			$template['id'] = $id;
+			$id                     = sanitize_key( Helper::get_string_value( $template['id'] ) );
+			$template['id']         = $id;
 			self::$templates[ $id ] = $template;
 		}
 
@@ -1669,7 +1669,7 @@ class Form_Templates {
 	 * @return array<string, mixed>
 	 */
 	public static function build_metas( $template, $style = [], $content = '', $context = 'create' ) {
-		$template = self::with_look( $template, $style );
+		$template   = self::with_look( $template, $style );
 		$metas      = Create_New_Form::get_default_meta_keys();
 		$registered = get_registered_meta_keys( 'post', SRFM_FORMS_POST_TYPE );
 
@@ -2970,7 +2970,7 @@ class Form_Templates {
 	 */
 	private static function build( $template, $style, $context, $form_id = 0 ) {
 		$template = self::with_look( $template, $style );
-		$content = self::build_content( $template );
+		$content  = self::build_content( $template );
 		if ( is_wp_error( $content ) ) {
 			return $content;
 		}
@@ -3288,7 +3288,7 @@ class Form_Templates {
 		 * @since x.x.x
 		 * @param string $today Today in the site's time zone.
 		 */
-		$today = Helper::get_string_value( apply_filters( 'srfm_form_templates_today', wp_date( 'm-d' ) ) );
+		$today = Helper::get_string_value( apply_filters( 'srfm_form_templates_today', (string) wp_date( 'm-d' ) ) );
 
 		return $from <= $to ? ( $today >= $from && $today <= $to ) : ( $today >= $from || $today <= $to );
 	}
@@ -3327,7 +3327,7 @@ class Form_Templates {
 	 *
 	 * @param array<string, mixed> $template Template.
 	 * @since x.x.x
-	 * @return array<int, array<string, string>>
+	 * @return array<int, array<string, string|bool>>
 	 */
 	private static function get_look_choices( $template ) {
 		$choices = [];

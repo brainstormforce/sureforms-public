@@ -5,7 +5,7 @@
  * retires it and the festive admin notice for good. While
  * Admin::FESTIVE_POPUP_TESTING is on in PHP it opens on every visit instead.
  *
- * TODO: Remove after the 2026 holiday season (see Admin::FESTIVE_NOTICE_ID in
+ * Holiday 2026: remove after the holiday season (see Admin::FESTIVE_NOTICE_ID in
  * admin/admin.php), with its mount in Dashboard.js.
  *
  * @since x.x.x

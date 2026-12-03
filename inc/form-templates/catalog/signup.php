@@ -267,7 +267,7 @@ return [
 			'text'    => __( 'Thanks for signing up, {form:your-name}. Names will be drawn soon and your match will land in your inbox. Until then, keep it secret.', 'sureforms' ),
 		],
 		'email_subject' => __( 'New Secret Santa sign-up: {form:your-name}', 'sureforms' ),
-		'email_intro'   => __( '{form:your-name} joined the gift exchange. Their wish list and delivery choice are below.', 'sureforms' ),
+		'email_intro'   => __( '{form:your-name} joined the gift exchange with their wish list and how they would like their gift delivered.', 'sureforms' ),
 		'autoresponder' => [
 			'subject'  => __( 'You are in the Secret Santa, {form:your-name}', 'sureforms' ),
 			'greeting' => __( 'Hi {form:your-name},', 'sureforms' ),

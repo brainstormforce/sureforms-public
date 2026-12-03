@@ -100,7 +100,7 @@ class Admin {
 	 * Notice id for the festive templates notice. Carries the season's year so a
 	 * dismissal lasts for this holiday season only.
 	 *
-	 * TODO: Remove the festive templates notice (this constant, its methods, its
+	 * Holiday 2026: remove the festive templates notice (this constant, its methods, its
 	 * hook, admin/assets/css/festive-notice.css and its notice-response entry) in
 	 * the first release after January 1, 2027.
 	 *
@@ -112,11 +112,24 @@ class Admin {
 	 * While true, the festive pop-up on the SureForms dashboard opens on every
 	 * visit and closing it is not remembered, so the team can test it.
 	 *
-	 * TODO: Set to false before merging. The pop-up must then show once per user.
+	 * Holiday 2026: must be set to false before merging. The pop-up must then show once per user.
 	 *
 	 * @since x.x.x
 	 */
 	public const FESTIVE_POPUP_TESTING = true;
+
+	/**
+	 * The holiday season the festive notice and pop-up run in, in the shape
+	 * Form_Templates::is_in_season() reads: December 1 to January 1.
+	 *
+	 * @since x.x.x
+	 */
+	private const FESTIVE_SEASON = [
+		'season' => [
+			'from' => '12-01',
+			'to'   => '01-01',
+		],
+	];
 
 	/**
 	 * Where the Contact Support button writes to.
@@ -315,7 +328,7 @@ class Admin {
 		add_action( 'admin_notices', [ $this, 'render_thankyou_prompt_notice' ] );
 
 		// Festive templates notice, from December 1 to January 1.
-		// TODO: Remove after the 2026 holiday season (see FESTIVE_NOTICE_ID).
+		// Holiday 2026: remove after the holiday season (see FESTIVE_NOTICE_ID).
 		add_action( 'admin_notices', [ $this, 'render_festive_notice' ] );
 		add_action( 'admin_init', [ $this, 'retire_festive_after_explore' ] );
 
@@ -1016,7 +1029,7 @@ JS;
 	 * Remember that the current user has seen the festive templates, which
 	 * retires both the festive notice and the festive pop-up.
 	 *
-	 * TODO: Remove after the 2026 holiday season (see FESTIVE_NOTICE_ID).
+	 * Holiday 2026: remove after the holiday season (see FESTIVE_NOTICE_ID).
 	 *
 	 * @since x.x.x
 	 * @return void
@@ -1029,7 +1042,7 @@ JS;
 	 * Opening the template library from the festive notice or pop-up (the
 	 * srfm_festive=1 link) counts as having seen the festive templates.
 	 *
-	 * TODO: Remove after the 2026 holiday season (see FESTIVE_NOTICE_ID).
+	 * Holiday 2026: remove after the holiday season (see FESTIVE_NOTICE_ID).
 	 *
 	 * @since x.x.x
 	 * @return void
@@ -1049,7 +1062,7 @@ JS;
 	 * it needs. Same season and audience as the festive notice, never with
 	 * promotions hidden, and once per user (every visit while testing).
 	 *
-	 * TODO: Remove after the 2026 holiday season (see FESTIVE_NOTICE_ID).
+	 * Holiday 2026: remove after the holiday season (see FESTIVE_NOTICE_ID).
 	 *
 	 * @since x.x.x
 	 * @return array{show: bool, testing: bool, image: string, library: string}
@@ -1057,7 +1070,7 @@ JS;
 	public function get_festive_popup_data() {
 		$show = Helper::current_user_can()
 			&& ! Helper::hide_promotions()
-			&& Form_Templates::is_in_season( [ 'season' => [ 'from' => '12-01', 'to' => '01-01' ] ] )
+			&& Form_Templates::is_in_season( self::FESTIVE_SEASON )
 			&& ( self::FESTIVE_POPUP_TESTING || 'notice-dismissed' !== get_user_meta( get_current_user_id(), self::FESTIVE_NOTICE_ID, true ) );
 
 		/**
@@ -1085,7 +1098,7 @@ JS;
 	 * The rating and Getting Started notices yield to it while it is due, so only
 	 * one SureForms engagement notice is on screen at a time.
 	 *
-	 * TODO: Remove after the 2026 holiday season (see FESTIVE_NOTICE_ID).
+	 * Holiday 2026: remove after the holiday season (see FESTIVE_NOTICE_ID).
 	 *
 	 * @since x.x.x
 	 * @return bool
@@ -1106,7 +1119,7 @@ JS;
 			return false;
 		}
 
-		if ( ! Form_Templates::is_in_season( [ 'season' => [ 'from' => '12-01', 'to' => '01-01' ] ] ) ) {
+		if ( ! Form_Templates::is_in_season( self::FESTIVE_SEASON ) ) {
 			return false;
 		}
 
@@ -1134,7 +1147,7 @@ JS;
 	 * the template library's Festive Picks. Problems with the user's forms and the
 	 * "Finish setting up" prompt come first.
 	 *
-	 * TODO: Remove after the 2026 holiday season (see FESTIVE_NOTICE_ID).
+	 * Holiday 2026: remove after the holiday season (see FESTIVE_NOTICE_ID).
 	 *
 	 * @since x.x.x
 	 * @return void
@@ -1164,7 +1177,7 @@ JS;
 	 * Print the festive notice's stylesheet right before the notice. The snow and
 	 * lights are drawn there, since the library strips styling from the message.
 	 *
-	 * TODO: Remove after the 2026 holiday season (see FESTIVE_NOTICE_ID).
+	 * Holiday 2026: remove after the holiday season (see FESTIVE_NOTICE_ID).
 	 *
 	 * @since x.x.x
 	 * @return void
@@ -1179,13 +1192,13 @@ JS;
 	/**
 	 * The festive notice's markup.
 	 *
-	 * TODO: Remove after the 2026 holiday season (see FESTIVE_NOTICE_ID).
+	 * Holiday 2026: remove after the holiday season (see FESTIVE_NOTICE_ID).
 	 *
 	 * @since x.x.x
 	 * @return string
 	 */
 	private static function build_festive_notice_markup() {
-		$library  = admin_url( 'admin.php?page=add-new-form&view=templates&srfm_festive=1' );
+		$library = admin_url( 'admin.php?page=add-new-form&view=templates&srfm_festive=1' );
 		ob_start();
 		?>
 		<div class="srfm-fn">
@@ -2137,7 +2150,7 @@ JS;
 			'client_logs_nonce'            => Helper::current_user_can() ? wp_create_nonce( 'srfm_client_logs' ) : '',
 			'action_items'                 => $this->get_action_items(),
 			'notice_response_nonce'        => Helper::current_user_can() ? wp_create_nonce( 'srfm_notice_response' ) : '',
-			// TODO: Remove after the 2026 holiday season (see FESTIVE_NOTICE_ID).
+			// Holiday 2026: remove after the holiday season (see FESTIVE_NOTICE_ID).
 			'festive_popup'                => $this->get_festive_popup_data(),
 			'dismiss_action_item_nonce'    => Helper::current_user_can() ? wp_create_nonce( 'srfm_dismiss_action_item' ) : '',
 			'sf_plugin_manager_nonce'      => wp_create_nonce( 'sf_plugin_manager_nonce' ),
@@ -3201,7 +3214,7 @@ JS;
 				'maybe_later'     => 'getting_started_notice_snooze',
 				'dismissed'       => 'getting_started_notice_dismiss',
 			],
-			// TODO: Remove after the 2026 holiday season (see FESTIVE_NOTICE_ID).
+			// Holiday 2026: remove after the holiday season (see FESTIVE_NOTICE_ID).
 			self::FESTIVE_NOTICE_ID       => [
 				'explore_templates' => 'festive_notice_cta',
 				'dismissed'         => 'festive_notice_dismiss',
@@ -3278,7 +3291,7 @@ JS;
 
 		// Closing the festive pop-up retires it and the festive notice for good,
 		// except while the pop-up is being tested.
-		// TODO: Remove after the 2026 holiday season (see FESTIVE_NOTICE_ID).
+		// Holiday 2026: remove after the holiday season (see FESTIVE_NOTICE_ID).
 		if ( self::FESTIVE_NOTICE_ID === $notice_id && 'popup_closed' === $button && ! self::FESTIVE_POPUP_TESTING ) {
 			self::mark_festive_seen();
 		}

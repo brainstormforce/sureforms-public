@@ -638,16 +638,6 @@ class Test_Form_Templates extends TestCase {
 	 */
 	public function test_seasonal_templates_are_featured_in_season() {
 		$this->login_admin();
-		$template = [ 'season' => [ 'from' => '12-01', 'to' => '01-01' ] ];
-		foreach ( [ '11-30' => false, '12-01' => true, '12-25' => true, '01-01' => true, '01-02' => false, '06-15' => false ] as $day => $expected ) {
-			$today = static fn() => $day;
-			add_filter( 'srfm_form_templates_today', $today );
-			$this->assertSame( $expected, Form_Templates::is_in_season( $template ), $day );
-			remove_filter( 'srfm_form_templates_today', $today );
-		}
-		$this->assertFalse( Form_Templates::is_in_season( [ 'season' => [ 'from' => '12-1', 'to' => '01-01' ] ] ) );
-		$this->assertFalse( Form_Templates::is_in_season( [] ) );
-
 		$christmas = static fn() => '12-20';
 		add_filter( 'srfm_form_templates_today', $christmas );
 		$this->reset_template_cache();
@@ -672,11 +662,132 @@ class Test_Form_Templates extends TestCase {
 		$this->assertFalse( $listed['contact-us']['featured'] );
 
 		remove_filter( 'srfm_form_templates_today', $christmas );
+
+		// Out of season: nothing is featured.
+		add_filter( 'srfm_form_templates_today', [ $this, 'mid_year' ] );
 		$this->reset_template_cache();
 		$listed = array_column( Form_Templates::get_templates_for_js(), null, 'id' );
+		remove_filter( 'srfm_form_templates_today', [ $this, 'mid_year' ] );
 		$this->assertFalse( $listed['rsvp']['featured'] );
 		$this->assertSame( '', $listed['rsvp']['season_look'] );
 		$this->assertSame( '', $listed['rsvp']['season_image'] );
+	}
+
+	public function test_get_template_looks() {
+		$this->assertSame( [ 'classic', 'christmas', 'new-year' ], array_keys( Form_Templates::get_template_looks( Form_Templates::get_template( 'rsvp' ) ) ) );
+		$this->assertSame( [ 'classic', 'christmas' ], array_keys( Form_Templates::get_template_looks( Form_Templates::get_template( 'donation-form' ) ) ) );
+		$this->assertSame( [], Form_Templates::get_template_looks( Form_Templates::get_template( 'secret-santa' ) ) );
+
+		// Ids are cleaned, and anything that is not a look is dropped.
+		$looks = Form_Templates::get_template_looks(
+			[
+				'looks' => [
+					'New Year!' => [ 'label' => 'New Year' ],
+					''          => [ 'label' => 'Empty' ],
+					'broken'    => 'not a look',
+				],
+			]
+		);
+		$this->assertSame( [ 'newyear' ], array_keys( $looks ) );
+	}
+
+	public function test_with_look() {
+		$rsvp = Form_Templates::get_template( 'rsvp' );
+
+		$this->assertSame( '#5E101C', Form_Templates::resolve_theme( Form_Templates::with_look( $rsvp, [ 'look' => 'christmas' ] ) )['page'] );
+		$this->assertSame( '#11163B', Form_Templates::resolve_theme( Form_Templates::with_look( $rsvp, [ 'look' => 'new-year' ] ) )['page'] );
+		// No look, or one the template does not offer: its first, Classic.
+		$classic = Form_Templates::get_themes()['sunset']['page'];
+		$this->assertSame( $classic, Form_Templates::resolve_theme( Form_Templates::with_look( $rsvp ) )['page'] );
+		$this->assertSame( $classic, Form_Templates::resolve_theme( Form_Templates::with_look( $rsvp, [ 'look' => 'easter' ] ) )['page'] );
+		$this->assertStringContainsString( 'srfm-hp-xmas', (string) ( Form_Templates::with_look( $rsvp, [ 'look' => 'christmas' ] )['custom_css'] ?? '' ) );
+
+		// A template without looks comes back as it is.
+		$santa = Form_Templates::get_template( 'secret-santa' );
+		$this->assertSame( $santa, Form_Templates::with_look( $santa, [ 'look' => 'christmas' ] ) );
+	}
+
+	public function test_is_in_season() {
+		$template = [
+			'season' => [
+				'from' => '12-01',
+				'to'   => '01-01',
+			],
+		];
+		foreach ( [ '11-30' => false, '12-01' => true, '12-25' => true, '01-01' => true, '01-02' => false ] as $day => $expected ) {
+			$today = static fn() => $day;
+			add_filter( 'srfm_form_templates_today', $today );
+			$this->assertSame( $expected, Form_Templates::is_in_season( $template ), $day );
+			remove_filter( 'srfm_form_templates_today', $today );
+		}
+
+		// A season inside one year.
+		$summer = static fn() => '07-10';
+		add_filter( 'srfm_form_templates_today', $summer );
+		$this->assertTrue(
+			Form_Templates::is_in_season(
+				[
+					'season' => [
+						'from' => '07-01',
+						'to'   => '07-31',
+					],
+				]
+			)
+		);
+		remove_filter( 'srfm_form_templates_today', $summer );
+
+		$this->assertFalse(
+			Form_Templates::is_in_season(
+				[
+					'season' => [
+						'from' => '12-1',
+						'to'   => '01-01',
+					],
+				]
+			),
+			'Dates must be mm-dd.'
+		);
+		$this->assertFalse( Form_Templates::is_in_season( [] ) );
+	}
+
+	public function test_get_season_look() {
+		$christmas = static fn() => '12-20';
+		add_filter( 'srfm_form_templates_today', $christmas );
+		$this->assertSame( 'christmas', Form_Templates::get_season_look( Form_Templates::get_template( 'rsvp' ) ) );
+		$this->assertSame( 'christmas', Form_Templates::get_season_look( Form_Templates::get_template( 'donation-form' ) ) );
+		// In season, but without a seasonal look.
+		$this->assertSame( '', Form_Templates::get_season_look( Form_Templates::get_template( 'secret-santa' ) ) );
+		// A look the template does not offer.
+		$this->assertSame(
+			'',
+			Form_Templates::get_season_look(
+				[
+					'season' => [
+						'from' => '12-01',
+						'to'   => '01-01',
+						'look' => 'easter',
+					],
+				]
+			)
+		);
+		remove_filter( 'srfm_form_templates_today', $christmas );
+
+		add_filter( 'srfm_form_templates_today', [ $this, 'mid_year' ] );
+		$this->assertSame( '', Form_Templates::get_season_look( Form_Templates::get_template( 'rsvp' ) ) );
+		remove_filter( 'srfm_form_templates_today', [ $this, 'mid_year' ] );
+	}
+
+	public function test_get_season_thumbnail_url() {
+		$christmas = static fn() => '12-20';
+		add_filter( 'srfm_form_templates_today', $christmas );
+		$this->assertStringContainsString( 'rsvp-christmas.webp', Form_Templates::get_season_thumbnail_url( Form_Templates::get_template( 'rsvp' ) ) );
+		$this->assertStringContainsString( 'donation-form-christmas.webp', Form_Templates::get_season_thumbnail_url( Form_Templates::get_template( 'donation-form' ) ) );
+		$this->assertSame( '', Form_Templates::get_season_thumbnail_url( Form_Templates::get_template( 'secret-santa' ) ) );
+		remove_filter( 'srfm_form_templates_today', $christmas );
+
+		add_filter( 'srfm_form_templates_today', [ $this, 'mid_year' ] );
+		$this->assertSame( '', Form_Templates::get_season_thumbnail_url( Form_Templates::get_template( 'rsvp' ) ) );
+		remove_filter( 'srfm_form_templates_today', [ $this, 'mid_year' ] );
 	}
 
 	public function test_template_look_keys_are_cleaned_up() {
