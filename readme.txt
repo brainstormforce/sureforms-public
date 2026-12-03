@@ -133,7 +133,15 @@ Customize colors, typography, spacing, borders, field appearance, buttons, and l
 
 #### Form Import Tools
 
-Move supported forms into SureForms instead of rebuilding everything manually. Imported forms remain editable inside the WordPress block editor.
+Move your existing forms into SureForms instead of rebuilding everything manually. SureForms can import forms from:
+
+-   Contact Form 7
+-   WPForms
+-   Gravity Forms
+-   Ninja Forms
+-   Fluent Forms
+
+Imported forms remain editable inside the WordPress block editor.
 
 #### Built-In Translations
 
@@ -146,6 +154,7 @@ SureForms includes built-in translations for:
 -   Dutch
 -   Polish
 -   Portuguese
+-   Japanese
 
 SureForms is also translation-ready and works with multilingual tools such as WPML, Polylang, and TranslatePress. See SureForms in the [WPML compatibility directory](https://wpml.org/plugin/sureforms/).
 
