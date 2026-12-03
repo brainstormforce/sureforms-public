@@ -1094,7 +1094,9 @@ JS;
 	 * @return void
 	 */
 	public function print_festive_notice_styles() {
-		wp_enqueue_style( 'srfm-festive-notice', SRFM_URL . 'admin/assets/css/festive-notice.css', [], SRFM_VER );
+		// Figtree, the font of the SureForms screens, loaded the way they load it.
+		wp_enqueue_style( 'srfm-festive-notice-font', 'https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&display=swap', [], SRFM_VER );
+		wp_enqueue_style( 'srfm-festive-notice', SRFM_URL . 'admin/assets/css/festive-notice.css', [ 'srfm-festive-notice-font' ], SRFM_VER );
 		wp_print_styles( [ 'srfm-festive-notice' ] );
 	}
 
