@@ -666,6 +666,9 @@ class Test_Form_Templates extends TestCase {
 		$this->assertSame( 'christmas', $listed['rsvp']['season_look'] );
 		$this->assertStringContainsString( 'rsvp-christmas.webp', $listed['rsvp']['season_image'] );
 		$this->assertSame( '', $listed['secret-santa']['season_look'] );
+		$this->assertTrue( $listed['donation-form']['featured'] );
+		$this->assertSame( 'christmas', $listed['donation-form']['season_look'] );
+		$this->assertStringContainsString( 'donation-form-christmas.webp', $listed['donation-form']['season_image'] );
 		$this->assertFalse( $listed['contact-us']['featured'] );
 
 		remove_filter( 'srfm_form_templates_today', $christmas );
