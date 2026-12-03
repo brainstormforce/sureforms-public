@@ -1110,8 +1110,6 @@ JS;
 	 */
 	private static function build_festive_notice_markup() {
 		$library  = admin_url( 'admin.php?page=add-new-form&view=templates&srfm_festive=1' );
-		// The green Secret Santa card sits in the middle, between the two crimson ones.
-		$pictures = [ 'donation-form-christmas.webp', 'secret-santa.webp', 'rsvp-christmas.webp' ];
 		ob_start();
 		?>
 		<div class="srfm-fn">
@@ -1133,11 +1131,8 @@ JS;
 					<a class="srfm-fn__cta" href="<?php echo esc_url( $library ); ?>" data-srfm-notice-id="<?php echo esc_attr( self::FESTIVE_NOTICE_ID ); ?>" data-srfm-button="explore_templates"><?php esc_html_e( 'Explore festive templates →', 'sureforms' ); ?></a>
 				</div>
 			</div>
-			<div class="srfm-fn__cards" aria-hidden="true">
-				<?php foreach ( $pictures as $picture ) { ?>
-					<img src="<?php echo esc_url( SRFM_URL . 'images/templates/' . $picture ); ?>" alt="" loading="lazy" />
-				<?php } ?>
-			</div>
+			<?php // Giving, Secret Santa and RSVP cards, the green Secret Santa one in the middle. ?>
+			<img class="srfm-fn__cards" src="<?php echo esc_url( SRFM_URL . 'images/festive-notice-cards.webp' ); ?>" alt="" width="380" height="232" />
 		</div>
 		<?php
 		return (string) ob_get_clean();

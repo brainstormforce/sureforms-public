@@ -21,16 +21,8 @@
 .srfm-fn__actions{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
 .srfm-fn__cta{display:inline-flex;align-items:center;gap:6px;padding:10px 16px;border-radius:6px;background:#F2CF7E;color:#3A0911;font-weight:600;font-size:14px;line-height:20px;font-family:inherit;text-decoration:none;box-shadow:0 1px 2px rgba(16,24,40,.2);transition:background-color .15s}
 .srfm-fn__cta:hover,.srfm-fn__cta:focus{background:#F6DA97;color:#3A0911}
-.srfm-fn__cards{position:relative;flex:0 0 330px;height:190px}
-.srfm-fn__cards img{position:absolute;top:10px;width:150px;height:auto;border-radius:8px;border:1px solid rgba(255,241,208,.55);box-shadow:0 4px 14px rgba(0,0,0,.3);transition:transform .25s}
-.srfm-fn__cards img:nth-child(1){left:0;transform:rotate(-8deg) translateY(14px)}
-.srfm-fn__cards img:nth-child(2){left:90px;z-index:2;transform:translateY(-4px)}
-.srfm-fn__cards img:nth-child(3){left:180px;transform:rotate(8deg) translateY(14px)}
-.srfm-festive-notice:hover .srfm-fn__cards img:nth-child(1){transform:rotate(-11deg) translate(-6px,10px)}
-.srfm-festive-notice:hover .srfm-fn__cards img:nth-child(3){transform:rotate(11deg) translate(6px,10px)}
 .srfm-festive-notice .notice-dismiss{z-index:2;top:10px;right:10px}
 .srfm-festive-notice .notice-dismiss:before{color:rgba(255,241,208,.75)}
-@media (max-width:900px){.srfm-fn__cards{display:none}}
 /* WordPress styles .notice p, h2 and links; these keep the banner's colors. */
 .wrap .srfm-festive-notice p.srfm-fn__text,.srfm-festive-notice p.srfm-fn__text{font-family:inherit;font-weight:400;color:rgba(255,241,208,.85);font-size:14px;line-height:1.6;margin:0 0 20px;padding:0}
 .wrap .srfm-festive-notice p.srfm-fn__eyebrow,.srfm-festive-notice p.srfm-fn__eyebrow{color:#F4D58D;padding:4px 10px;margin:0 0 12px}
@@ -39,3 +31,6 @@
 /* The notices library's container. */
 .srfm-festive-notice .astra-notice-container{display:block;padding:0;position:relative;z-index:1}
 .srfm-fn{padding:48px 32px 28px}
+
+.srfm-festive-notice .srfm-fn__cards{flex:0 0 auto;width:380px;height:auto;margin:-28px 8px -18px 0;filter:drop-shadow(0 6px 14px rgba(0,0,0,.25))}
+@media (max-width:960px){.srfm-festive-notice .srfm-fn__cards{display:none}}
