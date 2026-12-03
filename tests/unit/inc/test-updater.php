@@ -33,6 +33,11 @@ class Test_Updater extends TestCase {
 			$callbacks['2.12.3'],
 			'The 2.12.3 upgrade must clear Elementor page-assets cache.'
 		);
+		$this->assertContains(
+			'SRFM\Inc\Updater_Callbacks::remove_bfcm_2026_sale_bar_data',
+			$callbacks['2.14.5'] ?? [],
+			'The 2.14.5 upgrade must delete the ended sale bar data.'
+		);
 
 		// Every entry is a version key mapping to an array of callables.
 		foreach ( $callbacks as $version => $fns ) {

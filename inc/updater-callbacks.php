@@ -125,4 +125,20 @@ class Updater_Callbacks {
 		// sites that never used Elementor, so the guard bought nothing.
 		delete_post_meta_by_key( '_elementor_page_assets' );
 	}
+
+	/**
+	 * Delete the data kept by the 2026 Black Friday sale bar, which has been
+	 * removed: its counts option and each user's dismissed, shown and clicked
+	 * flags. Nothing reads them any more.
+	 *
+	 * @since x.x.x
+	 * @return void
+	 */
+	public static function remove_bfcm_2026_sale_bar_data() {
+		delete_option( 'srfm_bfcm_2026_banner_stats' );
+
+		foreach ( [ 'srfm_dismissed_promotion', 'srfm_bfcm_2026_banner_seen', 'srfm_bfcm_2026_banner_clicked' ] as $meta_key ) {
+			delete_metadata( 'user', 0, $meta_key, '', true );
+		}
+	}
 }

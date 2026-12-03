@@ -190,6 +190,9 @@ class Updater {
 			'2.12.3' => [
 				'SRFM\Inc\Updater_Callbacks::clear_elementor_page_assets_cache',
 			],
+			'2.14.5' => [
+				'SRFM\Inc\Updater_Callbacks::remove_bfcm_2026_sale_bar_data',
+			],
 		];
 	}
 }

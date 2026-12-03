@@ -83,4 +83,41 @@ class Test_Updater_Callbacks extends TestCase {
 
 		wp_delete_post( $post_id, true );
 	}
+
+	/**
+	 * The ended 2026 sale bar's stored counts and per-user flags are deleted on
+	 * upgrade, for every user, and nothing else is touched.
+	 */
+	public function test_remove_bfcm_2026_sale_bar_data() {
+		$keys  = [ 'srfm_dismissed_promotion', 'srfm_bfcm_2026_banner_seen', 'srfm_bfcm_2026_banner_clicked' ];
+		$users = [
+			wp_create_user( 'srfm_bfcm_cleanup_a', wp_generate_password(), 'srfm-bfcm-a@example.com' ),
+			wp_create_user( 'srfm_bfcm_cleanup_b', wp_generate_password(), 'srfm-bfcm-b@example.com' ),
+		];
+		update_option( 'srfm_bfcm_2026_banner_stats', [ 'click' => [ 'black-friday' => 3 ] ], false );
+		foreach ( $users as $user_id ) {
+			foreach ( $keys as $key ) {
+				update_user_meta( $user_id, $key, 'black-friday' );
+			}
+			update_user_meta( $user_id, 'srfm_unrelated_meta', 'keep' );
+		}
+
+		try {
+			Updater_Callbacks::remove_bfcm_2026_sale_bar_data();
+
+			$this->assertFalse( get_option( 'srfm_bfcm_2026_banner_stats' ), 'Stats option must be deleted.' );
+			foreach ( $users as $user_id ) {
+				foreach ( $keys as $key ) {
+					$this->assertSame( [], get_user_meta( $user_id, $key ), "{$key} must be deleted for user {$user_id}." );
+				}
+				$this->assertSame( 'keep', get_user_meta( $user_id, 'srfm_unrelated_meta', true ) );
+			}
+		} finally {
+			delete_option( 'srfm_bfcm_2026_banner_stats' );
+			require_once ABSPATH . 'wp-admin/includes/user.php';
+			foreach ( $users as $user_id ) {
+				wp_delete_user( $user_id );
+			}
+		}
+	}
 }
