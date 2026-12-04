@@ -379,7 +379,7 @@ class Form_Templates {
 		 *
 		 * Each template is an array with `id`, `title`, `description`, `category`,
 		 * `icon`, `fields` (the AI builder field schema), and optional
-		 * `confirmation` ([ 'heading', 'text' ]), `submit_text`, `email_subject`,
+		 * `confirmation` ([ 'heading', 'text', 'steps' ]), `submit_text`, `email_subject`,
 		 * `email_intro`, `autoresponder` ([ 'subject', 'lines', 'greeting', 'signoff' ]),
 		 * `form_title` (the created form's name, when it differs from the library
 		 * card's `title`, e.g. a generic card for an example topic), `steps`
@@ -2539,22 +2539,46 @@ class Form_Templates {
 	 * Thank-you message in the same layout as the default confirmation. Catalog
 	 * files use it through Catalog::thank_you() for conditional messages.
 	 *
-	 * A blank line in the text starts a new paragraph.
+	 * A blank line in the text starts a new paragraph. Steps, when given, follow
+	 * the first paragraph in a "What happens next" box, and the other paragraphs
+	 * come after it as notes. A step that starts with a short "Label:" shows the
+	 * label in bold; any other step is numbered.
 	 *
-	 * @param string $heading Heading.
-	 * @param string $text    Body text.
+	 * @param string             $heading Heading.
+	 * @param string             $text    Body text.
+	 * @param array<int, string> $steps   Optional next steps.
 	 * @since 2.13.0
 	 * @return string
 	 */
-	public static function confirmation_message( $heading, $text ) {
+	public static function confirmation_message( $heading, $text, $steps = [] ) {
 		// A file URL, not a data: URI: the saved message goes through wp_kses_post(),
 		// which strips the data: scheme and would leave a broken image.
 		$check_icon = SRFM_URL . 'images/check-icon.svg';
 
-		$message    = '<p style="text-align: center;"><img src="' . esc_url( $check_icon ) . '" alt="" aria-hidden="true" /></p><h2 style="text-align: center;">' . esc_html( $heading ) . '</h2>';
+		$message    = '<p class="srfm-confirmation-icon" style="text-align: center;"><img src="' . esc_url( $check_icon ) . '" alt="" aria-hidden="true" /></p><h2 style="text-align: center;">' . esc_html( $heading ) . '</h2>';
 		$paragraphs = preg_split( '/\n\s*\n/', $text );
-		foreach ( false === $paragraphs ? [ $text ] : $paragraphs as $paragraph ) {
-			$message .= '<p style="text-align: center;">' . esc_html( trim( $paragraph ) ) . '</p>';
+		$paragraphs = array_map( 'trim', false === $paragraphs ? [ $text ] : $paragraphs );
+		if ( empty( $steps ) ) {
+			foreach ( $paragraphs as $paragraph ) {
+				$message .= '<p style="text-align: center;">' . esc_html( $paragraph ) . '</p>';
+			}
+			return $message;
+		}
+
+		$message .= '<p style="text-align: center;">' . esc_html( (string) array_shift( $paragraphs ) ) . '</p>';
+		// Inline styles only: the saved message goes through wp_kses_post(), and its
+		// CSS filter drops values with brackets, so the border is an 8-digit hex.
+		$message .= '<div class="srfm-confirmation-steps" style="max-width: 440px; margin: 18px auto; padding: 16px 20px; border: 1px dashed #0000002E; border-radius: 12px; text-align: left;">';
+		$message .= '<p class="srfm-confirmation-steps__title" style="margin: 0 0 10px;"><strong>' . esc_html__( 'What happens next', 'sureforms' ) . '</strong></p>';
+		foreach ( array_values( $steps ) as $index => $step ) {
+			$parts    = explode( ': ', $step, 2 );
+			$labeled  = 2 === count( $parts ) && mb_strlen( $parts[0] ) <= 40;
+			$lead     = $labeled ? esc_html( $parts[0] ) . ':' : ( $index + 1 ) . '.';
+			$message .= '<p style="margin: 0 0 10px;"><strong>' . $lead . '</strong> ' . esc_html( $labeled ? $parts[1] : $step ) . '</p>';
+		}
+		$message .= '</div>';
+		foreach ( $paragraphs as $paragraph ) {
+			$message .= '<p class="srfm-confirmation-note" style="text-align: center;">' . esc_html( $paragraph ) . '</p>';
 		}
 		return $message;
 	}
@@ -3104,7 +3128,8 @@ class Form_Templates {
 		if ( ! empty( $template['confirmation'] ) && is_array( $template['confirmation'] ) && is_array( $confirmation ) && isset( $confirmation[0] ) && is_array( $confirmation[0] ) ) {
 			$confirmation[0]['message'] = self::confirmation_message(
 				Helper::get_string_value( $template['confirmation']['heading'] ?? '' ),
-				Helper::get_string_value( $template['confirmation']['text'] ?? '' )
+				Helper::get_string_value( $template['confirmation']['text'] ?? '' ),
+				array_map( [ Helper::class, 'get_string_value' ], array_values( Helper::get_array_value( $template['confirmation']['steps'] ?? [] ) ) )
 			);
 		}
 		return $confirmation;

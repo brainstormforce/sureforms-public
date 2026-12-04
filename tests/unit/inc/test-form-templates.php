@@ -1824,6 +1824,26 @@ class Test_Form_Templates extends TestCase {
 		$this->assertStringContainsString( 'src="' . SRFM_URL . 'images/check-icon.svg"', wp_kses_post( $message ), 'The icon survives the kses filter the message is saved through.' );
 	}
 
+	public function test_confirmation_message_with_steps() {
+		$this->assertStringNotContainsString( 'What happens next', Form_Templates::confirmation_message( 'Thanks', 'Done.' ) );
+
+		$message = Form_Templates::confirmation_message( 'Thanks', "Done.\n\nCheck your inbox.", [ 'We draw names.', 'Shop day: buy <i>soon</i>.' ] );
+		$saved   = wp_kses_post( $message );
+
+		$this->assertStringContainsString( 'What happens next', $message );
+		$this->assertStringContainsString( '<strong>1.</strong> We draw names.', $message );
+		$this->assertStringContainsString( '<strong>Shop day:</strong> buy &lt;i&gt;soon&lt;/i&gt;.', $message );
+		// The first paragraph leads the box; the rest follow it as notes.
+		$this->assertLessThan( strpos( $message, 'srfm-confirmation-steps' ), strpos( $message, 'Done.' ) );
+		$this->assertStringContainsString( '</div><p class="srfm-confirmation-note" style="text-align: center;">Check your inbox.</p>', $message );
+		$this->assertStringContainsString( 'border: 1px dashed #0000002E', $saved, 'The box keeps its border through the kses filter.' );
+
+		// The Secret Santa template shows its next steps after sign-up.
+		$this->login_admin();
+		$post_id = Form_Templates::create_form_from_template( 'secret-santa' );
+		$this->assertStringContainsString( 'What happens next', get_post_meta( $post_id, '_srfm_form_confirmation', true )[0]['message'] );
+	}
+
 	public function test_maybe_render_preview_does_nothing_on_other_pages() {
 		unset( $_GET[ Form_Templates::PREVIEW_QUERY_VAR ] );
 

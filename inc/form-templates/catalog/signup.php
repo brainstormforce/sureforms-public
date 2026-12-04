@@ -257,14 +257,20 @@ return [
 				)
 			),
 			Catalog::field( 'textarea', 'anything-to-avoid', __( 'Anything to avoid?', 'sureforms' ), false, [ 'helpText' => __( 'Allergies, dislikes, or things you already own.', 'sureforms' ) ] ),
+			Catalog::field( 'textarea', 'note-for-your-santa', __( 'A note for your Secret Santa', 'sureforms' ), false, [ 'helpText' => __( 'Optional: a hint, a fun fact, or a holiday wish.', 'sureforms' ) ] ),
 			Catalog::attrs( Catalog::field( 'dropdown', 'gift-delivery', __( 'How should your gift reach you?', 'sureforms' ), true, Catalog::dropdown_options( [ __( 'Hand it to me at the party', 'sureforms' ), __( 'Leave it on my desk', 'sureforms' ), __( 'Mail it to me', 'sureforms' ) ] ) ), $no_search ),
 			Catalog::field( 'textarea', 'mailing-address', __( 'Mailing address', 'sureforms' ), false, [ 'helpText' => __( 'Only needed if you chose mail.', 'sureforms' ) ] ),
 			Catalog::field( 'checkbox', 'budget-promise', __( 'I\'ll stick to the budget and keep my match a secret 🤫', 'sureforms' ), true ),
 			array_merge( $c['consent'], [ 'label' => __( 'I agree to have this website store my details so the gift exchange can be organized.', 'sureforms' ) ] ),
 		],
 		'confirmation'  => [
-			'heading' => __( 'You\'re on the nice list! 🎄', 'sureforms' ),
-			'text'    => __( 'Thanks for signing up, {form:your-name}. Names will be drawn soon and your match will land in your inbox. Until then, keep it secret.', 'sureforms' ),
+			'heading' => __( 'You\'re on the nice list!', 'sureforms' ),
+			'text'    => __( "Thanks for signing up, {form:your-name}! Your wish list is safely tucked into Santa's sack.\n\n🤫 Remember: keep your giftee a secret until the swap.\n\nKeep an eye on your inbox, and check spam just in case.", 'sureforms' ),
+			'steps'   => [
+				__( '🎁 Names are drawn: when sign-ups close, we email you your giftee, privately.', 'sureforms' ),
+				__( '🛍️ Time to shop: use their wish list and stay within the agreed budget.', 'sureforms' ),
+				__( '🎉 Swap day: exchange gifts and guess who your Secret Santa was!', 'sureforms' ),
+			],
 		],
 		'email_subject' => __( 'New Secret Santa sign-up: {form:your-name}', 'sureforms' ),
 		'email_intro'   => __( '{form:your-name} joined the gift exchange with their wish list and how they would like their gift delivered.', 'sureforms' ),
@@ -273,7 +279,8 @@ return [
 			'greeting' => __( 'Hi {form:your-name},', 'sureforms' ),
 			'lines'    => [
 				__( 'Thanks for signing up for the gift exchange. We have your wish list.', 'sureforms' ),
-				__( 'Names will be drawn soon, and we will email you your match. Until then, keep it secret.', 'sureforms' ),
+				__( 'When sign-ups close, names are drawn and we email you your match with their wish list. Shop within the budget, then swap gifts and guess who your Secret Santa was.', 'sureforms' ),
+				__( 'Until then, keep it secret.', 'sureforms' ),
 			],
 		],
 	],
