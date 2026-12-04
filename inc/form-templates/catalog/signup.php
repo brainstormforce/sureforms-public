@@ -18,8 +18,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 $c         = Catalog::common_fields();
 $no_search = [ 'searchable' => false ];
 
-// The Secret Santa card is drawn by its stylesheet, so the form's own box sits
-// exactly behind it: no padding, and the card's corners.
+// A festive card is drawn by its stylesheet, so the form's own box sits exactly
+// behind it: no padding, and the card's corners.
 $santa_box = [];
 foreach ( [ 'top', 'right', 'bottom', 'left' ] as $side ) {
 	$santa_box[ 'form_padding_' . $side ]               = 0;
@@ -195,6 +195,129 @@ return [
 			'lines'    => [
 				__( 'Thank you for applying for the {form:position} role at {site_title}.', 'sureforms' ),
 				__( 'Our team reviews every application. If your experience is a good match, we will contact you about next steps.', 'sureforms' ),
+			],
+		],
+	],
+	[
+		'id'            => 'vendor-application',
+		'preview_image' => 'vendor-application.webp',
+		'category'      => 'signup',
+		'theme'         => 'sand',
+		'icon'          => 'handshake',
+		'title'         => __( 'Vendor Application', 'sureforms' ),
+		'description'   => __( 'Take stall applications for a market, fair or exhibition. Includes Christmas and New Year themes.', 'sureforms' ),
+		// Featured for the holidays, opening in its Christmas market theme.
+		'season'        => [
+			'from'    => '12-01',
+			'to'      => '01-01',
+			'look'    => 'christmas',
+			'picture' => 'vendor-application-christmas.webp',
+		],
+		'submit_text'   => __( 'Apply for a pitch', 'sureforms' ),
+		'looks'         => [
+			'classic'   => [
+				'label' => __( 'Classic', 'sureforms' ),
+			],
+			'christmas' => [
+				'label'        => __( 'Christmas', 'sureforms' ),
+				'colors'       => [
+					'page'    => '#0F3A40',
+					'primary' => '#B3262B',
+					'text'    => '#2B1A14',
+				],
+				'styling'      => $santa_box,
+				'instant_form' => [
+					'enable_instant_form'           => true,
+					'form_container_width'          => 680,
+					'use_banner_as_page_background' => false,
+				],
+				'custom_css'   => Catalog::css( 'vendor-christmas' ),
+			],
+			'new-year'  => [
+				'label'        => __( 'New Year', 'sureforms' ),
+				'colors'       => [
+					'page'       => '#11163B',
+					'primary'    => '#C99A2E',
+					'text'       => '#141A3A',
+					'on_primary' => '#1A1405',
+				],
+				'styling'      => $santa_box,
+				'instant_form' => [
+					'enable_instant_form'           => true,
+					'form_container_width'          => 680,
+					'use_banner_as_page_background' => false,
+				],
+				'custom_css'   => Catalog::css( 'rsvp-new-year' ),
+			],
+		],
+		// With Pro the form runs in three steps; free forms stay on one page.
+		'steps'         => [ __( 'Your details', 'sureforms' ), __( 'Your stall', 'sureforms' ), __( 'Space and dates', 'sureforms' ) ],
+		'fields'        => [
+			Catalog::width( Catalog::field( 'input', 'business-name', __( 'Stall or business name', 'sureforms' ), true, [ 'helpText' => __( 'This goes on your pitch sign.', 'sureforms' ) ] ), 50 ),
+			Catalog::width( Catalog::field( 'input', 'contact-name', __( 'Contact name', 'sureforms' ), true, [ 'helpText' => __( 'Who we speak to on the day.', 'sureforms' ) ] ), 50 ),
+			Catalog::width( $c['email'], 50 ),
+			Catalog::width( array_merge( $c['phone'], [ 'required' => true ] ), 50 ),
+			Catalog::field( 'url', 'website', __( 'Website or social link (optional)', 'sureforms' ), false, [ 'helpText' => __( 'Anywhere we can see your products.', 'sureforms' ) ] ),
+			Catalog::step( 'stall-step', __( 'Your stall', 'sureforms' ) ),
+			Catalog::attrs(
+				Catalog::field( 'multi-choice', 'category', __( 'What do you sell?', 'sureforms' ), true, Catalog::choice_options( [ __( '🍔 Food', 'sureforms' ), __( '🍹 Drink', 'sureforms' ), __( '🎁 Crafts and gifts', 'sureforms' ), __( '💍 Jewellery', 'sureforms' ), __( '🕯️ Candles and home', 'sureforms' ), __( '👕 Clothing', 'sureforms' ), __( '🌿 Plants and flowers', 'sureforms' ), __( '🎨 Art and prints', 'sureforms' ), __( '🧸 Toys and games', 'sureforms' ), __( '✨ Something else', 'sureforms' ) ], true ) ),
+				[ 'choiceWidth' => 50 ]
+			),
+			Catalog::attrs(
+				Catalog::field( 'textarea', 'about-stall', __( 'Tell us about your stall', 'sureforms' ), true, [ 'helpText' => __( 'Two or three lines on what you sell, your price range and how the stall looks.', 'sureforms' ) ] ),
+				[ 'rows' => 3 ]
+			),
+			Catalog::step( 'space-step', __( 'Space and dates', 'sureforms' ) ),
+			Catalog::width( Catalog::attrs( Catalog::field( 'dropdown', 'pitch-size', __( 'Pitch size', 'sureforms' ), true, Catalog::dropdown_options( [ __( '2m x 2m', 'sureforms' ), __( '3m x 3m', 'sureforms' ), __( '3m x 6m', 'sureforms' ), __( 'Not sure yet', 'sureforms' ) ] ) ), $no_search ), 50 ),
+			Catalog::width( Catalog::attrs( Catalog::field( 'dropdown', 'power', __( 'Do you need power?', 'sureforms' ), true, Catalog::dropdown_options( [ __( 'No', 'sureforms' ), __( 'Yes', 'sureforms' ) ] ) ), $no_search ), 50 ),
+			// Asked of everyone on a free form; with Pro it shows only when power is needed.
+			array_merge(
+				Catalog::number_field( 'power-watts', __( 'Power needed in watts (if any)', 'sureforms' ), false, 0, 5000 ),
+				[
+					'pro' => [
+						'label'    => __( 'Power needed in watts', 'sureforms' ),
+						'required' => true,
+					],
+				]
+			),
+			Catalog::attrs(
+				Catalog::field( 'multi-choice', 'location', __( 'Indoor or outdoor?', 'sureforms' ), true, Catalog::choice_options( [ __( 'Indoor', 'sureforms' ), __( 'Outdoor', 'sureforms' ), __( 'Either', 'sureforms' ) ], true ) ),
+				[ 'choiceWidth' => 33.33 ]
+			),
+			Catalog::attrs(
+				Catalog::field( 'multi-choice', 'dates', __( 'Which days would you like to trade?', 'sureforms' ), true, array_merge( Catalog::choice_options( [ __( 'Weekdays', 'sureforms' ), __( 'Saturday', 'sureforms' ), __( 'Sunday', 'sureforms' ) ], false ), [ 'helpText' => __( 'Pick every day you want.', 'sureforms' ) ] ) ),
+				[ 'choiceWidth' => 33.33 ]
+			),
+			Catalog::attrs(
+				Catalog::field( 'textarea', 'requests', __( 'Anything else we should know? (optional)', 'sureforms' ), false, [ 'placeholder' => __( 'e.g. a trader you would like to be near, access needs or setup times', 'sureforms' ) ] ),
+				[ 'rows' => 3 ]
+			),
+			Catalog::field( 'checkbox', 'insurance', __( 'I hold valid public liability insurance and accept the trading terms.', 'sureforms' ), true, [ 'helpText' => __( 'We ask for your certificate once your pitch is confirmed.', 'sureforms' ) ] ),
+			array_merge( $c['consent'], [ 'label' => __( 'I agree to have this website store my details so my application can be reviewed.', 'sureforms' ) ] ),
+		],
+		'conditions'    => [
+			'power-watts' => [
+				'action' => 'show',
+				'logic'  => [ [ [ 'power', '==', __( 'Yes', 'sureforms' ) ] ] ],
+			],
+		],
+		'confirmation'  => [
+			'heading' => __( 'Application received!', 'sureforms' ),
+			'text'    => __( "Thanks, {form:contact-name}. We read every application to get the right mix of traders, so it is not first come, first served.\n\nKeep an eye on your inbox, and check spam just in case.", 'sureforms' ),
+			'steps'   => [
+				__( '📬 We review it: you will hear from us by email with our decision.', 'sureforms' ),
+				__( '📋 If you are in: we confirm your pitch and ask for your insurance certificate.', 'sureforms' ),
+				__( '🎪 Before the day: we send your pitch number and setup times.', 'sureforms' ),
+			],
+		],
+		'email_subject' => __( 'New stall application: {form:business-name}', 'sureforms' ),
+		'email_intro'   => __( '{form:business-name} ({form:contact-name}) applied for a {form:pitch-size} pitch, selling {form:category}. Days: {form:dates}. Reply to this email to contact them.', 'sureforms' ),
+		'autoresponder' => [
+			'subject'  => __( 'We have your stall application', 'sureforms' ),
+			'greeting' => __( 'Hi {form:contact-name},', 'sureforms' ),
+			'lines'    => [
+				__( 'Thank you for applying with {form:business-name}. We have your application for a {form:pitch-size} pitch.', 'sureforms' ),
+				__( 'This is not a confirmation yet: we review every application and will email you our decision.', 'sureforms' ),
 			],
 		],
 	],

@@ -56,7 +56,7 @@ class Test_Catalog extends TestCase {
 	}
 
 	public function test_css() {
-		foreach ( [ 'secret-santa', 'rsvp-christmas', 'rsvp-new-year', 'donation-christmas', 'order-christmas' ] as $name ) {
+		foreach ( [ 'secret-santa', 'rsvp-christmas', 'rsvp-new-year', 'donation-christmas', 'order-christmas', 'vendor-christmas' ] as $name ) {
 			$css = Catalog::css( $name );
 			$this->assertStringContainsString( 'form.srfm-form', $css, $name );
 			// Nothing is forced, so the form's own style settings can still change it.
