@@ -233,6 +233,13 @@ class Test_Post_Types extends TestCase {
 		// Custom CSS should strip script tags but preserve safe CSS-related HTML.
 		$result = sanitize_meta( '_srfm_form_custom_css', '<style>.test{color:red}</style><script>alert(1)</script>', 'post', SRFM_FORMS_POST_TYPE );
 		$this->assertStringNotContainsString( '<script>', $result );
+
+		// An SVG data URI does not take the rules after it, and child combinators stay intact.
+		$css    = ".srfm-dropdown{background:url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg'><path d='M0 0'></svg>\")}\n.after-rule > span{color:red}";
+		$result = sanitize_meta( '_srfm_form_custom_css', $css, 'post', SRFM_FORMS_POST_TYPE );
+		$this->assertStringContainsString( '.after-rule > span{color:red}', $result );
+		$this->assertStringNotContainsString( '<', $result );
+		$this->assertStringNotContainsString( '</style', sanitize_meta( '_srfm_form_custom_css', 'a{}</style><script>x</script>', 'post', SRFM_FORMS_POST_TYPE ) );
 	}
 
 	public function test_register_post_metas_sanitize_callback_for_instant_form() {
@@ -428,5 +435,63 @@ class Test_Post_Types extends TestCase {
 		if ( function_exists( 'wp_delete_user' ) && ! is_wp_error( $admin ) ) {
 			wp_delete_user( (int) $admin );
 		}
+	}
+
+	/**
+	 * The block editor turns template mode off for forms only.
+	 *
+	 * With template mode on, block themes show the theme's template (preview,
+	 * Edit, Create new) in the form sidebar from WordPress 7.2.
+	 */
+	public function test_disable_template_mode_for_forms() {
+		$form_id = wp_insert_post(
+			[
+				'post_type'   => SRFM_FORMS_POST_TYPE,
+				'post_status' => 'draft',
+				'post_title'  => 'Template mode form',
+			]
+		);
+		$post_id = wp_insert_post(
+			[
+				'post_type'   => 'post',
+				'post_status' => 'draft',
+				'post_title'  => 'Template mode post',
+			]
+		);
+
+		$on         = [ 'supportsTemplateMode' => true ];
+		$post_types = Post_Types::get_instance();
+
+		$form_settings = $post_types->disable_template_mode_for_forms( $on, new WP_Block_Editor_Context( [ 'post' => get_post( $form_id ) ] ) );
+		$post_settings = $post_types->disable_template_mode_for_forms( $on, new WP_Block_Editor_Context( [ 'post' => get_post( $post_id ) ] ) );
+		$site_settings = $post_types->disable_template_mode_for_forms( $on, new WP_Block_Editor_Context( [ 'name' => 'core/edit-site' ] ) );
+
+		wp_delete_post( $form_id, true );
+		wp_delete_post( $post_id, true );
+
+		$this->assertSame( 10, has_filter( 'block_editor_settings_all', [ $post_types, 'disable_template_mode_for_forms' ] ) );
+		$this->assertFalse( $form_settings['supportsTemplateMode'] );
+		$this->assertTrue( $post_settings['supportsTemplateMode'] );
+		$this->assertTrue( $site_settings['supportsTemplateMode'] );
+	}
+
+	/**
+	 * A caller that applies block_editor_settings_all with the settings only
+	 * gets them back unchanged.
+	 */
+	public function test_disable_template_mode_for_forms_without_context() {
+		$on = [ 'supportsTemplateMode' => true ];
+
+		$this->assertSame( $on, Post_Types::get_instance()->disable_template_mode_for_forms( $on ) );
+	}
+
+	/**
+	 * Forms are kept out of the WordPress 7.2 /random/ redirect.
+	 */
+	public function test_forms_are_not_randomable() {
+		$post_type = get_post_type_object( SRFM_FORMS_POST_TYPE );
+
+		$this->assertNotNull( $post_type );
+		$this->assertFalse( $post_type->randomable ?? null );
 	}
 }
