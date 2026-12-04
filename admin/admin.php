@@ -109,14 +109,15 @@ class Admin {
 	public const FESTIVE_NOTICE_ID = 'srfm-festive-notice-2026';
 
 	/**
-	 * While true, the festive pop-up on the SureForms dashboard opens on every
-	 * visit and closing it is not remembered, so the team can test it.
+	 * Set to true locally to test the festive pop-up: it then opens on every
+	 * visit to the SureForms dashboard and closing it is not remembered. Ships
+	 * as false, so the pop-up shows once per user.
 	 *
-	 * Holiday 2026: must be set to false before merging. The pop-up must then show once per user.
+	 * Holiday 2026: remove after the holiday season (see FESTIVE_NOTICE_ID).
 	 *
 	 * @since x.x.x
 	 */
-	public const FESTIVE_POPUP_TESTING = true;
+	public const FESTIVE_POPUP_TESTING = false;
 
 	/**
 	 * The holiday season the festive notice and pop-up run in, in the shape
@@ -1170,7 +1171,29 @@ JS;
 		);
 
 		add_action( 'astra_notice_before_markup_' . self::FESTIVE_NOTICE_ID, [ $this, 'print_festive_notice_styles' ] );
+		add_action( 'astra_notice_before_markup_' . self::FESTIVE_NOTICE_ID, [ $this, 'track_festive_notice_shown' ] );
 		add_action( 'astra_notice_after_markup_' . self::FESTIVE_NOTICE_ID, [ $this, 'enqueue_notice_response_script' ] );
+	}
+
+	/**
+	 * Count the festive notice being seen, where it renders: once a day per user,
+	 * so the total says how many people it reached, not how many pages they
+	 * opened. Read with `festive_notice_cta` and `festive_notice_dismiss` for the
+	 * notice's click rate.
+	 *
+	 * Holiday 2026: remove after the holiday season (see FESTIVE_NOTICE_ID).
+	 *
+	 * @since x.x.x
+	 * @return void
+	 */
+	public function track_festive_notice_shown() {
+		$key = 'srfm_festive_notice_seen_' . get_current_user_id();
+		if ( get_transient( $key ) ) {
+			return;
+		}
+		set_transient( $key, 1, DAY_IN_SECONDS );
+
+		$this->track_notice_event( 'festive_notice_shown' );
 	}
 
 	/**

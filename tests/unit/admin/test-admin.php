@@ -4883,10 +4883,35 @@ class Test_Admin_Features extends TestCase {
 		$admin->render_festive_notice();
 		if ( ! $admin->has_action_item_warnings() && null === $admin->get_displayable_thankyou_prompt() ) {
 			$this->assertNotFalse( has_action( $hook, [ $admin, 'print_festive_notice_styles' ] ) );
+			$this->assertNotFalse( has_action( $hook, [ $admin, 'track_festive_notice_shown' ] ) );
 		}
 
 		remove_filter( 'srfm_form_templates_today', $today );
 		remove_all_actions( $hook );
+	}
+
+	/**
+	 * A view of the festive notice is counted once a day per user.
+	 *
+	 * Holiday 2026: remove with the festive notice after the holiday season.
+	 */
+	public function test_track_festive_notice_shown() {
+		wp_set_current_user( $this->festive_admin() );
+		$admin  = Admin::get_instance();
+		$counts = Helper::get_array_value( Helper::get_srfm_option( 'action_item_events', [] ) );
+		$before = Helper::get_integer_value( $counts['festive_notice_shown'] ?? 0 );
+
+		$admin->track_festive_notice_shown();
+		$admin->track_festive_notice_shown();
+
+		$counts = Helper::get_array_value( Helper::get_srfm_option( 'action_item_events', [] ) );
+		$this->assertSame( $before + 1, Helper::get_integer_value( $counts['festive_notice_shown'] ?? 0 ) );
+
+		// Another user's first view counts too.
+		wp_set_current_user( $this->festive_admin() );
+		$admin->track_festive_notice_shown();
+		$counts = Helper::get_array_value( Helper::get_srfm_option( 'action_item_events', [] ) );
+		$this->assertSame( $before + 2, Helper::get_integer_value( $counts['festive_notice_shown'] ?? 0 ) );
 	}
 
 	/**
