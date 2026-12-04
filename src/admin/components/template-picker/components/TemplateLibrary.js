@@ -210,7 +210,7 @@ const FestivePicks = ( { templates, presets, onSelect } ) => {
 
 	return (
 		<section
-			className="flex flex-col gap-4 pb-8 mb-8 border-0 border-b border-solid border-[#E5E7EB]"
+			className="flex flex-col gap-4 pt-4 pb-8 mb-8 border-0 border-b border-solid border-[#E5E7EB]"
 			aria-labelledby="srfm-festive-picks-title"
 		>
 			<div className="flex items-start justify-between gap-3">
