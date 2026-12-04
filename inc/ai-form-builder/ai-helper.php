@@ -37,9 +37,11 @@ class AI_Helper {
 		// Set the API URL.
 		$api_url = SRFM_AI_MIDDLEWARE . 'generate/form';
 
+		$token = self::get_user_token();
+
 		$api_args = [
 			'headers' => [
-				'X-Token'      => base64_encode( self::get_user_token() ), // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- This is not for obfuscation.
+				'X-Token'      => base64_encode( $token ), // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- This is not for obfuscation.
 				'Content-Type' => 'application/json',
 				'Referer'      => site_url(),
 			],
@@ -61,7 +63,9 @@ class AI_Helper {
 
 		// If the response was an error, or not a 200 status code, then abandon ship.
 		if ( is_wp_error( $response ) || empty( $response['response'] ) || 200 !== wp_remote_retrieve_response_code( $response ) ) {
-			return self::get_error_message( $response );
+			$error = self::get_error_message( $response );
+			self::maybe_forget_account_ref( $response, $error, $token );
+			return $error;
 		}
 
 		// Get the response body.
@@ -104,6 +108,9 @@ class AI_Helper {
 			}
 		}
 
+		// Read after the request: a reconnect_required answer drops the ref above.
+		$current_usage_details['needs_reconnect'] = self::needs_reconnect();
+
 		return $current_usage_details;
 	}
 
@@ -117,12 +124,14 @@ class AI_Helper {
 		// Set the API URL.
 		$api_url = SRFM_AI_MIDDLEWARE . 'usage';
 
+		$token = self::get_user_token();
+
 		// Get the response from the endpoint.
 		$response = wp_remote_post(
 			$api_url,
 			[
 				'headers' => [
-					'X-Token'      => base64_encode( self::get_user_token() ), // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- This is not for obfuscation.
+					'X-Token'      => base64_encode( $token ), // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- This is not for obfuscation.
 					'Content-Type' => 'application/json',
 					'Referer'      => site_url(),
 				],
@@ -132,7 +141,9 @@ class AI_Helper {
 
 		// If the response was an error, or not a 200 status code, then abandon ship.
 		if ( is_wp_error( $response ) || empty( $response['response'] ) || 200 !== wp_remote_retrieve_response_code( $response ) ) {
-			return self::get_error_message( $response );
+			$error = self::get_error_message( $response );
+			self::maybe_forget_account_ref( $response, $error, $token );
+			return $error;
 		}
 
 		// Get the response body.
@@ -314,6 +325,65 @@ class AI_Helper {
 	}
 
 	/**
+	 * Get the account_ref of the connected SureForms account.
+	 *
+	 * @since x.x.x
+	 * @return string The account_ref (UUID v4), or an empty string when the site
+	 *                is not connected or was connected before account_ref existed.
+	 */
+	public static function get_account_ref() {
+		$auth_data = get_option( 'srfm_ai_auth_user_email' );
+
+		if ( ! is_array( $auth_data ) || empty( $auth_data['account_ref'] ) ) {
+			return '';
+		}
+
+		return self::is_valid_account_ref( $auth_data['account_ref'] ) ? strtolower( $auth_data['account_ref'] ) : '';
+	}
+
+	/**
+	 * Check whether the site is connected to a SureForms account that can use
+	 * the account tier of the AI credits service.
+	 *
+	 * Only a stored, well-formed account_ref counts: the account tier accepts
+	 * nothing else.
+	 *
+	 * @since x.x.x
+	 * @return bool
+	 */
+	public static function is_account_connected() {
+		return '' !== self::get_account_ref();
+	}
+
+	/**
+	 * Check whether a value is a well-formed account_ref (UUID v4).
+	 *
+	 * @param mixed $value Value to check.
+	 * @since x.x.x
+	 * @return bool
+	 */
+	public static function is_valid_account_ref( $value ) {
+		return is_string( $value ) && 1 === preg_match(
+			'/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iD',
+			$value
+		);
+	}
+
+	/**
+	 * Check whether the site holds a connection that can no longer reach the
+	 * account tier: one saved before account_ref existed, or one whose ref the
+	 * credits service rejected. Such a site has to reconnect.
+	 *
+	 * @since x.x.x
+	 * @return bool
+	 */
+	public static function needs_reconnect() {
+		$auth_data = get_option( 'srfm_ai_auth_user_email' );
+
+		return is_array( $auth_data ) && ! empty( $auth_data ) && ! self::is_account_connected();
+	}
+
+	/**
 	 * Decode the response body from the SureForms AI Middleware, returning
 	 * a structured error payload when the body is empty or invalid JSON.
 	 *
@@ -409,10 +479,9 @@ class AI_Helper {
 			}
 		}
 
-		// A connected account authenticates with its account_ref, a random
-		// per-account secret. The email is never sent: anyone can know it, so it
-		// cannot prove who is calling. The "ref:" prefix keeps the token apart
-		// from a license key, which is also a UUID.
+		// The account tier authenticates only with the account_ref, a random
+		// per-account secret; the email is never sent. The "ref:" prefix keeps the
+		// token apart from a license key, which is also a UUID.
 		$account_ref = self::get_account_ref();
 		if ( '' !== $account_ref ) {
 			return 'ref:' . $account_ref;
@@ -425,48 +494,34 @@ class AI_Helper {
 	}
 
 	/**
-	 * Get the account_ref of the connected SureForms account.
+	 * Drop the stored account_ref when the credits service rejects it.
 	 *
+	 * Only a 401 reconnect_required answer to the "ref:" token counts. Network
+	 * failures, other errors and other tokens leave the connection alone. The
+	 * rest of the stored connection is kept, so needs_reconnect() stays true and
+	 * the user is asked to reconnect.
+	 *
+	 * @param array<mixed>|\WP_Error $response HTTP response.
+	 * @param array<string, mixed>   $error    get_error_message() result for it.
+	 * @param string                 $token    The token the request sent.
 	 * @since x.x.x
-	 * @return string The account_ref (UUID v4), or an empty string when the site
-	 *                is not connected or was connected before account_ref existed.
+	 * @return void
 	 */
-	public static function get_account_ref() {
-		$auth_data = get_option( 'srfm_ai_auth_user_email' );
-
-		if ( ! is_array( $auth_data ) || empty( $auth_data['account_ref'] ) ) {
-			return '';
+	private static function maybe_forget_account_ref( $response, $error, $token ) {
+		if (
+			0 !== strpos( $token, 'ref:' )
+			|| 'reconnect_required' !== ( $error['code'] ?? '' )
+			|| 401 !== (int) wp_remote_retrieve_response_code( $response )
+		) {
+			return;
 		}
 
-		return self::is_valid_account_ref( $auth_data['account_ref'] ) ? strtolower( $auth_data['account_ref'] ) : '';
-	}
+		$auth_data = get_option( 'srfm_ai_auth_user_email' );
 
-	/**
-	 * Check whether the site is connected to a SureForms account that can use
-	 * the account tier of the AI credits service.
-	 *
-	 * A connection saved before account_ref existed does not count: the credits
-	 * service stops accepting it, so the user has to reconnect.
-	 *
-	 * @since x.x.x
-	 * @return bool
-	 */
-	public static function is_account_connected() {
-		return '' !== self::get_account_ref();
-	}
-
-	/**
-	 * Check whether a value is a well-formed account_ref (UUID v4).
-	 *
-	 * @param mixed $value Value to check.
-	 * @since x.x.x
-	 * @return bool
-	 */
-	public static function is_valid_account_ref( $value ) {
-		return is_string( $value ) && 1 === preg_match(
-			'/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i',
-			$value
-		);
+		if ( is_array( $auth_data ) ) {
+			unset( $auth_data['account_ref'] );
+			update_option( 'srfm_ai_auth_user_email', $auth_data );
+		}
 	}
 
 	/**

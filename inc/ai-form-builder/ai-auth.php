@@ -176,9 +176,10 @@ class AI_Auth {
 			unset( $decrypted_data_array['account_ref'] );
 		}
 
-		// The billing portal sends account_ref, and the email only until the credits
-		// service stops accepting it. Either one identifies the account.
-		if ( empty( $decrypted_data_array['account_ref'] ) && empty( $decrypted_data_array['user_email'] ) ) {
+		// The account tier accepts only account_ref, so a connection without a valid
+		// one is refused rather than saved as connected. The email is optional: the
+		// billing portal drops it after the credits-service cutoff.
+		if ( empty( $decrypted_data_array['account_ref'] ) ) {
 			wp_send_json_error( [ 'message' => __( 'No account details found in the decrypted data.', 'sureforms' ) ] );
 		}
 

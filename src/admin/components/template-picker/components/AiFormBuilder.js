@@ -338,17 +338,26 @@ const AiFormBuilder = () => {
 	const getLimitReachedPopup = () => {
 		// shows when the user has encountered an error.
 		if ( errorCode ) {
+			// The credits service rejected the stored account: reconnecting is the fix.
+			const needsReconnect = 'reconnect_required' === errorCode;
 			return (
 				<LimitReachedPopup
 					onUseTemplate={ openTemplatesInstead }
 					title={ srfm_admin?.srfm_ai_usage_details?.title }
 					paraOne={ srfm_admin?.srfm_ai_usage_details?.message }
-					buttonText={ __( 'Try Again', 'sureforms' ) }
-					onclick={ () =>
-						reloadAddNewForm(
-							srfm_admin.site_url +
-								'/wp-admin/admin.php?page=add-new-form&view=ai'
-						)
+					buttonText={
+						needsReconnect
+							? __( 'Reconnect', 'sureforms' )
+							: __( 'Try Again', 'sureforms' )
+					}
+					onclick={
+						needsReconnect
+							? initiateAuth
+							: () =>
+								reloadAddNewForm(
+									srfm_admin.site_url +
+											'/wp-admin/admin.php?page=add-new-form&view=ai'
+								)
 					}
 				/>
 			);

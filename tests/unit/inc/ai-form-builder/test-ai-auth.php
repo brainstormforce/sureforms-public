@@ -34,6 +34,8 @@ class Test_AI_Auth extends TestCase {
 		wp_set_current_user( 0 );
 		delete_transient( 'srfm_ai_auth_key_' . $this->admin_id );
 		wp_delete_user( $this->admin_id );
+		delete_option( 'srfm_ai_auth_user_email' );
+		delete_option( 'sureforms_usage_optin' );
 	}
 
 	public function test_decrypt_access_key_empty_data() {
@@ -233,7 +235,8 @@ class Test_AI_Auth extends TestCase {
 	}
 
 	/**
-	 * A malformed account_ref is dropped instead of stored.
+	 * A malformed account_ref is refused, even next to an email: the connection
+	 * would not reach the account tier, so reporting success would mislead.
 	 */
 	public function test_decrypt_access_key_drops_malformed_account_ref() {
 		wp_set_current_user( $this->admin_id );
@@ -252,10 +255,32 @@ class Test_AI_Auth extends TestCase {
 			$key
 		);
 
-		$this->assertTrue( $data['success'] );
-		$this->assertArrayNotHasKey( 'account_ref', get_option( 'srfm_ai_auth_user_email' ) );
+		$this->assertFalse( $data['success'] );
+		$this->assertFalse( get_option( 'srfm_ai_auth_user_email' ) );
+	}
 
+	/**
+	 * An email-only payload (a store without account_ref) is refused instead of
+	 * saved as a connection that cannot reach the account tier.
+	 */
+	public function test_decrypt_access_key_rejects_email_without_account_ref() {
+		wp_set_current_user( $this->admin_id );
 		delete_option( 'srfm_ai_auth_user_email' );
+		$key = wp_generate_password( 16, false );
+
+		$data = $this->run_decrypt(
+			$this->build_access_key(
+				[
+					'user_email' => 'owner@example.com',
+					'nonce'      => wp_create_nonce( 'ai_auth_nonce' ),
+				],
+				$key
+			),
+			$key
+		);
+
+		$this->assertFalse( $data['success'] );
+		$this->assertFalse( get_option( 'srfm_ai_auth_user_email' ) );
 	}
 
 	/**
