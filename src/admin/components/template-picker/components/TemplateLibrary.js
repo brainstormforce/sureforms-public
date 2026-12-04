@@ -7,7 +7,7 @@ import {
 	useState,
 } from '@wordpress/element';
 import { useNavigate } from 'react-router-dom';
-import { X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { Text, Title, Toaster, toast } from '@bsf/force-ui';
 import { cn } from '@Utils/Helpers';
 import {
@@ -146,9 +146,59 @@ const asSeasonal = ( template ) => ( {
  */
 const FestivePicks = ( { templates, presets, onSelect } ) => {
 	const [ hidden, setHidden ] = useState( readFestiveHidden );
+	const track = useRef( null );
+	// Whether the row can scroll back and on, for the arrows.
+	const [ canScroll, setCanScroll ] = useState( {
+		back: false,
+		next: false,
+	} );
+	const updateArrows = useCallback( () => {
+		const row = track.current;
+		if ( ! row ) {
+			return;
+		}
+		// A pixel of slack for fractional widths.
+		setCanScroll( {
+			back: row.scrollLeft > 1,
+			next: row.scrollLeft + row.clientWidth < row.scrollWidth - 1,
+		} );
+	}, [] );
+	useEffect( () => {
+		const row = track.current;
+		if ( ! row ) {
+			return;
+		}
+		updateArrows();
+		row.addEventListener( 'scroll', updateArrows, { passive: true } );
+		const observer =
+			'undefined' !== typeof window.ResizeObserver
+				? new window.ResizeObserver( updateArrows )
+				: null;
+		observer?.observe( row );
+		return () => {
+			row.removeEventListener( 'scroll', updateArrows );
+			observer?.disconnect();
+		};
+	}, [ hidden, templates.length, updateArrows ] );
+
 	if ( hidden || ! templates.length ) {
 		return null;
 	}
+	// Moves the row by one card.
+	const slide = ( direction ) => {
+		const row = track.current;
+		const card = row?.firstElementChild;
+		if ( ! row || ! card ) {
+			return;
+		}
+		const gap = parseFloat( window.getComputedStyle( row ).columnGap ) || 0;
+		row.scrollBy( {
+			left: direction * ( card.getBoundingClientRect().width + gap ),
+			behavior: 'smooth',
+		} );
+	};
+	const arrowClass =
+		'flex items-center justify-center size-8 p-0 text-text-secondary bg-background-primary border border-solid border-[#E5E7EB] rounded-md cursor-pointer hover:text-text-primary hover:bg-background-secondary disabled:opacity-40 disabled:cursor-default disabled:hover:bg-background-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#DC4809]';
 	const hide = () => {
 		setHidden( true );
 		try {
@@ -179,24 +229,68 @@ const FestivePicks = ( { templates, presets, onSelect } ) => {
 						) }
 					</Text>
 				</div>
-				<button
-					type="button"
-					onClick={ hide }
-					aria-label={ __( 'Hide festive picks', 'sureforms' ) }
-					title={ __( 'Hide festive picks', 'sureforms' ) }
-					className="flex items-center justify-center size-8 p-0 text-text-tertiary bg-transparent border-0 rounded-md cursor-pointer hover:text-text-primary hover:bg-background-secondary focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#DC4809]"
-				>
-					<X className="size-4" aria-hidden="true" />
-				</button>
+				<div className="flex items-center gap-2">
+					{ ( canScroll.back || canScroll.next ) && (
+						<>
+							<button
+								type="button"
+								onClick={ () => slide( -1 ) }
+								disabled={ ! canScroll.back }
+								aria-label={ __(
+									'Previous festive templates',
+									'sureforms'
+								) }
+								className={ arrowClass }
+							>
+								<ChevronLeft
+									className="size-4"
+									aria-hidden="true"
+								/>
+							</button>
+							<button
+								type="button"
+								onClick={ () => slide( 1 ) }
+								disabled={ ! canScroll.next }
+								aria-label={ __(
+									'Next festive templates',
+									'sureforms'
+								) }
+								className={ arrowClass }
+							>
+								<ChevronRight
+									className="size-4"
+									aria-hidden="true"
+								/>
+							</button>
+						</>
+					) }
+					<button
+						type="button"
+						onClick={ hide }
+						aria-label={ __( 'Hide festive picks', 'sureforms' ) }
+						title={ __( 'Hide festive picks', 'sureforms' ) }
+						className="flex items-center justify-center size-8 p-0 text-text-tertiary bg-transparent border-0 rounded-md cursor-pointer hover:text-text-primary hover:bg-background-secondary focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#DC4809]"
+					>
+						<X className="size-4" aria-hidden="true" />
+					</button>
+				</div>
 			</div>
-			<div className="grid grid-cols-1 min-[601px]:grid-cols-2 min-[901px]:grid-cols-3 gap-7">
+			{ /* One row, as wide as the grid below; the arrows show the rest. */ }
+			<div
+				ref={ track }
+				className="flex gap-7 overflow-x-auto snap-x snap-mandatory [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+			>
 				{ templates.map( ( template ) => (
-					<TemplateCard
+					<div
 						key={ template.id }
-						template={ template }
-						presets={ presets }
-						onSelect={ onSelect }
-					/>
+						className="flex shrink-0 snap-start w-full min-[601px]:w-[calc((100%-28px)/2)] min-[901px]:w-[calc((100%-56px)/3)] [&>*]:w-full"
+					>
+						<TemplateCard
+							template={ template }
+							presets={ presets }
+							onSelect={ onSelect }
+						/>
+					</div>
 				) ) }
 			</div>
 		</section>
