@@ -1325,6 +1325,28 @@ class Form_Templates {
 	}
 
 	/**
+	 * The id a form is counted under in usage data: the template's id, with the
+	 * chosen theme in front when the form uses one of the template's festive
+	 * looks (`christmas-rsvp`, `new-year-rsvp`). Themed forms can then be told
+	 * apart in the existing counts, without a new event or property. The
+	 * template's own (first) look keeps the plain id.
+	 *
+	 * @param array<string, mixed> $template Template.
+	 * @param array<string, mixed> $style    Style from sanitize_style().
+	 * @since x.x.x
+	 * @return string
+	 */
+	public static function get_usage_id( $template, $style = [] ) {
+		$id     = Helper::get_string_value( $template['id'] ?? '' );
+		$looks  = array_keys( self::get_template_looks( $template ) );
+		$chosen = Helper::get_string_value( $style['look'] ?? '' );
+		if ( '' === $chosen || ! in_array( $chosen, $looks, true ) || $chosen === $looks[0] ) {
+			return $id;
+		}
+		return $chosen . '-' . $id;
+	}
+
+	/**
 	 * The look a form gets: the template's theme (or the chosen preset), with
 	 * any background and accent chosen in the preview on top.
 	 *
@@ -1669,6 +1691,7 @@ class Form_Templates {
 	 * @return array<string, mixed>
 	 */
 	public static function build_metas( $template, $style = [], $content = '', $context = 'create' ) {
+		$usage_id   = self::get_usage_id( $template, $style );
 		$template   = self::with_look( $template, $style );
 		$metas      = Create_New_Form::get_default_meta_keys();
 		$registered = get_registered_meta_keys( 'post', SRFM_FORMS_POST_TYPE );
@@ -1686,7 +1709,8 @@ class Form_Templates {
 
 		$metas['_srfm_compliance']       = $registered['_srfm_compliance']['default'] ?? [];
 		$metas[ self::CREATED_VIA_META ] = 'template';
-		$metas[ self::TEMPLATE_ID_META ] = $template['id'];
+		// With the theme in front for a festive look, so usage data can tell them apart.
+		$metas[ self::TEMPLATE_ID_META ] = $usage_id;
 
 		return self::filter_metas( $metas, $template, $content, $context );
 	}
@@ -1787,7 +1811,8 @@ class Form_Templates {
 		}
 
 		$template = self::apply_messages( $template, self::sanitize_messages( $messages ) );
-		$built    = self::build( $template, self::sanitize_style( $style ), 'create' );
+		$style    = self::sanitize_style( $style );
+		$built    = self::build( $template, $style, 'create' );
 		if ( is_wp_error( $built ) ) {
 			return $built;
 		}
@@ -1829,7 +1854,7 @@ class Form_Templates {
 			);
 		}
 
-		Analytics::track_form_template_usage( $template['id'], 'create' );
+		Analytics::track_form_template_usage( self::get_usage_id( $template, $style ), 'create' );
 
 		return $post_id;
 	}

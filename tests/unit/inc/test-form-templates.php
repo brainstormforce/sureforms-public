@@ -3062,6 +3062,32 @@ class Test_Form_Templates extends TestCase {
 		remove_filter( 'sureforms_tracking_enabled', '__return_true' );
 	}
 
+	public function test_get_usage_id() {
+		$rsvp = Form_Templates::get_template( 'rsvp' );
+
+		$this->assertSame( 'christmas-rsvp', Form_Templates::get_usage_id( $rsvp, [ 'look' => 'christmas' ] ) );
+		$this->assertSame( 'new-year-rsvp', Form_Templates::get_usage_id( $rsvp, [ 'look' => 'new-year' ] ) );
+		// The template's own look, no look and an unknown one keep the plain id.
+		$this->assertSame( 'rsvp', Form_Templates::get_usage_id( $rsvp, [ 'look' => 'classic' ] ) );
+		$this->assertSame( 'rsvp', Form_Templates::get_usage_id( $rsvp ) );
+		$this->assertSame( 'rsvp', Form_Templates::get_usage_id( $rsvp, [ 'look' => 'easter' ] ) );
+		$this->assertSame( 'secret-santa', Form_Templates::get_usage_id( Form_Templates::get_template( 'secret-santa' ), [ 'look' => 'christmas' ] ) );
+
+		// A themed form is stamped and counted under the themed id.
+		$this->login_admin();
+		update_option( \SRFM\Admin\Analytics::FORM_TEMPLATE_USAGE_OPTION, [], false );
+		add_filter( 'sureforms_tracking_enabled', '__return_true' );
+		$themed = Form_Templates::create_form_from_template( 'rsvp', [ 'look' => 'new-year' ] );
+		$plain  = Form_Templates::create_form_from_template( 'rsvp' );
+		remove_filter( 'sureforms_tracking_enabled', '__return_true' );
+
+		$this->assertSame( 'new-year-rsvp', get_post_meta( $themed, Form_Templates::TEMPLATE_ID_META, true ) );
+		$this->assertSame( 'rsvp', get_post_meta( $plain, Form_Templates::TEMPLATE_ID_META, true ) );
+		$counts = get_option( \SRFM\Admin\Analytics::FORM_TEMPLATE_USAGE_OPTION )['templates'];
+		$this->assertSame( 1, $counts['new-year-rsvp'] );
+		$this->assertSame( 1, $counts['rsvp'] );
+	}
+
 	public function test_rest_record_swap_stamps_the_form() {
 		$this->login_admin();
 		$post_id = Form_Templates::create_form_from_template( 'contact-us' );
