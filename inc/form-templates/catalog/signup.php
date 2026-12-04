@@ -253,8 +253,8 @@ return [
 		// With Pro the form runs in three steps; free forms stay on one page.
 		'steps'         => [ __( 'Your details', 'sureforms' ), __( 'Your stall', 'sureforms' ), __( 'Space and dates', 'sureforms' ) ],
 		'fields'        => [
-			Catalog::width( Catalog::field( 'input', 'business-name', __( 'Stall or business name', 'sureforms' ), true, [ 'helpText' => __( 'This goes on your pitch sign.', 'sureforms' ) ] ), 50 ),
-			Catalog::width( Catalog::field( 'input', 'contact-name', __( 'Contact name', 'sureforms' ), true, [ 'helpText' => __( 'Who we speak to on the day.', 'sureforms' ) ] ), 50 ),
+			Catalog::width( Catalog::field( 'input', 'business-name', __( 'Stall or business name', 'sureforms' ), true, [ 'placeholder' => __( 'e.g. Pine and Clay Ceramics', 'sureforms' ) ] ), 50 ),
+			Catalog::width( Catalog::field( 'input', 'contact-name', __( 'Contact name', 'sureforms' ), true, [ 'placeholder' => __( 'Jane Smith', 'sureforms' ) ] ), 50 ),
 			Catalog::width( $c['email'], 50 ),
 			Catalog::width( array_merge( $c['phone'], [ 'required' => true ] ), 50 ),
 			Catalog::field( 'url', 'website', __( 'Website or social link (optional)', 'sureforms' ), false, [ 'helpText' => __( 'Anywhere we can see your products.', 'sureforms' ) ] ),
