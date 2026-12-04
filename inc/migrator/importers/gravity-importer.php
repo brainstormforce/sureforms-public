@@ -22,6 +22,7 @@
 
 namespace SRFM\Inc\Migrator\Importers;
 
+use SRFM\Inc\Helper;
 use SRFM\Inc\Migrator\Base_Migrator;
 use SRFM\Inc\Migrator\Block_Templates;
 
@@ -989,7 +990,7 @@ class Gravity_Importer extends Base_Migrator {
 			'page_url'          => '',
 		];
 		if ( 'message' === $type && ! empty( $first['message'] ) ) {
-			$entry['message'] = wp_kses_post( $this->str_arg( $first, 'message' ) );
+			$entry['message'] = Helper::kses_post( $this->str_arg( $first, 'message' ) );
 		}
 		if ( 'redirect' === $type && ! empty( $first['url'] ) ) {
 			$entry['confirmation_type'] = 'different page';
