@@ -3680,8 +3680,9 @@ class Form_Templates {
 	<style>
 		html { margin-top: 0 !important; }
 		/* See-through, so the form card sits on the page color the library paints behind the frame. */
-		html, body.srfm-template-preview { background: transparent !important; }
-		body.srfm-template-preview { margin: 0; }
+		html { background: transparent !important; }
+		/* A template with a look of its own paints the page itself, so the body is only forced see-through without one. */
+		body.srfm-template-preview { margin: 0; background: transparent<?php echo '' === $custom_css ? ' !important' : ''; ?>; }
 		.srfm-template-preview .srfm-edit-form-btn-wrap { display: none !important; }
 		.srfm-template-preview__payment-note { margin: 0; font-size: 14px; line-height: 20px; color: var(--srfm-color-input-description, #6b7280); }
 		.srfm-template-preview__wrap { box-sizing: border-box; max-width: <?php echo esc_attr( (string) $width ); ?>px; margin: 0 auto; padding: 40px 24px; }
