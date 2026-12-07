@@ -17,6 +17,10 @@
 		}
 	},
 	"attributes": {
+		"autocomplete": {
+			"type": "string",
+			"default": ""
+		},
 		"preview": {
 			"type": "boolean",
 			"default": false
