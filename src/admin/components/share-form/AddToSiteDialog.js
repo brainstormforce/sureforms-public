@@ -75,6 +75,7 @@ const Panel = ( { icon, title, text, children } ) => (
  * @param {string}   props.surface         editor or dashboard.
  * @param {Object}   props.placement       { title, url } of a page the form is on.
  * @param {Function} props.onCustomize     Opens the Instant Form design settings.
+ * @param {Function} props.onPageCreated   Called with { id, title, edit_url } of a new draft page.
  * @param {Function} props.onClose         Called when the dialog closes.
  */
 const AddToSiteDialog = ( {
@@ -86,6 +87,7 @@ const AddToSiteDialog = ( {
 	surface,
 	placement,
 	onCustomize,
+	onPageCreated,
 	onClose,
 } ) => {
 	const root = useDialogRoot();
@@ -159,6 +161,13 @@ const AddToSiteDialog = ( {
 					setBuilder( res.builder );
 					setView( 'builder' );
 					return;
+				}
+				if ( isNew ) {
+					onPageCreated?.( {
+						id: res?.page_id,
+						title: title.trim(),
+						edit_url: res?.edit_url,
+					} );
 				}
 				onClose();
 			} )
@@ -343,22 +352,41 @@ const AddToSiteDialog = ( {
 			</RadioButton.Group>
 			<div className="flex flex-col gap-3">
 				<Panel>
-					<div className="flex items-start gap-3">
-						<span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-brand-background-50 text-icon-interactive">
-							<Link2 className="size-4" aria-hidden="true" />
-						</span>
+					{ /* Label left, switch right, in the same type as the other options. */ }
+					<div className="flex items-start justify-between gap-3">
+						<div className="flex min-w-0 items-start gap-3">
+							<span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-brand-background-50 text-icon-interactive">
+								<Link2 className="size-4" aria-hidden="true" />
+							</span>
+							<div className="flex min-w-0 flex-col gap-0.5">
+								<Text
+									as="label"
+									htmlFor="srfm-add-to-site-instant"
+									size={ 14 }
+									weight={ 600 }
+									color="primary"
+								>
+									{ __( 'Instant Form', 'sureforms' ) }
+								</Text>
+								<Text
+									id="srfm-add-to-site-instant-text"
+									size={ 12 }
+									color="secondary"
+								>
+									{ __(
+										'Your form on its own page, with no page or theme needed. Share the link anywhere.',
+										'sureforms'
+									) }
+								</Text>
+							</div>
+						</div>
 						<Switch
+							id="srfm-add-to-site-instant"
+							aria-describedby="srfm-add-to-site-instant-text"
 							size="sm"
 							value={ !! instant }
 							disabled={ switching }
 							onChange={ toggleInstant }
-							label={ {
-								heading: __( 'Instant Form', 'sureforms' ),
-								description: __(
-									'Your form on its own page, with no page or theme needed. Share the link anywhere.',
-									'sureforms'
-								),
-							} }
 						/>
 					</div>
 					{ instant && url && (

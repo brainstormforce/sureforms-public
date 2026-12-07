@@ -2,10 +2,12 @@ import { __, _n, sprintf } from '@wordpress/i18n';
 import { useEffect, useRef, useState } from '@wordpress/element';
 import apiFetch from '@wordpress/api-fetch';
 import { Button, Container, Label, Title } from '@bsf/force-ui';
-import { Check, ChevronDown, ChevronUp } from 'lucide-react';
+import { Check, ChevronDown, ChevronUp, Copy, X } from 'lucide-react';
 import { cn } from '@Utils/Helpers';
 import AddToSiteDialog from '@Admin/components/share-form/AddToSiteDialog';
+import getStartedIllustration from '@Image/add-new-form.svg';
 import {
+	mailActionLabel,
 	mailStepCopy,
 	siteStepCopy,
 	stripeStepCopy,
@@ -105,7 +107,7 @@ const describe = ( item ) => {
 			return {
 				title: __( 'Publish it', 'sureforms' ),
 				text: __(
-					'Then add it to any page with the SureForms block',
+					'Make it live so it can take responses.',
 					'sureforms'
 				),
 				action: __( 'Open form', 'sureforms' ),
@@ -118,9 +120,7 @@ const describe = ( item ) => {
 		case 'mail':
 			return {
 				...mailStepCopy( item.failed ? 'fix' : 'setup' ),
-				action: item.failed
-					? __( 'Fix it', 'sureforms' )
-					: __( 'Set up', 'sureforms' ),
+				action: mailActionLabel( item.failed ),
 			};
 		case 'site':
 			return siteStepCopy();
@@ -160,6 +160,72 @@ const describe = ( item ) => {
 		default:
 			return { title: item.id, text: '', action: '' };
 	}
+};
+
+/**
+ * What a done step achieved, shown on its row.
+ *
+ * @param {Object} item One item from the server.
+ * @return {string} The result, or '' when there is nothing to add.
+ */
+const describeResult = ( item ) => {
+	switch ( item.id ) {
+		case 'build':
+			return item.title
+				? sprintf(
+					/* translators: %s: form title. */
+					__( '%s created', 'sureforms' ),
+					item.title
+				  )
+				: '';
+		// Its title says it all once done ("Form published").
+		case 'publish':
+			return '';
+		case 'site':
+			if ( item.instant ) {
+				return __( 'Instant Form on', 'sureforms' );
+			}
+			return item.placed_on
+				? sprintf(
+					/* translators: %s: page title. */
+					__( 'On page "%s"', 'sureforms' ),
+					item.placed_on
+				  )
+				: '';
+		case 'test':
+			return __( 'Test response received', 'sureforms' );
+		case 'mail':
+			return __( 'Email delivery working', 'sureforms' );
+		default:
+			return '';
+	}
+};
+
+// The test response is worth doing but never counts as a step, so the bar
+// doesn't stall on it or jump for it. Optional rows don't count either.
+const isRequired = ( item ) => ! item.optional && 'test' !== item.id;
+
+/**
+ * Why a step can't be done yet: each one needs a form, then a published form.
+ * Imported forms skip this; their list has its own order.
+ *
+ * @param {Object} item One item.
+ * @param {Array}  all  Every item.
+ * @return {string} The reason, or '' when the step is open to do.
+ */
+const lockReason = ( item, all ) => {
+	const build = all.find( ( one ) => 'build' === one.id );
+	if ( ! build ) {
+		return '';
+	}
+	if ( ! build.done && [ 'publish', 'test', 'site' ].includes( item.id ) ) {
+		return __( 'Available once you have a form', 'sureforms' );
+	}
+	const publish = all.find( ( one ) => 'publish' === one.id );
+	if ( publish && ! publish.done && [ 'test', 'site' ].includes( item.id ) ) {
+		return __( 'Available once your form is published', 'sureforms' );
+	}
+	return '';
 };
 
 /**
@@ -218,6 +284,18 @@ const GetStartedList = () => {
 	};
 	// Items the owner ticked off here, before the next page load reports them.
 	const [ confirmed, setConfirmed ] = useState( [] );
+	// Email that already worked when the page opened is not a step for this
+	// owner. Read once, so fixing it here still moves the bar forward.
+	const mailOkAtStart = useRef(
+		( Array.isArray( state.items ) ? state.items : [] ).some(
+			( item ) => 'mail' === item.id && item.done
+		)
+	);
+	const [ readyDismissed, setReadyDismissed ] = useState(
+		!! state.ready_dismissed
+	);
+	const [ copied, setCopied ] = useState( false );
+	const linkField = useRef( null );
 	const allItems = ( Array.isArray( state.items ) ? state.items : [] ).map(
 		( item ) =>
 			confirmed.includes( item.id ) ? { ...item, done: true } : item
@@ -229,14 +307,116 @@ const GetStartedList = () => {
 	const entry = allItems.find( ( item ) => 'entry' === item.id );
 	const site = allItems.find( ( item ) => 'site' === item.id );
 	const items = allItems.filter( ( item ) => 'entry' !== item.id );
-	const open = items.filter( ( item ) => ! item.done );
-	const completed = items.filter( ( item ) => item.done );
+	const importMode = ! items.some( ( item ) => 'build' === item.id );
+	// A received test moves to the completed list like any step; it still
+	// does not count (isRequired leaves it out).
+	const isOpen = ( item ) => ! item.done;
+	const open = [
+		...items.filter( ( item ) => isOpen( item ) && ! item.optional ),
+		...items.filter( ( item ) => isOpen( item ) && item.optional ),
+	];
+	const completed = items.filter( ( item ) => ! isOpen( item ) );
+	const counted = items.filter(
+		( item ) =>
+			isRequired( item ) &&
+			! ( 'mail' === item.id && item.done && mailOkAtStart.current )
+	);
+	const doneCount = counted.filter( ( item ) => item.done ).length;
+	const requiredOpen = items.filter(
+		( item ) => isRequired( item ) && ! item.done
+	);
 	const current =
-		open.find( ( item ) => ! item.optional ) || open[ 0 ] || null;
+		requiredOpen.find( ( item ) => ! lockReason( item, items ) ) || null;
 	// The setup is done once every required step is: then the first real
 	// entry is what is left.
-	const setupDone = ! open.some( ( item ) => ! item.optional );
+	const setupDone = ! requiredOpen.length;
 	const showEntryPrompt = setupDone && entry && ! entry.done;
+
+	// The link to share: the form's own page while Instant Form is on, else
+	// the page it was placed on. Imported forms have no site row.
+	const instantOn =
+		null === instant ? !! ( entry?.instant || site?.instant ) : instant;
+	let shareUrl = site?.placed_url || '';
+	if ( instantOn && entry?.url ) {
+		shareUrl = entry.url;
+	}
+	const copyLink = () => {
+		// Select the link's text so it can be copied by hand.
+		const select = () => {
+			const node = linkField.current;
+			if ( ! node ) {
+				return;
+			}
+			const range = node.ownerDocument.createRange();
+			range.selectNodeContents( node );
+			const selection = node.ownerDocument.defaultView?.getSelection();
+			selection?.removeAllRanges();
+			selection?.addRange( range );
+		};
+		try {
+			navigator.clipboard
+				.writeText( shareUrl )
+				.then( () => {
+					setCopied( true );
+					setTimeout( () => setCopied( false ), 2000 );
+				} )
+				.catch( select );
+		} catch ( e ) {
+			// No clipboard here (plain http): select it to copy by hand.
+			select();
+		}
+	};
+	const dismissReady = () => {
+		setReadyDismissed( true );
+		apiFetch( {
+			path: '/sureforms/v1/get-started/ready-dismiss',
+			method: 'POST',
+		} ).catch( () => {} );
+	};
+
+	const importFrom =
+		! importMode &&
+		state.import?.url &&
+		Array.isArray( state.import.from ) &&
+		state.import.from.length
+			? state.import
+			: null;
+
+	let heading = __( 'Finish setting up', 'sureforms' );
+	let subheading = '';
+	if ( setupDone ) {
+		// Nothing left to finish: the ready header below says what is next.
+		heading = __( 'Get started', 'sureforms' );
+	} else if ( ! doneCount ) {
+		heading = __( 'Get started with SureForms', 'sureforms' );
+		subheading = __(
+			'Build a form first. Everything else follows from there.',
+			'sureforms'
+		);
+	} else {
+		subheading = current
+			? sprintf(
+				/* translators: 1: number of steps left, 2: the next step, e.g. "Publish it". */
+				_n(
+					'%1$d step to go. %2$s is next.',
+					'%1$d steps to go. %2$s is next.',
+					requiredOpen.length,
+					'sureforms'
+				),
+				requiredOpen.length,
+				describe( current ).title
+			  )
+			: sprintf(
+				/* translators: %d: number of steps left. */
+				_n(
+					'%d step to go.',
+					'%d steps to go.',
+					requiredOpen.length,
+					'sureforms'
+				),
+				requiredOpen.length
+			  );
+	}
 
 	// For an item nothing on the site can detect, such as a cache exclusion.
 	const confirm = ( id ) => {
@@ -261,8 +441,8 @@ const GetStartedList = () => {
 	const count = sprintf(
 		/* translators: 1: items done, 2: all items. */
 		__( '%1$d of %2$d done', 'sureforms' ),
-		completed.length,
-		items.length
+		doneCount,
+		counted.length
 	);
 
 	// One line: the progress and what is next, with a way to open it again.
@@ -278,11 +458,7 @@ const GetStartedList = () => {
 				align="center"
 				className="w-full gap-3 rounded-xl border-0.5 border-solid border-border-subtle bg-background-primary px-6 py-4 shadow-sm-blur-1"
 			>
-				<Title
-					size="sm"
-					tag="h3"
-					title={ __( 'Get started', 'sureforms' ) }
-				/>
+				<Title size="sm" tag="h3" title={ heading } />
 				<Label size="sm" variant="neutral" className="font-normal">
 					{ count }
 				</Label>
@@ -316,74 +492,91 @@ const GetStartedList = () => {
 
 	const renderItem = ( item ) => {
 		const copy = describe( item );
+		const isTest = 'test' === item.id;
+		const isDone = !! item.done;
+		const locked = lockReason( item, items );
 		const isCurrent = current?.id === item.id;
-		const showAction = ! item.done && copy.action && item.url;
+		const canAct = ! locked && ! item.done;
+		const showAction = canAct && copy.action && item.url;
+		const result = item.done ? describeResult( item ) : '';
+		// Until a test comes in, the test row is something to try, not a step
+		// that counts: it gets a "Try it" badge.
+		const mark = (
+			<span
+				className={ cn(
+					'flex size-6 shrink-0 items-center justify-center rounded-full border border-solid',
+					isDone
+						? 'border-support-success bg-support-success text-text-on-color'
+						: 'border-border-strong'
+				) }
+				aria-hidden="true"
+			>
+				{ isDone && <Check className="size-3.5" /> }
+			</span>
+		);
 		return (
 			<li
 				key={ item.id }
 				className={ cn(
 					'm-0 flex items-center gap-3 border-0 border-t border-solid border-border-subtle first:border-t-0',
-					item.done ? 'py-2' : 'py-3',
+					isDone ? 'py-2' : 'py-3',
 					// The step to do now stands out from the rest.
 					isCurrent &&
 						'-mx-3 rounded-lg border-t-0 bg-brand-background-50 px-3 [&+li]:border-t-0'
 				) }
 			>
-				<span
-					className={ cn(
-						'flex size-6 shrink-0 items-center justify-center rounded-full border border-solid',
-						item.done
-							? 'border-support-success bg-support-success text-text-on-color'
-							: 'border-border-strong'
-					) }
-					aria-hidden="true"
-				>
-					{ item.done && <Check className="size-3.5" /> }
-				</span>
+				{ mark }
 				<div className="min-w-0 flex-1">
 					<p
 						className={ cn(
 							'm-0 text-sm',
-							item.done
+							isDone
 								? 'font-medium text-text-secondary'
 								: 'font-semibold text-text-primary'
 						) }
 					>
-						{ copy.title }
+						{ isDone && 'publish' === item.id
+							? __( 'Form published', 'sureforms' )
+							: copy.title }
+						{ isTest && ! isDone && (
+							<span className="ml-2 inline-block rounded-full border border-solid border-border-subtle px-2 align-middle text-xs font-medium leading-5 text-text-secondary">
+								{ __( 'Try it', 'sureforms' ) }
+							</span>
+						) }
 					</p>
-					{ ! item.done && (
+					{ ( result || ! item.done ) && (
 						<p
 							className={ cn(
 								'm-0 text-xs',
-								item.failed
+								item.failed && ! item.done
 									? 'text-support-error'
 									: 'text-text-secondary'
 							) }
 						>
-							{ copy.text }
+							{ result || copy.text }
 						</p>
 					) }
 				</div>
-				{ item.done && (
+				{ locked && (
 					<Label
 						size="xs"
 						variant="neutral"
-						className="font-normal text-support-success"
+						className="shrink-0 font-normal text-text-tertiary"
 					>
-						{ __( 'Complete', 'sureforms' ) }
+						{ locked }
 					</Label>
 				) }
-				{ ! item.done && item.install && (
+				{ canAct && item.install && (
 					<Button
 						size="sm"
 						variant={ isCurrent ? 'primary' : 'outline' }
 						onClick={ setUpSureMail }
 					>
-						{ __( 'Set up with SureMail (free)', 'sureforms' ) }
+						{ copy.action }
 					</Button>
 				) }
 				{ /* Nothing to place until a form is published. */ }
-				{ ! item.done && 'site' === item.id && !! item.form_id && (
+				{ canAct && 'site' === item.id && !! item.form_id && (
 					<Button
 						size="sm"
 						variant={ isCurrent ? 'primary' : 'outline' }
@@ -409,7 +602,7 @@ const GetStartedList = () => {
 						{ copy.action }
 					</Button>
 				) }
-				{ ! item.done && item.confirm && (
+				{ canAct && item.confirm && (
 					<Button
 						size="sm"
 						variant="ghost"
@@ -428,12 +621,23 @@ const GetStartedList = () => {
 			className="w-full gap-4 rounded-xl border-0.5 border-solid border-border-subtle bg-background-primary p-6 shadow-sm-blur-1"
 		>
 			<Container justify="between" align="center" className="gap-3">
-				<Title
-					size="md"
-					tag="h3"
-					title={ __( 'Get started', 'sureforms' ) }
-				/>
-				<Container align="center" className="gap-3">
+				<div className="flex min-w-0 items-center gap-5">
+					<img
+						src={ getStartedIllustration }
+						alt=""
+						aria-hidden="true"
+						className="hidden h-24 w-auto shrink-0 md:block"
+					/>
+					<div className="flex min-w-0 flex-col gap-1">
+						<Title size="md" tag="h3" title={ heading } />
+						{ subheading && (
+							<p className="m-0 text-sm text-text-secondary">
+								{ subheading }
+							</p>
+						) }
+					</div>
+				</div>
+				<Container align="center" className="shrink-0 gap-3">
 					<Label size="sm" variant="neutral" className="font-normal">
 						{ count }
 					</Label>
@@ -453,31 +657,83 @@ const GetStartedList = () => {
 				className="h-2 w-full overflow-hidden rounded-full bg-background-secondary"
 				role="progressbar"
 				aria-valuemin={ 0 }
-				aria-valuemax={ items.length }
-				aria-valuenow={ completed.length }
+				aria-valuemax={ counted.length }
+				aria-valuenow={ doneCount }
 				aria-label={ __( 'Get started progress', 'sureforms' ) }
 			>
 				<div
 					className="h-full rounded-full bg-brand-primary-600"
 					style={ {
 						width: `${
-							( 100 * completed.length ) / ( items.length || 1 )
+							( 100 * doneCount ) / ( counted.length || 1 )
 						}%`,
 					} }
 				/>
 			</div>
 
-			{ showEntryPrompt && (
-				<div className="flex flex-col gap-1 rounded-lg bg-brand-background-50 p-4">
-					<p className="m-0 text-sm font-semibold text-text-primary">
-						{ __( 'Ready for your first response?', 'sureforms' ) }
-					</p>
-					<p className="m-0 text-xs text-text-secondary">
-						{ __(
-							'Share the page your form is on, or its link, with a visitor or customer.',
-							'sureforms'
-						) }
-					</p>
+			{ showEntryPrompt && ! readyDismissed && (
+				<div className="flex flex-col gap-2 rounded-lg border border-solid border-alert-border-green bg-alert-background-green p-4">
+					<div className="flex items-start gap-3">
+						<div className="flex min-w-0 flex-1 flex-col gap-1">
+							<p className="m-0 text-sm font-semibold text-text-primary">
+								{ __(
+									"You're ready to collect responses",
+									'sureforms'
+								) }
+							</p>
+							<p className="m-0 text-xs text-text-secondary">
+								{ __(
+									'Share the page your form is on, or its link, with a visitor or customer.',
+									'sureforms'
+								) }
+							</p>
+						</div>
+						<Button
+							size="xs"
+							variant="ghost"
+							icon={ <X aria-hidden="true" /> }
+							aria-label={ __( 'Dismiss', 'sureforms' ) }
+							onClick={ dismissReady }
+						/>
+					</div>
+					{ shareUrl && (
+						<div className="flex min-w-0 items-center gap-1">
+							<a
+								ref={ linkField }
+								href={ shareUrl }
+								target="_blank"
+								rel="noopener noreferrer"
+								className="min-w-0 truncate text-sm font-medium text-link-primary hover:underline"
+							>
+								{ shareUrl }
+							</a>
+							<Button
+								size="xs"
+								variant="ghost"
+								className="shrink-0"
+								icon={
+									copied ? (
+										<Check aria-hidden="true" />
+									) : (
+										<Copy aria-hidden="true" />
+									)
+								}
+								onClick={ copyLink }
+							>
+								<span className="sr-only">
+									{ __( 'Copy link', 'sureforms' ) }
+								</span>
+							</Button>
+							{ copied && (
+								<span
+									className="shrink-0 text-xs text-text-secondary"
+									role="status"
+								>
+									{ __( 'Copied', 'sureforms' ) }
+								</span>
+							) }
+						</div>
+					) }
 				</div>
 			) }
 
@@ -507,6 +763,38 @@ const GetStartedList = () => {
 							{ completed.map( renderItem ) }
 						</ul>
 					) }
+				</div>
+			) }
+
+			{ importFrom && (
+				<div className="flex items-center gap-3 border-0 border-t border-solid border-border-subtle pt-4">
+					<div className="min-w-0 flex-1">
+						<p className="m-0 text-sm font-semibold text-text-primary">
+							{ __(
+								'Already collecting responses elsewhere?',
+								'sureforms'
+							) }
+						</p>
+						<p className="m-0 text-xs text-text-secondary">
+							{ sprintf(
+								/* translators: %s: plugin names, e.g. "WPForms, Contact Form 7". */
+								__(
+									'Bring your forms and entries across from %s.',
+									'sureforms'
+								),
+								importFrom.from.join( ', ' )
+							) }
+						</p>
+					</div>
+					<Button
+						size="sm"
+						variant="outline"
+						tag="a"
+						className="no-underline hover:no-underline focus:no-underline"
+						href={ importFrom.url }
+					>
+						{ __( 'Import', 'sureforms' ) }
+					</Button>
 				</div>
 			) }
 

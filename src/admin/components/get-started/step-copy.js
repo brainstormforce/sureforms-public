@@ -53,6 +53,19 @@ export const mailStepCopy = ( state ) => {
 };
 
 /**
+ * The email delivery step's button. One label everywhere; SureMail is named
+ * on the screen it opens, not here.
+ *
+ * @since x.x.x
+ * @param {boolean} failed The last notification email could not be sent.
+ * @return {string} Button label.
+ */
+export const mailActionLabel = ( failed ) =>
+	failed
+		? __( 'Fix email delivery', 'sureforms' )
+		: __( 'Set up email delivery', 'sureforms' );
+
+/**
  * The step a payment form needs before it can take money.
  *
  * @since x.x.x

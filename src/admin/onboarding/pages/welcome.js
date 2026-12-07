@@ -11,6 +11,33 @@ const trustItems = [
 	__( 'Works With Any Theme', 'sureforms' ),
 ];
 
+/**
+ * The welcome heading: Guided Setup opened again on a site that already has
+ * a form is for another one.
+ *
+ * @param {boolean} hasForm Whether a form was created on this site.
+ * @return {string} Heading.
+ */
+export const getWelcomeHeading = ( hasForm ) =>
+	hasForm
+		? __( 'Create another form', 'sureforms' )
+		: __( "Let's create your first form", 'sureforms' );
+
+/**
+ * The line under the welcome heading: a second form has no first response.
+ *
+ * @since x.x.x
+ * @param {boolean} hasForm The site already has a form.
+ * @return {string} Subtitle.
+ */
+export const getWelcomeSubtitle = ( hasForm ) =>
+	hasForm
+		? __( 'Choose a starting point, make it yours, and test it.', 'sureforms' )
+		: __(
+			'Choose a starting point, make it yours, and test your first response.',
+			'sureforms'
+		  );
+
 const Welcome = () => {
 	const { navigateToNextRoute } = useOnboardingNavigation();
 
@@ -24,13 +51,10 @@ const Welcome = () => {
 					weight={ 600 }
 					color="primary"
 				>
-					{ __( "Let's create your first form", 'sureforms' ) }
+					{ getWelcomeHeading( !! srfm_admin?.is_first_form_created ) }
 				</Text>
 				<Text as="p" size={ 16 } color="secondary">
-					{ __(
-						'Choose a starting point, make it yours, and test your first response.',
-						'sureforms'
-					) }
+					{ getWelcomeSubtitle( !! srfm_admin?.is_first_form_created ) }
 				</Text>
 			</div>
 
