@@ -70,7 +70,7 @@ if ( $use_banner_as_page_background ) {
 	?>
 	<style>
 		<?php
-		echo wp_kses_post( Helper::get_meta_value( $srfm_custom_post_id, '_srfm_form_custom_css' ) );
+		echo wp_strip_all_tags( Helper::get_string_value( Helper::get_meta_value( $srfm_custom_post_id, '_srfm_form_custom_css' ) ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- CSS inside <style>: with every tag removed it cannot close the element.
 
 		if ( $srfm_live_mode_data ) {
 			?>

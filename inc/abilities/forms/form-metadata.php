@@ -64,7 +64,7 @@ trait Form_Metadata {
 					'submission_action' => 'hide form',
 				];
 
-			$item['message']      = wp_kses_post( Helper::get_string_value( $form_confirmation['confirmationMessage'] ) );
+			$item['message']      = Helper::kses_post( $form_confirmation['confirmationMessage'] );
 			$confirmation_data[0] = $item;
 
 			$post_metas['_srfm_form_confirmation'] = $confirmation_data;
@@ -264,7 +264,7 @@ trait Form_Metadata {
 
 		// Form custom CSS.
 		if ( ! empty( $meta_data['formCustomCss'] ) ) {
-			$post_metas['_srfm_form_custom_css'] = wp_kses_post( Helper::get_string_value( $meta_data['formCustomCss'] ) );
+			$post_metas['_srfm_form_custom_css'] = wp_strip_all_tags( Helper::get_string_value( $meta_data['formCustomCss'] ) );
 		}
 
 		return $post_metas;

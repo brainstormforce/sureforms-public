@@ -1,6 +1,6 @@
 /**
  * MigrationBanner — dismissible callout on the Forms listing page that
- * surfaces detected source plugins (CF7 / WPForms / Gravity / Ninja) when
+ * surfaces detected source plugins (CF7 / WPForms / Gravity / Ninja / Fluent) when
  * the migrator finds at least one with importable forms.
  *
  * Visibility rules:

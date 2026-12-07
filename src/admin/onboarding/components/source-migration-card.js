@@ -1,7 +1,7 @@
 /**
  * SourceMigrationCard — a single radio card the onboarding migration step
  * uses to list each detected source plugin (Contact Form 7 / WPForms /
- * Gravity Forms / Ninja Forms). Clicking anywhere on the card selects it.
+ * Gravity Forms / Ninja Forms / Fluent Forms). Clicking anywhere on the card selects it.
  *
  * The card renders one of three states based on counts coming back from
  * `/sureforms/v1/migrator/sources`:

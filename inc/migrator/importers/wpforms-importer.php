@@ -16,6 +16,7 @@
 
 namespace SRFM\Inc\Migrator\Importers;
 
+use SRFM\Inc\Helper;
 use SRFM\Inc\Migrator\Base_Migrator;
 use SRFM\Inc\Migrator\Block_Templates;
 
@@ -1016,7 +1017,7 @@ class Wpforms_Importer extends Base_Migrator {
 		];
 
 		if ( 'message' === $type && ! empty( $first['message'] ) ) {
-			$entry['message'] = wp_kses_post( (string) $first['message'] );
+			$entry['message'] = Helper::kses_post( (string) $first['message'] );
 		}
 		if ( 'redirect' === $type && ! empty( $first['redirect'] ) ) {
 			$entry['confirmation_type'] = 'different page';

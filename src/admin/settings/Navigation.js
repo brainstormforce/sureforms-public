@@ -195,7 +195,7 @@ const defaultNavigation = [
 		slug: 'migration-settings',
 		icon: <ArrowRightLeft />,
 		helpText: __(
-			'Import forms from Contact Form 7, WPForms, Gravity Forms, and other plugins into SureForms.',
+			'Import forms from Contact Form 7, WPForms, Gravity Forms, Fluent Forms, and other plugins into SureForms.',
 			'sureforms'
 		),
 	},

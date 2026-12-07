@@ -20,6 +20,7 @@ namespace SRFM\Inc\Migrator;
 
 use SRFM\Inc\Helper;
 use SRFM\Inc\Migrator\Importers\Cf7_Importer;
+use SRFM\Inc\Migrator\Importers\Fluent_Importer;
 use SRFM\Inc\Migrator\Importers\Gravity_Importer;
 use SRFM\Inc\Migrator\Importers\Ninja_Importer;
 use SRFM\Inc\Migrator\Importers\Wpforms_Importer;
@@ -50,6 +51,7 @@ class Bootstrap {
 		'wpforms' => Wpforms_Importer::class,
 		'gravity' => Gravity_Importer::class,
 		'ninja'   => Ninja_Importer::class,
+		'fluent'  => Fluent_Importer::class,
 	];
 
 	/**

@@ -153,7 +153,7 @@ class Phone_Markup extends Base {
 						<?php } ?>
 					<?php } ?>
 					value="<?php echo esc_attr( $this->default ); ?>"
-					<?php echo wp_kses_post( $this->placeholder_attr ); ?>
+					<?php echo $this->placeholder_attr; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Attribute fragment built with esc_attr() in Base::set_properties() / set_label_as_placeholder(). ?>
 					data-unique="<?php echo esc_attr( $this->aria_unique ); ?>">
 			</div>
 			<div class="srfm-error-wrap">

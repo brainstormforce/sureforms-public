@@ -77,6 +77,7 @@ class Test_Bootstrap extends TestCase {
 		// plugins are active, both appear in the source list.
 		$keys = array_column( $data['sources'], 'key' );
 		$this->assertContains( 'cf7', $keys );
+		$this->assertContains( 'fluent', $keys );
 		$this->assertContains( 'wpforms', $keys );
 	}
 
