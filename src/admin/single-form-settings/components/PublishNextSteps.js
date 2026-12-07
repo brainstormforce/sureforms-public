@@ -32,6 +32,7 @@ import PraiseDialog from './PraiseDialog';
 import { trackShare, useDialogRoot } from '@Admin/components/share-form/utils';
 import { cn } from '@Utils/Helpers';
 import {
+	countsTowardsDone,
 	mailActionLabel,
 	mailStepCopy,
 	siteStepCopy,
@@ -427,20 +428,19 @@ const PublishNextSteps = ( { formId } ) => {
 	// on (they cost queries on every editor load); they are read here, once
 	// the panel opens.
 	const [ data, setData ] = useState( window.srfmPublishSteps || {} );
-	const { permalink, notifications, instantForm, formTitle } = useSelect(
-		( select ) => {
+	const { permalink, notifications, instantForm, formTitle, postStatus } =
+		useSelect( ( select ) => {
 			const editor = select( 'core/editor' );
 			const meta = editor.getEditedPostAttribute( 'meta' ) || {};
 			return {
+				postStatus: editor.getCurrentPostAttribute( 'status' ),
 				permalink: editor.getPermalink(),
 				notifications: meta._srfm_email_notification,
 				instantForm: !! meta._srfm_instant_form_settings
 					?.enable_instant_form,
 				formTitle: editor.getEditedPostAttribute( 'title' ),
 			};
-		},
-		[]
-	);
+		}, [] );
 
 	// Instant Form, switched from here: saved at once, like the header's
 	// switch would be once the form is updated, so the link works right away.
@@ -653,8 +653,9 @@ const PublishNextSteps = ( { formId } ) => {
 
 	// The test-only recipient ends with the popup, so a later real response
 	// notifies the saved recipients. The address a received test went to is
-	// kept for the inbox check.
-	const clearTestRecipient = () => {
+	// kept for the inbox check. `keepEmail`: the caller still has to find out
+	// whether a test came in, and drops the address itself if none did.
+	const clearTestRecipient = ( keepEmail = false ) => {
 		if ( ! testTokenRef.current ) {
 			return;
 		}
@@ -665,7 +666,7 @@ const PublishNextSteps = ( { formId } ) => {
 			data: { form_id: formId, clear: true },
 		} ).catch( () => {} );
 		setTestToken( '' );
-		if ( 'received' !== test ) {
+		if ( ! keepEmail && 'received' !== test ) {
 			setTestEmail( '' );
 		}
 	};
@@ -673,13 +674,19 @@ const PublishNextSteps = ( { formId } ) => {
 	// Closed before an entry came in: check once more, else say none came.
 	// `next` is the popup to open instead, e.g. email delivery.
 	const closeTest = ( next = '' ) => {
-		clearTestRecipient();
+		// The address stays until the check below knows whether the test
+		// came in: a test submitted just before closing still went there.
+		clearTestRecipient( true );
 		setPopup( next );
 		if ( 'received' === test ) {
 			return;
 		}
-		if ( ! storesEntries ) {
+		const missed = () => {
+			setTestEmail( '' );
 			setTest( ( now ) => ( 'waiting' === now ? 'missed' : now ) );
+		};
+		if ( ! storesEntries ) {
+			missed();
 			return;
 		}
 		apiFetch( { path: entriesPath } )
@@ -689,9 +696,9 @@ const PublishNextSteps = ( { formId } ) => {
 					setTest( 'received' );
 					return readMail();
 				}
-				setTest( ( now ) => ( 'waiting' === now ? 'missed' : now ) );
+				missed();
 			} )
-			.catch( () => setTest( 'missed' ) );
+			.catch( missed );
 	};
 
 	// The form in the popup posts this with its success message (not on a
@@ -1049,6 +1056,10 @@ const PublishNextSteps = ( { formId } ) => {
 						href={ draftPage.edit_url }
 						target="_blank"
 						rel="noopener noreferrer"
+						// Published in that tab: read the page again on return.
+						onClick={ () => {
+							siteOpened.current = true;
+						} }
 					/>
 				),
 			}
@@ -1093,12 +1104,12 @@ const PublishNextSteps = ( { formId } ) => {
 		mailNeededSetup.current = true;
 	}
 	const required = [
-		'done',
-		...( mailNeededSetup.current ? [ mailOk ? 'done' : mailState ] : [] ),
-		...( stripeState ? [ stripeState ] : [] ),
-		siteState,
-	];
-	const doneCount = required.filter( ( state ) => 'done' === state ).length;
+		{ id: 'publish', done: true },
+		{ id: 'mail', done: !! mailOk },
+		...( stripeState ? [ { id: 'stripe', done: 'done' === stripeState } ] : [] ),
+		{ id: 'site', done: 'done' === siteState },
+	].filter( ( item ) => countsTowardsDone( item, mailNeededSetup.current ) );
+	const doneCount = required.filter( ( item ) => item.done ).length;
 
 	// The one required row to do next, highlighted: email delivery to set up,
 	// then Stripe, then the site.
@@ -1123,7 +1134,9 @@ const PublishNextSteps = ( { formId } ) => {
 	// WordPress's own "… is now live" line is not true while visitors cannot
 	// reach the form: hidden, and ours says what is left, until it is on a
 	// published page or Instant Form is on. Unknown until the placement is read.
-	const notReachable = placementKnown && 'open' === siteState;
+	// Scheduled or private forms keep WordPress's own line ("is now scheduled").
+	const notReachable =
+		placementKnown && 'open' === siteState && 'publish' === postStatus;
 
 	// After a test: did its notification go out? Only claimed for a form that
 	// notifies someone, once delivery was read after the test.
@@ -1656,10 +1669,15 @@ const PublishNextSteps = ( { formId } ) => {
 											aria-hidden="true"
 										/>
 										<Text size={ 14 } color="secondary">
-											{ __(
-												"Email delivery isn't set up, so no notification was sent.",
-												'sureforms'
-											) }
+											{ 'warning' === mailState
+												? __(
+													"Your site couldn't send the notification.",
+													'sureforms'
+												)
+												: __(
+													"Email delivery isn't set up, so no notification was sent.",
+													'sureforms'
+												) }
 										</Text>
 									</div>
 								) }
@@ -1697,9 +1715,9 @@ const PublishNextSteps = ( { formId } ) => {
 												setTimeout( () => closeTest( next ), 0 );
 											} }
 										>
-											{ mailBroken && mailFixUrl
-												? __( 'Next: set up email delivery', 'sureforms' )
-												: __( 'Done', 'sureforms' ) }
+											{ mailBroken && mailFixUrl && 'warning' === mailState && __( 'Next: fix email delivery', 'sureforms' ) }
+											{ mailBroken && mailFixUrl && 'warning' !== mailState && __( 'Next: set up email delivery', 'sureforms' ) }
+											{ ! ( mailBroken && mailFixUrl ) && __( 'Done', 'sureforms' ) }
 										</Button>
 									) }
 								</div>

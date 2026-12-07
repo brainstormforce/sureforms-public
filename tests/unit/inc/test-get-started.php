@@ -58,6 +58,11 @@ class Test_Get_Started extends WP_UnitTestCase {
 		wp_set_current_user( 0 );
 		unset( $_COOKIE[ LOGGED_IN_COOKIE ] );
 		unset( $_GET['srfm_popup'], $_GET['srfm_test'], $_GET['page'], $_COOKIE[ Get_Started::TEST_RECIPIENT_COOKIE ] );
+		// Filters added by a test go with parent::tear_down() (hooks are
+		// restored), even when an assertion failed first; the status is
+		// cached, so read it again next time.
+		\SRFM\Inc\Email_Delivery\Status::reset();
+		$this->set_importers( null );
 		parent::tear_down();
 	}
 
@@ -1125,6 +1130,66 @@ class Test_Get_Started extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Through the real submit handler: the test's notification goes to the
+	 * test address, and only then (srfm_form_submit, after send_email()) is
+	 * the address dropped. If the action ever moved ahead of the emails, the
+	 * test notification would go to the form's own recipients and this fails.
+	 */
+	public function test_clear_used_test_recipient() {
+		$form = $this->make_form( 'publish', 'template' );
+		update_post_meta( $form, '_srfm_captcha_security_type', 'none' );
+		update_option( 'srfm_security_settings_options', [ 'srfm_honeypot' => false ] );
+		update_post_meta( $form, '_srfm_form_confirmation', [ [ 'confirmation_type' => 'same page', 'message' => 'Thanks' ] ] );
+		update_post_meta(
+			$form,
+			'_srfm_email_notification',
+			[
+				[
+					'id'         => 1,
+					'status'     => true,
+					'name'       => 'Admin notification',
+					'email_to'   => '{admin_email}',
+					'subject'    => 'New response',
+					'email_body' => '{all_data}',
+				],
+			]
+		);
+		$token = $this->post( 'get-started/test-recipient', [ 'form_id' => $form, 'email' => 'tester@example.com' ] )->get_data()['token'];
+		$_COOKIE[ Get_Started::TEST_RECIPIENT_COOKIE ] = $token;
+
+		// Where each email went, and whether the address was still set then.
+		$sent = [];
+		add_filter(
+			'pre_wp_mail',
+			static function ( $short, $atts ) use ( &$sent, $token ) {
+				$sent[] = [ $atts['to'], false !== get_transient( Get_Started::TEST_RECIPIENT_PREFIX . $token ) ];
+				return true;
+			},
+			10,
+			2
+		);
+
+		$request = new WP_REST_Request( 'POST', '/sureforms/v1/submit-form' );
+		$request->set_body_params( [ 'form-id' => (string) $form ] );
+		ob_start();
+		try {
+			$response = \SRFM\Inc\Form_Submit::get_instance()->handle_form_submission( $request );
+		} catch ( \WPDieException $e ) {
+			$response = json_decode( (string) ob_get_contents(), true );
+		}
+		ob_end_clean();
+		delete_option( 'srfm_security_settings_options' );
+		if ( $response instanceof \WP_REST_Response ) {
+			$response = $response->get_data();
+		}
+
+		$this->assertTrue( ! empty( $response['success'] ), 'The submission went through: ' . wp_json_encode( $response ) );
+		$this->assertSame( [ [ 'tester@example.com', true ] ], $sent, 'Sent to the test address, before it was dropped.' );
+		$this->assertFalse( get_transient( Get_Started::TEST_RECIPIENT_PREFIX . $token ), 'Dropped once the emails were sent.' );
+		$this->assertArrayNotHasKey( Get_Started::TEST_RECIPIENT_COOKIE, $_COOKIE );
+	}
+
+	/**
 	 * Closing the "You're all set" banner is kept for the site.
 	 */
 	public function test_rest_ready_dismiss_keeps_the_banner_closed() {
@@ -1140,6 +1205,26 @@ class Test_Get_Started extends WP_UnitTestCase {
 		$this->assertSame( [ 'success' => true ], $response->get_data() );
 		$this->assertIsInt( Helper::get_srfm_option( Get_Started::OPTION_KEY, [] )['ready_dismissed_at'] );
 		$this->assertTrue( Get_Started::get_instance()->get_state()['ready_dismissed'] );
+	}
+
+	/**
+	 * Titles go to the React screens as plain text: get_the_title()
+	 * texturizes them, and React would print "Bob&#8217;s Form" as typed.
+	 */
+	public function test_plain_title() {
+		$form = self::factory()->post->create(
+			[
+				'post_type'   => SRFM_FORMS_POST_TYPE,
+				'post_status' => 'draft',
+				'post_title'  => "Bob's Q&A",
+			]
+		);
+		$this->form_ids[] = $form;
+		update_post_meta( $form, '_srfm_created_via', 'template' );
+
+		$this->assertStringContainsString( '&#', get_the_title( $form ), 'WordPress encodes it.' );
+		$this->assertSame( "Bob\u{2019}s Q&A", Get_Started::plain_title( $form ) );
+		$this->assertSame( "Bob\u{2019}s Q&A", $this->items()['build']['title'], 'As the dashboard gets it.' );
 	}
 
 	/**
@@ -1180,9 +1265,6 @@ class Test_Get_Started extends WP_UnitTestCase {
 		Helper::update_srfm_option( Get_Started::OPTION_KEY, [ 'real_entry_at' => time(), 'hidden' => true ] );
 		$hidden = Get_Started::get_instance()->get_state();
 
-		remove_filter( 'srfm_email_delivery_status', $mail_ok );
-		\SRFM\Inc\Email_Delivery\Status::reset();
-
 		$this->assertFalse( $items['test']['done'] );
 		$this->assertFalse( $state['show'] );
 		$this->assertFalse( $hidden['can_restore'] );
@@ -1190,87 +1272,68 @@ class Test_Get_Started extends WP_UnitTestCase {
 
 	/**
 	 * "Already collecting responses elsewhere?": the plugins the migrator can
-	 * import from, by name, and its screen. Detected the way the migrator
-	 * does (Fluent Forms by its table holding a form). Not offered without
-	 * one, in import mode, or once forms were imported.
+	 * import from, by name (from the migrator's own list), and its screen.
+	 * Not offered without one, while the list is hidden, in import mode, or
+	 * once forms were imported.
 	 */
 	public function test_import_offer_names_the_plugins_the_migrator_can_import_from() {
-		$importers = [
-			new \SRFM\Inc\Migrator\Importers\Cf7_Importer(),
-			new \SRFM\Inc\Migrator\Importers\Wpforms_Importer(),
-			new \SRFM\Inc\Migrator\Importers\Gravity_Importer(),
-			new \SRFM\Inc\Migrator\Importers\Ninja_Importer(),
-			new \SRFM\Inc\Migrator\Importers\Fluent_Importer(),
-		];
-		$installed = static function () use ( $importers ) {
-			$names = [];
-			foreach ( $importers as $importer ) {
-				if ( $importer->exist() ) {
-					$names[] = $importer->get_title();
-				}
-			}
-			return $names;
-		};
-		if ( [] !== $installed() ) {
-			$this->markTestSkipped( 'A form plugin is active in this test install.' );
-		}
-
+		// None of the form plugins: no offer.
+		$this->set_importers( [] );
 		$this->assertNull( Get_Started::get_instance()->get_state()['import'], 'No form plugin: no offer.' );
 
-		// A real table, not the test suite's temporary one: Fluent's check
-		// lists tables, and temporary ones are not listed.
-		global $wpdb;
-		$table = $wpdb->prefix . 'fluentform_forms';
-		remove_filter( 'query', [ $this, '_create_temporary_tables' ] );
-		remove_filter( 'query', [ $this, '_drop_temporary_tables' ] );
-		// phpcs:disable WordPress.DB
-		$wpdb->query( "DROP TABLE IF EXISTS {$table}" );
-		$wpdb->query( "CREATE TABLE {$table} ( id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, title VARCHAR(255) NOT NULL )" );
-		$wpdb->insert( $table, [ 'title' => 'Contact' ] );
-		// phpcs:enable
+		// Fluent Forms found (a stand-in importer, so no real table is made).
+		$this->set_importers( [ 'fluent' => Test_Get_Started_Fluent_Importer::class ] );
+		$offer = Get_Started::get_instance()->get_state()['import'];
+		$this->assertSame(
+			[
+				'from' => [ 'Fluent Forms' ],
+				'url'  => admin_url( 'admin.php?page=sureforms_form_settings&tab=migration-settings' ),
+			],
+			$offer
+		);
 
-		try {
-			$offer = Get_Started::get_instance()->get_state()['import'];
-			$this->assertSame(
-				[
-					'from' => [ 'Fluent Forms' ],
-					'url'  => admin_url( 'admin.php?page=sureforms_form_settings&tab=migration-settings' ),
-				],
-				$offer
-			);
+		// Not read while the list is hidden: the dashboard does not show it.
+		Helper::update_srfm_option( Get_Started::OPTION_KEY, [ 'hidden' => true ] );
+		$this->assertNull( Get_Started::get_instance()->get_state()['import'], 'List hidden.' );
+		Helper::update_srfm_option( Get_Started::OPTION_KEY, [] );
 
-			// A form built here still gets the offer...
-			$this->make_form( 'publish', 'template' );
-			$this->assertSame( [ 'Fluent Forms' ], Get_Started::get_instance()->get_state()['import']['from'] );
+		// A form built here still gets the offer...
+		$this->make_form( 'publish', 'template' );
+		$this->assertSame( [ 'Fluent Forms' ], Get_Started::get_instance()->get_state()['import']['from'] );
 
-			// ...until forms were imported.
-			$imported = $this->make_form( 'draft', '' );
-			update_option( 'srfm_imported_forms_map', [ $imported => [ 'source_key' => 'fluent', 'source_id' => '1' ] ] );
-			$this->assertNull( Get_Started::get_instance()->get_state()['import'], 'Already imported.' );
+		// ...until forms were imported.
+		$imported = $this->make_form( 'draft', '' );
+		update_option( 'srfm_imported_forms_map', [ $imported => [ 'source_key' => 'fluent', 'source_id' => '1' ] ] );
+		$this->assertNull( Get_Started::get_instance()->get_state()['import'], 'Already imported.' );
 
-			// Import mode (only imported forms): no offer either.
-			foreach ( $this->form_ids as $form_id ) {
-				if ( $form_id !== $imported ) {
-					wp_delete_post( $form_id, true );
-				}
-			}
-			$state = Get_Started::get_instance()->get_state();
-			$this->assertSame( 'imported', $state['items'][0]['id'] );
-			$this->assertSame( 'Fluent Forms', $state['items'][0]['source'], 'Named by the migrator.' );
-			$this->assertNull( $state['import'], 'Import mode.' );
-		} finally {
-			// DROP TABLE commits the test's transaction: clean up first, so
-			// what gets committed is a clean slate.
-			foreach ( $this->form_ids as $form_id ) {
+		// Import mode (only imported forms): no offer either.
+		foreach ( $this->form_ids as $form_id ) {
+			if ( $form_id !== $imported ) {
 				wp_delete_post( $form_id, true );
 			}
-			$this->form_ids = [];
-			delete_option( 'srfm_imported_forms_map' );
-			// phpcs:ignore WordPress.DB
-			$wpdb->query( "DROP TABLE IF EXISTS {$table}" );
-			add_filter( 'query', [ $this, '_create_temporary_tables' ] );
-			add_filter( 'query', [ $this, '_drop_temporary_tables' ] );
 		}
+		$state = Get_Started::get_instance()->get_state();
+		$this->assertSame( 'imported', $state['items'][0]['id'] );
+		$this->assertSame( 'Fluent Forms', $state['items'][0]['source'], 'Named by the migrator.' );
+		$this->assertNull( $state['import'], 'Import mode.' );
+		delete_option( 'srfm_imported_forms_map' );
+	}
+
+	/**
+	 * Swap the migrator's importer list, or put the real one back (null).
+	 *
+	 * @param array<string,string>|null $classes Source key => importer class.
+	 * @return void
+	 */
+	private function set_importers( $classes ) {
+		static $real = null;
+		$bootstrap = \SRFM\Inc\Migrator\Bootstrap::get_instance();
+		$property  = new \ReflectionProperty( $bootstrap, 'importer_classes' );
+		$property->setAccessible( true );
+		if ( null === $real ) {
+			$real = $property->getValue( $bootstrap );
+		}
+		$property->setValue( $bootstrap, null === $classes ? $real : $classes );
 	}
 
 	/**
@@ -1533,5 +1596,19 @@ class Test_Get_Started extends WP_UnitTestCase {
 		update_post_meta( $form, '_srfm_instant_form_settings', [ 'enable_instant_form' => true ] );
 		$this->assertTrue( Get_Started::is_instant_form( $form ) );
 		$this->assertTrue( Get_Started::is_instant_form( (string) $form ) );
+	}
+}
+
+/**
+ * Fluent Forms' importer, found on the site without a real Fluent table.
+ */
+class Test_Get_Started_Fluent_Importer extends \SRFM\Inc\Migrator\Importers\Fluent_Importer {
+	/**
+	 * The plugin is on the site.
+	 *
+	 * @return bool
+	 */
+	public function exist() {
+		return true;
 	}
 }

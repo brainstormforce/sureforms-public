@@ -74,7 +74,7 @@ jest.mock( '../UpgradeToPro', () => () => null );
 jest.mock( '../../components/Header', () => () => null );
 jest.mock( '../../components/AdminNotice', () => () => null );
 // Webpack resolves @Image; Jest has no alias for it.
-jest.mock( '@Image/add-new-form.svg', () => 'add-new-form.svg', {
+jest.mock( '@Image/sureforms-setup.svg', () => 'sureforms-setup.svg', {
 	virtual: true,
 } );
 
@@ -358,6 +358,27 @@ describe( 'GetStartedList', () => {
 		} );
 		expect( container.textContent ).toContain( '4 of 4 done' );
 		delete window.open;
+	} );
+
+	it( 'keeps email counted after it breaks and is fixed again', async () => {
+		// A hash link: jsdom can't follow any other.
+		const ai = { url: '#ai' };
+		const container = list( { items: items( { mail: { done: true }, ai } ) } );
+		expect( container.textContent ).toContain( '3 of 3 done' );
+		const refresh = async ( mail ) => {
+			// Back from a step opened in another tab.
+			click( buttonByText( container, 'Try AI' ) );
+			apiFetch.mockImplementationOnce( () =>
+				Promise.resolve( { items: items( { mail, ai } ) } )
+			);
+			await act( async () => {
+				window.dispatchEvent( new window.Event( 'focus' ) );
+			} );
+		};
+		await refresh( { done: false, failed: true } );
+		expect( container.textContent ).toContain( '3 of 4 done' );
+		await refresh( { done: true } );
+		expect( container.textContent ).toContain( '4 of 4 done' );
 	} );
 
 	it( 'keeps import mode free of locks and the import row', () => {
