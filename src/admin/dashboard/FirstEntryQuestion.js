@@ -2,59 +2,16 @@ import { __, sprintf } from '@wordpress/i18n';
 import { useState } from '@wordpress/element';
 import apiFetch from '@wordpress/api-fetch';
 import { Button, Container, Label, Title } from '@bsf/force-ui';
-
-/**
- * One Premium feature per setup goal, offered once the first real entry has
- * arrived: the moment the free form has proved itself.
- */
-const NEXT_FEATURE = {
-	contact: [
-		__( 'Send leads to your CRM', 'sureforms' ),
-		__(
-			'Premium connects entries to tools like FluentCRM and MailPoet.',
-			'sureforms'
-		),
-	],
-	payments: [
-		__( 'Take PayPal payments', 'sureforms' ),
-		__( 'Premium adds PayPal next to Stripe.', 'sureforms' ),
-	],
-	signup: [
-		__( 'Register users from your form', 'sureforms' ),
-		__(
-			'Premium turns a sign-up form into a WordPress account.',
-			'sureforms'
-		),
-	],
-	booking: [
-		__( 'Split long bookings into steps', 'sureforms' ),
-		__( 'Premium multi-step forms keep long forms short.', 'sureforms' ),
-	],
-	feedback: [
-		__( 'Ask one question at a time', 'sureforms' ),
-		__(
-			'Premium conversational forms show one question per screen.',
-			'sureforms'
-		),
-	],
-	default: [
-		__( 'Show fields only when they apply', 'sureforms' ),
-		__(
-			'Premium conditional logic hides what is not needed.',
-			'sureforms'
-		),
-	],
-};
+import { ThumbsDown, ThumbsUp } from 'lucide-react';
 
 const ANSWERS = [
-	[ 'yes', __( 'Yes', 'sureforms' ) ],
-	[ 'partly', __( 'Partly', 'sureforms' ) ],
-	[ 'no', __( 'No', 'sureforms' ) ],
+	[ 'up', __( 'Yes', 'sureforms' ), ThumbsUp ],
+	[ 'down', __( 'No', 'sureforms' ), ThumbsDown ],
 ];
 
 /**
- * After the first real (non-admin) entry: "Did this form do what you
- * needed?", once, then one Premium feature that fits the setup goal.
+ * After the first real (non-admin) entry: "Is this form working for you?",
+ * once, answered with a thumb up or down.
  *
  * @since x.x.x
  */
@@ -74,10 +31,6 @@ const FirstEntryQuestion = () => {
 			data: { answer: value },
 		} ).catch( () => {} );
 	};
-
-	const [ featureTitle, featureText ] =
-		NEXT_FEATURE[ state.goal ] || NEXT_FEATURE.default;
-	const showFeature = answer && ! srfm_admin?.is_pro_active;
 
 	return (
 		<Container
@@ -105,7 +58,7 @@ const FirstEntryQuestion = () => {
 			/>
 			{ answer ? (
 				<Label size="sm" variant="neutral" className="font-normal">
-					{ 'yes' === answer
+					{ 'up' === answer
 						? __( 'Thanks. Glad it does the job.', 'sureforms' )
 						: __(
 							'Thanks for telling us. It helps us improve SureForms.',
@@ -115,57 +68,22 @@ const FirstEntryQuestion = () => {
 			) : (
 				<>
 					<Label size="sm" variant="neutral">
-						{ __(
-							'Did this form do what you needed?',
-							'sureforms'
-						) }
+						{ __( 'Is this form working for you?', 'sureforms' ) }
 					</Label>
 					<Container className="flex-wrap gap-2">
-						{ ANSWERS.map( ( [ value, label ] ) => (
+						{ ANSWERS.map( ( [ value, label, Icon ] ) => (
 							<Button
 								key={ value }
 								size="sm"
 								variant="outline"
+								icon={ <Icon aria-hidden="true" /> }
+								aria-label={ label }
+								title={ label }
 								onClick={ () => send( value ) }
-							>
-								{ label }
-							</Button>
+							/>
 						) ) }
 					</Container>
 				</>
-			) }
-			{ showFeature && (
-				<Container
-					direction="column"
-					className="gap-1 border-0 border-t border-solid border-border-subtle pt-3"
-				>
-					<Label
-						size="sm"
-						variant="neutral"
-						className="font-semibold"
-					>
-						{ sprintf(
-							/* translators: %s: a Premium feature, e.g. "Send leads to your CRM". */
-							__( 'A next step for this form: %s', 'sureforms' ),
-							featureTitle
-						) }
-					</Label>
-					<Label size="sm" variant="neutral" className="font-normal">
-						{ featureText }
-					</Label>
-					<div>
-						<Button
-							size="sm"
-							variant="link"
-							tag="a"
-							href={ srfm_admin?.sureforms_pricing_page }
-							target="_blank"
-							rel="noopener noreferrer"
-						>
-							{ __( 'See Premium', 'sureforms' ) }
-						</Button>
-					</div>
-				</Container>
 			) }
 		</Container>
 	);

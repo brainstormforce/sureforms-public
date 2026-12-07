@@ -7,7 +7,6 @@ import {
 	Button,
 	Text,
 	DropdownMenu,
-	TextArea,
 } from '@bsf/force-ui';
 import { XIcon } from 'lucide-react';
 import { useOnboardingNavigation } from './hooks';
@@ -23,9 +22,9 @@ import { listSources } from '@Admin/settings/migration/api';
 /**
  * One-tap answers to "Why are you leaving?" on Exit Guided Setup, and where
  * each one takes the owner. The values must match Onboarding::EXIT_REASONS in
- * inc/onboarding.php. "Something else" is not here: it opens a comment box.
+ * inc/onboarding.php.
  */
-const EXIT_REASONS = [
+export const EXIT_REASONS = [
 	{
 		value: 'explore',
 		label: __( 'I want to explore on my own', 'sureforms' ),
@@ -38,7 +37,27 @@ const EXIT_REASONS = [
 		// The dashboard, which then offers "Resume guided setup".
 		url: null,
 	},
+	{
+		value: 'other',
+		label: __( 'Something else', 'sureforms' ),
+		url: null,
+	},
 ];
+
+/**
+ * Whether this run of Guided Setup was opened again after the owner already
+ * finished it. Leaving it then just leaves: no exit question, and nothing
+ * saved over the "completed" outcome (setup_outcome() in admin/analytics.php).
+ * An owner whose last run ended with an exit (any answer, including "I'll do
+ * this later", which the dashboard offers to resume) is asked as before.
+ *
+ * @param {Object} admin The localized srfm_admin data.
+ * @return {boolean} Whether setup was already done.
+ */
+export const isSetupAlreadyDone = ( admin ) =>
+	!! admin?.onboarding_completed &&
+	! admin?.onboarding_resume &&
+	! admin?.onboarding_exited_early;
 
 /**
  * Save the step on the server. Fire and forget: a failed save must never get
@@ -55,13 +74,12 @@ const recordStep = ( step, goal ) => {
 	} ).catch( () => {} );
 };
 
-const NavBar = () => {
+export const NavBar = () => {
 	const { getCurrentStepNumber, getStepLabels, getVisibleRoutes } =
 		useOnboardingNavigation();
 	const [ onboardingState, actions ] = useOnboardingState();
 	const [ isExiting, setIsExiting ] = useState( false );
-	const [ isCommenting, setIsCommenting ] = useState( false );
-	const [ exitComment, setExitComment ] = useState( '' );
+	const alreadyDone = isSetupAlreadyDone( window.srfm_admin );
 
 	const currentStep = getCurrentStepNumber();
 	const isMultiStep = getVisibleRoutes().length > 1;
@@ -70,13 +88,20 @@ const NavBar = () => {
 
 	// Function to handle exit with proper state updates. exitReason is the
 	// answer picked in the Exit menu, or null for "Exit without answering";
-	// url is where that answer leads, the dashboard when empty.
-	const handleExit = ( exitReason = null, url = null, comment = '' ) => {
+	// url is where that answer leads, the dashboard when empty. Once setup
+	// was already done, it just goes to the dashboard (isSetupAlreadyDone).
+	const handleExit = ( exitReason = null, url = null ) => {
 		// Prevent multiple clicks
 		if ( isExiting ) {
 			return;
 		}
 		setIsExiting( true );
+
+		if ( alreadyDone ) {
+			actions.clearStorage();
+			window.location.href = srfm_admin.sureforms_dashboard_url;
+			return;
+		}
 
 		// Mark as exited early
 		actions.setExitedEarly( true );
@@ -110,7 +135,6 @@ const NavBar = () => {
 							exitedEarly: true,
 							completed: false,
 							exitReason,
-							exitComment: comment.trim(),
 						},
 					},
 				} )
@@ -153,7 +177,23 @@ const NavBar = () => {
 				) }
 			</Topbar.Middle>
 			<Topbar.Right>
-				{ isMultiStep && (
+				{ /* Setup already done: nothing to ask, the button just leaves. */ }
+				{ isMultiStep && alreadyDone && (
+					<Topbar.Item>
+						<Button
+							className="no-underline"
+							icon={ <XIcon /> }
+							size="xs"
+							variant="ghost"
+							iconPosition="right"
+							disabled={ isExiting }
+							onClick={ () => handleExit() }
+						>
+							{ __( 'Exit Guided Setup', 'sureforms' ) }
+						</Button>
+					</Topbar.Item>
+				) }
+				{ isMultiStep && ! alreadyDone && (
 					<Topbar.Item>
 						<DropdownMenu placement="bottom-end">
 							<DropdownMenu.Trigger>
@@ -207,64 +247,6 @@ const NavBar = () => {
 												)
 											) }
 										</DropdownMenu.List>
-										{ /* A plain button, not a menu item, so the menu stays open for the comment. */ }
-										<div>
-											<button
-												type="button"
-												aria-expanded={ isCommenting }
-												onClick={ () =>
-													setIsCommenting(
-														( open ) => ! open
-													)
-												}
-												className="w-full text-left bg-transparent border-0 rounded-md px-2 py-2 text-sm text-text-primary cursor-pointer hover:bg-background-secondary"
-											>
-												{ __(
-													'Something else',
-													'sureforms'
-												) }
-											</button>
-										</div>
-										{ isCommenting && (
-											<div className="px-2 pb-2 space-y-2">
-												<TextArea
-													aria-label={ __(
-														'Tell us what made you leave',
-														'sureforms'
-													) }
-													placeholder={ __(
-														'Tell us what made you leave',
-														'sureforms'
-													) }
-													size="sm"
-													rows={ 3 }
-													maxLength={ 200 }
-													className="w-full"
-													value={ exitComment }
-													onChange={ setExitComment }
-												/>
-												<Button
-													size="xs"
-													variant="primary"
-													disabled={
-														isExiting ||
-														! exitComment.trim()
-													}
-													onClick={ () =>
-														handleExit(
-															'other',
-															null,
-															exitComment
-														)
-													}
-												>
-													{ __(
-														'Send and exit',
-														'sureforms'
-													) }
-												</Button>
-											</div>
-										) }
 										<DropdownMenu.Separator />
 										<div className="p-2">
 											<Button

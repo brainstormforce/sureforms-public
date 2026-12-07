@@ -127,10 +127,64 @@ class Form_Placement {
 
 		return [
 			'page_id' => $page_id,
-			'title'   => Helper::get_string_value( get_the_title( $page_id ) ),
+			'title'   => Get_Started::plain_title( $page_id ),
 			'url'     => Helper::get_string_value( get_permalink( $page_id ) ),
 			'method'  => $method,
 		];
+	}
+
+	/**
+	 * The newest draft or pending page (or other viewable post) that holds a
+	 * form's block, such as the one "Create a new page" makes, and that the
+	 * current user can edit.
+	 *
+	 * @param int $form_id Form ID.
+	 * @since x.x.x
+	 * @return array{id:int,title:string,edit_url:string}|null
+	 */
+	public static function find_draft( $form_id ) {
+		global $wpdb;
+
+		$form_id = absint( $form_id );
+		$types   = array_values( array_diff( get_post_types( [ 'public' => true ] ), [ SRFM_FORMS_POST_TYPE, 'attachment' ] ) );
+		if ( ! $form_id || empty( $types ) ) {
+			return null;
+		}
+
+		// Candidates only, as in find(): each one's blocks are read before it counts.
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Editor panel only; the IN list is placeholders.
+		$rows = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT ID, post_content FROM {$wpdb->posts}
+				WHERE post_status IN ( 'draft', 'pending' )
+				AND post_type IN ( " . implode( ', ', array_fill( 0, count( $types ), '%s' ) ) . ' )
+				AND post_content LIKE %s
+				AND ( post_content LIKE %s OR post_content LIKE %s )
+				ORDER BY ID DESC LIMIT %d',
+				array_merge(
+					$types,
+					[
+						'%' . $wpdb->esc_like( 'wp:srfm/form' ) . '%',
+						'%' . $wpdb->esc_like( '"id":' . $form_id . '}' ) . '%',
+						'%' . $wpdb->esc_like( '"id":' . $form_id . ',' ) . '%',
+						self::FIND_LIMIT,
+					]
+				)
+			)
+		);
+		// phpcs:enable
+
+		foreach ( is_array( $rows ) ? $rows : [] as $row ) {
+			$page_id = absint( $row->ID );
+			if ( in_array( $form_id, self::block_ids( Helper::get_string_value( $row->post_content ) ), true ) && current_user_can( 'edit_post', $page_id ) ) {
+				return [
+					'id'       => $page_id,
+					'title'    => Get_Started::plain_title( $page_id ),
+					'edit_url' => self::edit_url( $page_id ),
+				];
+			}
+		}
+		return null;
 	}
 
 	/**

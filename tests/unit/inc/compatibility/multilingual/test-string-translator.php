@@ -320,6 +320,18 @@ class Test_String_Translator extends TestCase {
 	}
 
 	/**
+	 * A translation with an inline SVG keeps the text after it.
+	 */
+	public function test_translate_confirmation_message_keeps_content_after_svg() {
+		$this->stub->translate_returns = '<p>Merci</p><svg><path d="M0 0"></svg><p>A bientot</p>';
+
+		$result = String_Translator::get_instance()->translate_confirmation_message( 42, 0, '<p>Thanks</p>' );
+
+		$this->assertStringContainsString( '<p>A bientot</p>', $result );
+		$this->assertStringNotContainsString( '<svg', $result );
+	}
+
+	/**
 	 * With no translation the caller's value comes back byte-for-byte, so markup
 	 * appended upstream (e.g. by srfm_form_confirmation_data) is not re-filtered.
 	 */

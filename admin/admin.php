@@ -1970,6 +1970,9 @@ JS;
 			'onboarding_hidden_steps'      => self::get_onboarding_hidden_steps(),
 			// The owner left setup with "I'll do this later": the dashboard offers to resume it.
 			'onboarding_resume'            => self::should_offer_onboarding_resume(),
+			// The last run of Guided Setup ended with an exit, not a finish: opened
+			// again, it still asks why the owner is leaving.
+			'onboarding_exited_early'      => ! empty( Helper::get_array_value( Helper::get_srfm_option( 'onboarding_analytics', [] ) )['exitedEarly'] ),
 			// Usable templates per category: the goal step only offers goals this site can start from.
 			'onboarding_goal_templates'    => Form_Templates::get_usable_counts(),
 			// The setup's last step writes the AI request and its heading with it.

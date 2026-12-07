@@ -58,6 +58,11 @@ class Test_Get_Started extends WP_UnitTestCase {
 		wp_set_current_user( 0 );
 		unset( $_COOKIE[ LOGGED_IN_COOKIE ] );
 		unset( $_GET['srfm_popup'], $_GET['srfm_test'], $_GET['page'], $_COOKIE[ Get_Started::TEST_RECIPIENT_COOKIE ] );
+		// Filters added by a test go with parent::tear_down() (hooks are
+		// restored), even when an assertion failed first; the status is
+		// cached, so read it again next time.
+		\SRFM\Inc\Email_Delivery\Status::reset();
+		$this->set_importers( null );
 		parent::tear_down();
 	}
 
@@ -289,6 +294,7 @@ class Test_Get_Started extends WP_UnitTestCase {
 			[ 'POST', 'get-started/hide' ],
 			[ 'POST', 'get-started/minimize' ],
 			[ 'POST', 'get-started/show' ],
+			[ 'POST', 'get-started/ready-dismiss' ],
 			[ 'POST', 'get-started/confirm' ],
 			[ 'POST', 'get-started/mood' ],
 			[ 'POST', 'get-started/praise' ],
@@ -338,7 +344,10 @@ class Test_Get_Started extends WP_UnitTestCase {
 
 		$this->assertSame( 200, $this->post( 'get-started/mood', [ 'mood' => 'hard', 'form_id' => $form ] )->get_status() );
 		$this->post( 'get-started/mood', [ 'mood' => 'easy', 'form_id' => $form ] );
+		// The old follow-up's `reason` is ignored: nothing saved, no event.
 		$this->post( 'get-started/mood', [ 'mood' => 'hard', 'form_id' => $form, 'reason' => 'fields' ] );
+		$this->assertArrayNotHasKey( 'reason', get_option( Get_Started::FORMS_OPTION )[ $form ]['mood'] );
+		$this->assertNull( $this->pending_event( 'publish_mood_reason' ) );
 
 		$started = Get_Started::get_instance();
 		$this->assertFalse( $started->get_editor_data( $form )['ask_mood'], 'Answered for this form.' );
@@ -354,7 +363,7 @@ class Test_Get_Started extends WP_UnitTestCase {
 		$this->assertSame( '2', $totals['event_value'] );
 		$this->assertSame( '1', $totals['properties']['hard'] );
 		$this->assertSame( '1', $totals['properties']['easy_template'] );
-		$this->assertSame( '1', $totals['properties']['reason_fields'] );
+		$this->assertArrayNotHasKey( 'reason_fields', $totals['properties'] );
 
 		$this->assertSame( 404, $this->post( 'get-started/mood', [ 'mood' => 'easy', 'form_id' => 999999 ] )->get_status() );
 	}
@@ -561,17 +570,21 @@ class Test_Get_Started extends WP_UnitTestCase {
 	public function test_unknown_answers_are_refused() {
 		$this->assertSame( 400, $this->post( 'get-started/mood', [ 'mood' => 'meh' ] )->get_status() );
 		$this->assertSame( 400, $this->post( 'get-started/entry-feedback', [ 'answer' => 'maybe' ] )->get_status() );
+		// The old Yes / Partly / No answers are gone.
+		foreach ( [ 'yes', 'partly', 'no' ] as $old ) {
+			$this->assertSame( 400, $this->post( 'get-started/entry-feedback', [ 'answer' => $old ] )->get_status(), $old );
+		}
 	}
 
 	public function test_rest_entry_feedback_is_tracked_with_the_goal() {
 		$blob = Helper::get_srfm_option( 'onboarding_analytics', [] );
 		Helper::update_srfm_option( 'onboarding_analytics', [ 'goal' => 'contact' ] );
 
-		$this->post( 'get-started/entry-feedback', [ 'answer' => 'partly' ] );
+		$this->post( 'get-started/entry-feedback', [ 'answer' => 'down' ] );
 		Helper::update_srfm_option( 'onboarding_analytics', $blob );
 
 		$event = $this->pending_event( 'first_entry_feedback' );
-		$this->assertSame( 'partly', $event['event_value'] );
+		$this->assertSame( 'down', $event['event_value'] );
 		$this->assertSame( 'contact', $event['properties']['goal'] );
 	}
 
@@ -668,12 +681,13 @@ class Test_Get_Started extends WP_UnitTestCase {
 	public function test_the_site_step_is_done_once_visitors_can_reach_the_form() {
 		$form = $this->make_form( 'publish', 'template' );
 		$this->assertFalse( $this->items()['site']['done'] );
+		$this->assertSame( '', $this->items()['site']['placed_url'], 'Not on a page yet.' );
 
 		update_post_meta( $form, '_srfm_instant_form_settings', [ 'enable_instant_form' => true ] );
 		$this->assertTrue( $this->items()['site']['done'], 'Its own Instant Form page counts.' );
 
 		update_post_meta( $form, '_srfm_instant_form_settings', [ 'enable_instant_form' => false ] );
-		self::factory()->post->create(
+		$page = self::factory()->post->create(
 			[
 				'post_type'    => 'page',
 				'post_status'  => 'publish',
@@ -684,6 +698,50 @@ class Test_Get_Started extends WP_UnitTestCase {
 		$site = $this->items()['site'];
 		$this->assertTrue( $site['done'], 'So does a published page.' );
 		$this->assertSame( 'Contact', $site['placed_on'] );
+		$this->assertSame( get_permalink( $page ), $site['placed_url'] );
+	}
+
+	/**
+	 * The editor gets the newest unpublished page holding the form ("Draft
+	 * page created · Publish it"), by its own block only, and none once the
+	 * form is on a published page.
+	 */
+	public function test_editor_data_draft_page_until_the_form_is_on_a_published_page() {
+		wp_set_current_user( self::factory()->user->create( [ 'role' => 'administrator' ] ) );
+		$form  = $this->make_form( 'publish', 'template' );
+		$other = $this->make_form( 'publish', 'template' );
+		$this->assertNull( Get_Started::get_instance()->get_editor_data( $form )['draft_page'] );
+		$this->assertArrayNotHasKey( 'draft_page', Get_Started::get_instance()->get_editor_data( $form, false ) );
+
+		$page = function ( $status, $content, $title = 'Draft' ) {
+			return self::factory()->post->create(
+				[
+					'post_type'    => 'page',
+					'post_status'  => $status,
+					'post_title'   => $title,
+					'post_content' => $content,
+				]
+			);
+		};
+		// Another form's block next to an image with this form's ID: not it.
+		$page( 'draft', Get_Started::form_block( $other ) . '<!-- wp:image {"id":' . $form . '} /-->' );
+		$this->assertNull( Get_Started::get_instance()->get_editor_data( $form )['draft_page'] );
+
+		$page( 'draft', Get_Started::form_block( $form ), 'Older' );
+		$newest = $page( 'pending', '<!-- wp:srfm/form {"blockId":"x","id":' . $form . '} /-->', 'Contact us' );
+		$this->assertSame(
+			[
+				'id'       => $newest,
+				'title'    => 'Contact us',
+				'edit_url' => get_edit_post_link( $newest, 'raw' ),
+			],
+			Get_Started::get_instance()->get_editor_data( $form )['draft_page']
+		);
+
+		$page( 'publish', Get_Started::form_block( $form ), 'Live' );
+		$data = Get_Started::get_instance()->get_editor_data( $form );
+		$this->assertSame( 'Live', $data['embedded_on']['title'] );
+		$this->assertNull( $data['draft_page'] );
 	}
 
 	public function test_rest_pages_says_which_already_show_the_form() {
@@ -915,6 +973,7 @@ class Test_Get_Started extends WP_UnitTestCase {
 			'get-started/hide'           => 'POST',
 			'get-started/minimize'       => 'POST',
 			'get-started/show'           => 'POST',
+			'get-started/ready-dismiss'  => 'POST',
 			'get-started/confirm'        => 'POST',
 			'get-started/mood'           => 'POST',
 			'get-started/praise'         => 'POST',
@@ -931,6 +990,8 @@ class Test_Get_Started extends WP_UnitTestCase {
 			$this->assertSame( $started, $routes[ $route ]['callback'][0], $route );
 		}
 		$this->assertSame( Get_Started::CONFIRMABLE_ITEMS, $routes['get-started/confirm']['args']['item']['enum'] );
+		$this->assertSame( Get_Started::ENTRY_ANSWERS, $routes['get-started/entry-feedback']['args']['answer']['enum'] );
+		$this->assertArrayNotHasKey( 'reason', $routes['get-started/mood']['args'] );
 
 		$this->assertCount( count( $expected ), $started->register_routes( 'not an array' ), 'A bad registry starts empty.' );
 	}
@@ -986,6 +1047,293 @@ class Test_Get_Started extends WP_UnitTestCase {
 		$refused = $this->post( 'get-started/test-recipient', [ 'form_id' => $page, 'email' => 'tester@example.com' ] );
 		$this->assertSame( 400, $refused->get_status() );
 		$this->assertSame( 'srfm_invalid_test_recipient', $refused->get_data()['code'] );
+	}
+
+	/**
+	 * `clear` drops this browser's test recipient for that form (the test
+	 * popup closed): the transient and the cookie. One for another form stays,
+	 * and without `clear` an address is still needed.
+	 */
+	public function test_rest_test_recipient_clear_drops_the_address_for_that_form() {
+		$form  = $this->make_form( 'publish', 'template' );
+		$other = $this->make_form( 'publish', 'template' );
+		$token = $this->post( 'get-started/test-recipient', [ 'form_id' => $form, 'email' => 'tester@example.com' ] )->get_data()['token'];
+
+		$this->assertSame( 400, $this->post( 'get-started/test-recipient', [ 'form_id' => $form ] )->get_status(), 'No address, no clear: refused.' );
+
+		$_COOKIE[ Get_Started::TEST_RECIPIENT_COOKIE ] = $token;
+		$response = $this->post(
+			'get-started/test-recipient',
+			[
+				'form_id' => $other,
+				'clear'   => true,
+			]
+		);
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertNotFalse( get_transient( Get_Started::TEST_RECIPIENT_PREFIX . $token ), 'Another form keeps it.' );
+		$this->assertSame( $token, $_COOKIE[ Get_Started::TEST_RECIPIENT_COOKIE ] );
+
+		$response = $this->post(
+			'get-started/test-recipient',
+			[
+				'form_id' => $form,
+				'clear'   => true,
+			]
+		);
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertSame( [ 'success' => true ], $response->get_data() );
+		$this->assertFalse( get_transient( Get_Started::TEST_RECIPIENT_PREFIX . $token ) );
+		$this->assertArrayNotHasKey( Get_Started::TEST_RECIPIENT_COOKIE, $_COOKIE );
+
+		// Nothing left to clear is fine too.
+		$this->assertSame(
+			200,
+			$this->post(
+				'get-started/test-recipient',
+				[
+					'form_id' => $form,
+					'clear'   => true,
+				]
+			)->get_status()
+		);
+	}
+
+	/**
+	 * The test's notification still goes to the test address, then the
+	 * address is dropped once the submission is done (srfm_form_submit), so
+	 * the next one goes to the form's own recipients. The entry is recorded
+	 * (srfm_submission_accepted) before the emails, so that is too early.
+	 */
+	public function test_a_test_submission_clears_its_recipient_after_the_emails() {
+		$form  = $this->make_form( 'publish', 'template' );
+		$other = $this->make_form( 'publish', 'template' );
+		$token = $this->post( 'get-started/test-recipient', [ 'form_id' => $form, 'email' => 'tester@example.com' ] )->get_data()['token'];
+		$this->login_cookie( self::factory()->user->create( [ 'role' => 'administrator' ] ) );
+		$_COOKIE[ Get_Started::TEST_RECIPIENT_COOKIE ] = $token;
+
+		$started = Get_Started::get_instance();
+		$owner   = [ 'email_to' => '{admin_email}' ];
+		$parsed  = [ 'to' => 'admin@example.org' ];
+
+		do_action( 'srfm_submission_accepted', 1, $form, [] );
+		$this->assertTrue( $this->items()['test']['done'] );
+		$this->assertSame( 'tester@example.com', $started->use_test_recipient( $parsed, [], $owner, [ 'form-id' => $form ] )['to'] );
+
+		// Another form's submission leaves it.
+		do_action( 'srfm_form_submit', [ 'form_id' => $other ] );
+		$this->assertNotFalse( get_transient( Get_Started::TEST_RECIPIENT_PREFIX . $token ) );
+
+		do_action( 'srfm_form_submit', [ 'form_id' => $form ] );
+		$this->assertFalse( get_transient( Get_Started::TEST_RECIPIENT_PREFIX . $token ) );
+		$this->assertArrayNotHasKey( Get_Started::TEST_RECIPIENT_COOKIE, $_COOKIE );
+		$this->assertSame( $parsed, $started->use_test_recipient( $parsed, [], $owner, [ 'form-id' => $form ] ) );
+	}
+
+	/**
+	 * Through the real submit handler: the test's notification goes to the
+	 * test address, and only then (srfm_form_submit, after send_email()) is
+	 * the address dropped. If the action ever moved ahead of the emails, the
+	 * test notification would go to the form's own recipients and this fails.
+	 */
+	public function test_clear_used_test_recipient() {
+		$form = $this->make_form( 'publish', 'template' );
+		update_post_meta( $form, '_srfm_captcha_security_type', 'none' );
+		update_option( 'srfm_security_settings_options', [ 'srfm_honeypot' => false ] );
+		update_post_meta( $form, '_srfm_form_confirmation', [ [ 'confirmation_type' => 'same page', 'message' => 'Thanks' ] ] );
+		update_post_meta(
+			$form,
+			'_srfm_email_notification',
+			[
+				[
+					'id'         => 1,
+					'status'     => true,
+					'name'       => 'Admin notification',
+					'email_to'   => '{admin_email}',
+					'subject'    => 'New response',
+					'email_body' => '{all_data}',
+				],
+			]
+		);
+		$token = $this->post( 'get-started/test-recipient', [ 'form_id' => $form, 'email' => 'tester@example.com' ] )->get_data()['token'];
+		$_COOKIE[ Get_Started::TEST_RECIPIENT_COOKIE ] = $token;
+
+		// Where each email went, and whether the address was still set then.
+		$sent = [];
+		add_filter(
+			'pre_wp_mail',
+			static function ( $short, $atts ) use ( &$sent, $token ) {
+				$sent[] = [ $atts['to'], false !== get_transient( Get_Started::TEST_RECIPIENT_PREFIX . $token ) ];
+				return true;
+			},
+			10,
+			2
+		);
+
+		$request = new WP_REST_Request( 'POST', '/sureforms/v1/submit-form' );
+		$request->set_body_params( [ 'form-id' => (string) $form ] );
+		ob_start();
+		try {
+			$response = \SRFM\Inc\Form_Submit::get_instance()->handle_form_submission( $request );
+		} catch ( \WPDieException $e ) {
+			$response = json_decode( (string) ob_get_contents(), true );
+		}
+		ob_end_clean();
+		delete_option( 'srfm_security_settings_options' );
+		if ( $response instanceof \WP_REST_Response ) {
+			$response = $response->get_data();
+		}
+
+		$this->assertTrue( ! empty( $response['success'] ), 'The submission went through: ' . wp_json_encode( $response ) );
+		$this->assertSame( [ [ 'tester@example.com', true ] ], $sent, 'Sent to the test address, before it was dropped.' );
+		$this->assertFalse( get_transient( Get_Started::TEST_RECIPIENT_PREFIX . $token ), 'Dropped once the emails were sent.' );
+		$this->assertArrayNotHasKey( Get_Started::TEST_RECIPIENT_COOKIE, $_COOKIE );
+	}
+
+	/**
+	 * Closing the "You're all set" banner is kept for the site.
+	 */
+	public function test_rest_ready_dismiss_keeps_the_banner_closed() {
+		$this->assertFalse( Get_Started::get_instance()->get_state()['ready_dismissed'] );
+
+		wp_set_current_user( self::factory()->user->create( [ 'role' => 'administrator' ] ) );
+		$denied = Get_Started::get_instance()->rest_ready_dismiss( new WP_REST_Request( 'POST', '/sureforms/v1/get-started/ready-dismiss' ) );
+		$this->assertWPError( $denied );
+		$this->assertFalse( Get_Started::get_instance()->get_state()['ready_dismissed'] );
+
+		$response = $this->post( 'get-started/ready-dismiss', [] );
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertSame( [ 'success' => true ], $response->get_data() );
+		$this->assertIsInt( Helper::get_srfm_option( Get_Started::OPTION_KEY, [] )['ready_dismissed_at'] );
+		$this->assertTrue( Get_Started::get_instance()->get_state()['ready_dismissed'] );
+	}
+
+	/**
+	 * Titles go to the React screens as plain text: get_the_title()
+	 * texturizes them, and React would print "Bob&#8217;s Form" as typed.
+	 */
+	public function test_plain_title() {
+		$form = self::factory()->post->create(
+			[
+				'post_type'   => SRFM_FORMS_POST_TYPE,
+				'post_status' => 'draft',
+				'post_title'  => "Bob's Q&A",
+			]
+		);
+		$this->form_ids[] = $form;
+		update_post_meta( $form, '_srfm_created_via', 'template' );
+
+		$this->assertStringContainsString( '&#', get_the_title( $form ), 'WordPress encodes it.' );
+		$this->assertSame( "Bob\u{2019}s Q&A", Get_Started::plain_title( $form ) );
+		$this->assertSame( "Bob\u{2019}s Q&A", $this->items()['build']['title'], 'As the dashboard gets it.' );
+	}
+
+	/**
+	 * Build and Publish carry the first form's title, for their done rows.
+	 */
+	public function test_build_and_publish_carry_the_first_form_title() {
+		$items = $this->items();
+		$this->assertSame( '', $items['build']['title'] );
+		$this->assertSame( '', $items['publish']['title'] );
+
+		$this->make_form( 'draft', 'template' );
+		$items = $this->items();
+		$this->assertSame( 'Quote Request', $items['build']['title'] );
+		$this->assertSame( 'Quote Request', $items['publish']['title'] );
+	}
+
+	/**
+	 * The test response is never required: with every other required step
+	 * done the list goes, though the test is still open, and a hidden list
+	 * is not offered back. The entry step still holds it until a real entry.
+	 */
+	public function test_an_open_test_step_does_not_keep_the_list() {
+		$form = $this->make_form( 'publish', 'template' );
+		update_post_meta( $form, '_srfm_instant_form_settings', [ 'enable_instant_form' => true ] );
+		$mail_ok = static function () {
+			return [ 'state' => 'ready' ];
+		};
+		add_filter( 'srfm_email_delivery_status', $mail_ok );
+		\SRFM\Inc\Email_Delivery\Status::reset();
+
+		Helper::update_srfm_option( Get_Started::OPTION_KEY, [] );
+		$this->assertTrue( Get_Started::get_instance()->get_state()['show'], 'No real entry yet.' );
+
+		Helper::update_srfm_option( Get_Started::OPTION_KEY, [ 'real_entry_at' => time() ] );
+		$state = Get_Started::get_instance()->get_state();
+		$items = array_column( $state['items'], null, 'id' );
+
+		Helper::update_srfm_option( Get_Started::OPTION_KEY, [ 'real_entry_at' => time(), 'hidden' => true ] );
+		$hidden = Get_Started::get_instance()->get_state();
+
+		$this->assertFalse( $items['test']['done'] );
+		$this->assertFalse( $state['show'] );
+		$this->assertFalse( $hidden['can_restore'] );
+	}
+
+	/**
+	 * "Already collecting responses elsewhere?": the plugins the migrator can
+	 * import from, by name (from the migrator's own list), and its screen.
+	 * Not offered without one, while the list is hidden, in import mode, or
+	 * once forms were imported.
+	 */
+	public function test_import_offer_names_the_plugins_the_migrator_can_import_from() {
+		// None of the form plugins: no offer.
+		$this->set_importers( [] );
+		$this->assertNull( Get_Started::get_instance()->get_state()['import'], 'No form plugin: no offer.' );
+
+		// Fluent Forms found (a stand-in importer, so no real table is made).
+		$this->set_importers( [ 'fluent' => Test_Get_Started_Fluent_Importer::class ] );
+		$offer = Get_Started::get_instance()->get_state()['import'];
+		$this->assertSame(
+			[
+				'from' => [ 'Fluent Forms' ],
+				'url'  => admin_url( 'admin.php?page=sureforms_form_settings&tab=migration-settings' ),
+			],
+			$offer
+		);
+
+		// Not read while the list is hidden: the dashboard does not show it.
+		Helper::update_srfm_option( Get_Started::OPTION_KEY, [ 'hidden' => true ] );
+		$this->assertNull( Get_Started::get_instance()->get_state()['import'], 'List hidden.' );
+		Helper::update_srfm_option( Get_Started::OPTION_KEY, [] );
+
+		// A form built here still gets the offer...
+		$this->make_form( 'publish', 'template' );
+		$this->assertSame( [ 'Fluent Forms' ], Get_Started::get_instance()->get_state()['import']['from'] );
+
+		// ...until forms were imported.
+		$imported = $this->make_form( 'draft', '' );
+		update_option( 'srfm_imported_forms_map', [ $imported => [ 'source_key' => 'fluent', 'source_id' => '1' ] ] );
+		$this->assertNull( Get_Started::get_instance()->get_state()['import'], 'Already imported.' );
+
+		// Import mode (only imported forms): no offer either.
+		foreach ( $this->form_ids as $form_id ) {
+			if ( $form_id !== $imported ) {
+				wp_delete_post( $form_id, true );
+			}
+		}
+		$state = Get_Started::get_instance()->get_state();
+		$this->assertSame( 'imported', $state['items'][0]['id'] );
+		$this->assertSame( 'Fluent Forms', $state['items'][0]['source'], 'Named by the migrator.' );
+		$this->assertNull( $state['import'], 'Import mode.' );
+		delete_option( 'srfm_imported_forms_map' );
+	}
+
+	/**
+	 * Swap the migrator's importer list, or put the real one back (null).
+	 *
+	 * @param array<string,string>|null $classes Source key => importer class.
+	 * @return void
+	 */
+	private function set_importers( $classes ) {
+		static $real = null;
+		$bootstrap = \SRFM\Inc\Migrator\Bootstrap::get_instance();
+		$property  = new \ReflectionProperty( $bootstrap, 'importer_classes' );
+		$property->setAccessible( true );
+		if ( null === $real ) {
+			$real = $property->getValue( $bootstrap );
+		}
+		$property->setValue( $bootstrap, null === $classes ? $real : $classes );
 	}
 
 	/**
@@ -1056,11 +1404,11 @@ class Test_Get_Started extends WP_UnitTestCase {
 	 * the first.
 	 */
 	public function test_rest_entry_feedback_keeps_the_first_answer() {
-		$this->assertSame( 200, $this->post( 'get-started/entry-feedback', [ 'answer' => 'yes' ] )->get_status() );
-		$this->assertSame( 200, $this->post( 'get-started/entry-feedback', [ 'answer' => 'no' ] )->get_status() );
+		$this->assertSame( 200, $this->post( 'get-started/entry-feedback', [ 'answer' => 'up' ] )->get_status() );
+		$this->assertSame( 200, $this->post( 'get-started/entry-feedback', [ 'answer' => 'down' ] )->get_status() );
 
-		$this->assertSame( 'yes', Helper::get_srfm_option( Get_Started::OPTION_KEY, [] )['entry_feedback'] );
-		$this->assertSame( 'yes', Get_Started::get_instance()->get_state()['feedback'] );
+		$this->assertSame( 'up', Helper::get_srfm_option( Get_Started::OPTION_KEY, [] )['entry_feedback'] );
+		$this->assertSame( 'up', Get_Started::get_instance()->get_state()['feedback'] );
 		$this->assertFalse( Get_Started::get_instance()->get_state()['ask_feedback'] );
 	}
 
@@ -1123,9 +1471,8 @@ class Test_Get_Started extends WP_UnitTestCase {
 
 		$this->assertSame( admin_url( 'admin.php?page=sureforms_menu' ), $data['dashboard_url'] );
 		$this->assertSame( admin_url( 'admin.php?page=sureforms_entries' ), $data['entries_url'] );
-		$this->assertSame( array_keys( Get_Started::MOOD_REASONS ), array_keys( $data['mood_help'] ) );
-		$this->assertStringContainsString( 'utm_medium=publish-mood', $data['mood_help']['fields'] );
-		$this->assertStringNotContainsString( '&#038;', $data['mood_help']['fields'] );
+		// The mood question has no follow-up, so no help links for it.
+		$this->assertArrayNotHasKey( 'mood_help', $data );
 		$this->assertSame(
 			[
 				'first_name' => 'Ada',
@@ -1249,5 +1596,19 @@ class Test_Get_Started extends WP_UnitTestCase {
 		update_post_meta( $form, '_srfm_instant_form_settings', [ 'enable_instant_form' => true ] );
 		$this->assertTrue( Get_Started::is_instant_form( $form ) );
 		$this->assertTrue( Get_Started::is_instant_form( (string) $form ) );
+	}
+}
+
+/**
+ * Fluent Forms' importer, found on the site without a real Fluent table.
+ */
+class Test_Get_Started_Fluent_Importer extends \SRFM\Inc\Migrator\Importers\Fluent_Importer {
+	/**
+	 * The plugin is on the site.
+	 *
+	 * @return bool
+	 */
+	public function exist() {
+		return true;
 	}
 }

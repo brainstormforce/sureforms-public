@@ -1804,8 +1804,9 @@ class Test_Analytics extends TestCase {
 	}
 
 	/**
-	 * The comment typed under "Something else" is free text, so it never
-	 * leaves the site; the closed-list reason still does.
+	 * "Something else" no longer takes a comment, but blobs saved before
+	 * can still hold one: free text, so it never leaves the site; the
+	 * closed-list reason still does.
 	 *
 	 * @return void
 	 */

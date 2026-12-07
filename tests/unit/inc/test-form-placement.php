@@ -294,4 +294,52 @@ class Test_Form_Placement extends WP_UnitTestCase {
 
 		$this->assertSame( '', Form_Placement::edit_url( $page ) );
 	}
+
+	/**
+	 * The newest draft page holding the form's own block, for a user who can
+	 * edit it. Another block's "id", a published page, or a user who cannot
+	 * edit the page does not count.
+	 */
+	public function test_find_draft() {
+		wp_set_current_user( self::factory()->user->create( [ 'role' => 'administrator' ] ) );
+		$form  = $this->form();
+		$other = $this->form();
+
+		$this->assertNull( Form_Placement::find_draft( $form ), 'No page yet.' );
+
+		// Another block holds the id; the form block is a different form's.
+		self::factory()->post->create(
+			[
+				'post_type'    => 'page',
+				'post_status'  => 'draft',
+				'post_content' => '<!-- wp:srfm/form {"id":' . $other . '} /--><!-- wp:image {"id":' . $form . '} /-->',
+			]
+		);
+		$this->assertNull( Form_Placement::find_draft( $form ), "Another block's id." );
+
+		self::factory()->post->create(
+			[
+				'post_type'    => 'page',
+				'post_status'  => 'publish',
+				'post_content' => '<!-- wp:srfm/form {"id":' . $form . '} /-->',
+			]
+		);
+		$this->assertNull( Form_Placement::find_draft( $form ), 'Published, not a draft.' );
+
+		$draft = self::factory()->post->create(
+			[
+				'post_type'    => 'page',
+				'post_status'  => 'draft',
+				'post_title'   => "Bob's page",
+				'post_content' => '<!-- wp:srfm/form {"blockId":"a1","id":' . $form . '} /-->',
+			]
+		);
+		$found = Form_Placement::find_draft( $form );
+		$this->assertSame( $draft, $found['id'] );
+		$this->assertSame( "Bob\u{2019}s page", $found['title'] );
+		$this->assertSame( Form_Placement::edit_url( $draft ), $found['edit_url'] );
+
+		wp_set_current_user( self::factory()->user->create( [ 'role' => 'subscriber' ] ) );
+		$this->assertNull( Form_Placement::find_draft( $form ), 'Cannot edit it.' );
+	}
 }

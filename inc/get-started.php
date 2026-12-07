@@ -16,6 +16,7 @@ namespace SRFM\Inc;
 
 use SRFM\Admin\Analytics;
 use SRFM\Inc\Email_Delivery\Status as Email_Delivery_Status;
+use SRFM\Inc\Migrator\Bootstrap as Migrator_Bootstrap;
 use SRFM\Inc\Payments\Stripe\Stripe_Helper;
 use SRFM\Inc\Traits\Get_Instance;
 use WP_Error;
@@ -65,24 +66,12 @@ class Get_Started {
 	public const PRAISE_ACTIONS = [ 'review', 'upgrade' ];
 
 	/**
-	 * What slowed the owner down, asked after an "okay" or "hard" answer, with
-	 * the help each one is pointed to.
+	 * Answers to "Is this form working for you?" after the first real entry:
+	 * thumbs up or down.
 	 *
 	 * @since x.x.x
 	 */
-	public const MOOD_REASONS = [
-		'fields'   => 'docs/sureforms-fields/',
-		'styling'  => 'docs/sureforms-styling-options-in-the-gutenberg-block-editor/',
-		'settings' => 'docs/adjust-form-notification-emails/',
-		'other'    => 'contact/',
-	];
-
-	/**
-	 * Answers to "Did this form do what you needed?" after the first real entry.
-	 *
-	 * @since x.x.x
-	 */
-	public const ENTRY_ANSWERS = [ 'yes', 'partly', 'no' ];
+	public const ENTRY_ANSWERS = [ 'up', 'down' ];
 
 	/**
 	 * Email delivery fixes the setup's email screen handles: installing or
@@ -144,18 +133,6 @@ class Get_Started {
 	private const MAIL_OK_STATES = [ 'ready', 'other_mailer' ];
 
 	/**
-	 * Names of the plugins forms can be imported from, by importer key.
-	 *
-	 * @since x.x.x
-	 */
-	private const IMPORT_SOURCES = [
-		'cf7'     => 'Contact Form 7',
-		'wpforms' => 'WPForms',
-		'gravity' => 'Gravity Forms',
-		'ninja'   => 'Ninja Forms',
-	];
-
-	/**
 	 * Constructor.
 	 *
 	 * @since x.x.x
@@ -165,6 +142,7 @@ class Get_Started {
 		add_filter( 'srfm_rest_api_endpoints', [ $this, 'register_routes' ] );
 		add_action( 'init', [ $this, 'popup_view' ] );
 		add_filter( 'srfm_email_notification', [ $this, 'use_test_recipient' ], 10, 4 );
+		add_action( 'srfm_form_submit', [ $this, 'clear_used_test_recipient' ] );
 		add_action( 'deleted_post', [ $this, 'forget_form' ] );
 	}
 
@@ -423,24 +401,29 @@ class Get_Started {
 					'required' => true,
 					'type'     => 'integer',
 				],
+				// Needed unless `clear` is set.
 				'email'   => [
-					'required' => true,
-					'type'     => 'string',
-					'format'   => 'email',
+					'type'   => 'string',
+					'format' => 'email',
+				],
+				// Drop this form's test recipient (the test popup closed).
+				'clear'   => [
+					'type'    => 'boolean',
+					'default' => false,
 				],
 			],
 		];
-		$endpoints['get-started/state']          = [
+		$endpoints['get-started/state']         = [
 			'methods'             => 'GET',
 			'callback'            => [ $this, 'rest_state' ],
 			'permission_callback' => [ Helper::class, 'get_items_permissions_check' ],
 		];
-		$endpoints['get-started/hide']           = [
+		$endpoints['get-started/hide']          = [
 			'methods'             => 'POST',
 			'callback'            => [ $this, 'rest_hide' ],
 			'permission_callback' => [ Helper::class, 'get_items_permissions_check' ],
 		];
-		$endpoints['get-started/minimize']       = [
+		$endpoints['get-started/minimize']      = [
 			'methods'             => 'POST',
 			'callback'            => [ $this, 'rest_minimize' ],
 			'permission_callback' => [ Helper::class, 'get_items_permissions_check' ],
@@ -451,12 +434,17 @@ class Get_Started {
 				],
 			],
 		];
-		$endpoints['get-started/show']           = [
+		$endpoints['get-started/show']          = [
 			'methods'             => 'POST',
 			'callback'            => [ $this, 'rest_show' ],
 			'permission_callback' => [ Helper::class, 'get_items_permissions_check' ],
 		];
-		$endpoints['get-started/confirm']        = [
+		$endpoints['get-started/ready-dismiss'] = [
+			'methods'             => 'POST',
+			'callback'            => [ $this, 'rest_ready_dismiss' ],
+			'permission_callback' => [ Helper::class, 'get_items_permissions_check' ],
+		];
+		$endpoints['get-started/confirm']       = [
 			'methods'             => 'POST',
 			'callback'            => [ $this, 'rest_confirm' ],
 			'permission_callback' => [ Helper::class, 'get_items_permissions_check' ],
@@ -473,7 +461,7 @@ class Get_Started {
 				],
 			],
 		];
-		$endpoints['get-started/mood'] = [
+		$endpoints['get-started/mood']           = [
 			'methods'             => 'POST',
 			'callback'            => [ $this, 'rest_mood' ],
 			'permission_callback' => [ Helper::class, 'get_items_permissions_check' ],
@@ -482,11 +470,6 @@ class Get_Started {
 					'required' => true,
 					'type'     => 'string',
 					'enum'     => self::MOODS,
-				],
-				// The follow-up to an "okay" or "hard" answer already sent.
-				'reason'  => [
-					'type' => 'string',
-					'enum' => array_keys( self::MOOD_REASONS ),
 				],
 				'form_id' => [
 					'required' => true,
@@ -637,7 +620,8 @@ class Get_Started {
 
 	/**
 	 * REST: send the next test's notification to another address, for this
-	 * test only. The form's own settings stay as they are.
+	 * test only. The form's own settings stay as they are. With `clear`, drop
+	 * that address again.
 	 *
 	 * @param WP_REST_Request $request Request.
 	 * @since x.x.x
@@ -650,7 +634,12 @@ class Get_Started {
 		}
 
 		$form_id = Helper::get_integer_value( $request->get_param( 'form_id' ) );
-		$email   = sanitize_email( Helper::get_string_value( $request->get_param( 'email' ) ) );
+		if ( rest_sanitize_boolean( $request->get_param( 'clear' ) ) ) {
+			$this->clear_test_recipient( $form_id );
+			return new WP_REST_Response( [ 'success' => true ], 200 );
+		}
+
+		$email = sanitize_email( Helper::get_string_value( $request->get_param( 'email' ) ) );
 		if ( $form_id <= 0 || ! is_email( $email ) || SRFM_FORMS_POST_TYPE !== get_post_type( $form_id ) ) {
 			return new WP_Error( 'srfm_invalid_test_recipient', __( 'Enter a valid email address.', 'sureforms' ), [ 'status' => 400 ] );
 		}
@@ -700,6 +689,50 @@ class Get_Started {
 
 		$parsed['to'] = Helper::get_string_value( $test['email'] );
 		return $parsed;
+	}
+
+	/**
+	 * Once a test's notifications are sent, its recipient is done with: later
+	 * submissions from this browser go to the form's own recipients again.
+	 * Runs on srfm_form_submit, after the emails; srfm_submission_accepted
+	 * (record_entry) fires before them, too early to drop it.
+	 *
+	 * @param array<string,mixed> $response The submission's result.
+	 * @since x.x.x
+	 * @return void
+	 */
+	public function clear_used_test_recipient( $response ) {
+		$form_id = Helper::get_integer_value( is_array( $response ) ? ( $response['form_id'] ?? 0 ) : 0 );
+		if ( $form_id > 0 ) {
+			$this->clear_test_recipient( $form_id );
+		}
+	}
+
+	/**
+	 * Drop the test recipient this browser carries for a form: its transient
+	 * and its cookie. One set for another form is left alone.
+	 *
+	 * @param int $form_id Form ID.
+	 * @since x.x.x
+	 * @return void
+	 */
+	private function clear_test_recipient( $form_id ) {
+		$token = isset( $_COOKIE[ self::TEST_RECIPIENT_COOKIE ] ) ? sanitize_key( wp_unslash( $_COOKIE[ self::TEST_RECIPIENT_COOKIE ] ) ) : '';
+		if ( '' === $token ) {
+			return;
+		}
+
+		$test = get_transient( self::TEST_RECIPIENT_PREFIX . $token );
+		if ( is_array( $test ) && Helper::get_integer_value( $test['form_id'] ?? 0 ) !== $form_id ) {
+			return;
+		}
+
+		// Gone or expired: the cookie is dropped all the same.
+		delete_transient( self::TEST_RECIPIENT_PREFIX . $token );
+		unset( $_COOKIE[ self::TEST_RECIPIENT_COOKIE ] );
+		if ( ! headers_sent() ) {
+			setcookie( self::TEST_RECIPIENT_COOKIE, '', time() - HOUR_IN_SECONDS, defined( 'COOKIEPATH' ) ? constant( 'COOKIEPATH' ) : '/', defined( 'COOKIE_DOMAIN' ) ? constant( 'COOKIE_DOMAIN' ) : '', is_ssl(), true );
+		}
 	}
 
 	/**
@@ -753,6 +786,26 @@ class Get_Started {
 
 		$saved = $this->get_saved();
 		unset( $saved['hidden'] );
+		Helper::update_srfm_option( self::OPTION_KEY, $saved );
+
+		return new WP_REST_Response( [ 'success' => true ], 200 );
+	}
+
+	/**
+	 * REST: the owner closed the "You're all set" banner. Kept per site.
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @since x.x.x
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public function rest_ready_dismiss( $request ) {
+		$denied = $this->verify_nonce( $request );
+		if ( $denied ) {
+			return $denied;
+		}
+
+		$saved                       = $this->get_saved();
+		$saved['ready_dismissed_at'] = time();
 		Helper::update_srfm_option( self::OPTION_KEY, $saved );
 
 		return new WP_REST_Response( [ 'success' => true ], 200 );
@@ -818,7 +871,6 @@ class Get_Started {
 		}
 
 		$mood    = Helper::get_string_value( $request->get_param( 'mood' ) );
-		$reason  = Helper::get_string_value( $request->get_param( 'reason' ) );
 		$form_id = absint( $request->get_param( 'form_id' ) );
 		$denied  = $this->check_form( $form_id );
 		if ( $denied ) {
@@ -826,10 +878,6 @@ class Get_Started {
 		}
 
 		$answer = $this->get_form_mood( $form_id );
-
-		if ( '' !== $reason ) {
-			return $this->save_mood_reason( $answer, $reason, $form_id );
-		}
 
 		if ( ! empty( $answer['mood'] ) ) {
 			return new WP_REST_Response( [ 'success' => true ], 200 );
@@ -920,7 +968,7 @@ class Get_Started {
 	}
 
 	/**
-	 * REST: answer to "Did this form do what you needed?". Asked once per site.
+	 * REST: answer to "Is this form working for you?". Asked once per site.
 	 *
 	 * @param WP_REST_Request $request Request.
 	 * @since x.x.x
@@ -969,16 +1017,21 @@ class Get_Started {
 		$real_done = ! empty( $saved['real_entry_at'] );
 		$ai_done   = ! empty( get_option( 'srfm_ai_auth_user_email' ) );
 
+		// Shown on the done rows: "<title> created".
+		$first_title = $first ? self::plain_title( $first ) : '';
+
 		$items = $import_mode ? $this->get_import_items( $imported, $published, $saved ) : [
 			[
-				'id'   => 'build',
-				'done' => (bool) $first,
-				'url'  => admin_url( 'admin.php?page=sureforms_menu&srfm-activation-redirect=1#/onboarding/goal' ),
+				'id'    => 'build',
+				'done'  => (bool) $first,
+				'url'   => admin_url( 'admin.php?page=sureforms_menu&srfm-activation-redirect=1#/onboarding/goal' ),
+				'title' => $first_title,
 			],
 			[
-				'id'   => 'publish',
-				'done' => (bool) $published,
-				'url'  => $first ? get_edit_post_link( $first, 'raw' ) : '',
+				'id'    => 'publish',
+				'done'  => (bool) $published,
+				'url'   => $first ? get_edit_post_link( $first, 'raw' ) : '',
+				'title' => $first_title,
 			],
 		];
 
@@ -1006,13 +1059,15 @@ class Get_Started {
 		if ( ! $import_mode ) {
 			$placement = $published ? Form_Placement::find( $published ) : null;
 			$items[]   = [
-				'id'        => 'site',
-				'done'      => $published && ( $placement || self::is_instant_form( $published ) ),
-				'url'       => $published ? get_permalink( $published ) : '',
-				'form_id'   => $published,
-				'title'     => $published ? Helper::get_string_value( get_the_title( $published ) ) : '',
-				'instant'   => $published && self::is_instant_form( $published ),
-				'placed_on' => $placement ? $placement['title'] : '',
+				'id'         => 'site',
+				'done'       => $published && ( $placement || self::is_instant_form( $published ) ),
+				'url'        => $published ? get_permalink( $published ) : '',
+				'form_id'    => $published,
+				'title'      => $published ? self::plain_title( $published ) : '',
+				'instant'    => $published && self::is_instant_form( $published ),
+				'placed_on'  => $placement ? $placement['title'] : '',
+				// The page's link, for sharing it once the form is on it.
+				'placed_url' => $placement ? $placement['url'] : '',
 			];
 		}
 
@@ -1049,7 +1104,7 @@ class Get_Started {
 					// What the dashboard needs to share the form: its link only
 					// works for visitors while Instant Form is on.
 					'form_id' => $published ? $published : 0,
-					'title'   => $published ? Helper::get_string_value( get_the_title( $published ) ) : '',
+					'title'   => $published ? self::plain_title( $published ) : '',
 					'instant' => $published && self::is_instant_form( $published ),
 				],
 				[
@@ -1061,26 +1116,35 @@ class Get_Started {
 			]
 		);
 
+		// The test is never required: it keeps its place but does not hold
+		// the list open (the dashboard and editor count the same way).
 		$required_open = array_filter(
 			$items,
 			static function ( $item ) {
-				return empty( $item['optional'] ) && ! $item['done'];
+				return empty( $item['optional'] ) && 'test' !== $item['id'] && ! $item['done'];
 			}
 		);
 
+		$show = empty( $saved['hidden'] ) && ! empty( $required_open );
+
 		return [
-			'show'          => empty( $saved['hidden'] ) && ! empty( $required_open ),
+			'show'            => $show,
 			// Folded to one line by the owner.
-			'minimized'     => ! empty( $saved['minimized'] ),
+			'minimized'       => ! empty( $saved['minimized'] ),
 			// Hidden (before lists could be minimized) with work left: Quick
 			// Access offers to bring it back.
-			'can_restore'   => ! empty( $saved['hidden'] ) && ! empty( $required_open ),
-			'items'         => $items,
-			'goal'          => $this->get_goal(),
+			'can_restore'     => ! empty( $saved['hidden'] ) && ! empty( $required_open ),
+			'items'           => $items,
+			'goal'            => $this->get_goal(),
 			// The question waits for a real entry and goes once answered.
-			'ask_feedback'  => $real_done && empty( $saved['entry_feedback'] ),
-			'feedback'      => Helper::get_string_value( $saved['entry_feedback'] ?? '' ),
-			'feedback_form' => $real_done ? Helper::get_string_value( get_the_title( Helper::get_integer_value( $saved['real_entry_form'] ?? 0 ) ) ) : '',
+			'ask_feedback'    => $real_done && empty( $saved['entry_feedback'] ),
+			'feedback'        => Helper::get_string_value( $saved['entry_feedback'] ?? '' ),
+			'feedback_form'   => $real_done ? self::plain_title( Helper::get_integer_value( $saved['real_entry_form'] ?? 0 ) ) : '',
+			// The owner closed the "You're all set" banner.
+			'ready_dismissed' => ! empty( $saved['ready_dismissed_at'] ),
+			// Forms already in another plugin that the migrator can bring over.
+			// Only read when the list shows: the dashboard leaves it out otherwise.
+			'import'          => $import_mode || ! $show ? null : $this->get_import_offer( $first ),
 		];
 	}
 
@@ -1104,14 +1168,17 @@ class Get_Started {
 
 		$queried = [];
 		if ( $full ) {
-			$mail    = Email_Delivery_Status::get_status();
-			$queried = [
+			$mail     = Email_Delivery_Status::get_status();
+			$embedded = $form_id ? Form_Placement::find( Helper::get_integer_value( $form_id ) ) : null;
+			$queried  = [
 				// Email delivery and AI moved here from the setup screens.
 				'mail_ok'     => in_array( $mail['state'] ?? '', self::MAIL_OK_STATES, true ),
 				'mail_failed' => 'attention' === ( $mail['state'] ?? '' ),
 				'mail_url'    => $this->get_mail_url( $mail ),
 				// The first published page or post the form is on, for its status line.
-				'embedded_on' => $form_id ? Form_Placement::find( Helper::get_integer_value( $form_id ) ) : null,
+				'embedded_on' => $embedded,
+				// A page made for the form but not published yet ("Publish it").
+				'draft_page'  => $form_id && ! $embedded ? Form_Placement::find_draft( Helper::get_integer_value( $form_id ) ) : null,
 				// A payment form takes no money until Stripe is connected.
 				'stripe'      => $this->form_has_payment( Helper::get_integer_value( $form_id ) ) ? [
 					'connected' => Stripe_Helper::is_stripe_connected(),
@@ -1141,14 +1208,6 @@ class Get_Started {
 			'review_url'          => 'https://wordpress.org/support/plugin/sureforms/reviews/?rate=5#new-post',
 			'has_pro'             => Helper::has_pro() || file_exists( WP_PLUGIN_DIR . '/sureforms-pro/sureforms-pro.php' ),
 			'pricing_url'         => esc_url_raw( html_entity_decode( Helper::get_sureforms_website_url( 'pricing', [ 'utm_medium' => 'publish-praise' ] ), ENT_QUOTES ) ),
-			// Where each "what slowed you down" answer points.
-			'mood_help'           => array_map(
-				static function ( $trail ) {
-					// The helper escapes for HTML (&#038;); these go to JS as data.
-					return esc_url_raw( html_entity_decode( Helper::get_sureforms_website_url( $trail, [ 'utm_medium' => 'publish-mood' ] ), ENT_QUOTES ) );
-				},
-				self::MOOD_REASONS
-			),
 			// Asked once; a lead stored by the old setup counts too.
 			'ask_tips'            => empty( $lead['lead'] ) && empty( $lead['email'] ),
 			'lead'                => [
@@ -1265,7 +1324,7 @@ class Get_Started {
 			}
 			$pages[] = [
 				'id'       => $page->ID,
-				'title'    => html_entity_decode( get_the_title( $page ), ENT_QUOTES ),
+				'title'    => self::plain_title( $page ),
 				'status'   => $page->post_status,
 				'builder'  => Form_Placement::page_builder( $page->ID ),
 				'has_form' => Form_Placement::page_has_form( $page->ID, $form_id ),
@@ -1331,7 +1390,7 @@ class Get_Started {
 			[
 				'post_type'    => 'page',
 				'post_status'  => 'draft',
-				'post_title'   => '' !== $title ? $title : get_the_title( $form_id ),
+				'post_title'   => '' !== $title ? $title : Helper::get_string_value( get_post_field( 'post_title', $form_id, 'raw' ) ),
 				'post_content' => self::form_block( $form_id ),
 			],
 			true
@@ -1350,6 +1409,18 @@ class Get_Started {
 			],
 			200
 		);
+	}
+
+	/**
+	 * A post's title as plain text for the React screens: get_the_title()
+	 * texturizes it ("Bob&#8217;s Form"), and React prints entities as typed.
+	 *
+	 * @param int|\WP_Post $post Post ID or object.
+	 * @since x.x.x
+	 * @return string
+	 */
+	public static function plain_title( $post ) {
+		return html_entity_decode( Helper::get_string_value( get_the_title( $post ) ), ENT_QUOTES, get_bloginfo( 'charset' ) );
 	}
 
 	/**
@@ -1377,46 +1448,11 @@ class Get_Started {
 	}
 
 	/**
-	 * The follow-up to an "okay" or "hard" answer: what slowed the owner down.
-	 * Saved once per form, and only after such an answer.
-	 *
-	 * @param array<string,mixed> $answer  This form's answer.
-	 * @param string              $reason  One of MOOD_REASONS.
-	 * @param int                 $form_id Form ID.
-	 * @since x.x.x
-	 * @return WP_REST_Response
-	 */
-	private function save_mood_reason( $answer, $reason, $form_id ) {
-		$mood = Helper::get_string_value( $answer['mood'] ?? '' );
-		if ( ! in_array( $mood, [ 'okay', 'hard' ], true ) || ! empty( $answer['reason'] ) ) {
-			return new WP_REST_Response( [ 'success' => true ], 200 );
-		}
-
-		$answer['reason'] = $reason;
-		$this->save_form_mood( $form_id, $answer );
-
-		$created_via = Helper::get_string_value( get_post_meta( $form_id, '_srfm_created_via', true ) );
-
-		Analytics::events()->track(
-			'publish_mood_reason',
-			$reason,
-			[
-				'mood'        => $mood,
-				'created_via' => $created_via,
-				'goal'        => $this->get_goal(),
-			]
-		);
-		$this->track_mood_totals( 'reason_' . $reason, $created_via );
-
-		return new WP_REST_Response( [ 'success' => true ], 200 );
-	}
-
-	/**
 	 * One form's answer to "How was building this form?".
 	 *
 	 * @param int $form_id Form ID.
 	 * @since x.x.x
-	 * @return array<string,mixed> mood, reason and praise, each when given.
+	 * @return array<string,mixed> mood and praise, each when given.
 	 */
 	private function get_form_mood( $form_id ) {
 		return Helper::get_array_value( $this->get_form_data( $form_id )['mood'] ?? [] );
@@ -1468,7 +1504,7 @@ class Get_Started {
 	}
 
 	/**
-	 * Saved totals: answers per mood and reason, or praise clicks.
+	 * Saved totals: answers per mood, or praise clicks.
 	 *
 	 * @param string $which mood or praise.
 	 * @since x.x.x
@@ -1483,7 +1519,7 @@ class Get_Started {
 	 * Add one answer to the site's totals and send them. The one-time
 	 * publish_mood event only holds the first answer.
 	 *
-	 * @param string $key         easy, okay, hard or reason_<reason>.
+	 * @param string $key         easy, okay or hard.
 	 * @param string $created_via How the form was started.
 	 * @since x.x.x
 	 * @return void
@@ -1491,7 +1527,7 @@ class Get_Started {
 	private function track_mood_totals( $key, $created_via ) {
 		$counts         = $this->count_moods( 'mood' );
 		$counts[ $key ] = absint( $counts[ $key ] ?? 0 ) + 1;
-		if ( '' !== $created_via && in_array( $key, self::MOODS, true ) ) {
+		if ( '' !== $created_via ) {
 			$counts[ $key . '_' . $created_via ] = absint( $counts[ $key . '_' . $created_via ] ?? 0 ) + 1;
 		}
 		Helper::update_srfm_option( 'publish_mood_counts', $counts );
@@ -1578,6 +1614,74 @@ class Get_Started {
 	}
 
 	/**
+	 * The "Already collecting responses elsewhere?" offer: form plugins on the
+	 * site that the migrator imports from, and its screen. Null when there are
+	 * none, or forms were imported already.
+	 *
+	 * @param int $first The owner's first built form, 0 when there is none.
+	 * @since x.x.x
+	 * @return array{from:array<int,string>,url:string}|null
+	 */
+	private function get_import_offer( $first ) {
+		// The plugin probes first: they are cheap (Fluent: one table lookup,
+		// when the plugin is inactive), and most sites have none of them.
+		$from = [];
+		foreach ( Migrator_Bootstrap::get_instance()->get_importers() as $importer ) {
+			// exist() checks for the plugin only (Fluent: its table and one row).
+			if ( $importer->exist() ) {
+				$from[] = $importer->get_title();
+			}
+		}
+		if ( empty( $from ) ) {
+			return null;
+		}
+
+		// Forms were imported already. get_state() only reads the imported
+		// forms when none was built here, so with a built form look for one.
+		if ( $first && $this->has_live_imported_form() ) {
+			return null;
+		}
+
+		return [
+			'from' => $from,
+			'url'  => admin_url( 'admin.php?page=sureforms_form_settings&tab=migration-settings' ),
+		];
+	}
+
+	/**
+	 * Whether any form the migrator brought in still exists. Stops at the
+	 * first one found.
+	 *
+	 * @since x.x.x
+	 * @return bool
+	 */
+	private function has_live_imported_form() {
+		$map = get_option( 'srfm_imported_forms_map', [] );
+		if ( ! is_array( $map ) ) {
+			return false;
+		}
+		foreach ( $map as $srfm_id => $entry ) {
+			$post = get_post( absint( $srfm_id ) );
+			if ( is_array( $entry ) && $post && SRFM_FORMS_POST_TYPE === $post->post_type && 'trash' !== $post->post_status ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * A migrator source's plugin name.
+	 *
+	 * @param string $key Source key.
+	 * @since x.x.x
+	 * @return string '' for an unknown source.
+	 */
+	private function get_importer_title( $key ) {
+		$importer = Migrator_Bootstrap::get_instance()->get_importer( $key );
+		return $importer ? $importer->get_title() : '';
+	}
+
+	/**
 	 * The first imported form, optionally with a given status.
 	 *
 	 * @param array<int,array<string,mixed>> $imported Imported forms.
@@ -1606,7 +1710,8 @@ class Get_Started {
 	 */
 	private function get_import_items( array $imported, $published, array $saved ) {
 		$keys   = array_unique( array_column( $imported, 'source_key' ) );
-		$source = 1 === count( $keys ) && isset( self::IMPORT_SOURCES[ $keys[0] ] ) ? self::IMPORT_SOURCES[ $keys[0] ] : __( 'another plugin', 'sureforms' );
+		$name   = 1 === count( $keys ) ? $this->get_importer_title( Helper::get_string_value( reset( $keys ) ) ) : '';
+		$source = '' !== $name ? $name : __( 'another plugin', 'sureforms' );
 		$draft  = $this->first_imported( $imported, 'draft' );
 		$review = $published ? $published : ( $draft ? $draft : $this->first_imported( $imported ) );
 
@@ -1622,7 +1727,7 @@ class Get_Started {
 				'id'    => 'publish_import',
 				'done'  => (bool) $published,
 				'url'   => get_edit_post_link( $draft ? $draft : $review, 'raw' ),
-				'title' => get_the_title( $review ),
+				'title' => self::plain_title( $review ),
 			],
 		];
 
@@ -1724,7 +1829,7 @@ class Get_Started {
 		foreach ( $rows as $post_id => $content ) {
 			if ( preg_match( $regex, $content ) ) {
 				$pages[] = [
-					'title'    => get_the_title( $post_id ),
+					'title'    => self::plain_title( $post_id ),
 					'edit_url' => Helper::get_string_value( get_edit_post_link( $post_id, 'raw' ) ),
 				];
 			}

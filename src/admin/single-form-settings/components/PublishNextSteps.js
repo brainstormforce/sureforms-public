@@ -32,6 +32,8 @@ import PraiseDialog from './PraiseDialog';
 import { trackShare, useDialogRoot } from '@Admin/components/share-form/utils';
 import { cn } from '@Utils/Helpers';
 import {
+	countsTowardsDone,
+	mailActionLabel,
 	mailStepCopy,
 	siteStepCopy,
 	stripeStepCopy,
@@ -87,40 +89,14 @@ const MOODS = [
 	[ 'hard', '🙁', __( 'Difficult', 'sureforms' ) ],
 ];
 
-// After "okay" or "hard": what slowed the owner down, the reply, and the help
-// link's label. Keys match Get_Started::MOOD_REASONS, which has the links.
-const MOOD_REASONS = [
-	[
-		'fields',
-		__( 'Finding the right fields', 'sureforms' ),
-		__( 'This guide covers every field and when to use it.', 'sureforms' ),
-		__( 'Read the field guide', 'sureforms' ),
-	],
-	[
-		'styling',
-		__( 'Styling and layout', 'sureforms' ),
-		__( 'Here is how to style your form in the editor.', 'sureforms' ),
-		__( 'Read the styling guide', 'sureforms' ),
-	],
-	[
-		'settings',
-		__( 'Settings and notifications', 'sureforms' ),
-		__( 'Here is how to set up who gets emailed, and what.', 'sureforms' ),
-		__( 'Read the notifications guide', 'sureforms' ),
-	],
-	[
-		'other',
-		__( 'Something else', 'sureforms' ),
-		__( 'Tell us what happened and our team will help.', 'sureforms' ),
-		__( 'Contact support', 'sureforms' ),
-	],
-];
+// How long the thanks for an "okay" or "hard" answer stays.
+const MOOD_THANKS_MS = 4000;
 
 /**
  * The mark at the start of a checklist row.
  *
  * @param {Object} props       Props.
- * @param {string} props.state done, open, waiting or warning.
+ * @param {string} props.state done, open, waiting, warning or try.
  */
 const StepMark = ( { state } ) => {
 	if ( 'waiting' === state ) {
@@ -159,29 +135,51 @@ const StepMark = ( { state } ) => {
  *
  * @param {Object}      props            Props.
  * @param {string}      props.state      done, open, waiting or warning.
+ * @param {string}      props.mark       The mark's state, when not the row's.
  * @param {string}      props.title      What to do.
- * @param {string}      props.detail     Help, or the outcome.
+ * @param {string}      props.badge      A small label after the title, such as "Try it".
+ * @param {JSX.Element} props.detail     Help, or the outcome.
  * @param {boolean}     props.expanded   Show the help and the action.
  * @param {boolean}     props.keepAction Show the action on a done row too.
+ * @param {boolean}     props.current    The one required row to do next.
  * @param {JSX.Element} props.children   The row's action.
  */
 const Step = ( {
 	state,
+	mark,
 	title,
+	badge = '',
 	detail,
 	expanded = true,
 	keepAction = false,
+	current = false,
 	children,
 } ) => (
-	<li className="m-0 flex gap-2.5 border-0 border-t border-solid border-border-subtle py-2.5 first:border-t-0 first:pt-0 last:pb-0">
-		<StepMark state={ state } />
+	<li
+		className={ cn(
+			'm-0 flex gap-2.5 border-0 border-t border-solid border-border-subtle py-2.5 first:border-t-0 first:pt-0 last:pb-0',
+			current &&
+				'-mx-2 rounded-md border-t-0 bg-brand-background-50 px-2 first:pt-2.5 last:pb-2.5'
+		) }
+	>
+		<StepMark state={ mark || state } />
 		<div className="flex min-w-0 flex-1 flex-col gap-1">
+			{ current && (
+				<Text size={ 12 } weight={ 600 } className="text-brand-800">
+					{ __( 'Next up', 'sureforms' ) }
+				</Text>
+			) }
 			<Text
 				size={ 14 }
 				weight={ expanded && 'done' !== state ? 600 : 500 }
 				color={ 'done' === state ? 'secondary' : 'primary' }
 			>
 				{ title }
+				{ badge && (
+					<span className="ml-1.5 inline-block rounded-full border border-solid border-border-subtle bg-background-secondary px-1.5 align-middle text-[11px] font-semibold leading-4 text-text-tertiary">
+						{ badge }
+					</span>
+				) }
 			</Text>
 			{ expanded && detail && (
 				<Text size={ 12 } color="secondary">
@@ -430,20 +428,19 @@ const PublishNextSteps = ( { formId } ) => {
 	// on (they cost queries on every editor load); they are read here, once
 	// the panel opens.
 	const [ data, setData ] = useState( window.srfmPublishSteps || {} );
-	const { permalink, notifications, instantForm, formTitle } = useSelect(
-		( select ) => {
+	const { permalink, notifications, instantForm, formTitle, postStatus } =
+		useSelect( ( select ) => {
 			const editor = select( 'core/editor' );
 			const meta = editor.getEditedPostAttribute( 'meta' ) || {};
 			return {
+				postStatus: editor.getCurrentPostAttribute( 'status' ),
 				permalink: editor.getPermalink(),
 				notifications: meta._srfm_email_notification,
 				instantForm: !! meta._srfm_instant_form_settings
 					?.enable_instant_form,
 				formTitle: editor.getEditedPostAttribute( 'title' ),
 			};
-		},
-		[]
-	);
+		}, [] );
 
 	// Instant Form, switched from here: saved at once, like the header's
 	// switch would be once the form is updated, so the link works right away.
@@ -465,6 +462,14 @@ const PublishNextSteps = ( { formId } ) => {
 	// Where visitors find the form. Read again when the owner comes back from
 	// a page opened from "Add your form to your site": they may have updated it.
 	const [ placement, setPlacement ] = useState( data.embedded_on || null );
+	// Not known until the editor state is read: the page-load copy leaves the
+	// placement out, so a placed form would flash "not reachable" otherwise.
+	const [ placementKnown, setPlacementKnown ] = useState(
+		undefined !== data.embedded_on
+	);
+	// A draft page made from "Create a new page": { id, title, edit_url }. From
+	// the dialog in this session, or the server's `draft_page` after a reload.
+	const [ draftPage, setDraftPage ] = useState( data.draft_page || null );
 	const siteOpened = useRef( false );
 	// Stripe is connected in another tab, so it is read again on return too.
 	const stripeOpened = useRef( false );
@@ -478,8 +483,12 @@ const PublishNextSteps = ( { formId } ) => {
 				}
 				setData( ( now ) => ( { ...now, ...res } ) );
 				setPlacement( res.embedded_on || null );
+				setPlacementKnown( true );
+				if ( undefined !== res.draft_page ) {
+					setDraftPage( res.draft_page || null );
+				}
 			} )
-			.catch( () => {} );
+			.catch( () => setPlacementKnown( true ) );
 	}, [ formId ] );
 	useEffect( () => {
 		const refresh = () => {
@@ -494,6 +503,9 @@ const PublishNextSteps = ( { formId } ) => {
 						return;
 					}
 					setPlacement( res.embedded_on || null );
+					if ( undefined !== res.draft_page ) {
+						setDraftPage( res.draft_page || null );
+					}
 					setData( ( now ) => ( { ...now, stripe: res.stripe } ) );
 				} )
 				.catch( () => {} );
@@ -539,6 +551,9 @@ const PublishNextSteps = ( { formId } ) => {
 	// notification settings stay as they are (Get_Started::use_test_recipient).
 	const [ testEmail, setTestEmail ] = useState( '' );
 	const [ testToken, setTestToken ] = useState( '' );
+	// Read by the wait's timer, which outlives the render that started it.
+	const testTokenRef = useRef( '' );
+	testTokenRef.current = testToken;
 	const [ recipientDraft, setRecipientDraft ] = useState( null );
 	const [ recipientError, setRecipientError ] = useState( '' );
 	const testRecipient = testEmail || recipients || data.admin_email || '';
@@ -602,10 +617,14 @@ const PublishNextSteps = ( { formId } ) => {
 	const polls = useRef( 0 );
 
 	const entriesPath = `/sureforms/v1/entries/list?form_id=${ formId }&status=all&per_page=1`;
+	// Read again after a test: until then the popup does not say whether
+	// its notification went out.
+	const [ mailRead, setMailRead ] = useState( false );
 	const readMail = () =>
 		apiFetch( { path: '/sureforms/v1/email-delivery/status' } )
 			.then( setMail )
-			.catch( () => {} );
+			.catch( () => {} )
+			.finally( () => setMailRead( true ) );
 
 	// Entries off: responses are not stored and the entries route is gone,
 	// so the form's own "submitted" message is the only signal.
@@ -627,18 +646,47 @@ const PublishNextSteps = ( { formId } ) => {
 
 	const openTest = () => {
 		polls.current = 0;
+		setMailRead( false );
 		setTest( 'waiting' );
 		setPopup( 'test' );
 	};
 
+	// The test-only recipient ends with the popup, so a later real response
+	// notifies the saved recipients. The address a received test went to is
+	// kept for the inbox check. `keepEmail`: the caller still has to find out
+	// whether a test came in, and drops the address itself if none did.
+	const clearTestRecipient = ( keepEmail = false ) => {
+		if ( ! testTokenRef.current ) {
+			return;
+		}
+		testTokenRef.current = '';
+		apiFetch( {
+			path: '/sureforms/v1/get-started/test-recipient',
+			method: 'POST',
+			data: { form_id: formId, clear: true },
+		} ).catch( () => {} );
+		setTestToken( '' );
+		if ( ! keepEmail && 'received' !== test ) {
+			setTestEmail( '' );
+		}
+	};
+
 	// Closed before an entry came in: check once more, else say none came.
-	const closeTest = () => {
-		setPopup( '' );
+	// `next` is the popup to open instead, e.g. email delivery.
+	const closeTest = ( next = '' ) => {
+		// The address stays until the check below knows whether the test
+		// came in: a test submitted just before closing still went there.
+		clearTestRecipient( true );
+		setPopup( next );
 		if ( 'received' === test ) {
 			return;
 		}
-		if ( ! storesEntries ) {
+		const missed = () => {
+			setTestEmail( '' );
 			setTest( ( now ) => ( 'waiting' === now ? 'missed' : now ) );
+		};
+		if ( ! storesEntries ) {
+			missed();
 			return;
 		}
 		apiFetch( { path: entriesPath } )
@@ -648,9 +696,9 @@ const PublishNextSteps = ( { formId } ) => {
 					setTest( 'received' );
 					return readMail();
 				}
-				setTest( ( now ) => ( 'waiting' === now ? 'missed' : now ) );
+				missed();
 			} )
-			.catch( () => setTest( 'missed' ) );
+			.catch( missed );
 	};
 
 	// The form in the popup posts this with its success message (not on a
@@ -724,6 +772,7 @@ const PublishNextSteps = ( { formId } ) => {
 			polls.current += 1;
 			if ( polls.current > POLL_LIMIT ) {
 				clearInterval( timer );
+				clearTestRecipient();
 				setTest( 'missed' );
 				setPopup( '' );
 				return;
@@ -750,26 +799,30 @@ const PublishNextSteps = ( { formId } ) => {
 	};
 
 	// How was it? Asked once per form. "Easy" opens a congratulations popup
-	// with a review ask; "okay" or "hard" asks what slowed the owner down and
-	// points to help for it.
+	// with a review ask; "okay" or "hard" says thanks in the question's place,
+	// at the question's height so nothing below slides under the cursor right
+	// after the click, then the thanks and its place go.
 	const [ mood, setMood ] = useState( data.ask_mood ? '' : 'given' );
-	const [ moodReason, setMoodReason ] = useState( '' );
-	const sendMood = ( value, reason = '' ) => {
+	const moodSlot = useRef( null );
+	const [ moodHeight, setMoodHeight ] = useState( 0 );
+	const pickMood = ( value ) => {
+		if ( 'easy' !== value ) {
+			setMoodHeight( moodSlot.current?.offsetHeight || 0 );
+		}
+		setMood( value );
 		apiFetch( {
 			path: '/sureforms/v1/get-started/mood',
 			method: 'POST',
-			data: { mood: value, form_id: formId, ...( reason && { reason } ) },
+			data: { mood: value, form_id: formId },
 		} ).catch( () => {} );
 	};
-	const pickMood = ( value ) => {
-		setMood( value );
-		sendMood( value );
-	};
-	const pickReason = ( reason ) => {
-		setMoodReason( reason );
-		sendMood( mood, reason );
-	};
-	const reasonReply = MOOD_REASONS.find( ( [ key ] ) => key === moodReason );
+	useEffect( () => {
+		if ( ! [ 'okay', 'hard' ].includes( mood ) ) {
+			return;
+		}
+		const timer = setTimeout( () => setMood( 'given' ), MOOD_THANKS_MS );
+		return () => clearTimeout( timer );
+	}, [ mood ] );
 
 	// AI sign-in runs on another site, so it gets a popup window rather than
 	// the modal. The dashboard page it returns to posts back and closes it.
@@ -883,7 +936,6 @@ const PublishNextSteps = ( { formId } ) => {
 		mail?.action?.url ||
 		mail?.links?.setup ||
 		data.mail_url;
-	const mailFixLabel = mail?.action?.label;
 
 	// Test entry row.
 	let testState = 'open';
@@ -901,6 +953,7 @@ const PublishNextSteps = ( { formId } ) => {
 		);
 	} else if ( 'received' === test ) {
 		testState = 'done';
+		testDetail = __( 'Test response received.', 'sureforms' );
 	}
 
 	// Email row, from the live status once it has been read.
@@ -956,15 +1009,60 @@ const PublishNextSteps = ( { formId } ) => {
 	}
 	let siteDetail = siteStepCopy().text;
 	if ( placement?.title ) {
-		siteDetail = sprintf(
-			/* translators: %s: title of the page the form is on. */
-			__( 'On %s. Visitors can use it there.', 'sureforms' ),
-			placement.title
+		// The title goes in as a node, never through the translation's markup.
+		siteDetail = createInterpolateElement(
+			__( 'On page: <a/>', 'sureforms' ),
+			{
+				a: placement.url ? (
+					<a
+						className="inline-flex items-center gap-0.5 text-link-primary"
+						href={ placement.url }
+						target="_blank"
+						rel="noopener noreferrer"
+					>
+						{ sprintf(
+							/* translators: %s: title of the page the form is on. */
+							__( '"%s"', 'sureforms' ),
+							placement.title
+						) }
+						<ExternalLink className="size-3" aria-hidden="true" />
+					</a>
+				) : (
+					<span>
+						{ sprintf(
+							/* translators: %s: title of the page the form is on. */
+							__( '"%s"', 'sureforms' ),
+							placement.title
+						) }
+					</span>
+				),
+			}
 		);
 	} else if ( instantForm ) {
 		siteDetail = __(
 			'Instant Form is on: anyone with the link can open it.',
 			'sureforms'
+		);
+	} else if ( draftPage?.edit_url ) {
+		// Made from "Create a new page", not published yet: visitors cannot
+		// see it until it is.
+		siteDetail = createInterpolateElement(
+			__( 'Draft page created · <a>Publish it</a>', 'sureforms' ),
+			{
+				a: (
+					// eslint-disable-next-line jsx-a11y/anchor-has-content -- Text comes from the translation.
+					<a
+						className="text-link-primary"
+						href={ draftPage.edit_url }
+						target="_blank"
+						rel="noopener noreferrer"
+						// Published in that tab: read the page again on return.
+						onClick={ () => {
+							siteOpened.current = true;
+						} }
+					/>
+				),
+			}
 		);
 	}
 
@@ -1006,17 +1104,62 @@ const PublishNextSteps = ( { formId } ) => {
 		mailNeededSetup.current = true;
 	}
 	const required = [
-		'done',
-		...( mailNeededSetup.current ? [ mailOk ? 'done' : mailState ] : [] ),
-		...( stripeState ? [ stripeState ] : [] ),
-		siteState,
-	];
-	const doneCount = required.filter( ( state ) => 'done' === state ).length;
+		{ id: 'publish', done: true },
+		{ id: 'mail', done: !! mailOk },
+		...( stripeState ? [ { id: 'stripe', done: 'done' === stripeState } ] : [] ),
+		{ id: 'site', done: 'done' === siteState },
+	].filter( ( item ) => countsTowardsDone( item, mailNeededSetup.current ) );
+	const doneCount = required.filter( ( item ) => item.done ).length;
+
+	// The one required row to do next, highlighted: email delivery to set up,
+	// then Stripe, then the site.
+	let current = '';
+	if ( mailNeededSetup.current && ! mailOk ) {
+		current = 'mail';
+	} else if ( 'open' === stripeState ) {
+		current = 'stripe';
+	} else if ( 'open' === siteState ) {
+		current = 'site';
+	}
+	// The AI offer, the "how easy" question and tips wait until the required
+	// checks are done. Once shown they stay: a later failure (a test whose
+	// notification bounced, Instant Form switched off) must not pull them
+	// away mid-answer.
+	const extrasShown = useRef( false );
+	if ( doneCount === required.length ) {
+		extrasShown.current = true;
+	}
+	const showExtras = extrasShown.current;
+
+	// WordPress's own "… is now live" line is not true while visitors cannot
+	// reach the form: hidden, and ours says what is left, until it is on a
+	// published page or Instant Form is on. Unknown until the placement is read.
+	// Scheduled or private forms keep WordPress's own line ("is now scheduled").
+	const notReachable =
+		placementKnown && 'open' === siteState && 'publish' === postStatus;
+
+	// After a test: did its notification go out? Only claimed for a form that
+	// notifies someone, once delivery was read after the test.
+	const notifyTo = testEmail || recipients;
+	const mailBroken = mailKnown && ! mailOk;
 
 	return (
 		// Tailwind, and so Force UI, styles apply inside #srfm-next-steps.
 		<div id="srfm-next-steps">
 			<div className="flex w-full flex-col gap-4">
+				{ notReachable && (
+					<>
+						<style>
+							{ '.post-publish-panel__postpublish-header{display:none}' }
+						</style>
+						<Text size={ 14 } weight={ 500 } color="primary">
+							{ __(
+								'Published. Add it to a page so visitors can reach it.',
+								'sureforms'
+							) }
+						</Text>
+					</>
+				) }
 				<Card>
 					<div className="flex flex-col gap-0.5">
 						<Title
@@ -1054,11 +1197,32 @@ const PublishNextSteps = ( { formId } ) => {
 
 						<Step
 							state={ testState }
+							// Ticked once a test comes in, though it is not one of
+							// the checks; until then an open circle and "Try it".
+							mark={ [ 'waiting', 'done' ].includes( testState ) ? testState : 'open' }
 							title={ testStepCopy().title }
+							badge={ 'done' === testState ? '' : __( 'Try it', 'sureforms' ) }
 							detail={ testDetail }
-							expanded={ 'done' !== testState }
+							keepAction
 						>
-							{ permalink && (
+							{ 'done' === testState && storesEntries && (
+								<Button
+									size="sm"
+									variant="link"
+									tag="a"
+									href={
+										entryId
+											? `${ data.entries_url }#/entry/${ entryId }`
+											: data.entries_url
+									}
+									target="_blank"
+									rel="noopener noreferrer"
+									className="no-underline hover:no-underline focus:no-underline"
+								>
+									{ __( 'View test response', 'sureforms' ) }
+								</Button>
+							) }
+							{ 'done' !== testState && permalink && (
 								<Button size="sm" variant="outline" onClick={ openTest }>
 									{ {
 										waiting: __( 'Open form again', 'sureforms' ),
@@ -1067,18 +1231,20 @@ const PublishNextSteps = ( { formId } ) => {
 								</Button>
 							) }
 							{ /* Said before the test, so the owner checks the right inbox. */ }
-							<Text size={ 12 } color="tertiary">
-								{ testEmail || recipients
-									? sprintf(
-									/* translators: %s: email addresses. */
-										__( 'Notifications go to %s.', 'sureforms' ),
-										testEmail || recipients
+							{ 'done' !== testState && (
+								<Text size={ 12 } color="tertiary">
+									{ testEmail || recipients
+										? sprintf(
+											/* translators: %s: email addresses. */
+											__( 'Notifications go to %s.', 'sureforms' ),
+											testEmail || recipients
 								  )
-									: __(
-										'This form sends no notification email.',
-										'sureforms'
+										: __(
+											'This form sends no notification email.',
+											'sureforms'
 								  ) }
-							</Text>
+								</Text>
+							) }
 						</Step>
 
 						{ showMail && (
@@ -1089,6 +1255,7 @@ const PublishNextSteps = ( { formId } ) => {
 								// Its action shows until it is done: never folded away
 								// behind the test.
 								expanded={ 'done' !== mailState }
+								current={ 'mail' === current }
 							>
 								{ mailCheck ? (
 									<>
@@ -1121,10 +1288,8 @@ const PublishNextSteps = ( { formId } ) => {
 											variant="outline"
 											onClick={ () => setPopup( 'mail' ) }
 										>
-											{ mailFixLabel ||
-										( 'warning' === mailState
-											? __( 'Fix email delivery', 'sureforms' )
-											: __( 'Set up email delivery', 'sureforms' ) ) }
+											{ /* One label on every screen; the popup names the plugin. */ }
+											{ mailActionLabel( 'warning' === mailState ) }
 										</Button>
 									)
 								) }
@@ -1136,6 +1301,7 @@ const PublishNextSteps = ( { formId } ) => {
 								state={ stripeState }
 								title={ stripeStepCopy().title }
 								detail={ stripeStepCopy().text }
+								current={ 'stripe' === current }
 							>
 								<Button
 									size="sm"
@@ -1161,6 +1327,7 @@ const PublishNextSteps = ( { formId } ) => {
 							// Always open: a test response is optional, getting the
 							// form in front of visitors is not.
 							keepAction
+							current={ 'site' === current }
 						>
 							<Button
 								size="sm"
@@ -1176,7 +1343,7 @@ const PublishNextSteps = ( { formId } ) => {
 				</Card>
 
 				{ /* Not a checklist row: a bonus offer, gone once AI is connected. */ }
-				{ ! aiGone && (
+				{ showExtras && ! aiGone && (
 					<Card
 						className={ cn(
 							'flex-row items-start border-brand-200 bg-gradient-to-br from-brand-background-50 to-background-primary',
@@ -1238,8 +1405,13 @@ const PublishNextSteps = ( { formId } ) => {
 					</Card>
 				) }
 
-				{ 'given' !== mood && (
-					<div className="flex flex-col gap-2" aria-live="polite">
+				{ showExtras && 'given' !== mood && (
+					<div
+						ref={ moodSlot }
+						className="flex flex-col gap-2"
+						aria-live="polite"
+						style={ moodHeight ? { minHeight: moodHeight } : undefined }
+					>
 						{ 'easy' === mood && (
 							<PraiseDialog
 								formId={ formId }
@@ -1249,70 +1421,10 @@ const PublishNextSteps = ( { formId } ) => {
 								onClose={ () => setMood( 'given' ) }
 							/>
 						) }
-						{ [ 'okay', 'hard' ].includes( mood ) && ! reasonReply && (
-							<>
-								<Text
-									id="srfm-next-steps-reason-title"
-									size={ 14 }
-									weight={ 600 }
-									color="primary"
-								>
-									{ __( 'Thanks for your feedback.', 'sureforms' ) }
-								</Text>
-								<Text size={ 12 } color="secondary">
-									{ __( 'Anything we could improve? (Optional)', 'sureforms' ) }
-								</Text>
-								<div
-									className="flex flex-col gap-2"
-									role="group"
-									aria-labelledby="srfm-next-steps-reason-title"
-								>
-									{ MOOD_REASONS.map( ( [ key, label ] ) => (
-										<Button
-											key={ key }
-											size="sm"
-											variant="outline"
-											className="w-full justify-start"
-											onClick={ () => pickReason( key ) }
-										>
-											{ label }
-										</Button>
-									) ) }
-								</div>
-								<Button
-									size="sm"
-									variant="link"
-									className="self-start text-text-secondary"
-									onClick={ () => setMood( 'given' ) }
-								>
-									{ __( 'Skip', 'sureforms' ) }
-								</Button>
-							</>
-						) }
-						{ reasonReply && (
-							<>
-								<Text size={ 14 } weight={ 600 } color="primary">
-									{ __( 'Thanks, that helps us improve.', 'sureforms' ) }
-								</Text>
-								<Text size={ 12 } color="secondary">
-									{ reasonReply[ 2 ] }
-								</Text>
-								{ data.mood_help?.[ moodReason ] && (
-									<Button
-										size="sm"
-										variant="link"
-										tag="a"
-										href={ data.mood_help[ moodReason ] }
-										target="_blank"
-										rel="noopener noreferrer"
-										icon={ <ExternalLink aria-hidden="true" /> }
-										iconPosition="right"
-										className="self-start no-underline hover:no-underline focus:no-underline"
-									>
-										{ reasonReply[ 3 ] }
-									</Button>
-								) }
-							</>
+						{ [ 'okay', 'hard' ].includes( mood ) && (
+							<Text size={ 14 } weight={ 600 } color="primary">
+								{ __( 'Thanks for your feedback.', 'sureforms' ) }
+							</Text>
 						) }
 						{ ! mood && (
 							<>
@@ -1345,7 +1457,7 @@ const PublishNextSteps = ( { formId } ) => {
 					</div>
 				) }
 
-				{ 'ask' === tips && (
+				{ showExtras && 'ask' === tips && (
 					<div className="flex flex-col items-start gap-1">
 						<Text size={ 14 } weight={ 600 } color="primary">
 							{ __( 'Want help with your next form?', 'sureforms' ) }
@@ -1358,7 +1470,7 @@ const PublishNextSteps = ( { formId } ) => {
 						</Button>
 					</div>
 				) }
-				{ 'open' === tips && (
+				{ showExtras && 'open' === tips && (
 					<Card>
 						<Text size={ 14 } weight={ 600 } color="primary">
 							{ __( 'Get form tips by email', 'sureforms' ) }
@@ -1441,7 +1553,7 @@ const PublishNextSteps = ( { formId } ) => {
 							  )
 						}
 						url={ testUrl }
-						onClose={ closeTest }
+						onClose={ () => closeTest() }
 						toolbar={
 							'received' !== test && (
 								<div className="mt-3 flex flex-col gap-1.5 rounded-md bg-background-secondary p-3">
@@ -1541,6 +1653,34 @@ const PublishNextSteps = ( { formId } ) => {
 											'sureforms'
 										) }
 								</Text>
+								{ mailRead && notifyTo && ! mailBroken && (
+									<Text size={ 14 } color="secondary">
+										{ sprintf(
+											/* translators: %s: email addresses. */
+											__( 'Notification sent to %s.', 'sureforms' ),
+											notifyTo
+										) }
+									</Text>
+								) }
+								{ mailRead && notifyTo && mailBroken && (
+									<div className="flex items-center gap-1.5">
+										<AlertTriangle
+											className="size-4 shrink-0 text-icon-interactive"
+											aria-hidden="true"
+										/>
+										<Text size={ 14 } color="secondary">
+											{ 'warning' === mailState
+												? __(
+													"Your site couldn't send the notification.",
+													'sureforms'
+												)
+												: __(
+													"Email delivery isn't set up, so no notification was sent.",
+													'sureforms'
+												) }
+										</Text>
+									</div>
+								) }
 								<div className="mt-2 flex gap-2">
 									{ storesEntries && (
 										<Button
@@ -1559,20 +1699,27 @@ const PublishNextSteps = ( { formId } ) => {
 											{ __( 'View test response', 'sureforms' ) }
 										</Button>
 									) }
-									<Button
-										variant="primary"
-										onClick={ () => {
-											closeTest();
-											// Straight on to the fix it names, when there is one.
-											if ( 'warning' === mailState && mailFixUrl ) {
-												setPopup( 'mail' );
-											}
-										} }
-									>
-										{ 'warning' === mailState
-											? __( 'Next: fix email delivery', 'sureforms' )
-											: __( 'Next: check your notification email', 'sureforms' ) }
-									</Button>
+									{ mailRead && (
+										<Button
+											variant="primary"
+											onClick={ ( event ) => {
+												// The dialog went away inside this click, so its
+												// target was detached while the click still bubbled
+												// (through the React tree to the editor too): the
+												// editor took it as a click on the canvas. Keep it
+												// here, and close once it is over.
+												event.preventDefault();
+												event.stopPropagation();
+												// Straight on to email delivery when it isn't working.
+												const next = mailBroken && mailFixUrl ? 'mail' : '';
+												setTimeout( () => closeTest( next ), 0 );
+											} }
+										>
+											{ mailBroken && mailFixUrl && 'warning' === mailState && __( 'Next: fix email delivery', 'sureforms' ) }
+											{ mailBroken && mailFixUrl && 'warning' !== mailState && __( 'Next: set up email delivery', 'sureforms' ) }
+											{ ! ( mailBroken && mailFixUrl ) && __( 'Done', 'sureforms' ) }
+										</Button>
+									) }
 								</div>
 							</div>
 						) }
@@ -1588,6 +1735,8 @@ const PublishNextSteps = ( { formId } ) => {
 						surface="editor"
 						placement={ placement }
 						onCustomize={ customizeInstant }
+						// { id, title, edit_url } of a page made by "Create a new page".
+						onPageCreated={ setDraftPage }
 						onClose={ () => setPopup( '' ) }
 					/>
 				) }

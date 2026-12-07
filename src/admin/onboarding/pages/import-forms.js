@@ -1,6 +1,6 @@
 /**
  * ImportForms — the conditional onboarding step that detects existing form
- * plugins (CF7, WPForms, Gravity Forms, Ninja Forms) and offers to import
+ * plugins (CF7, WPForms, Gravity Forms, Ninja Forms, Fluent Forms) and offers to import
  * them into SureForms in one click.
  *
  * The step comes after Welcome and takes the Goal step's place: "Create a
