@@ -1715,7 +1715,7 @@ class Helper {
 
 		// Disable the safe style attribute parsing for the textarea block.
 		add_filter( 'safe_style_css', [ self::class, 'disable_style_attr_parsing' ], 10, 1 );
-		$content = wp_kses_post( self::get_string_value( $content ) );
+		$content = self::kses_post( $content );
 
 		// Remove the filter after sanitization to avoid affecting other blocks.
 		remove_filter( 'safe_style_css', [ self::class, 'disable_style_attr_parsing' ], 10 );
@@ -1764,6 +1764,75 @@ class Helper {
 
 		// Byte pattern, not /u, so invalid UTF-8 cannot make it return nothing.
 		return (string) preg_replace( '/[{\[](?!\xE2\x81\xA0)/', "\$0\u{2060}", $text );
+	}
+
+	/**
+	 * Sanitizes HTML with wp_kses_post() and keeps the content that follows inline SVG or MathML.
+	 *
+	 * SVG and MathML are not in the post allowlist, so wp_kses_post() removes their tags on every
+	 * WordPress version. From WordPress 7.2, wp_kses() also drops everything after an SVG or
+	 * MathML element it cannot read as complete, such as one with an unclosed child element.
+	 * Removing only the `<svg>` / `<math>` start and end tags before wp_kses_post() runs gives the
+	 * output earlier versions gave: the tags go, and everything between and after them is left
+	 * for kses as ordinary markup and text. Comments and the attribute values of other tags are
+	 * read as part of their own token, so an `<svg` inside them is never treated as a tag. An
+	 * element the post allowlist allows (core allows MathML from 7.2, and a site may allow SVG)
+	 * is left to kses, so valid markup of that kind is kept.
+	 *
+	 * @param mixed $html HTML to sanitize. Non-string values give an empty string.
+	 * @since 2.14.4
+	 * @return string
+	 */
+	public static function kses_post( $html ) {
+		$html    = self::get_string_value( $html );
+		$allowed = wp_kses_allowed_html( 'post' );
+		$tags    = [];
+
+		foreach ( [ 'svg', 'math' ] as $tag ) {
+			if ( ! isset( $allowed[ $tag ] ) && false !== stripos( $html, '<' . $tag ) ) {
+				$tags[] = $tag;
+			}
+		}
+
+		if ( empty( $tags ) ) {
+			return wp_kses_post( $html );
+		}
+
+		// One token at a time: a comment, or a start/end tag with its quoted attribute values.
+		// Possessive quantifiers keep the scan linear. On a regex failure the markup is kept
+		// as is; wp_kses_post() still runs.
+		$stripped = preg_replace_callback(
+			'#<!--.*?(?:-->|$)|</?([a-zA-Z][^\s/<>]*+)(?:[^<>"\']++|"[^"]*+"|\'[^\']*+\')*+>#s',
+			static function( $match ) use ( $tags ) {
+				return isset( $match[1] ) && in_array( strtolower( $match[1] ), $tags, true ) ? '' : $match[0];
+			},
+			$html
+		);
+
+		return wp_kses_post( is_string( $stripped ) ? $stripped : $html );
+	}
+
+	/**
+	 * Icon for an admin bar node: core's SVG icon where WordPress has it (7.2+),
+	 * otherwise the given Dashicon placed before the node title.
+	 *
+	 * @param string $icon_name Registered icon name, such as `core-admin/pencil`.
+	 * @param string $dashicon  Dashicon class used when the icon is not registered.
+	 * @since 2.14.4
+	 * @return array{icon: string|false, prefix: string} `icon` for WP_Admin_Bar::add_node(), `prefix` for the start of the title.
+	 */
+	public static function admin_bar_icon( $icon_name, $dashicon ) {
+		if ( class_exists( '\WP_Icons_Registry' ) && \WP_Icons_Registry::get_instance()->is_registered( $icon_name ) ) {
+			return [
+				'icon'   => $icon_name,
+				'prefix' => '',
+			];
+		}
+
+		return [
+			'icon'   => false,
+			'prefix' => '<span class="ab-icon dashicons ' . esc_attr( $dashicon ) . '" style="line-height:1.2;margin-right:4px;"></span>',
+		];
 	}
 
 	/**
