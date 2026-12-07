@@ -130,11 +130,11 @@ const FestivePopup = () => {
 						/>
 					</div>
 					<Dialog.Title className="text-lg">
-						{ __( 'Festive templates are here', 'sureforms' ) }
+						{ __( 'Christmas and New Year’s forms', 'sureforms' ) }
 					</Dialog.Title>
 					<Dialog.Description>
 						{ __(
-							'Christmas and New Year themes are ready for your season’s forms. Pick one, publish in minutes, and give your visitors something festive to fill in.',
+							'Start with a template, add your details, and publish when you’re ready.',
 							'sureforms'
 						) }
 					</Dialog.Description>
@@ -149,7 +149,7 @@ const FestivePopup = () => {
 						iconPosition="right"
 						onClick={ explore }
 					>
-						{ __( 'Explore festive templates', 'sureforms' ) }
+						{ __( 'Browse holiday templates', 'sureforms' ) }
 					</Button>
 				</Dialog.Footer>
 			</Dialog.Panel>

@@ -388,9 +388,9 @@ return [
 		],
 		'confirmation'  => [
 			'heading' => __( 'You\'re on the nice list!', 'sureforms' ),
-			'text'    => __( "Thanks for signing up, {form:your-name}! Your wish list is safely tucked into Santa's sack.\n\n🤫 Remember: keep your giftee a secret until the swap.\n\nKeep an eye on your inbox, and check spam just in case.", 'sureforms' ),
+			'text'    => __( "Thanks for signing up, {form:your-name}! Your wish list is safely tucked into Santa's sack.\n\n🤫 Remember: keep your match a secret until the swap.\n\nKeep an eye on your inbox, and check spam just in case.", 'sureforms' ),
 			'steps'   => [
-				__( '🎁 Names are drawn: when sign-ups close, we email you your giftee, privately.', 'sureforms' ),
+				__( '🎁 Names are drawn: when sign-ups close, we’ll email you your match’s name.', 'sureforms' ),
 				__( '🛍️ Time to shop: use their wish list and stay within the agreed budget.', 'sureforms' ),
 				__( '🎉 Swap day: exchange gifts and guess who your Secret Santa was!', 'sureforms' ),
 			],

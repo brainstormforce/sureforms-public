@@ -4438,20 +4438,12 @@ CSS;
 		<div class="srfm-fn">
 			<div class="srfm-fn__body">
 				<p class="srfm-fn__eyebrow"><?php esc_html_e( 'SureForms · Holiday edition', 'sureforms' ); ?></p>
-				<h2 class="srfm-fn__title"><?php esc_html_e( 'Your forms are ready for the holidays', 'sureforms' ); ?></h2>
+				<h2 class="srfm-fn__title"><?php esc_html_e( 'Create a form for the holidays', 'sureforms' ); ?></h2>
 				<p class="srfm-fn__text">
-					<?php
-					echo wp_kses_post(
-						sprintf(
-							/* translators: %s: "Christmas and New Year themes", in bold. */
-							esc_html__( 'New %s for RSVPs, donations and Secret Santa gift exchanges. Pick one, publish in minutes, and give your visitors something festive to fill in.', 'sureforms' ),
-							'<strong>' . esc_html__( 'Christmas and New Year themes', 'sureforms' ) . '</strong>'
-						)
-					);
-					?>
+					<?php esc_html_e( 'Collect donations for a Christmas fundraiser, find out who’s coming to your New Year’s party, or organize a Secret Santa gift exchange.', 'sureforms' ); ?>
 				</p>
 				<div class="srfm-fn__actions">
-					<a class="srfm-fn__cta" href="<?php echo esc_url( $library ); ?>" data-srfm-notice-id="<?php echo esc_attr( self::FESTIVE_NOTICE_ID ); ?>" data-srfm-button="explore_templates"><?php esc_html_e( 'Explore festive templates →', 'sureforms' ); ?></a>
+					<a class="srfm-fn__cta" href="<?php echo esc_url( $library ); ?>" data-srfm-notice-id="<?php echo esc_attr( self::FESTIVE_NOTICE_ID ); ?>" data-srfm-button="explore_templates"><?php esc_html_e( 'Browse holiday templates →', 'sureforms' ); ?></a>
 				</div>
 			</div>
 			<?php // Giving, Secret Santa and RSVP cards, the green Secret Santa one in the middle. ?>
