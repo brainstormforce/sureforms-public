@@ -1,12 +1,14 @@
-import { __, _n, sprintf } from '@wordpress/i18n';
+import { __, _n, _x, sprintf } from '@wordpress/i18n';
 import { useEffect, useRef, useState } from '@wordpress/element';
 import apiFetch from '@wordpress/api-fetch';
 import { Button, Container, Label, Title } from '@bsf/force-ui';
 import { Check, ChevronDown, ChevronUp, Copy, X } from 'lucide-react';
 import { cn } from '@Utils/Helpers';
 import AddToSiteDialog from '@Admin/components/share-form/AddToSiteDialog';
-import getStartedIllustration from '@Image/add-new-form.svg';
+import getStartedIllustration from '@Image/sureforms-setup.svg';
 import {
+	countsTowardsDone,
+	isRequiredStep,
 	mailActionLabel,
 	mailStepCopy,
 	siteStepCopy,
@@ -201,10 +203,6 @@ const describeResult = ( item ) => {
 	}
 };
 
-// The test response is worth doing but never counts as a step, so the bar
-// doesn't stall on it or jump for it. Optional rows don't count either.
-const isRequired = ( item ) => ! item.optional && 'test' !== item.id;
-
 /**
  * Why a step can't be done yet: each one needs a form, then a published form.
  * Imported forms skip this; their list has its own order.
@@ -284,17 +282,22 @@ const GetStartedList = () => {
 	};
 	// Items the owner ticked off here, before the next page load reports them.
 	const [ confirmed, setConfirmed ] = useState( [] );
-	// Email that already worked when the page opened is not a step for this
-	// owner. Read once, so fixing it here still moves the bar forward.
-	const mailOkAtStart = useRef(
+	// Email delivery counts once it needed work during this visit, and stays
+	// counted (countsTowardsDone, shared with the editor's checklist).
+	const mailNeededSetup = useRef( false );
+	if (
 		( Array.isArray( state.items ) ? state.items : [] ).some(
-			( item ) => 'mail' === item.id && item.done
+			( item ) => 'mail' === item.id && ! item.done
 		)
-	);
+	) {
+		mailNeededSetup.current = true;
+	}
 	const [ readyDismissed, setReadyDismissed ] = useState(
 		!! state.ready_dismissed
 	);
 	const [ copied, setCopied ] = useState( false );
+	const copiedTimer = useRef( 0 );
+	useEffect( () => () => clearTimeout( copiedTimer.current ), [] );
 	const linkField = useRef( null );
 	const allItems = ( Array.isArray( state.items ) ? state.items : [] ).map(
 		( item ) =>
@@ -309,21 +312,19 @@ const GetStartedList = () => {
 	const items = allItems.filter( ( item ) => 'entry' !== item.id );
 	const importMode = ! items.some( ( item ) => 'build' === item.id );
 	// A received test moves to the completed list like any step; it still
-	// does not count (isRequired leaves it out).
+	// does not count (isRequiredStep leaves it out).
 	const isOpen = ( item ) => ! item.done;
 	const open = [
 		...items.filter( ( item ) => isOpen( item ) && ! item.optional ),
 		...items.filter( ( item ) => isOpen( item ) && item.optional ),
 	];
 	const completed = items.filter( ( item ) => ! isOpen( item ) );
-	const counted = items.filter(
-		( item ) =>
-			isRequired( item ) &&
-			! ( 'mail' === item.id && item.done && mailOkAtStart.current )
+	const counted = items.filter( ( item ) =>
+		countsTowardsDone( item, mailNeededSetup.current )
 	);
 	const doneCount = counted.filter( ( item ) => item.done ).length;
 	const requiredOpen = items.filter(
-		( item ) => isRequired( item ) && ! item.done
+		( item ) => isRequiredStep( item ) && ! item.done
 	);
 	const current =
 		requiredOpen.find( ( item ) => ! lockReason( item, items ) ) || null;
@@ -358,7 +359,11 @@ const GetStartedList = () => {
 				.writeText( shareUrl )
 				.then( () => {
 					setCopied( true );
-					setTimeout( () => setCopied( false ), 2000 );
+					clearTimeout( copiedTimer.current );
+					copiedTimer.current = setTimeout(
+						() => setCopied( false ),
+						2000
+					);
 				} )
 				.catch( select );
 		} catch ( e ) {
@@ -724,14 +729,13 @@ const GetStartedList = () => {
 									{ __( 'Copy link', 'sureforms' ) }
 								</span>
 							</Button>
-							{ copied && (
-								<span
-									className="shrink-0 text-xs text-text-secondary"
-									role="status"
-								>
-									{ __( 'Copied', 'sureforms' ) }
-								</span>
-							) }
+							{ /* Always mounted, so screen readers announce the change. */ }
+							<span
+								className="shrink-0 text-xs text-text-secondary"
+								role="status"
+							>
+								{ copied ? __( 'Copied', 'sureforms' ) : '' }
+							</span>
 						</div>
 					) }
 				</div>
@@ -782,7 +786,10 @@ const GetStartedList = () => {
 									'Bring your forms and entries across from %s.',
 									'sureforms'
 								),
-								importFrom.from.join( ', ' )
+								importFrom.from.join(
+									/* translators: Separator between plugin names in a list. */
+									_x( ', ', 'list separator', 'sureforms' )
+								)
 							) }
 						</p>
 					</div>

@@ -44,6 +44,7 @@ jest.mock(
 		useSelect: ( cb ) =>
 			cb( () => ( {
 				getPermalink: () => 'https://example.test/form/',
+				getCurrentPostAttribute: () => global.srfmTestStatus,
 				getEditedPostAttribute: ( key ) =>
 					'meta' === key ? global.srfmTestMeta : 'Contact',
 			} ) ),
@@ -79,6 +80,9 @@ jest.mock(
 	() => {
 		const copy = () => ( { title: 'title', text: 'text', action: 'Add' } );
 		return {
+			countsTowardsDone: jest.requireActual(
+				'../../components/get-started/step-copy'
+			).countsTowardsDone,
 			mailActionLabel: ( failed ) =>
 				failed ? 'Fix email delivery' : 'Set up email delivery',
 			mailStepCopy: copy,
@@ -145,6 +149,7 @@ const calls = ( path ) =>
 beforeEach( () => {
 	jest.useFakeTimers();
 	document.body.innerHTML = '';
+	global.srfmTestStatus = 'publish';
 	global.srfmTestMeta = {
 		_srfm_email_notification: [
 			{ status: true, email_to: 'owner@example.test' },
@@ -182,6 +187,20 @@ afterEach( () => {
 	jest.useRealTimers();
 	delete window.srfmPublishSteps;
 } );
+
+const useTestAddress = async ( email ) => {
+	await click( 'Change' );
+	const input = document.getElementById( 'srfm-test-recipient' );
+	await act( async () => {
+		const setter = Object.getOwnPropertyDescriptor(
+			window.HTMLInputElement.prototype,
+			'value'
+		).set;
+		setter.call( input, email );
+		input.dispatchEvent( new Event( 'input', { bubbles: true } ) );
+	} );
+	await click( 'Use this address' );
+};
 
 describe( 'PublishNextSteps', () => {
 	it( 'holds the extras and replaces "is now live" until the form is reachable', async () => {
@@ -293,5 +312,69 @@ describe( 'PublishNextSteps', () => {
 		// The row is ticked (no "Try it" now), and links the response.
 		expect( document.body.textContent ).not.toContain( 'Try it' );
 		expect( document.body.textContent ).toContain( 'View test response' );
+	} );
+
+	it( 'keeps WordPress\'s own line for a scheduled form', async () => {
+		global.srfmTestStatus = 'future';
+		await mount();
+		expect( document.body.textContent ).not.toContain(
+			'Published. Add it to a page so visitors can reach it.'
+		);
+		expect( document.body.querySelector( 'style' ) ).toBeNull();
+	} );
+
+	it( 'names the test address when the popup closes before the test is seen', async () => {
+		editorState.embedded_on = { title: 'Contact us', url: '' };
+		await mount();
+		await click( 'Open form to test' );
+		await useTestAddress( 'test@example.test' );
+
+		// Submitted, then closed before the next poll saw it.
+		entries = { total: 1, entries: [ { ID: 3 } ] };
+		await click( 'close' );
+		await flush( 0 );
+
+		expect( document.body.textContent ).toContain(
+			'Your test response sent a notification to test@example.test.'
+		);
+		const clears = calls( '/sureforms/v1/get-started/test-recipient' ).filter(
+			( args ) => args.data.clear
+		);
+		expect( clears ).toHaveLength( 1 );
+	} );
+
+	it( 'drops the test address when the popup closes with no test', async () => {
+		editorState.embedded_on = { title: 'Contact us', url: '' };
+		await mount();
+		await click( 'Open form to test' );
+		await useTestAddress( 'test@example.test' );
+
+		await click( 'close' );
+		await flush( 0 );
+
+		expect( document.body.textContent ).toContain(
+			'No test response received yet.'
+		);
+		expect( document.body.textContent ).not.toContain( 'test@example.test' );
+	} );
+
+	it( 'says the site could not send when delivery is set up but failing', async () => {
+		editorState.embedded_on = { title: 'Contact us', url: '' };
+		mailStatus = { state: 'attention' };
+		await mount();
+		await click( 'Open form to test' );
+		entries = { total: 1, entries: [ { ID: 3 } ] };
+		await flush( 3000 );
+
+		const text = document.body.textContent;
+		expect( text ).toContain( "Your site couldn't send the notification." );
+		expect( text ).not.toContain( "Email delivery isn't set up" );
+		await click( 'Next: fix email delivery' );
+	} );
+
+	it( 'leaves email delivery out of the count when it already works', async () => {
+		editorState.embedded_on = { title: 'Contact us', url: '' };
+		await mount();
+		expect( document.body.textContent ).toContain( '2 of 2 checks complete' );
 	} );
 } );

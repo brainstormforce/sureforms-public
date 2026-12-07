@@ -16,11 +16,7 @@ namespace SRFM\Inc;
 
 use SRFM\Admin\Analytics;
 use SRFM\Inc\Email_Delivery\Status as Email_Delivery_Status;
-use SRFM\Inc\Migrator\Importers\Cf7_Importer;
-use SRFM\Inc\Migrator\Importers\Fluent_Importer;
-use SRFM\Inc\Migrator\Importers\Gravity_Importer;
-use SRFM\Inc\Migrator\Importers\Ninja_Importer;
-use SRFM\Inc\Migrator\Importers\Wpforms_Importer;
+use SRFM\Inc\Migrator\Bootstrap as Migrator_Bootstrap;
 use SRFM\Inc\Payments\Stripe\Stripe_Helper;
 use SRFM\Inc\Traits\Get_Instance;
 use WP_Error;
@@ -135,20 +131,6 @@ class Get_Started {
 	 * @since x.x.x
 	 */
 	private const MAIL_OK_STATES = [ 'ready', 'other_mailer' ];
-
-	/**
-	 * The migrator's importers, by source key, as in Migrator\Bootstrap: each
-	 * one knows its plugin's name and whether it is on the site.
-	 *
-	 * @since x.x.x
-	 */
-	private const IMPORTERS = [
-		'cf7'     => Cf7_Importer::class,
-		'wpforms' => Wpforms_Importer::class,
-		'gravity' => Gravity_Importer::class,
-		'ninja'   => Ninja_Importer::class,
-		'fluent'  => Fluent_Importer::class,
-	];
 
 	/**
 	 * Constructor.
@@ -1036,7 +1018,7 @@ class Get_Started {
 		$ai_done   = ! empty( get_option( 'srfm_ai_auth_user_email' ) );
 
 		// Shown on the done rows: "<title> created".
-		$first_title = $first ? Helper::get_string_value( get_the_title( $first ) ) : '';
+		$first_title = $first ? self::plain_title( $first ) : '';
 
 		$items = $import_mode ? $this->get_import_items( $imported, $published, $saved ) : [
 			[
@@ -1081,7 +1063,7 @@ class Get_Started {
 				'done'       => $published && ( $placement || self::is_instant_form( $published ) ),
 				'url'        => $published ? get_permalink( $published ) : '',
 				'form_id'    => $published,
-				'title'      => $published ? Helper::get_string_value( get_the_title( $published ) ) : '',
+				'title'      => $published ? self::plain_title( $published ) : '',
 				'instant'    => $published && self::is_instant_form( $published ),
 				'placed_on'  => $placement ? $placement['title'] : '',
 				// The page's link, for sharing it once the form is on it.
@@ -1122,7 +1104,7 @@ class Get_Started {
 					// What the dashboard needs to share the form: its link only
 					// works for visitors while Instant Form is on.
 					'form_id' => $published ? $published : 0,
-					'title'   => $published ? Helper::get_string_value( get_the_title( $published ) ) : '',
+					'title'   => $published ? self::plain_title( $published ) : '',
 					'instant' => $published && self::is_instant_form( $published ),
 				],
 				[
@@ -1143,8 +1125,10 @@ class Get_Started {
 			}
 		);
 
+		$show = empty( $saved['hidden'] ) && ! empty( $required_open );
+
 		return [
-			'show'            => empty( $saved['hidden'] ) && ! empty( $required_open ),
+			'show'            => $show,
 			// Folded to one line by the owner.
 			'minimized'       => ! empty( $saved['minimized'] ),
 			// Hidden (before lists could be minimized) with work left: Quick
@@ -1155,11 +1139,12 @@ class Get_Started {
 			// The question waits for a real entry and goes once answered.
 			'ask_feedback'    => $real_done && empty( $saved['entry_feedback'] ),
 			'feedback'        => Helper::get_string_value( $saved['entry_feedback'] ?? '' ),
-			'feedback_form'   => $real_done ? Helper::get_string_value( get_the_title( Helper::get_integer_value( $saved['real_entry_form'] ?? 0 ) ) ) : '',
+			'feedback_form'   => $real_done ? self::plain_title( Helper::get_integer_value( $saved['real_entry_form'] ?? 0 ) ) : '',
 			// The owner closed the "You're all set" banner.
 			'ready_dismissed' => ! empty( $saved['ready_dismissed_at'] ),
 			// Forms already in another plugin that the migrator can bring over.
-			'import'          => $import_mode ? null : $this->get_import_offer( $first ),
+			// Only read when the list shows: the dashboard leaves it out otherwise.
+			'import'          => $import_mode || ! $show ? null : $this->get_import_offer( $first ),
 		];
 	}
 
@@ -1193,7 +1178,7 @@ class Get_Started {
 				// The first published page or post the form is on, for its status line.
 				'embedded_on' => $embedded,
 				// A page made for the form but not published yet ("Publish it").
-				'draft_page'  => $form_id && ! $embedded ? $this->find_draft_page( Helper::get_integer_value( $form_id ) ) : null,
+				'draft_page'  => $form_id && ! $embedded ? Form_Placement::find_draft( Helper::get_integer_value( $form_id ) ) : null,
 				// A payment form takes no money until Stripe is connected.
 				'stripe'      => $this->form_has_payment( Helper::get_integer_value( $form_id ) ) ? [
 					'connected' => Stripe_Helper::is_stripe_connected(),
@@ -1339,7 +1324,7 @@ class Get_Started {
 			}
 			$pages[] = [
 				'id'       => $page->ID,
-				'title'    => html_entity_decode( get_the_title( $page ), ENT_QUOTES ),
+				'title'    => self::plain_title( $page ),
 				'status'   => $page->post_status,
 				'builder'  => Form_Placement::page_builder( $page->ID ),
 				'has_form' => Form_Placement::page_has_form( $page->ID, $form_id ),
@@ -1405,7 +1390,7 @@ class Get_Started {
 			[
 				'post_type'    => 'page',
 				'post_status'  => 'draft',
-				'post_title'   => '' !== $title ? $title : get_the_title( $form_id ),
+				'post_title'   => '' !== $title ? $title : Helper::get_string_value( get_post_field( 'post_title', $form_id, 'raw' ) ),
 				'post_content' => self::form_block( $form_id ),
 			],
 			true
@@ -1427,55 +1412,15 @@ class Get_Started {
 	}
 
 	/**
-	 * The newest draft or pending page (or other viewable post) that holds a
-	 * form's block, such as the one "Create a new page" makes.
+	 * A post's title as plain text for the React screens: get_the_title()
+	 * texturizes it ("Bob&#8217;s Form"), and React prints entities as typed.
 	 *
-	 * @param int $form_id Form ID.
+	 * @param int|\WP_Post $post Post ID or object.
 	 * @since x.x.x
-	 * @return array{id:int,title:string,edit_url:string}|null
+	 * @return string
 	 */
-	private function find_draft_page( $form_id ) {
-		global $wpdb;
-
-		$types = array_values( array_diff( get_post_types( [ 'public' => true ] ), [ SRFM_FORMS_POST_TYPE, 'attachment' ] ) );
-		if ( ! $form_id || empty( $types ) ) {
-			return null;
-		}
-
-		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- A few rows, editor panel only; the IN list is placeholders.
-		$rows = $wpdb->get_results(
-			$wpdb->prepare(
-				"SELECT ID, post_content FROM {$wpdb->posts}
-				WHERE post_status IN ( 'draft', 'pending' )
-				AND post_type IN ( " . implode( ', ', array_fill( 0, count( $types ), '%s' ) ) . ' )
-				AND post_content LIKE %s
-				AND ( post_content LIKE %s OR post_content LIKE %s )
-				ORDER BY ID DESC LIMIT 5',
-				array_merge(
-					$types,
-					[
-						'%' . $wpdb->esc_like( 'wp:srfm/form' ) . '%',
-						'%' . $wpdb->esc_like( '"id":' . $form_id . '}' ) . '%',
-						'%' . $wpdb->esc_like( '"id":' . $form_id . ',' ) . '%',
-					]
-				)
-			)
-		);
-		// phpcs:enable
-
-		// The match above may be another block's id: check the form block's own.
-		$block = '/<!--\s+wp:srfm\/form\s+\{[^}]*"id":' . $form_id . '[,}]/';
-		foreach ( is_array( $rows ) ? $rows : [] as $row ) {
-			$page_id = absint( $row->ID );
-			if ( preg_match( $block, Helper::get_string_value( $row->post_content ) ) && current_user_can( 'edit_post', $page_id ) ) {
-				return [
-					'id'       => $page_id,
-					'title'    => Helper::get_string_value( get_the_title( $page_id ) ),
-					'edit_url' => Form_Placement::edit_url( $page_id ),
-				];
-			}
-		}
-		return null;
+	public static function plain_title( $post ) {
+		return html_entity_decode( Helper::get_string_value( get_the_title( $post ) ), ENT_QUOTES, get_bloginfo( 'charset' ) );
 	}
 
 	/**
@@ -1582,7 +1527,7 @@ class Get_Started {
 	private function track_mood_totals( $key, $created_via ) {
 		$counts         = $this->count_moods( 'mood' );
 		$counts[ $key ] = absint( $counts[ $key ] ?? 0 ) + 1;
-		if ( '' !== $created_via && in_array( $key, self::MOODS, true ) ) {
+		if ( '' !== $created_via ) {
 			$counts[ $key . '_' . $created_via ] = absint( $counts[ $key . '_' . $created_via ] ?? 0 ) + 1;
 		}
 		Helper::update_srfm_option( 'publish_mood_counts', $counts );
@@ -1678,20 +1623,22 @@ class Get_Started {
 	 * @return array{from:array<int,string>,url:string}|null
 	 */
 	private function get_import_offer( $first ) {
-		// get_state() only reads the imported forms when none was built here.
-		if ( $first && ! empty( $this->get_imported_forms() ) ) {
-			return null;
-		}
-
+		// The plugin probes first: they are cheap (Fluent: one table lookup,
+		// when the plugin is inactive), and most sites have none of them.
 		$from = [];
-		foreach ( self::IMPORTERS as $class ) {
-			$importer = new $class();
-			// exist() only checks for the plugin (Fluent: its table); no forms are read.
+		foreach ( Migrator_Bootstrap::get_instance()->get_importers() as $importer ) {
+			// exist() checks for the plugin only (Fluent: its table and one row).
 			if ( $importer->exist() ) {
 				$from[] = $importer->get_title();
 			}
 		}
 		if ( empty( $from ) ) {
+			return null;
+		}
+
+		// Forms were imported already. get_state() only reads the imported
+		// forms when none was built here, so with a built form look for one.
+		if ( $first && $this->has_live_imported_form() ) {
 			return null;
 		}
 
@@ -1702,6 +1649,27 @@ class Get_Started {
 	}
 
 	/**
+	 * Whether any form the migrator brought in still exists. Stops at the
+	 * first one found.
+	 *
+	 * @since x.x.x
+	 * @return bool
+	 */
+	private function has_live_imported_form() {
+		$map = get_option( 'srfm_imported_forms_map', [] );
+		if ( ! is_array( $map ) ) {
+			return false;
+		}
+		foreach ( $map as $srfm_id => $entry ) {
+			$post = get_post( absint( $srfm_id ) );
+			if ( is_array( $entry ) && $post && SRFM_FORMS_POST_TYPE === $post->post_type && 'trash' !== $post->post_status ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
 	 * A migrator source's plugin name.
 	 *
 	 * @param string $key Source key.
@@ -1709,11 +1677,8 @@ class Get_Started {
 	 * @return string '' for an unknown source.
 	 */
 	private function get_importer_title( $key ) {
-		if ( ! isset( self::IMPORTERS[ $key ] ) ) {
-			return '';
-		}
-		$class    = self::IMPORTERS[ $key ];
-		return ( new $class() )->get_title();
+		$importer = Migrator_Bootstrap::get_instance()->get_importer( $key );
+		return $importer ? $importer->get_title() : '';
 	}
 
 	/**
@@ -1762,7 +1727,7 @@ class Get_Started {
 				'id'    => 'publish_import',
 				'done'  => (bool) $published,
 				'url'   => get_edit_post_link( $draft ? $draft : $review, 'raw' ),
-				'title' => get_the_title( $review ),
+				'title' => self::plain_title( $review ),
 			],
 		];
 
@@ -1864,7 +1829,7 @@ class Get_Started {
 		foreach ( $rows as $post_id => $content ) {
 			if ( preg_match( $regex, $content ) ) {
 				$pages[] = [
-					'title'    => get_the_title( $post_id ),
+					'title'    => self::plain_title( $post_id ),
 					'edit_url' => Helper::get_string_value( get_edit_post_link( $post_id, 'raw' ) ),
 				];
 			}
