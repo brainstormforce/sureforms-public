@@ -188,6 +188,10 @@ const TemplateStylePanel = ( {
 	const isCustomized = Object.keys( style ).length > 0;
 	// The look it opens in (its first, or its seasonal one) until another is picked.
 	const activeLook = style.look || defaultLook || looks[ 0 ]?.id;
+	// A picked color stays on the chosen theme. A seasonal preview's URL already
+	// names its theme, and a style without one would replace it with Classic.
+	const keepLook =
+		style.look || defaultLook ? { look: style.look || defaultLook } : {};
 
 	return (
 		<aside
@@ -370,7 +374,7 @@ const TemplateStylePanel = ( {
 					value={ style.background || '' }
 					label={ __( 'Background', 'sureforms' ) }
 					onChange={ ( background ) =>
-						onChange( { ...style, background } )
+						onChange( { ...style, ...keepLook, background } )
 					}
 				/>
 			</Group>
@@ -380,7 +384,9 @@ const TemplateStylePanel = ( {
 					colors={ ACCENTS }
 					value={ style.accent || '' }
 					label={ __( 'Primary Color', 'sureforms' ) }
-					onChange={ ( accent ) => onChange( { ...style, accent } ) }
+					onChange={ ( accent ) =>
+						onChange( { ...style, ...keepLook, accent } )
+					}
 				/>
 			</Group>
 

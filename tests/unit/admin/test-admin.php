@@ -4757,8 +4757,8 @@ class Test_Admin_Features extends TestCase {
 		}
 	}
 	/**
-	 * The festive templates notice is due only in the holiday season, on the
-	 * screens it belongs on, until it is dismissed.
+	 * The festive templates notice is due only from December 1 to 31, 2026, on
+	 * the screens it belongs on, never with promotions hidden, until dismissed.
 	 *
 	 * Holiday 2026: remove with the festive notice after the 2026 holiday season.
 	 */
@@ -4766,58 +4766,82 @@ class Test_Admin_Features extends TestCase {
 		wp_set_current_user( $this->festive_admin() );
 		set_current_screen( 'dashboard' );
 		$admin = Admin::get_instance();
-		$day   = '12-20';
+		$day   = '2026-12-20';
 		$today = static function () use ( &$day ) {
 			return $day;
 		};
-		add_filter( 'srfm_form_templates_today', $today );
+		add_filter( 'srfm_festive_promo_today', $today );
 
-		$this->assertTrue( $admin->is_festive_notice_due() );
+		try {
+			$this->assertTrue( $admin->is_festive_notice_due() );
 
-		$day = '01-02';
-		$this->assertFalse( $admin->is_festive_notice_due(), 'Off after January 1.' );
-		$day = '12-20';
+			$day = '2026-11-30';
+			$this->assertFalse( $admin->is_festive_notice_due(), 'Not before December 1, 2026.' );
+			$day = '2027-01-01';
+			$this->assertFalse( $admin->is_festive_notice_due(), 'Off after December 31, 2026.' );
+			$day = '2027-12-20';
+			$this->assertFalse( $admin->is_festive_notice_due(), 'Does not come back next December.' );
+			$day = '2026-12-20';
 
-		set_current_screen( 'edit-post' );
-		$this->assertFalse( $admin->is_festive_notice_due(), 'Only on the dashboard, Plugins and SureForms screens.' );
-		set_current_screen( 'dashboard' );
+			add_filter( 'srfm_hide_promotions', '__return_true' );
+			$this->assertFalse( $admin->is_festive_notice_due(), 'Never with promotions hidden.' );
+			remove_filter( 'srfm_hide_promotions', '__return_true' );
 
-		update_user_meta( get_current_user_id(), Admin::FESTIVE_NOTICE_ID, 'notice-dismissed' );
-		$this->assertFalse( $admin->is_festive_notice_due(), 'Dismissed for the season.' );
+			set_current_screen( 'edit-post' );
+			$this->assertFalse( $admin->is_festive_notice_due(), 'Only on the dashboard, Plugins and SureForms screens.' );
+			set_current_screen( 'dashboard' );
 
-		remove_filter( 'srfm_form_templates_today', $today );
+			update_user_meta( get_current_user_id(), Admin::FESTIVE_NOTICE_ID, 'notice-dismissed' );
+			$this->assertFalse( $admin->is_festive_notice_due(), 'Dismissed for the season.' );
+		} finally {
+			remove_filter( 'srfm_hide_promotions', '__return_true' );
+			remove_filter( 'srfm_festive_promo_today', $today );
+		}
 	}
+
 	/**
-	 * The festive pop-up opens in season, never with promotions hidden, and
-	 * hands the dashboard its picture and the festive library link.
+	 * The festive pop-up opens from December 1 to 31, 2026, never with
+	 * promotions hidden, never once seen, and hands the dashboard its picture and
+	 * the festive library link. It ships with testing off.
 	 *
 	 * Holiday 2026: remove with the festive pop-up after the 2026 holiday season.
 	 */
 	public function test_get_festive_popup_data() {
+		$this->assertFalse( Admin::FESTIVE_POPUP_TESTING, 'The pop-up must ship with testing off.' );
+
 		wp_set_current_user( $this->festive_admin() );
 		$admin = Admin::get_instance();
-		$day   = '12-20';
+		$day   = '2026-12-20';
 		$today = static function () use ( &$day ) {
 			return $day;
 		};
-		add_filter( 'srfm_form_templates_today', $today );
+		add_filter( 'srfm_festive_promo_today', $today );
 
-		$popup = $admin->get_festive_popup_data();
-		$this->assertTrue( $popup['show'] );
-		$this->assertSame( Admin::FESTIVE_POPUP_TESTING, $popup['testing'] );
-		$this->assertStringContainsString( 'festive-notice-cards.webp', $popup['image'] );
-		$this->assertStringContainsString( 'srfm_festive=1', $popup['library'] );
+		try {
+			$popup = $admin->get_festive_popup_data();
+			$this->assertTrue( $popup['show'] );
+			$this->assertFalse( $popup['testing'] );
+			$this->assertStringContainsString( 'festive-notice-cards.webp', $popup['image'] );
+			$this->assertStringContainsString( 'srfm_festive=1', $popup['library'] );
 
-		$day = '01-02';
-		$this->assertFalse( $admin->get_festive_popup_data()['show'], 'Off after January 1.' );
-		$day = '12-20';
+			$day = '2027-01-01';
+			$this->assertFalse( $admin->get_festive_popup_data()['show'], 'Off after December 31, 2026.' );
+			$day = '2027-12-20';
+			$this->assertFalse( $admin->get_festive_popup_data()['show'], 'Does not come back next December.' );
+			$day = '2026-12-20';
 
-		add_filter( 'srfm_hide_promotions', '__return_true' );
-		$this->assertFalse( $admin->get_festive_popup_data()['show'], 'Never with promotions hidden.' );
-		remove_filter( 'srfm_hide_promotions', '__return_true' );
+			add_filter( 'srfm_hide_promotions', '__return_true' );
+			$this->assertFalse( $admin->get_festive_popup_data()['show'], 'Never with promotions hidden.' );
+			remove_filter( 'srfm_hide_promotions', '__return_true' );
 
-		remove_filter( 'srfm_form_templates_today', $today );
+			Admin::mark_festive_seen();
+			$this->assertFalse( $admin->get_festive_popup_data()['show'], 'Once seen, it stays closed.' );
+		} finally {
+			remove_filter( 'srfm_hide_promotions', '__return_true' );
+			remove_filter( 'srfm_festive_promo_today', $today );
+		}
 	}
+
 	/**
 	 * Marking the festive templates seen records it on the user, which the notice
 	 * and the pop-up both read.
@@ -4834,34 +4858,69 @@ class Test_Admin_Features extends TestCase {
 	}
 
 	/**
-	 * Opening the library from the festive link counts as seen, except while the
-	 * pop-up is being tested, and only from that link.
+	 * Closing the pop-up, or opening the library from it or from the notice,
+	 * retires both through the nonce-checked notice-response handler. A plain
+	 * visit to the library link changes nothing.
 	 *
 	 * Holiday 2026: remove with the festive notice after the holiday season.
+	 *
+	 * @dataProvider festive_retiring_buttons
+	 * @param string $button Button sent by the notice or the pop-up.
 	 */
-	public function test_retire_festive_after_explore() {
+	public function test_festive_buttons_retire_the_promotion( $button ) {
 		wp_set_current_user( $this->festive_admin() );
-		$admin = Admin::get_instance();
 
-		$_GET = [ 'page' => 'add-new-form' ];
-		$admin->retire_festive_after_explore();
-		$this->assertSame( '', get_user_meta( get_current_user_id(), Admin::FESTIVE_NOTICE_ID, true ), 'Only the festive link counts.' );
+		$nonce                 = wp_create_nonce( 'srfm_notice_response' );
+		$_POST['nonce']        = $nonce;
+		$_REQUEST['nonce']     = $nonce;
+		$_POST['notice_id']    = Admin::FESTIVE_NOTICE_ID;
+		$_REQUEST['notice_id'] = Admin::FESTIVE_NOTICE_ID;
+		$_POST['button']       = $button;
+		$_REQUEST['button']    = $button;
 
-		$_GET = [
-			'page'         => 'add-new-form',
-			'srfm_festive' => '1',
-		];
-		$admin->retire_festive_after_explore();
-		$this->assertSame(
-			Admin::FESTIVE_POPUP_TESTING ? '' : 'notice-dismissed',
-			get_user_meta( get_current_user_id(), Admin::FESTIVE_NOTICE_ID, true )
-		);
-		$_GET = [];
+		$throw_handler = static function () {
+			return static function () {
+				throw new \WPDieException( 'srfm_test_die' );
+			};
+		};
+		add_filter( 'wp_doing_ajax', '__return_true' );
+		add_filter( 'wp_die_ajax_handler', $throw_handler );
+		add_filter( 'wp_die_handler', $throw_handler );
+
+		ob_start();
+		try {
+			Admin::get_instance()->handle_notice_response();
+		} catch ( \WPDieException $e ) {
+			// Expected: wp_send_json_success() ends the request.
+		} finally {
+			$body = (string) ob_get_clean();
+			remove_filter( 'wp_doing_ajax', '__return_true' );
+			remove_filter( 'wp_die_ajax_handler', $throw_handler );
+			remove_filter( 'wp_die_handler', $throw_handler );
+			$_POST    = [];
+			$_REQUEST = [];
+		}
+
+		$this->assertStringContainsString( '"success":true', $body );
+		$this->assertSame( 'notice-dismissed', get_user_meta( get_current_user_id(), Admin::FESTIVE_NOTICE_ID, true ) );
 	}
 
 	/**
-	 * The festive notice registers with the notices library in season, and not
-	 * out of it.
+	 * Buttons that retire the festive notice and pop-up.
+	 *
+	 * @return array<string, array{0: string}>
+	 */
+	public function festive_retiring_buttons() {
+		return [
+			'pop-up closed'       => [ 'popup_closed' ],
+			'pop-up explore'      => [ 'popup_explore' ],
+			'notice explore link' => [ 'explore_templates' ],
+		];
+	}
+
+	/**
+	 * The festive notice registers with the notices library in its dates, and
+	 * not outside them.
 	 *
 	 * Holiday 2026: remove with the festive notice after the holiday season.
 	 */
@@ -4870,24 +4929,68 @@ class Test_Admin_Features extends TestCase {
 		set_current_screen( 'dashboard' );
 		$admin = Admin::get_instance();
 		$hook  = 'astra_notice_before_markup_' . Admin::FESTIVE_NOTICE_ID;
-		$day   = '06-15';
+		$day   = '2026-06-15';
 		$today = static function () use ( &$day ) {
 			return $day;
 		};
-		add_filter( 'srfm_form_templates_today', $today );
+		add_filter( 'srfm_festive_promo_today', $today );
 
-		$admin->render_festive_notice();
-		$this->assertFalse( has_action( $hook, [ $admin, 'print_festive_notice_styles' ] ), 'Not out of season.' );
+		try {
+			$admin->render_festive_notice();
+			$this->assertFalse( has_action( $hook, [ $admin, 'print_festive_notice_styles' ] ), 'Not outside its dates.' );
 
-		$day = '12-20';
-		$admin->render_festive_notice();
-		if ( ! $admin->has_action_item_warnings() && null === $admin->get_displayable_thankyou_prompt() ) {
+			// Nothing else on the site may claim the notice slot for this to be a test.
+			Admin::reset_action_items_cache();
+			Admin::reset_thankyou_prompt_cache();
+			$this->assertFalse( $admin->has_action_item_warnings(), 'Precondition: no action-item warnings.' );
+			$this->assertNull( $admin->get_displayable_thankyou_prompt(), 'Precondition: no thank-you prompt.' );
+
+			$day = '2026-12-20';
+			$admin->render_festive_notice();
 			$this->assertNotFalse( has_action( $hook, [ $admin, 'print_festive_notice_styles' ] ) );
 			$this->assertNotFalse( has_action( $hook, [ $admin, 'track_festive_notice_shown' ] ) );
+		} finally {
+			remove_filter( 'srfm_festive_promo_today', $today );
+			remove_all_actions( $hook );
 		}
+	}
 
-		remove_filter( 'srfm_form_templates_today', $today );
-		remove_all_actions( $hook );
+	/**
+	 * While the festive notice is due, the rating and Getting Started notices
+	 * register switched off, so only one SureForms notice shows at a time.
+	 *
+	 * Holiday 2026: remove with the festive notice after the holiday season.
+	 */
+	public function test_engagement_notices_yield_to_festive_notice() {
+		if ( ! class_exists( '\Astra_Notices' ) ) {
+			$this->markTestSkipped( 'Astra_Notices not available.' );
+		}
+		wp_set_current_user( $this->festive_admin() );
+		set_current_screen( 'dashboard' );
+		$admin = Admin::get_instance();
+		$today = static function () {
+			return '2026-12-20';
+		};
+		add_filter( 'srfm_festive_promo_today', $today );
+
+		$prop = new \ReflectionProperty( \Astra_Notices::class, 'notices' );
+		$prop->setAccessible( true );
+		$original = $prop->getValue();
+
+		try {
+			$this->assertTrue( $admin->is_festive_notice_due(), 'Precondition: the festive notice is due.' );
+
+			$prop->setValue( null, [] );
+			$admin->display_srfm_getting_started_notice();
+			$notices = (array) $prop->getValue();
+			$this->assertNotEmpty( $notices );
+			foreach ( $notices as $notice ) {
+				$this->assertFalse( $notice['show_if'] ?? true, 'Notice "' . ( $notice['id'] ?? '' ) . '" must yield to the festive notice.' );
+			}
+		} finally {
+			$prop->setValue( null, is_array( $original ) ? $original : [] );
+			remove_filter( 'srfm_festive_promo_today', $today );
+		}
 	}
 
 	/**
@@ -4915,7 +5018,8 @@ class Test_Admin_Features extends TestCase {
 	}
 
 	/**
-	 * The festive notice prints its stylesheet and the Figtree font where it renders.
+	 * The festive notice prints its stylesheet where it renders, and loads no
+	 * web font: it runs on core screens, where a request to Google would be new.
 	 *
 	 * Holiday 2026: remove with the festive notice after the holiday season.
 	 */
@@ -4925,7 +5029,7 @@ class Test_Admin_Features extends TestCase {
 		$output = (string) ob_get_clean();
 
 		$this->assertStringContainsString( 'admin/assets/css/festive-notice.css', $output );
-		$this->assertStringContainsString( 'family=Figtree', $output );
+		$this->assertStringNotContainsString( 'fonts.googleapis.com', $output );
 	}
 	/**
 	 * A fresh administrator for the festive notice and pop-up tests, so no other

@@ -1,8 +1,9 @@
 /**
- * Festive templates pop-up on the SureForms dashboard, December 1 to January 1.
+ * Festive templates pop-up on the SureForms dashboard, December 1 to 31, 2026.
  *
- * Opens once per user: closing it, or opening the template library from it,
- * retires it and the festive admin notice for good. While
+ * Opens on each dashboard visit until the user acts on it: closing it, or
+ * opening the template library from it, retires it and the festive admin
+ * notice for good. While
  * Admin::FESTIVE_POPUP_TESTING is on in PHP it opens on every visit instead.
  *
  * Holiday 2026: remove after the holiday season (see Admin::FESTIVE_NOTICE_ID in
@@ -55,8 +56,9 @@ const FestivePopup = () => {
 	const [ open, setOpen ] = useState( false );
 
 	// Opens a moment after the dashboard, so it lands on a settled page.
+	const show = Boolean( popup?.show );
 	useEffect( () => {
-		if ( ! popup?.show ) {
+		if ( ! show ) {
 			return;
 		}
 		const timer = setTimeout( () => {
@@ -64,9 +66,9 @@ const FestivePopup = () => {
 			record( 'popup_shown' );
 		}, 600 );
 		return () => clearTimeout( timer );
-	}, [] );
+	}, [ show ] );
 
-	if ( ! popup?.show ) {
+	if ( ! show ) {
 		return null;
 	}
 
@@ -114,8 +116,12 @@ const FestivePopup = () => {
 						alt=""
 						className="relative w-[340px] max-w-[85%] h-auto -mb-11 drop-shadow-[0_8px_18px_rgba(0,0,0,0.35)]"
 					/>
-					<div className="absolute top-2 right-2 rounded-md bg-background-primary/90">
-						<Dialog.CloseButton onClick={ close } />
+					<div className="absolute top-2 end-2 rounded-md bg-background-primary/90">
+						<Dialog.CloseButton
+							onClick={ close }
+							aria-label={ __( 'Close', 'sureforms' ) }
+							className="rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#DC4809]"
+						/>
 					</div>
 				</div>
 				<Dialog.Header className="pt-5">

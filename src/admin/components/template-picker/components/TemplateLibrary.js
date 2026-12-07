@@ -96,12 +96,22 @@ const useEmptySearchSignal = ( search, noResult, enabled ) => {
 };
 
 // Remembers, per browser and per season, that the festive section was closed.
-const FESTIVE_HIDDEN_KEY = `srfm_festive_picks_hidden_${ new Date().getFullYear() }`;
+// The season is named by the year it starts in, so January 1 still counts as the year before.
+const festiveSeasonYear = () => {
+	const now = new Date();
+	return 0 === now.getMonth() ? now.getFullYear() - 1 : now.getFullYear();
+};
+const FESTIVE_HIDDEN_KEY = `srfm_festive_picks_hidden_${ festiveSeasonYear() }`;
 const readFestiveHidden = () => {
 	try {
-		// Arriving from the festive admin notice brings the section back.
-		if ( '1' === new URLSearchParams( window.location.search ).get( 'srfm_festive' ) ) {
+		// Arriving from the festive admin notice or pop-up brings the section
+		// back, once: the flag leaves the URL, so closing the section again (or
+		// the section remounting after a search) doesn't undo it.
+		const url = new URL( window.location.href );
+		if ( '1' === url.searchParams.get( 'srfm_festive' ) ) {
 			window.localStorage.removeItem( FESTIVE_HIDDEN_KEY );
+			url.searchParams.delete( 'srfm_festive' );
+			window.history.replaceState( window.history.state, '', url.toString() );
 			return false;
 		}
 		return '1' === window.localStorage.getItem( FESTIVE_HIDDEN_KEY );
@@ -158,9 +168,10 @@ const FestivePicks = ( { templates, presets, onSelect } ) => {
 			return;
 		}
 		// A pixel of slack for fractional widths.
+		const scrolled = Math.abs( row.scrollLeft );
 		setCanScroll( {
-			back: row.scrollLeft > 1,
-			next: row.scrollLeft + row.clientWidth < row.scrollWidth - 1,
+			back: scrolled > 1,
+			next: scrolled + row.clientWidth < row.scrollWidth - 1,
 		} );
 	}, [] );
 	useEffect( () => {
@@ -184,6 +195,8 @@ const FestivePicks = ( { templates, presets, onSelect } ) => {
 	if ( hidden || ! templates.length ) {
 		return null;
 	}
+	// In RTL the row scrolls the other way: scrollLeft runs from 0 down.
+	const isRTL = Boolean( window.srfm_admin?.is_rtl );
 	// Moves the row by one card.
 	const slide = ( direction ) => {
 		const row = track.current;
@@ -193,10 +206,14 @@ const FestivePicks = ( { templates, presets, onSelect } ) => {
 		}
 		const gap = parseFloat( window.getComputedStyle( row ).columnGap ) || 0;
 		row.scrollBy( {
-			left: direction * ( card.getBoundingClientRect().width + gap ),
+			left:
+				( isRTL ? -direction : direction ) *
+				( card.getBoundingClientRect().width + gap ),
 			behavior: 'smooth',
 		} );
 	};
+	const BackIcon = isRTL ? ChevronRight : ChevronLeft;
+	const NextIcon = isRTL ? ChevronLeft : ChevronRight;
 	const arrowClass =
 		'flex items-center justify-center size-8 p-0 text-text-secondary bg-background-primary border border-solid border-[#E5E7EB] rounded-md cursor-pointer hover:text-text-primary hover:bg-background-secondary disabled:opacity-40 disabled:cursor-default disabled:hover:bg-background-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#DC4809]';
 	const hide = () => {
@@ -242,7 +259,7 @@ const FestivePicks = ( { templates, presets, onSelect } ) => {
 								) }
 								className={ arrowClass }
 							>
-								<ChevronLeft
+								<BackIcon
 									className="size-4"
 									aria-hidden="true"
 								/>
@@ -257,7 +274,7 @@ const FestivePicks = ( { templates, presets, onSelect } ) => {
 								) }
 								className={ arrowClass }
 							>
-								<ChevronRight
+								<NextIcon
 									className="size-4"
 									aria-hidden="true"
 								/>
@@ -317,6 +334,8 @@ const FestivePicks = ( { templates, presets, onSelect } ) => {
  *                                            Only on the Add New Form screen.
  * @param {Function} props.onBuildWithAi      Open the AI builder with a prompt. Only on the
  *                                            Add New Form screen, and while AI can run.
+ * @param {boolean}  props.showFestive        Show Festive Picks above the grid. Off in the
+ *                                            editor's "Change template", which keeps the regular look.
  */
 export const TemplateGrid = ( {
 	templates,
@@ -331,6 +350,7 @@ export const TemplateGrid = ( {
 	onSearchVisibility,
 	canCreate = false,
 	onBuildWithAi,
+	showFestive = true,
 } ) => {
 	const [ filters, setFilters ] = useState( DEFAULT_FILTERS );
 	const [ ownQuery, setOwnQuery ] = useState( '' );
@@ -530,7 +550,7 @@ export const TemplateGrid = ( {
 				<NoTemplates canCreate={ canCreate } onAi={ buildWithAi } />
 			) }
 
-			{ ! narrowed && (
+			{ showFestive && ! narrowed && (
 				<FestivePicks
 					templates={ festive }
 					presets={ presets }

@@ -120,17 +120,21 @@ class Admin {
 	public const FESTIVE_POPUP_TESTING = false;
 
 	/**
-	 * The holiday season the festive notice and pop-up run in, in the shape
-	 * Form_Templates::is_in_season() reads: December 1 to January 1.
+	 * First and last day (site time, `Y-m-d`) the festive notice and pop-up run.
+	 * A fixed range with a year, so the promotion does not come back next
+	 * December on sites still on this release. Festive Picks and the holiday
+	 * themes keep their yearly window (Form_Templates::is_in_season()).
 	 *
 	 * @since x.x.x
 	 */
-	private const FESTIVE_SEASON = [
-		'season' => [
-			'from' => '12-01',
-			'to'   => '01-01',
-		],
-	];
+	private const FESTIVE_PROMO_FROM = '2026-12-01';
+
+	/**
+	 * Last day of the festive promotion. See FESTIVE_PROMO_FROM.
+	 *
+	 * @since x.x.x
+	 */
+	private const FESTIVE_PROMO_TO = '2026-12-31';
 
 	/**
 	 * Where the Contact Support button writes to.
@@ -328,10 +332,9 @@ class Admin {
 		// every admin screen except the dashboard (#3030).
 		add_action( 'admin_notices', [ $this, 'render_thankyou_prompt_notice' ] );
 
-		// Festive templates notice, from December 1 to January 1.
+		// Festive templates notice, December 1 to 31, 2026.
 		// Holiday 2026: remove after the holiday season (see FESTIVE_NOTICE_ID).
 		add_action( 'admin_notices', [ $this, 'render_festive_notice' ] );
-		add_action( 'admin_init', [ $this, 'retire_festive_after_explore' ] );
 
 		/**
 		 * Suppress foreign (third-party) admin notices on SureForms admin screens.
@@ -1027,6 +1030,28 @@ JS;
 	}
 
 	/**
+	 * Whether today falls in the festive promotion, December 1 to 31, 2026.
+	 *
+	 * Holiday 2026: remove after the holiday season (see FESTIVE_NOTICE_ID).
+	 *
+	 * @since x.x.x
+	 * @return bool
+	 */
+	public static function is_festive_promo_live() {
+		/**
+		 * Filters the day, as `Y-m-d` in the site's time zone, that the festive
+		 * notice and pop-up are checked against.
+		 *
+		 * @param string $today Today.
+		 *
+		 * @since x.x.x
+		 */
+		$today = Helper::get_string_value( apply_filters( 'srfm_festive_promo_today', (string) wp_date( 'Y-m-d' ) ) );
+
+		return $today >= self::FESTIVE_PROMO_FROM && $today <= self::FESTIVE_PROMO_TO;
+	}
+
+	/**
 	 * Remember that the current user has seen the festive templates, which
 	 * retires both the festive notice and the festive pop-up.
 	 *
@@ -1037,25 +1062,6 @@ JS;
 	 */
 	public static function mark_festive_seen() {
 		update_user_meta( get_current_user_id(), self::FESTIVE_NOTICE_ID, 'notice-dismissed' );
-	}
-
-	/**
-	 * Opening the template library from the festive notice or pop-up (the
-	 * srfm_festive=1 link) counts as having seen the festive templates.
-	 *
-	 * Holiday 2026: remove after the holiday season (see FESTIVE_NOTICE_ID).
-	 *
-	 * @since x.x.x
-	 * @return void
-	 */
-	public function retire_festive_after_explore() {
-		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- read-only link from our own notice; it only records that this user saw it.
-		$page    = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : '';
-		$festive = isset( $_GET['srfm_festive'] ) ? sanitize_key( wp_unslash( $_GET['srfm_festive'] ) ) : '';
-		// phpcs:enable WordPress.Security.NonceVerification.Recommended
-		if ( 'add-new-form' === $page && '1' === $festive && Helper::current_user_can() && ! self::FESTIVE_POPUP_TESTING ) {
-			self::mark_festive_seen();
-		}
 	}
 
 	/**
@@ -1071,7 +1077,7 @@ JS;
 	public function get_festive_popup_data() {
 		$show = Helper::current_user_can()
 			&& ! Helper::hide_promotions()
-			&& Form_Templates::is_in_season( self::FESTIVE_SEASON )
+			&& self::is_festive_promo_live()
 			&& ( self::FESTIVE_POPUP_TESTING || 'notice-dismissed' !== get_user_meta( get_current_user_id(), self::FESTIVE_NOTICE_ID, true ) );
 
 		/**
@@ -1093,8 +1099,8 @@ JS;
 
 	/**
 	 * Whether the festive templates notice is due for the current user on this
-	 * screen: the holiday season (December 1 to January 1, site time), a user who
-	 * can make forms, not dismissed, and a screen it belongs on.
+	 * screen: December 1 to 31, 2026 (site time), a user who can make forms,
+	 * promotions not hidden, not dismissed, and a screen it belongs on.
 	 *
 	 * The rating and Getting Started notices yield to it while it is due, so only
 	 * one SureForms engagement notice is on screen at a time.
@@ -1105,7 +1111,7 @@ JS;
 	 * @return bool
 	 */
 	public function is_festive_notice_due() {
-		if ( ! Helper::current_user_can() || ! class_exists( 'Astra_Notices' ) ) {
+		if ( ! Helper::current_user_can() || Helper::hide_promotions() || ! class_exists( 'Astra_Notices' ) ) {
 			return false;
 		}
 
@@ -1120,7 +1126,7 @@ JS;
 			return false;
 		}
 
-		if ( ! Form_Templates::is_in_season( self::FESTIVE_SEASON ) ) {
+		if ( ! self::is_festive_promo_live() ) {
 			return false;
 		}
 
@@ -1206,9 +1212,9 @@ JS;
 	 * @return void
 	 */
 	public function print_festive_notice_styles() {
-		// Figtree, the font of the SureForms screens, loaded the way they load it.
-		wp_enqueue_style( 'srfm-festive-notice-font', 'https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&display=swap', [], SRFM_VER );
-		wp_enqueue_style( 'srfm-festive-notice', SRFM_URL . 'admin/assets/css/festive-notice.css', [ 'srfm-festive-notice-font' ], SRFM_VER );
+		// No web font: this runs on core screens too (Dashboard, Plugins), where a
+		// request to Google would be new. The stylesheet falls back to the system stack.
+		wp_enqueue_style( 'srfm-festive-notice', SRFM_URL . 'admin/assets/css/festive-notice.css', [], SRFM_VER );
 		wp_print_styles( [ 'srfm-festive-notice' ] );
 	}
 
@@ -3274,10 +3280,10 @@ JS;
 
 		$this->track_notice_event( $valid[ $notice_id ][ $button ] );
 
-		// Closing the festive pop-up retires it and the festive notice for good,
-		// except while the pop-up is being tested.
+		// Closing the festive pop-up, or opening the library from it or the notice,
+		// retires both for good, except while the pop-up is being tested.
 		// Holiday 2026: remove after the holiday season (see FESTIVE_NOTICE_ID).
-		if ( self::FESTIVE_NOTICE_ID === $notice_id && 'popup_closed' === $button && ! self::FESTIVE_POPUP_TESTING ) {
+		if ( self::FESTIVE_NOTICE_ID === $notice_id && in_array( $button, [ 'popup_closed', 'popup_explore', 'explore_templates' ], true ) && ! self::FESTIVE_POPUP_TESTING ) {
 			self::mark_festive_seen();
 		}
 
