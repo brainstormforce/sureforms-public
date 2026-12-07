@@ -4757,6 +4757,31 @@ class Test_Admin_Features extends TestCase {
 		}
 	}
 	/**
+	 * The festive promotion runs December 1 to 31, 2026, inclusive, and never
+	 * again: a year on, the same days are outside it.
+	 *
+	 * Holiday 2026: remove with the festive notice after the 2026 holiday season.
+	 */
+	public function test_is_festive_promo_live() {
+		$day   = '';
+		$today = static function () use ( &$day ) {
+			return $day;
+		};
+		add_filter( 'srfm_festive_promo_today', $today );
+
+		try {
+			foreach ( [ '2026-12-01', '2026-12-20', '2026-12-31' ] as $day ) {
+				$this->assertTrue( Admin::is_festive_promo_live(), "Live on {$day}." );
+			}
+			foreach ( [ '2026-11-30', '2027-01-01', '2027-12-01', '2027-12-31', '2025-12-20' ] as $day ) {
+				$this->assertFalse( Admin::is_festive_promo_live(), "Not live on {$day}." );
+			}
+		} finally {
+			remove_filter( 'srfm_festive_promo_today', $today );
+		}
+	}
+
+	/**
 	 * The festive templates notice is due only from December 1 to 31, 2026, on
 	 * the screens it belongs on, never with promotions hidden, until dismissed.
 	 *
