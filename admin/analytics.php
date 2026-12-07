@@ -992,6 +992,12 @@ class Analytics {
 			return (string) ( isset( $result[ $key ] ) && is_array( $result[ $key ] ) ? count( $result[ $key ] ) : 0 );
 		};
 
+		// A run that brought nothing over is not the first import: sending it
+		// would use up the one-time event before a real one.
+		if ( '0' === $count( 'imported' ) ) {
+			return;
+		}
+
 		self::events()->track(
 			'first_forms_imported',
 			sanitize_key( Helper::get_string_value( $source ) ),

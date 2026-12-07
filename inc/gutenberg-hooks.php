@@ -160,7 +160,7 @@ class Gutenberg_Hooks {
 		$srfm_focus = isset( $_GET['srfm_focus'] ) ? sanitize_key( wp_unslash( $_GET['srfm_focus'] ) ) : '';
 		// What the after-publish panel asks for: test entry, tips, mood. The
 		// parts that cost queries are read by the panel when it opens.
-		wp_add_inline_script( SRFM_SLUG . $form_editor_script, 'window.srfmPublishSteps = ' . wp_json_encode( Get_Started::get_instance()->get_editor_data( Helper::get_integer_value( get_the_ID() ), false ) ) . ';', 'before' );
+		wp_add_inline_script( SRFM_SLUG . $form_editor_script, 'window.srfmPublishSteps = ' . wp_json_encode( Get_Started::get_instance()->get_editor_data( Helper::get_integer_value( get_the_ID() ), false ), JSON_HEX_TAG | JSON_HEX_AMP ) . ';', 'before' );
 
 		if ( in_array( $srfm_focus, [ 'thankyou', 'notifications' ], true ) ) {
 			wp_add_inline_script( SRFM_SLUG . $form_editor_script, 'window.srfmDeepLinkFocus = ' . wp_json_encode( $srfm_focus ) . ';', 'before' );

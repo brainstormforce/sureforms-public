@@ -48,34 +48,43 @@ class Form_Placement {
 		global $wpdb;
 
 		$form_id = absint( $form_id );
-		if ( ! $form_id ) {
+		// Pages visitors can open: not synced patterns, templates or menus,
+		// whose permalinks lead nowhere.
+		$types = self::viewable_types();
+		if ( ! $form_id || empty( $types ) ) {
 			return null;
 		}
+		$in = implode( ', ', array_fill( 0, count( $types ), '%s' ) );
 
 		$found = [];
 
 		// Candidates only: the block's attributes can come in any order
 		// ({"blockId":"…","id":12}), so each one is read before it counts.
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- One indexed lookup on the editor screen only.
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- Editor screen only; the IN list is placeholders.
 		$rows = $wpdb->get_results(
 			$wpdb->prepare(
 				"SELECT ID, post_content FROM {$wpdb->posts}
 				WHERE post_status = 'publish'
-				AND post_type NOT IN ( %s, 'revision' )
+				AND post_type IN ( {$in} )
 				AND (
 					( post_content LIKE %s AND ( post_content LIKE %s OR post_content LIKE %s ) )
 					OR post_content LIKE %s OR post_content LIKE %s
 				)
 				ORDER BY ID ASC LIMIT %d",
-				SRFM_FORMS_POST_TYPE,
-				'%' . $wpdb->esc_like( 'wp:srfm/form' ) . '%',
-				'%' . $wpdb->esc_like( '"id":' . $form_id . '}' ) . '%',
-				'%' . $wpdb->esc_like( '"id":' . $form_id . ',' ) . '%',
-				'%' . $wpdb->esc_like( '[sureforms id="' . $form_id . '"' ) . '%',
-				'%' . $wpdb->esc_like( "[sureforms id='" . $form_id . "'" ) . '%',
-				self::FIND_LIMIT
+				array_merge(
+					$types,
+					[
+						'%' . $wpdb->esc_like( 'wp:srfm/form' ) . '%',
+						'%' . $wpdb->esc_like( '"id":' . $form_id . '}' ) . '%',
+						'%' . $wpdb->esc_like( '"id":' . $form_id . ',' ) . '%',
+						'%' . $wpdb->esc_like( '[sureforms id="' . $form_id . '"' ) . '%',
+						'%' . $wpdb->esc_like( "[sureforms id='" . $form_id . "'" ) . '%',
+						self::FIND_LIMIT,
+					]
+				)
 			)
 		);
+		// phpcs:enable
 		foreach ( is_array( $rows ) ? $rows : [] as $row ) {
 			$content = Helper::get_string_value( $row->post_content );
 			if ( in_array( $form_id, self::block_ids( $content ), true ) ) {
@@ -90,21 +99,20 @@ class Form_Placement {
 
 		foreach ( self::meta_patterns( $form_id ) as $method => [ $meta_key, $patterns ] ) {
 			foreach ( $patterns as $pattern ) {
-				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- One lookup on the editor screen only.
+				// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- Editor screen only; the IN list is placeholders.
 				$page_id = $wpdb->get_var(
 					$wpdb->prepare(
 						"SELECT p.ID FROM {$wpdb->posts} p
 						INNER JOIN {$wpdb->postmeta} pm ON pm.post_id = p.ID
 						WHERE p.post_status = 'publish'
-						AND p.post_type NOT IN ( %s, 'revision' )
+						AND p.post_type IN ( {$in} )
 						AND pm.meta_key = %s
 						AND pm.meta_value LIKE %s
 						ORDER BY p.ID ASC LIMIT 1",
-						SRFM_FORMS_POST_TYPE,
-						$meta_key,
-						'%' . $wpdb->esc_like( $pattern ) . '%'
+						array_merge( $types, [ $meta_key, '%' . $wpdb->esc_like( $pattern ) . '%' ] )
 					)
 				);
+				// phpcs:enable
 				if ( $page_id ) {
 					$found[] = [ absint( $page_id ), $method ];
 					break;
@@ -127,7 +135,7 @@ class Form_Placement {
 
 		return [
 			'page_id' => $page_id,
-			'title'   => Get_Started::plain_title( $page_id ),
+			'title'   => Helper::plain_title( $page_id ),
 			'url'     => Helper::get_string_value( get_permalink( $page_id ) ),
 			'method'  => $method,
 		];
@@ -146,7 +154,7 @@ class Form_Placement {
 		global $wpdb;
 
 		$form_id = absint( $form_id );
-		$types   = array_values( array_diff( get_post_types( [ 'public' => true ] ), [ SRFM_FORMS_POST_TYPE, 'attachment' ] ) );
+		$types   = self::viewable_types();
 		if ( ! $form_id || empty( $types ) ) {
 			return null;
 		}
@@ -179,7 +187,7 @@ class Form_Placement {
 			if ( in_array( $form_id, self::block_ids( Helper::get_string_value( $row->post_content ) ), true ) && current_user_can( 'edit_post', $page_id ) ) {
 				return [
 					'id'       => $page_id,
-					'title'    => Get_Started::plain_title( $page_id ),
+					'title'    => Helper::plain_title( $page_id ),
 					'edit_url' => self::edit_url( $page_id ),
 				];
 			}
@@ -375,6 +383,17 @@ class Form_Placement {
 		}
 
 		return $found;
+	}
+
+	/**
+	 * Post types a visitor can open, where a placed form counts as on the
+	 * site: public ones, less forms and attachments.
+	 *
+	 * @since x.x.x
+	 * @return array<string>
+	 */
+	private static function viewable_types() {
+		return array_values( array_diff( get_post_types( [ 'public' => true ] ), [ SRFM_FORMS_POST_TYPE, 'attachment' ] ) );
 	}
 
 	/**

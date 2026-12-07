@@ -110,6 +110,9 @@ class Updater {
 			}
 		}
 
+		// The Get started list is for new sites: note one that already had forms.
+		Get_Started::note_existing_site();
+
 		// Finally update cache and DB with current version.
 		$this->old_version = SRFM_VER;
 		update_option( 'srfm-version', $this->old_version );

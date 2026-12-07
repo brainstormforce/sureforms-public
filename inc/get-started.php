@@ -154,7 +154,8 @@ class Get_Started {
 	 */
 	public static function is_popup_view() {
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Display only: it hides chrome for an admin, nothing is saved.
-		return ! empty( $_GET['srfm_popup'] ) && current_user_can( 'manage_options' );
+		$popup = isset( $_GET['srfm_popup'] ) ? sanitize_key( wp_unslash( $_GET['srfm_popup'] ) ) : '';
+		return '' !== $popup && '0' !== $popup && current_user_can( 'manage_options' );
 	}
 
 	/**
@@ -290,7 +291,7 @@ class Get_Started {
 					.catch( function () {} );
 			};
 			setInterval( check, 3000 );
-		} )( <?php echo wp_json_encode( $config ); ?> );
+		} )( <?php echo wp_json_encode( $config, JSON_HEX_TAG | JSON_HEX_AMP ); ?> );
 		</script>
 		<?php
 	}
@@ -317,7 +318,10 @@ class Get_Started {
 	 * @return void
 	 */
 	public function print_popup_ready_script() {
-		echo "<script id=\"srfm-popup-ready\">(function(){function r(){window.parent.postMessage({type:'srfm-popup-ready'},window.location.origin);}if('loading'===document.readyState){document.addEventListener('DOMContentLoaded',r);}else{r();}})();</script>";
+		wp_print_inline_script_tag(
+			"(function(){function r(){window.parent.postMessage({type:'srfm-popup-ready'},window.location.origin);}if('loading'===document.readyState){document.addEventListener('DOMContentLoaded',r);}else{r();}})();",
+			[ 'id' => 'srfm-popup-ready' ]
+		);
 	}
 
 	/**
@@ -337,7 +341,10 @@ class Get_Started {
 	 * @return void
 	 */
 	public function print_popup_form_script() {
-		echo "<script id=\"srfm-popup-view\">document.addEventListener('srfm_on_show_success_message',function(){window.parent.postMessage({type:'srfm-test-submitted'},window.location.origin);});</script>";
+		wp_print_inline_script_tag(
+			"document.addEventListener('srfm_on_show_success_message',function(){window.parent.postMessage({type:'srfm-test-submitted'},window.location.origin);});",
+			[ 'id' => 'srfm-popup-form' ]
+		);
 	}
 
 	/**
@@ -590,12 +597,14 @@ class Get_Started {
 	/**
 	 * Whether the owner kept the Get started list on the dashboard. While its
 	 * email step is open, that step is where email delivery gets set up.
+	 * Sites that had forms before the list arrived never get it.
 	 *
 	 * @since x.x.x
 	 * @return bool
 	 */
 	public function is_list_kept() {
-		return empty( $this->get_saved()['hidden'] );
+		$saved = $this->get_saved();
+		return empty( $saved['hidden'] ) && empty( $saved['existing_site'] );
 	}
 
 	/**
@@ -705,33 +714,6 @@ class Get_Started {
 		$form_id = Helper::get_integer_value( is_array( $response ) ? ( $response['form_id'] ?? 0 ) : 0 );
 		if ( $form_id > 0 ) {
 			$this->clear_test_recipient( $form_id );
-		}
-	}
-
-	/**
-	 * Drop the test recipient this browser carries for a form: its transient
-	 * and its cookie. One set for another form is left alone.
-	 *
-	 * @param int $form_id Form ID.
-	 * @since x.x.x
-	 * @return void
-	 */
-	private function clear_test_recipient( $form_id ) {
-		$token = isset( $_COOKIE[ self::TEST_RECIPIENT_COOKIE ] ) ? sanitize_key( wp_unslash( $_COOKIE[ self::TEST_RECIPIENT_COOKIE ] ) ) : '';
-		if ( '' === $token ) {
-			return;
-		}
-
-		$test = get_transient( self::TEST_RECIPIENT_PREFIX . $token );
-		if ( is_array( $test ) && Helper::get_integer_value( $test['form_id'] ?? 0 ) !== $form_id ) {
-			return;
-		}
-
-		// Gone or expired: the cookie is dropped all the same.
-		delete_transient( self::TEST_RECIPIENT_PREFIX . $token );
-		unset( $_COOKIE[ self::TEST_RECIPIENT_COOKIE ] );
-		if ( ! headers_sent() ) {
-			setcookie( self::TEST_RECIPIENT_COOKIE, '', time() - HOUR_IN_SECONDS, defined( 'COOKIEPATH' ) ? constant( 'COOKIEPATH' ) : '/', defined( 'COOKIE_DOMAIN' ) ? constant( 'COOKIE_DOMAIN' ) : '', is_ssl(), true );
 		}
 	}
 
@@ -1018,7 +1000,7 @@ class Get_Started {
 		$ai_done   = ! empty( get_option( 'srfm_ai_auth_user_email' ) );
 
 		// Shown on the done rows: "<title> created".
-		$first_title = $first ? self::plain_title( $first ) : '';
+		$first_title = $first ? Helper::plain_title( $first ) : '';
 
 		$items = $import_mode ? $this->get_import_items( $imported, $published, $saved ) : [
 			[
@@ -1063,7 +1045,7 @@ class Get_Started {
 				'done'       => $published && ( $placement || self::is_instant_form( $published ) ),
 				'url'        => $published ? get_permalink( $published ) : '',
 				'form_id'    => $published,
-				'title'      => $published ? self::plain_title( $published ) : '',
+				'title'      => $published ? Helper::plain_title( $published ) : '',
 				'instant'    => $published && self::is_instant_form( $published ),
 				'placed_on'  => $placement ? $placement['title'] : '',
 				// The page's link, for sharing it once the form is on it.
@@ -1104,7 +1086,7 @@ class Get_Started {
 					// What the dashboard needs to share the form: its link only
 					// works for visitors while Instant Form is on.
 					'form_id' => $published ? $published : 0,
-					'title'   => $published ? self::plain_title( $published ) : '',
+					'title'   => $published ? Helper::plain_title( $published ) : '',
 					'instant' => $published && self::is_instant_form( $published ),
 				],
 				[
@@ -1125,7 +1107,9 @@ class Get_Started {
 			}
 		);
 
-		$show = empty( $saved['hidden'] ) && ! empty( $required_open );
+		// Sites that had forms before this list existed don't get it: its
+		// counts only see forms and entries made from this version on.
+		$show = empty( $saved['hidden'] ) && empty( $saved['existing_site'] ) && ! empty( $required_open );
 
 		return [
 			'show'            => $show,
@@ -1133,13 +1117,13 @@ class Get_Started {
 			'minimized'       => ! empty( $saved['minimized'] ),
 			// Hidden (before lists could be minimized) with work left: Quick
 			// Access offers to bring it back.
-			'can_restore'     => ! empty( $saved['hidden'] ) && ! empty( $required_open ),
+			'can_restore'     => ! empty( $saved['hidden'] ) && empty( $saved['existing_site'] ) && ! empty( $required_open ),
 			'items'           => $items,
 			'goal'            => $this->get_goal(),
 			// The question waits for a real entry and goes once answered.
 			'ask_feedback'    => $real_done && empty( $saved['entry_feedback'] ),
 			'feedback'        => Helper::get_string_value( $saved['entry_feedback'] ?? '' ),
-			'feedback_form'   => $real_done ? self::plain_title( Helper::get_integer_value( $saved['real_entry_form'] ?? 0 ) ) : '',
+			'feedback_form'   => $real_done ? Helper::plain_title( Helper::get_integer_value( $saved['real_entry_form'] ?? 0 ) ) : '',
 			// The owner closed the "You're all set" banner.
 			'ready_dismissed' => ! empty( $saved['ready_dismissed_at'] ),
 			// Forms already in another plugin that the migrator can bring over.
@@ -1228,6 +1212,35 @@ class Get_Started {
 	 */
 	public static function email_setup_url() {
 		return admin_url( 'admin.php?page=sureforms_menu#/email-setup' );
+	}
+
+	/**
+	 * Note, once, whether the site already had forms when this list arrived:
+	 * the list is for new owners, and its counts only see forms and entries
+	 * made from this version on. Called when the plugin's version changes;
+	 * on a fresh install there are no forms yet, so the list shows.
+	 *
+	 * @since x.x.x
+	 * @return void
+	 */
+	public static function note_existing_site() {
+		$saved = Helper::get_array_value( Helper::get_srfm_option( self::OPTION_KEY, [] ) );
+		if ( isset( $saved['existing_site'] ) ) {
+			return;
+		}
+
+		$saved['existing_site'] = ! empty(
+			get_posts(
+				[
+					'post_type'      => SRFM_FORMS_POST_TYPE,
+					'post_status'    => 'any',
+					'posts_per_page' => 1,
+					'fields'         => 'ids',
+					'no_found_rows'  => true,
+				]
+			)
+		);
+		Helper::update_srfm_option( self::OPTION_KEY, $saved );
 	}
 
 	/**
@@ -1324,7 +1337,7 @@ class Get_Started {
 			}
 			$pages[] = [
 				'id'       => $page->ID,
-				'title'    => self::plain_title( $page ),
+				'title'    => Helper::plain_title( $page ),
 				'status'   => $page->post_status,
 				'builder'  => Form_Placement::page_builder( $page->ID ),
 				'has_form' => Form_Placement::page_has_form( $page->ID, $form_id ),
@@ -1412,18 +1425,6 @@ class Get_Started {
 	}
 
 	/**
-	 * A post's title as plain text for the React screens: get_the_title()
-	 * texturizes it ("Bob&#8217;s Form"), and React prints entities as typed.
-	 *
-	 * @param int|\WP_Post $post Post ID or object.
-	 * @since x.x.x
-	 * @return string
-	 */
-	public static function plain_title( $post ) {
-		return html_entity_decode( Helper::get_string_value( get_the_title( $post ) ), ENT_QUOTES, get_bloginfo( 'charset' ) );
-	}
-
-	/**
 	 * The block that shows a form on a page.
 	 *
 	 * @param int $form_id Form ID.
@@ -1445,6 +1446,33 @@ class Get_Started {
 	public static function is_instant_form( $form_id ) {
 		$settings = Helper::get_array_value( get_post_meta( absint( $form_id ), '_srfm_instant_form_settings', true ) );
 		return ! empty( $settings['enable_instant_form'] );
+	}
+
+	/**
+	 * Drop the test recipient this browser carries for a form: its transient
+	 * and its cookie. One set for another form is left alone.
+	 *
+	 * @param int $form_id Form ID.
+	 * @since x.x.x
+	 * @return void
+	 */
+	private function clear_test_recipient( $form_id ) {
+		$token = isset( $_COOKIE[ self::TEST_RECIPIENT_COOKIE ] ) ? sanitize_key( wp_unslash( $_COOKIE[ self::TEST_RECIPIENT_COOKIE ] ) ) : '';
+		if ( '' === $token ) {
+			return;
+		}
+
+		$test = get_transient( self::TEST_RECIPIENT_PREFIX . $token );
+		if ( is_array( $test ) && Helper::get_integer_value( $test['form_id'] ?? 0 ) !== $form_id ) {
+			return;
+		}
+
+		// Gone or expired: the cookie is dropped all the same.
+		delete_transient( self::TEST_RECIPIENT_PREFIX . $token );
+		unset( $_COOKIE[ self::TEST_RECIPIENT_COOKIE ] );
+		if ( ! headers_sent() ) {
+			setcookie( self::TEST_RECIPIENT_COOKIE, '', time() - HOUR_IN_SECONDS, defined( 'COOKIEPATH' ) ? constant( 'COOKIEPATH' ) : '/', defined( 'COOKIE_DOMAIN' ) ? constant( 'COOKIE_DOMAIN' ) : '', is_ssl(), true );
+		}
 	}
 
 	/**
@@ -1727,7 +1755,7 @@ class Get_Started {
 				'id'    => 'publish_import',
 				'done'  => (bool) $published,
 				'url'   => get_edit_post_link( $draft ? $draft : $review, 'raw' ),
-				'title' => self::plain_title( $review ),
+				'title' => Helper::plain_title( $review ),
 			],
 		];
 
@@ -1829,7 +1857,7 @@ class Get_Started {
 		foreach ( $rows as $post_id => $content ) {
 			if ( preg_match( $regex, $content ) ) {
 				$pages[] = [
-					'title'    => self::plain_title( $post_id ),
+					'title'    => Helper::plain_title( $post_id ),
 					'edit_url' => Helper::get_string_value( get_edit_post_link( $post_id, 'raw' ) ),
 				];
 			}

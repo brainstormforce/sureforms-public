@@ -903,7 +903,7 @@ class Test_Get_Started extends WP_UnitTestCase {
 		Get_Started::get_instance()->print_popup_ready_script();
 		$out = ob_get_clean();
 
-		$this->assertStringContainsString( '<script id="srfm-popup-ready">', $out );
+		$this->assertMatchesRegularExpression( '/<script[^>]*id="srfm-popup-ready"/', $out );
 		$this->assertStringContainsString( "type:'srfm-popup-ready'", $out );
 		$this->assertStringContainsString( 'window.location.origin', $out );
 		$this->assertStringContainsString( 'DOMContentLoaded', $out );
@@ -932,6 +932,7 @@ class Test_Get_Started extends WP_UnitTestCase {
 		Get_Started::get_instance()->print_popup_form_script();
 		$out = ob_get_clean();
 
+		$this->assertMatchesRegularExpression( '/<script[^>]*id="srfm-popup-form"/', $out );
 		$this->assertStringContainsString( "addEventListener('srfm_on_show_success_message'", $out );
 		$this->assertStringContainsString( "type:'srfm-test-submitted'", $out );
 		$this->assertStringContainsString( 'window.location.origin', $out );
@@ -994,6 +995,38 @@ class Test_Get_Started extends WP_UnitTestCase {
 		$this->assertArrayNotHasKey( 'reason', $routes['get-started/mood']['args'] );
 
 		$this->assertCount( count( $expected ), $started->register_routes( 'not an array' ), 'A bad registry starts empty.' );
+	}
+
+	/**
+	 * A site with no forms when the plugin updates gets the list, and keeps
+	 * it as forms come; one that already had forms never gets it, and its
+	 * email-setup card stays.
+	 */
+	public function test_note_existing_site() {
+		Get_Started::note_existing_site();
+		$this->assertFalse( Helper::get_srfm_option( Get_Started::OPTION_KEY, [] )['existing_site'] );
+		$this->assertTrue( Get_Started::get_instance()->get_state()['show'] );
+
+		// Noted once: forms made later do not change it.
+		$this->make_form( 'draft', 'template' );
+		Get_Started::note_existing_site();
+		$this->assertFalse( Helper::get_srfm_option( Get_Started::OPTION_KEY, [] )['existing_site'] );
+		$this->assertTrue( Get_Started::get_instance()->get_state()['show'] );
+
+		// A site that had forms (made before `_srfm_created_via` existed).
+		Helper::update_srfm_option( Get_Started::OPTION_KEY, [] );
+		$this->form_ids[] = self::factory()->post->create(
+			[
+				'post_type'   => SRFM_FORMS_POST_TYPE,
+				'post_status' => 'publish',
+			]
+		);
+		Get_Started::note_existing_site();
+		$state = Get_Started::get_instance()->get_state();
+		$this->assertTrue( Helper::get_srfm_option( Get_Started::OPTION_KEY, [] )['existing_site'] );
+		$this->assertFalse( $state['show'] );
+		$this->assertFalse( $state['can_restore'] );
+		$this->assertFalse( Get_Started::get_instance()->is_list_kept() );
 	}
 
 	/**
@@ -1223,7 +1256,7 @@ class Test_Get_Started extends WP_UnitTestCase {
 		update_post_meta( $form, '_srfm_created_via', 'template' );
 
 		$this->assertStringContainsString( '&#', get_the_title( $form ), 'WordPress encodes it.' );
-		$this->assertSame( "Bob\u{2019}s Q&A", Get_Started::plain_title( $form ) );
+		$this->assertSame( "Bob\u{2019}s Q&A", Helper::plain_title( $form ) );
 		$this->assertSame( "Bob\u{2019}s Q&A", $this->items()['build']['title'], 'As the dashboard gets it.' );
 	}
 

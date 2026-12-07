@@ -615,6 +615,13 @@ const PublishNextSteps = ( { formId } ) => {
 	// Which popup is open: 'test', 'mail', 'site' or none.
 	const [ popup, setPopup ] = useState( '' );
 	const polls = useRef( 0 );
+	// The newest entry when the test opened: only a newer one is the test,
+	// not a response the form already had.
+	const entryBefore = useRef( 0 );
+	const newEntryId = ( res ) => {
+		const id = Number( res?.entries?.[ 0 ]?.ID ) || 0;
+		return Number( res?.total ) > 0 && id > entryBefore.current ? id : 0;
+	};
 
 	const entriesPath = `/sureforms/v1/entries/list?form_id=${ formId }&status=all&per_page=1`;
 	// Read again after a test: until then the popup does not say whether
@@ -635,9 +642,10 @@ const PublishNextSteps = ( { formId } ) => {
 			? Promise.resolve()
 			: apiFetch( { path: entriesPath } )
 				.then( ( res ) => {
-					if ( Number( res?.total ) > 0 ) {
+					const id = newEntryId( res );
+					if ( id ) {
 					// Done: the popup stays open and says so.
-						setEntryId( Number( res?.entries?.[ 0 ]?.ID ) || 0 );
+						setEntryId( id );
 						setTest( 'received' );
 						return readMail();
 					}
@@ -646,6 +654,7 @@ const PublishNextSteps = ( { formId } ) => {
 
 	const openTest = () => {
 		polls.current = 0;
+		entryBefore.current = entryId;
 		setMailRead( false );
 		setTest( 'waiting' );
 		setPopup( 'test' );
@@ -691,8 +700,9 @@ const PublishNextSteps = ( { formId } ) => {
 		}
 		apiFetch( { path: entriesPath } )
 			.then( ( res ) => {
-				if ( Number( res?.total ) > 0 ) {
-					setEntryId( Number( res?.entries?.[ 0 ]?.ID ) || 0 );
+				const id = newEntryId( res );
+				if ( id ) {
+					setEntryId( id );
 					setTest( 'received' );
 					return readMail();
 				}

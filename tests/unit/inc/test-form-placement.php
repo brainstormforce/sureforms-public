@@ -79,6 +79,30 @@ class Test_Form_Placement extends WP_UnitTestCase {
 		$this->assertSame( 'shortcode', Form_Placement::find( $single )['method'] );
 	}
 
+	/**
+	 * A form only in a synced pattern, template part or menu is not on a page
+	 * a visitor can open; once a page has it, that page is found.
+	 *
+	 * @return void
+	 */
+	public function test_find_skips_patterns_templates_and_menus() {
+		$form  = $this->form();
+		$block = '<!-- wp:srfm/form {"id":' . $form . '} /-->';
+		foreach ( [ 'wp_block', 'wp_template_part', 'wp_navigation' ] as $type ) {
+			self::factory()->post->create(
+				[
+					'post_type'    => $type,
+					'post_status'  => 'publish',
+					'post_content' => $block,
+				]
+			);
+		}
+		$this->assertNull( Form_Placement::find( $form ) );
+
+		$page = $this->page( $block );
+		$this->assertSame( $page, Form_Placement::find( $form )['page_id'] );
+	}
+
 	public function test_a_block_is_found_whatever_the_order_of_its_attributes() {
 		$form  = $this->form();
 		$other = $this->form();

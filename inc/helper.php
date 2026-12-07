@@ -133,6 +133,18 @@ class Helper {
 	}
 
 	/**
+	 * A post's title as plain text for the React screens: get_the_title()
+	 * texturizes it ("Bob&#8217;s Form"), and React prints entities as typed.
+	 *
+	 * @param int|\WP_Post $post Post ID or object.
+	 * @since x.x.x
+	 * @return string
+	 */
+	public static function plain_title( $post ) {
+		return html_entity_decode( self::get_string_value( get_the_title( $post ) ), ENT_QUOTES, get_bloginfo( 'charset' ) );
+	}
+
+	/**
 	 * Validate a date string in Y-m-d format.
 	 *
 	 * @param string $date The date string to validate.

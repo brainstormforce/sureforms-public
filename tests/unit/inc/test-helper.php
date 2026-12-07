@@ -3571,4 +3571,23 @@ class Test_Helper extends TestCase {
         }
     }
 
+    /**
+     * A texturized title comes back as plain text, entities decoded.
+     */
+    public function test_plain_title() {
+        $post = wp_insert_post(
+            [
+                'post_type'   => 'post',
+                'post_status' => 'draft',
+                'post_title'  => "Bob's Q&A",
+            ]
+        );
+
+        $this->assertStringContainsString( '&#', get_the_title( $post ), 'WordPress encodes it.' );
+        $this->assertSame( "Bob\u{2019}s Q&A", Helper::plain_title( $post ) );
+        $this->assertSame( '', Helper::plain_title( 0 ), 'No post, no title.' );
+
+        wp_delete_post( $post, true );
+    }
+
 }

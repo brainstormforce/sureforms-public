@@ -3136,6 +3136,28 @@ class Test_Analytics extends TestCase {
 	}
 
 	/**
+	 * A run that imported nothing sends nothing, and leaves the one-time
+	 * event for the first import that brings forms over.
+	 *
+	 * @return void
+	 */
+	public function test_track_forms_imported_skips_empty_runs() {
+		Analytics::get_instance()->track_forms_imported(
+			'wpforms',
+			[
+				'imported' => [],
+				'failed'   => [ 1, 2 ],
+			]
+		);
+		$this->assertNull( $this->pending_event( 'first_forms_imported' ) );
+
+		Analytics::get_instance()->track_forms_imported( 'wpforms', [ 'imported' => [ 1, 2 ] ] );
+		$event = $this->pending_event( 'first_forms_imported' );
+		$this->assertNotNull( $event );
+		$this->assertSame( '2', $event['properties']['imported'] );
+	}
+
+	/**
 	 * Sharing keeps a counter per action and surface, queues the
 	 * latest totals (replacing the waiting copy) and sends first_form_shared
 	 * once, for the first action that actually shares the form.
