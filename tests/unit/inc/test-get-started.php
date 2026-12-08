@@ -172,6 +172,81 @@ class Test_Get_Started extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'post=' . $page, $pages[0]['edit_url'] );
 	}
 
+	/**
+	 * The page scan is cached until a post is saved, and a saved post makes
+	 * the next read scan again.
+	 */
+	public function test_forget_swap_pages() {
+		wp_set_current_user( self::factory()->user->create( [ 'role' => 'administrator' ] ) );
+		$imported = [
+			[
+				'source_key' => 'ninja',
+				'source_id'  => '3',
+			],
+		];
+		$method   = new ReflectionMethod( Get_Started::class, 'get_pages_with_imported_sources' );
+		$method->setAccessible( true );
+		// A post that only mentions the plugin is not read at all.
+		self::factory()->post->create(
+			[
+				'post_status'  => 'publish',
+				'post_content' => 'We tried ninja forms once.',
+			]
+		);
+		$this->assertSame( [], $method->invoke( Get_Started::get_instance(), $imported ) );
+
+		// Cached: a page added without save_post is not seen yet.
+		global $wpdb;
+		$wpdb->insert(
+			$wpdb->posts,
+			[
+				'post_type'    => 'page',
+				'post_status'  => 'publish',
+				'post_title'   => 'Contact',
+				'post_content' => '[ninja_form id=3]',
+			]
+		);
+		$this->assertSame( [], $method->invoke( Get_Started::get_instance(), $imported ) );
+
+		Get_Started::forget_swap_pages();
+		$this->assertCount( 1, $method->invoke( Get_Started::get_instance(), $imported ) );
+
+		// A page past the first batch still counts: 500 older embeds of
+		// another form fill the first read.
+		for ( $i = 0; $i < 500; $i++ ) {
+			$wpdb->insert(
+				$wpdb->posts,
+				[
+					'post_type'    => 'post',
+					'post_status'  => 'publish',
+					'post_title'   => 'Old ' . $i,
+					'post_content' => '[ninja_form id=99]',
+				]
+			);
+		}
+		$wpdb->insert(
+			$wpdb->posts,
+			[
+				'post_type'    => 'page',
+				'post_status'  => 'publish',
+				'post_title'   => 'Newer',
+				'post_content' => '[ninja_form id=3]',
+			]
+		);
+		Get_Started::forget_swap_pages();
+		$this->assertCount( 2, $method->invoke( Get_Started::get_instance(), $imported ) );
+
+		// Deleting a post clears the cache.
+		set_transient( 'srfm_get_started_swap_pages', [ 'regex' => 'x', 'pages' => [] ] );
+		wp_delete_post( self::factory()->post->create(), true );
+		$this->assertFalse( get_transient( 'srfm_get_started_swap_pages' ) );
+
+		// Saving any post clears it too.
+		set_transient( 'srfm_get_started_swap_pages', [ 'regex' => 'x', 'pages' => [] ] );
+		self::factory()->post->create();
+		$this->assertFalse( get_transient( 'srfm_get_started_swap_pages' ) );
+	}
+
 	public function test_a_built_draft_then_a_published_form_tick_build_and_publish() {
 		$this->make_form( 'draft', 'template' );
 		$items = $this->items();
@@ -233,6 +308,11 @@ class Test_Get_Started extends WP_UnitTestCase {
 
 		$_COOKIE[ Get_Started::TEST_RECIPIENT_COOKIE ] = $token;
 		$this->assertSame( 'tester@example.com', $started->use_test_recipient( $parsed, [], $owner, [ 'form-id' => $form_id ] )['to'] );
+		// Only the test address: the form's CC and BCC lines are dropped, the rest kept.
+		$headers = "X-Mailer: PHP/8\r\nContent-Type: text/html; charset=utf-8\r\nCc: boss@example.org\r\nBcc: audit@example.org\r\nReply-To: a@example.org\r\n";
+		$tested  = $started->use_test_recipient( $parsed + [ 'headers' => $headers ], [], $owner, [ 'form-id' => $form_id ] );
+		$this->assertStringNotContainsString( 'example.org', str_replace( 'a@example.org', '', $tested['headers'] ) );
+		$this->assertStringContainsString( "Content-Type: text/html; charset=utf-8\r\nReply-To: a@example.org\r\n", $tested['headers'] );
 		// The visitor's own copy and other forms keep their recipients.
 		$this->assertSame( $parsed, $started->use_test_recipient( $parsed, [], $visitor, [ 'form-id' => $form_id ] ) );
 		$this->assertSame( $parsed, $started->use_test_recipient( $parsed, [], $owner, [ 'form-id' => $other ] ) );
@@ -541,6 +621,75 @@ class Test_Get_Started extends WP_UnitTestCase {
 		Helper::update_srfm_option( 'payment_settings', [ 'stripe' => [ 'stripe_connected' => true ] ] );
 		Get_Started::get_instance()->record_entry( 2, $form );
 		$this->assertTrue( $this->items()['entry']['done'] );
+	}
+
+	/**
+	 * A PayPal-only payment form takes money once PayPal is connected: its
+	 * real entries count, and the payment steps are done, without Stripe.
+	 */
+	public function test_record_entry_a_paypal_payment_form_counts_once_paypal_is_connected() {
+		wp_set_current_user( self::factory()->user->create( [ 'role' => 'administrator' ] ) );
+		$form = $this->make_form( 'publish', 'template' );
+		wp_update_post(
+			[
+				'ID'           => $form,
+				'post_content' => '<!-- wp:srfm/payment {"block_id":"a1","paymentMethods":["paypal"]} /-->',
+			]
+		);
+		unset( $_COOKIE[ LOGGED_IN_COOKIE ] );
+		$paypal = static function ( $methods ) {
+			$methods['paypal'] = [
+				'id'      => 'paypal',
+				'enabled' => true,
+			];
+			return $methods;
+		};
+
+		Get_Started::get_instance()->record_entry( 1, $form );
+		$this->assertFalse( $this->items()['entry']['done'], 'PayPal not connected yet.' );
+
+		add_filter( 'srfm_payment_methods_registry', $paypal );
+		$this->assertTrue( $this->items()['stripe']['done'] );
+		$this->assertTrue( Get_Started::get_instance()->get_editor_data( $form )['stripe']['connected'] );
+		Get_Started::get_instance()->record_entry( 2, $form );
+		remove_filter( 'srfm_payment_methods_registry', $paypal );
+
+		$this->assertTrue( $this->items()['entry']['done'] );
+	}
+
+	/**
+	 * With Payments switched off, a payment form is an ordinary one: no
+	 * payment step anywhere, and its entries count.
+	 */
+	public function test_get_state_has_no_payment_step_while_payments_is_off() {
+		wp_set_current_user( self::factory()->user->create( [ 'role' => 'administrator' ] ) );
+		Helper::update_srfm_option( 'onboarding_analytics', [ 'goal' => 'payments' ] );
+		$form = $this->make_form( 'publish', 'template' );
+		wp_update_post(
+			[
+				'ID'           => $form,
+				'post_content' => '<!-- wp:srfm/payment {"block_id":"a1"} /-->',
+			]
+		);
+		unset( $_COOKIE[ LOGGED_IN_COOKIE ] );
+		$off = static function ( $enabled, $key ) {
+			return 'payments' === $key ? false : $enabled;
+		};
+		add_filter( 'srfm_feature_enabled', $off, 10, 2 );
+		\SRFM\Inc\Features::reset();
+
+		$items  = $this->items();
+		$editor = Get_Started::get_instance()->get_editor_data( $form );
+		Get_Started::get_instance()->record_entry( 1, $form );
+		$entry = $this->items()['entry']['done'];
+
+		remove_filter( 'srfm_feature_enabled', $off, 10 );
+		\SRFM\Inc\Features::reset();
+		Helper::update_srfm_option( 'onboarding_analytics', [] );
+
+		$this->assertArrayNotHasKey( 'stripe', $items );
+		$this->assertNull( $editor['stripe'] );
+		$this->assertTrue( $entry );
 	}
 
 	/**
@@ -933,7 +1082,7 @@ class Test_Get_Started extends WP_UnitTestCase {
 		$out = ob_get_clean();
 
 		$this->assertMatchesRegularExpression( '/<script[^>]*id="srfm-popup-form"/', $out );
-		$this->assertStringContainsString( "addEventListener('srfm_on_show_success_message'", $out );
+		$this->assertStringContainsString( "addEventListener('srfm_form_submission_success'", $out );
 		$this->assertStringContainsString( "type:'srfm-test-submitted'", $out );
 		$this->assertStringContainsString( 'window.location.origin', $out );
 	}

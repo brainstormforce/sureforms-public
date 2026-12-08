@@ -100,7 +100,9 @@ const aiReturnUrl = () => {
 	} catch ( e ) {}
 	try {
 		const url = new URL( stored, window.location.href );
-		return stored && url.origin === window.location.origin
+		return stored &&
+			url.origin === window.location.origin &&
+			[ 'http:', 'https:' ].includes( url.protocol )
 			? url.href
 			: fallback;
 	} catch ( e ) {
@@ -131,8 +133,19 @@ const finishAiPopup = () => {
 			return;
 		}
 		// Popups were blocked, so the sign-in ran in the editor's own tab,
-		// which can't be closed: go back to where it started.
-		window.location.replace( aiReturnUrl() );
+		// which can't be closed: go back to where it started. Only when that
+		// tab stored where it was: a real popup can lose its opener on the
+		// way (a sign-in page that isolates itself), and it just closes; the
+		// editor sees the connection on its own.
+		let hasReturn = false;
+		try {
+			hasReturn = !! window.sessionStorage.getItem( 'srfm_ai_return' );
+		} catch ( e ) {}
+		if ( hasReturn ) {
+			window.location.replace( aiReturnUrl() );
+			return;
+		}
+		window.close();
 	};
 
 	const accessKey = params.get( 'access_key' );

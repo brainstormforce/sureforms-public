@@ -906,6 +906,11 @@ const PublishNextSteps = ( { formId } ) => {
 		// `srfm-ai-connected` back through it and closes the window. The
 		// sign-in page is SureForms' own billing site, so the reverse-
 		// tabnabbing risk of an open opener is accepted here.
+		// A return address left by an abandoned sign-in in this tab must not
+		// reach the popup, which starts with a copy of this tab's storage.
+		try {
+			window.sessionStorage.removeItem( 'srfm_ai_return' );
+		} catch ( e ) {}
 		const win = window.open( '', 'srfm-ai-connect', signInWindowFeatures() );
 		aiWindow.current = win;
 		setAi( 'connecting' );

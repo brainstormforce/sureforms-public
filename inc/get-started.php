@@ -17,6 +17,7 @@ namespace SRFM\Inc;
 use SRFM\Admin\Analytics;
 use SRFM\Inc\Email_Delivery\Status as Email_Delivery_Status;
 use SRFM\Inc\Migrator\Bootstrap as Migrator_Bootstrap;
+use SRFM\Inc\Payments\Payment_Helper;
 use SRFM\Inc\Payments\Stripe\Stripe_Helper;
 use SRFM\Inc\Traits\Get_Instance;
 use WP_Error;
@@ -118,12 +119,20 @@ class Get_Started {
 	public const ADD_FORM_PARAM = 'srfm_add_form';
 
 	/**
-	 * Most posts read per form plugin when looking for pages that still
-	 * show an imported form.
+	 * Posts read per query when looking for pages that still show an
+	 * imported form; the scan reads batch after batch until none are left.
 	 *
 	 * @since x.x.x
 	 */
-	private const IMPORTED_SOURCE_SCAN_LIMIT = 500;
+	private const IMPORTED_SOURCE_SCAN_BATCH = 500;
+
+	/**
+	 * Transient caching the pages that still embed an imported form's original,
+	 * cleared whenever a post is saved or deleted.
+	 *
+	 * @since x.x.x
+	 */
+	private const SWAP_PAGES_TRANSIENT = 'srfm_get_started_swap_pages';
 
 	/**
 	 * Email delivery states where notification emails are expected to arrive.
@@ -144,6 +153,8 @@ class Get_Started {
 		add_filter( 'srfm_email_notification', [ $this, 'use_test_recipient' ], 10, 4 );
 		add_action( 'srfm_form_submit', [ $this, 'clear_used_test_recipient' ] );
 		add_action( 'deleted_post', [ $this, 'forget_form' ] );
+		add_action( 'save_post', [ self::class, 'forget_swap_pages' ] );
+		add_action( 'deleted_post', [ self::class, 'forget_swap_pages' ] );
 	}
 
 	/**
@@ -335,14 +346,16 @@ class Get_Started {
 	}
 
 	/**
-	 * The form in the popup tells the editor when it shows its success message.
+	 * The form in the popup tells the editor once a submission succeeds:
+	 * before a redirect confirmation can take the page away, so the test is
+	 * seen even with Entries off.
 	 *
 	 * @since x.x.x
 	 * @return void
 	 */
 	public function print_popup_form_script() {
 		wp_print_inline_script_tag(
-			"document.addEventListener('srfm_on_show_success_message',function(){window.parent.postMessage({type:'srfm-test-submitted'},window.location.origin);});",
+			"document.addEventListener('srfm_form_submission_success',function(){window.parent.postMessage({type:'srfm-test-submitted'},window.location.origin);});",
 			[ 'id' => 'srfm-popup-form' ]
 		);
 	}
@@ -365,9 +378,10 @@ class Get_Started {
 		$is_test = $user_id && user_can( $user_id, 'manage_options' );
 		$key     = $is_test ? 'test_entry_at' : 'real_entry_at';
 
-		// Without Stripe a payment form saves the entry but takes no money, so
-		// it is not the form working yet: no "first real entry" for it.
-		if ( ! $is_test && ! Stripe_Helper::is_stripe_connected() && $this->form_has_payment( absint( $form_id ) ) ) {
+		// A payment form with no connected payment method (Stripe, or PayPal
+		// with Premium) saves the entry but takes no money, so it is not the
+		// form working yet: no "first real entry" for it.
+		if ( ! $is_test && $this->form_has_payment( absint( $form_id ) ) && ! $this->can_take_payments( absint( $form_id ) ) ) {
 			return;
 		}
 
@@ -697,6 +711,11 @@ class Get_Started {
 		}
 
 		$parsed['to'] = Helper::get_string_value( $test['email'] );
+		// Only the test address: the form's CC and BCC recipients are real
+		// people too.
+		if ( isset( $parsed['headers'] ) && is_string( $parsed['headers'] ) ) {
+			$parsed['headers'] = Helper::get_string_value( preg_replace( '/^(?:Cc|Bcc):[^\r\n]*(?:\r\n|\n)?/mi', '', $parsed['headers'] ) );
+		}
 		return $parsed;
 	}
 
@@ -1002,7 +1021,10 @@ class Get_Started {
 		// Shown on the done rows: "<title> created".
 		$first_title = $first ? Helper::plain_title( $first ) : '';
 
-		$items = $import_mode ? $this->get_import_items( $imported, $published, $saved ) : [
+		// The list never shows while hidden or on a site that had forms before
+		// it, so the import steps' page scan is skipped then.
+		$listed = empty( $saved['hidden'] ) && empty( $saved['existing_site'] );
+		$items  = $import_mode ? $this->get_import_items( $imported, $published, $saved, $listed ) : [
 			[
 				'id'    => 'build',
 				'done'  => (bool) $first,
@@ -1067,11 +1089,11 @@ class Get_Started {
 		}
 
 		// Only when the owner is building a payment form: it can't take money
-		// until Stripe is connected.
+		// until a payment method is connected.
 		if ( $this->wants_payments( $first ) ) {
 			$items[] = [
 				'id'   => 'stripe',
-				'done' => Stripe_Helper::is_stripe_connected(),
+				'done' => $this->can_take_payments( $first ),
 				'url'  => Stripe_Helper::get_stripe_settings_url(),
 			];
 		}
@@ -1165,7 +1187,7 @@ class Get_Started {
 				'draft_page'  => $form_id && ! $embedded ? Form_Placement::find_draft( Helper::get_integer_value( $form_id ) ) : null,
 				// A payment form takes no money until Stripe is connected.
 				'stripe'      => $this->form_has_payment( Helper::get_integer_value( $form_id ) ) ? [
-					'connected' => Stripe_Helper::is_stripe_connected(),
+					'connected' => $this->can_take_payments( Helper::get_integer_value( $form_id ) ),
 					'url'       => Stripe_Helper::get_stripe_settings_url(),
 				] : null,
 			];
@@ -1212,6 +1234,17 @@ class Get_Started {
 	 */
 	public static function email_setup_url() {
 		return admin_url( 'admin.php?page=sureforms_menu#/email-setup' );
+	}
+
+	/**
+	 * Drop the cached pages that still embed an imported form's original: a
+	 * saved post may have swapped it.
+	 *
+	 * @since x.x.x
+	 * @return void
+	 */
+	public static function forget_swap_pages() {
+		delete_transient( self::SWAP_PAGES_TRANSIENT );
 	}
 
 	/**
@@ -1733,10 +1766,11 @@ class Get_Started {
 	 * @param array<int,array<string,mixed>> $imported  Imported forms.
 	 * @param int                            $published First published imported form.
 	 * @param array<string,mixed>            $saved     Saved Get started data.
+	 * @param bool                           $listed    Whether the list can show; the page scan is skipped when not.
 	 * @since x.x.x
 	 * @return array<int,array<string,mixed>>
 	 */
-	private function get_import_items( array $imported, $published, array $saved ) {
+	private function get_import_items( array $imported, $published, array $saved, $listed = true ) {
 		$keys   = array_unique( array_column( $imported, 'source_key' ) );
 		$name   = 1 === count( $keys ) ? $this->get_importer_title( Helper::get_string_value( reset( $keys ) ) ) : '';
 		$source = '' !== $name ? $name : __( 'another plugin', 'sureforms' );
@@ -1761,7 +1795,7 @@ class Get_Started {
 
 		// Live pages still showing a form that now has a SureForms copy. Shown
 		// once any were found, then ticked off when none are left.
-		$pages = $this->get_pages_with_imported_sources( $imported );
+		$pages = $listed ? $this->get_pages_with_imported_sources( $imported ) : [];
 		if ( ! empty( $pages ) && empty( $saved['swap_seen'] ) ) {
 			$saved['swap_seen'] = true;
 			Helper::update_srfm_option( self::OPTION_KEY, $saved );
@@ -1822,46 +1856,71 @@ class Get_Started {
 		}
 		$regex = '/' . implode( '|', $patterns ) . '/i';
 
-		// Narrowed to the content that holds each plugin's marker first. Matched
-		// in post_content only: a relevance search also hits titles and excerpts,
-		// so posts that merely mention the plugin could crowd out the real page.
+		// Read from the cache while no post has been saved since: the scan
+		// reads full post bodies.
+		$cached = get_transient( self::SWAP_PAGES_TRANSIENT );
+		if ( is_array( $cached ) && isset( $cached['regex'], $cached['pages'] ) && $regex === $cached['regex'] && is_array( $cached['pages'] ) ) {
+			return $cached['pages'];
+		}
+
+		// Narrowed to the content that holds one of the plugin's embeds (its
+		// shortcode or block) first. Matched in post_content only: posts that
+		// merely mention the plugin are left out.
 		$markers = [
-			'cf7'     => 'contact-form-7',
-			'wpforms' => 'wpforms',
-			'gravity' => 'gravityform',
-			'ninja'   => 'ninja',
+			'cf7'     => [ '[contact-form-7', 'wp:contact-form-7/' ],
+			'wpforms' => [ '[wpforms', 'wp:wpforms/' ],
+			'gravity' => [ '[gravityform', 'wp:gravityforms/' ],
+			'ninja'   => [ '[ninja_form', 'wp:ninja-forms/' ],
 		];
-		$rows    = [];
+		$pages   = [];
+		$seen    = [];
 		foreach ( array_unique( array_column( $imported, 'source_key' ) ) as $key ) {
 			if ( ! isset( $markers[ $key ] ) ) {
 				continue;
 			}
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Dashboard checklist only, for sites with imported forms.
-			$found = $wpdb->get_results(
-				$wpdb->prepare(
-					"SELECT ID, post_content FROM {$wpdb->posts}
-					WHERE post_status = 'publish'
-					AND post_type IN ( 'page', 'post' )
-					AND post_content LIKE %s
-					ORDER BY ID ASC LIMIT %d",
-					'%' . $wpdb->esc_like( $markers[ $key ] ) . '%',
-					self::IMPORTED_SOURCE_SCAN_LIMIT
-				)
-			);
-			foreach ( is_array( $found ) ? $found : [] as $row ) {
-				$rows[ absint( $row->ID ) ] = Helper::get_string_value( $row->post_content );
-			}
+			// Read in batches by ID until none are left, so a page past the
+			// first batch still counts and only one batch of bodies is held.
+			$after = 0;
+			do {
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Dashboard checklist only, for sites with imported forms; cached above.
+				$found = $wpdb->get_results(
+					$wpdb->prepare(
+						"SELECT ID, post_content FROM {$wpdb->posts}
+						WHERE post_status = 'publish'
+						AND post_type IN ( 'page', 'post' )
+						AND ID > %d
+						AND ( post_content LIKE %s OR post_content LIKE %s )
+						ORDER BY ID ASC LIMIT %d",
+						$after,
+						'%' . $wpdb->esc_like( $markers[ $key ][0] ) . '%',
+						'%' . $wpdb->esc_like( $markers[ $key ][1] ) . '%',
+						self::IMPORTED_SOURCE_SCAN_BATCH
+					)
+				);
+				$found = is_array( $found ) ? $found : [];
+				$read  = count( $found );
+				foreach ( $found as $row ) {
+					$post_id = absint( $row->ID );
+					$after   = max( $after, $post_id );
+					if ( isset( $seen[ $post_id ] ) || ! preg_match( $regex, Helper::get_string_value( $row->post_content ) ) ) {
+						continue;
+					}
+					$seen[ $post_id ] = true;
+					$pages[]          = [
+						'title'    => Helper::plain_title( $post_id ),
+						'edit_url' => Helper::get_string_value( get_edit_post_link( $post_id, 'raw' ) ),
+					];
+				}
+			} while ( self::IMPORTED_SOURCE_SCAN_BATCH === $read );
 		}
-
-		$pages = [];
-		foreach ( $rows as $post_id => $content ) {
-			if ( preg_match( $regex, $content ) ) {
-				$pages[] = [
-					'title'    => Helper::plain_title( $post_id ),
-					'edit_url' => Helper::get_string_value( get_edit_post_link( $post_id, 'raw' ) ),
-				];
-			}
-		}
+		set_transient(
+			self::SWAP_PAGES_TRANSIENT,
+			[
+				'regex' => $regex,
+				'pages' => $pages,
+			],
+			HOUR_IN_SECONDS
+		);
 		return $pages;
 	}
 
@@ -1909,6 +1968,9 @@ class Get_Started {
 	 * @return bool
 	 */
 	private function wants_payments( $form_id ) {
+		if ( ! Features::is_enabled( 'payments' ) ) {
+			return false;
+		}
 		if ( 'payments' === $this->get_goal() ) {
 			return true;
 		}
@@ -1923,7 +1985,41 @@ class Get_Started {
 	 * @return bool
 	 */
 	private function form_has_payment( $form_id ) {
-		return $form_id && has_block( 'srfm/payment', Helper::get_string_value( get_post_field( 'post_content', $form_id ) ) );
+		// With Payments switched off the field takes nothing, so the form is
+		// an ordinary one.
+		return $form_id && Features::is_enabled( 'payments' ) && has_block( 'srfm/payment', Helper::get_string_value( get_post_field( 'post_content', $form_id ) ) );
+	}
+
+	/**
+	 * Whether a form can take money: one of its payment fields offers a
+	 * method that is connected (Stripe, or PayPal with Premium). Without a
+	 * form, whether any payment method is connected.
+	 *
+	 * @param int $form_id Form ID, 0 for none.
+	 * @since x.x.x
+	 * @return bool
+	 */
+	private function can_take_payments( $form_id ) {
+		if ( ! $this->form_has_payment( $form_id ) ) {
+			$methods = apply_filters( 'srfm_payment_methods_registry', [] );
+			$keys    = array_merge( [ 'stripe' ], is_array( $methods ) ? array_keys( $methods ) : [] );
+			return ! empty( Payment_Helper::get_registered_payment_methods( [ 'paymentMethods' => $keys ] ) );
+		}
+
+		$blocks = parse_blocks( Helper::get_string_value( get_post_field( 'post_content', $form_id ) ) );
+		while ( ! empty( $blocks ) ) {
+			$block = array_shift( $blocks );
+			if ( ! is_array( $block ) ) {
+				continue;
+			}
+			if ( 'srfm/payment' === ( $block['blockName'] ?? '' ) && ! empty( Payment_Helper::get_registered_payment_methods( $block['attrs'] ?? [] ) ) ) {
+				return true;
+			}
+			if ( ! empty( $block['innerBlocks'] ) && is_array( $block['innerBlocks'] ) ) {
+				$blocks = array_merge( $blocks, $block['innerBlocks'] );
+			}
+		}
+		return false;
 	}
 
 	/**
