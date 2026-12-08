@@ -341,3 +341,22 @@ describe( 'phone field form reset', () => {
 		expect( block().classList.contains( 'srfm-phone-error' ) ).toBe( false );
 	} );
 } );
+
+describe( 'phone field default country', () => {
+	// A render-time wp_kses() with its own allowlist (Spectra Blocks containers)
+	// keeps data-* attributes and drops the bare default-country (#3498).
+	it( 'reads data-default-country when default-country was stripped', () => {
+		document.body.innerHTML = `
+			<form form-id="1">
+				<div class="srfm-block srfm-block-single srfm-phone-block">
+					<input type="tel" class="srfm-input-phone" name="srfm-phone-1"
+						data-default-country="gb" data-required="true" value="" />
+					<div class="srfm-error-message"></div>
+				</div>
+			</form>`;
+
+		window.srfmInitializePhoneField();
+
+		expect( selectedCountry() ).toBe( 'gb' );
+	} );
+} );

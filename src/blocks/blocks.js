@@ -15,6 +15,7 @@ import * as payment from '@Blocks/payment';
 import PaymentsOff from '@Blocks/payment/payments-off';
 import * as paymentHistory from '@Blocks/payment-history';
 import { registerBlocks } from '@Blocks/register-block';
+import './add-form-from-url';
 import { isFeatureEnabled } from '@Utils/features';
 import { createHigherOrderComponent } from '@wordpress/compose';
 import { addFilter, applyFilters } from '@wordpress/hooks';

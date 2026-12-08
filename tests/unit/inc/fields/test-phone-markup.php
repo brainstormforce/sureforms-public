@@ -125,6 +125,40 @@ class Test_Phone_Markup extends TestCase {
 	}
 
 	/**
+	 * The default country survives a render-time wp_kses() with its own allowlist
+	 * (Spectra Blocks containers, for one), which keeps data-* attributes and drops
+	 * bare custom ones (#3498).
+	 */
+	public function test_markup_default_country_survives_explicit_kses_allowlist() {
+		$attributes                   = $this->get_auto_country_attributes();
+		$attributes['autoCountry']    = false;
+		$attributes['defaultCountry'] = 'GB';
+		$attributes['block_id']       = 'phone010';
+
+		$markup = ( new Phone_Markup( $attributes ) )->markup();
+		$this->assertIsString( $markup );
+
+		$filtered = wp_kses(
+			$markup,
+			[
+				'div'   => [ 'class' => true ],
+				'input' => [
+					'type'   => true,
+					'class'  => true,
+					'name'   => true,
+					'data-*' => true,
+				],
+			]
+		);
+
+		// The allowlist drops the bare attribute (the bug's precondition) and keeps data-*.
+		$this->assertDoesNotMatchRegularExpression( '/\sdefault-country=/', $filtered );
+		$this->assertStringContainsString( 'data-default-country="GB"', $filtered );
+		// Kept for custom code that still reads the unprefixed attribute.
+		$this->assertMatchesRegularExpression( '/\sdefault-country="GB"/', $markup );
+	}
+
+	/**
 	 * Test that when autoCountry is disabled, the provided defaultCountry is used as-is.
 	 */
 	public function test_manual_country_uses_provided_default() {

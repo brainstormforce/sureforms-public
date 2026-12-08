@@ -1407,6 +1407,28 @@ class Form_Templates {
 	}
 
 	/**
+	 * How many templates this site can use right now, per category.
+	 *
+	 * The guided setup offers a goal only when its category has at least one
+	 * usable template, so a free site is never sent to a page of locked ones.
+	 *
+	 * @since x.x.x
+	 * @return array<string, int> Category id => usable templates. Categories with none are left out.
+	 */
+	public static function get_usable_counts() {
+		$counts = [];
+		foreach ( self::get_templates() as $template ) {
+			if ( '' !== self::lock_reason( $template ) ) {
+				continue;
+			}
+			$category            = Helper::get_string_value( $template['category'] ?? 'other' );
+			$counts[ $category ] = ( $counts[ $category ] ?? 0 ) + 1;
+		}
+
+		return $counts;
+	}
+
+	/**
 	 * A template's fields as they will be built on a plan: `pro` variants
 	 * applied and `pro_only` fields kept only from their `pro_tier` (Starter
 	 * by default).

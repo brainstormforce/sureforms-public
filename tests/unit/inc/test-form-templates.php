@@ -19,6 +19,17 @@ class Test_Form_Templates extends TestCase {
 	 */
 	private $free_blocks = [ 'input', 'email', 'number', 'textarea', 'dropdown', 'checkbox', 'address', 'gdpr', 'multi-choice', 'url', 'phone', 'inline-button', 'payment' ];
 
+	public function set_up() {
+		parent::set_up();
+		// A WordPress test class that ran before this one resets the registered
+		// post types and meta, and the templates read the form's meta defaults
+		// (its notification emails) from that registration.
+		if ( ! registered_meta_key_exists( 'post', '_srfm_email_notification', SRFM_FORMS_POST_TYPE ) ) {
+			\SRFM\Inc\Post_Types::get_instance()->register_post_types();
+			\SRFM\Inc\Post_Types::get_instance()->register_post_metas();
+		}
+	}
+
 	public function tear_down() {
 		$this->restore_preview_globals();
 		foreach ( [ 'srfm_form_templates', 'srfm_pro_tier', 'srfm_form_template_is_available', 'srfm_form_template_content', 'srfm_form_template_metas', 'srfm_form_template_features', 'srfm_form_template_message_meta_keys' ] as $hook ) {
@@ -3560,6 +3571,30 @@ class Test_Form_Templates extends TestCase {
 			show_admin_bar( true );
 			wp_set_current_user( 0 );
 		}
+	}
+
+	/**
+	 * The guided setup's goal step only offers categories a site can start
+	 * from: on free, quizzes (all Premium) is left out, and any category whose
+	 * templates are all locked disappears.
+	 */
+	public function test_get_usable_counts_leaves_out_locked_categories() {
+		$free = static fn() => 'free';
+		add_filter( 'srfm_pro_tier', $free );
+
+		$counts = \SRFM\Inc\Form_Templates::get_usable_counts();
+		$this->assertArrayNotHasKey( 'quizzes', $counts, 'Free sites have no usable quiz template.' );
+		$this->assertGreaterThan( 0, $counts['contact'] ?? 0 );
+		$this->assertNotContains( 0, $counts, 'Categories with nothing usable are left out, not zeroed.' );
+
+		$lock_contact = static fn( $available, $template ) => 'contact' === ( $template['category'] ?? '' ) ? false : $available;
+		add_filter( 'srfm_form_template_is_available', $lock_contact, 10, 2 );
+		$locked = \SRFM\Inc\Form_Templates::get_usable_counts();
+		remove_filter( 'srfm_form_template_is_available', $lock_contact, 10 );
+		remove_filter( 'srfm_pro_tier', $free );
+
+		$this->assertArrayNotHasKey( 'contact', $locked );
+		$this->assertSame( $counts['feedback'] ?? 0, $locked['feedback'] ?? 0 );
 	}
 
 	/**
