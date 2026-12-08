@@ -1752,6 +1752,9 @@ class Front_End {
 		/**
 		 * Fires when a SureForms payment has been paid and linked to its form
 		 * entry — a one-time payment, or the initial charge of a subscription.
+		 * Firing already means the payment is paid; the record's `status` is not
+		 * always `succeeded` (a Stripe subscription's first charge arrives as
+		 * `active`), so use `type` rather than `status` to tell payments apart.
 		 *
 		 * @param array<string, mixed> $payment Payment record (a `sureforms_payments` row).
 		 * @param array<string, mixed> $context Resolved context: form_id, entry_id,

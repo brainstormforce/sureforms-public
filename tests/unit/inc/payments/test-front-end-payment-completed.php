@@ -23,11 +23,13 @@ class Test_Front_End_Payment_Completed extends SRFM_Unit_Test_Case {
 	private $http_stub;
 	private $calls = [];
 	private $listener;
+	private $settings_backup;
 
 	public function set_up() {
 		parent::set_up();
 
-		$this->sub_id = 'sub_pc_' . wp_generate_password( 8, false );
+		$this->sub_id          = 'sub_pc_' . wp_generate_password( 8, false );
+		$this->settings_backup = Helper::get_srfm_option( 'payment_settings' );
 
 		Helper::update_srfm_option(
 			'payment_settings',
@@ -85,7 +87,7 @@ class Test_Front_End_Payment_Completed extends SRFM_Unit_Test_Case {
 				return $json( [ 'id' => 'in_pc', 'payment_intent' => 'pi_pc', 'auto_advance' => true, 'status' => 'paid' ] );
 			}
 			if ( false !== strpos( $url, '/payment_intents/' ) ) {
-				return $json( [ 'id' => 'pi_pc', 'status' => 'succeeded', 'amount' => 1000, 'currency' => 'usd' ] );
+				return $json( [ 'id' => 'pi_pc', 'status' => 'succeeded', 'amount' => 1000, 'currency' => 'usd', 'latest_charge' => 'ch_' . $sub_id ] );
 			}
 			return new WP_Error( 'blocked', 'blocked outbound ' . $url );
 		};
@@ -100,12 +102,31 @@ class Test_Front_End_Payment_Completed extends SRFM_Unit_Test_Case {
 		$this->reset_link_queue();
 	}
 
+	/**
+	 * SRFM_Unit_Test_Case has no rollback, so undo everything set_up() and the
+	 * tests changed; otherwise later classes see Stripe as connected.
+	 */
 	public function tear_down() {
 		remove_filter( 'pre_http_request', $this->http_stub, 10 );
 		remove_action( 'srfm_payment_completed', $this->listener, 10 );
 		$this->reset_link_queue();
-		$this->srfm_release_payment_claims();
+		Helper::update_srfm_option( 'payment_settings', $this->settings_backup );
+		delete_transient( 'srfm_pi_' . sanitize_key( $this->block ) . '_' . sanitize_key( 'seti_pc' ) );
+		foreach ( Payments::get_all_payment_ids_for_form( $this->form_id ) as $id ) {
+			Payments::delete( $id );
+		}
+		wp_delete_post( $this->form_id, true );
 		parent::tear_down();
+	}
+
+	/**
+	 * Assert the row was linked to the entry, so a test that expects no hook
+	 * proves the paid gate stopped it rather than a failed lookup.
+	 */
+	private function assert_linked( $row_id, $entry_id ) {
+		$row = Payments::get( $row_id );
+		$this->assertIsArray( $row );
+		$this->assertSame( $entry_id, (int) $row['entry_id'], 'the row is linked to the entry' );
 	}
 
 	/**
@@ -164,6 +185,7 @@ class Test_Front_End_Payment_Completed extends SRFM_Unit_Test_Case {
 		$this->assertSame( 'subscription', $payment['type'] );
 		$this->assertSame( 'stripe', $payment['gateway'] );
 		$this->assertSame( $this->sub_id, $payment['subscription_id'] );
+		$this->assertSame( 'ch_' . $this->sub_id, $payment['transaction_id'], 'linked through the charge id, as in production' );
 		$this->assertSame( 4242, $context['entry_id'] );
 		$this->assertSame( $this->form_id, $context['form_id'] );
 	}
@@ -171,7 +193,7 @@ class Test_Front_End_Payment_Completed extends SRFM_Unit_Test_Case {
 	public function test_unpaid_paypal_subscription_does_not_fire_on_link() {
 		// PayPal stores the subscription as active before the first payment is
 		// collected; its webhook fires srfm_payment_completed once it is paid.
-		$this->add_row(
+		$row_id = $this->add_row(
 			[
 				'gateway'         => 'paypal',
 				'type'            => 'subscription',
@@ -189,11 +211,12 @@ class Test_Front_End_Payment_Completed extends SRFM_Unit_Test_Case {
 
 		$this->link_entry( 4243 );
 
+		$this->assert_linked( $row_id, 4243 );
 		$this->assertCount( 0, $this->calls );
 	}
 
 	public function test_stripe_subscription_in_other_status_does_not_fire_on_link() {
-		$this->add_row(
+		$row_id = $this->add_row(
 			[
 				'gateway'         => 'stripe',
 				'type'            => 'subscription',
@@ -211,6 +234,7 @@ class Test_Front_End_Payment_Completed extends SRFM_Unit_Test_Case {
 
 		$this->link_entry( 4244 );
 
+		$this->assert_linked( $row_id, 4244 );
 		$this->assertCount( 0, $this->calls );
 	}
 
@@ -240,7 +264,7 @@ class Test_Front_End_Payment_Completed extends SRFM_Unit_Test_Case {
 
 	public function test_one_time_payment_requiring_capture_does_not_fire_on_link() {
 		$transaction_id = 'pi_cap_' . $this->sub_id;
-		$this->add_row(
+		$row_id         = $this->add_row(
 			[
 				'gateway'        => 'stripe',
 				'type'           => 'payment',
@@ -258,6 +282,32 @@ class Test_Front_End_Payment_Completed extends SRFM_Unit_Test_Case {
 
 		$this->link_entry( 4246 );
 
+		$this->assert_linked( $row_id, 4246 );
+		$this->assertCount( 0, $this->calls );
+	}
+
+	public function test_stripe_one_time_row_stored_as_active_does_not_fire_on_link() {
+		// Only a Stripe *subscription* row counts as paid while `active`.
+		$transaction_id = 'pi_act_' . $this->sub_id;
+		$row_id         = $this->add_row(
+			[
+				'gateway'        => 'stripe',
+				'type'           => 'payment',
+				'status'         => 'active',
+				'transaction_id' => $transaction_id,
+			]
+		);
+		Front_End::get_instance()->add_payment_entry_for_linking(
+			[
+				'payment_id' => $transaction_id,
+				'block_id'   => $this->block,
+				'form_id'    => $this->form_id,
+			]
+		);
+
+		$this->link_entry( 4247 );
+
+		$this->assert_linked( $row_id, 4247 );
 		$this->assertCount( 0, $this->calls );
 	}
 }
