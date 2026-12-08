@@ -320,7 +320,7 @@ class Bootstrap {
 	 * Every importer, by source key: the one list of sources, for screens
 	 * that name the form plugins the migrator imports from.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.5
 	 *
 	 * @return array<string,Base_Migrator>
 	 */
@@ -339,7 +339,7 @@ class Bootstrap {
 	 * Resolve a source key into an importer instance.
 	 *
 	 * @since 2.11.0
-	 * @since x.x.x Public, for the Get started list's source names.
+	 * @since 2.14.5 Public, for the Get started list's source names.
 	 *
 	 * @param string $key Source key.
 	 * @return Base_Migrator|null

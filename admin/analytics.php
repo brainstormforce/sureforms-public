@@ -84,7 +84,7 @@ class Analytics {
 	 * migrated form still counts for first_user_form_published once the owner
 	 * publishes it (see track_first_form_published).
 	 *
-	 * @since x.x.x
+	 * @since 2.14.5
 	 */
 	public const USER_BUILT_SOURCES = [ 'ai', 'template', 'scratch' ];
 
@@ -288,7 +288,7 @@ class Analytics {
 	 * the next track() call queues the new outcome instead of keeping the old.
 	 *
 	 * @param string $event_name Event to re-arm.
-	 * @since x.x.x
+	 * @since 2.14.5
 	 * @return void
 	 */
 	public static function retrack( $event_name ) {
@@ -948,7 +948,7 @@ class Analytics {
 	 *
 	 * @param int $entry_id Entry ID, 0 when entries are not stored.
 	 * @param int $form_id  Form ID.
-	 * @since x.x.x
+	 * @since 2.14.5
 	 * @return void
 	 */
 	public function track_first_submission( $entry_id, $form_id ) {
@@ -982,7 +982,7 @@ class Analytics {
 	 *
 	 * @param string              $source Source key (`cf7`, `wpforms`, `gravity`, `ninja`).
 	 * @param array<string,mixed> $result Import result lists.
-	 * @since x.x.x
+	 * @since 2.14.5
 	 * @return void
 	 */
 	public function track_forms_imported( $source, $result ) {
@@ -1023,7 +1023,7 @@ class Analytics {
 	 *
 	 * @param string $action  One of Get_Started::SHARE_ACTIONS, `page_new` or `page_existing`.
 	 * @param string $surface One of Get_Started::SHARE_SURFACES.
-	 * @since x.x.x
+	 * @since 2.14.5
 	 * @return void
 	 */
 	public static function track_share_action( $action, $surface ) {
@@ -1677,7 +1677,7 @@ class Analytics {
 	/**
 	 * Let the next admin load check the email delivery status again.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.5
 	 * @return void
 	 */
 	public static function recheck_email_delivery_status() {
@@ -1693,7 +1693,7 @@ class Analytics {
 	 * at most daily: it scans the site's pages. Counts only, never a page or
 	 * form.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.5
 	 * @return void
 	 */
 	public function track_form_display() {
@@ -1763,7 +1763,7 @@ class Analytics {
 	 * no gateway connected still accepts submissions, but collects no money.
 	 *
 	 * @param string $content Form post content.
-	 * @since x.x.x
+	 * @since 2.14.5
 	 * @return array<string,string> `has_payment`, plus `stripe_connected` for a payment form.
 	 */
 	private static function payment_properties( $content ) {
@@ -1784,7 +1784,7 @@ class Analytics {
 	 * `import`, `skip`), `exited` for Exit Guided Setup, `completed` for an
 	 * older setup that saved no choice, or `not_finished`.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.5
 	 * @return string
 	 */
 	private static function setup_outcome() {
@@ -1806,7 +1806,7 @@ class Analytics {
 	/**
 	 * Whole days since SureForms was first installed on this site.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.5
 	 * @return int Days, 0 when the install time is unknown.
 	 */
 	private static function days_since_install() {
@@ -1820,7 +1820,7 @@ class Analytics {
 	 * page the form is on. Read from the submit request's Referer.
 	 *
 	 * @param int $form_id Form ID.
-	 * @since x.x.x
+	 * @since 2.14.5
 	 * @return string `instant_form`, `page` or `unknown`.
 	 */
 	private static function submission_source( $form_id ) {
@@ -2152,7 +2152,7 @@ class Analytics {
 	 * new step, the last one reached is where they stopped. Sent once. An
 	 * owner who comes back and finishes later still sends onboarding_completed.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.5
 	 * @return void
 	 */
 	private function track_onboarding_abandoned() {

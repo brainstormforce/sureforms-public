@@ -5,7 +5,7 @@ import { Button, Container, Label, Title } from '@bsf/force-ui';
  * Shown after the owner left the guided setup with "I'll do this later":
  * one click takes them back to it. Gone once the setup is finished.
  *
- * @since x.x.x
+ * @since 2.14.5
  */
 const ResumeSetup = () => {
 	if ( ! srfm_admin?.onboarding_resume ) {

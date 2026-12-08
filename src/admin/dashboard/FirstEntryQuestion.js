@@ -13,7 +13,7 @@ const ANSWERS = [
  * After the first real (non-admin) entry: "Is this form working for you?",
  * once, answered with a thumb up or down.
  *
- * @since x.x.x
+ * @since 2.14.5
  */
 const FirstEntryQuestion = () => {
 	const state = srfm_admin?.get_started || {};

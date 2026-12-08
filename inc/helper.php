@@ -137,7 +137,7 @@ class Helper {
 	 * texturizes it ("Bob&#8217;s Form"), and React prints entities as typed.
 	 *
 	 * @param int|\WP_Post $post Post ID or object.
-	 * @since x.x.x
+	 * @since 2.14.5
 	 * @return string
 	 */
 	public static function plain_title( $post ) {

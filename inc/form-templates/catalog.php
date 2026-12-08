@@ -189,7 +189,7 @@ class Catalog {
 	 * the form's custom CSS (see the `custom_css` template key).
 	 *
 	 * @param string $name File name without the extension.
-	 * @since x.x.x
+	 * @since 2.14.5
 	 * @return string CSS, '' when the file is missing.
 	 */
 	public static function css( $name ) {

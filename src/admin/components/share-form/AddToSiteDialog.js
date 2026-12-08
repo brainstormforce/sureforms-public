@@ -65,7 +65,7 @@ const Panel = ( { icon, title, text, children } ) => (
  * block editor or its page builder), its own Instant Form page, or a
  * shortcode. Each is tracked (Analytics::track_share_action).
  *
- * @since x.x.x
+ * @since 2.14.5
  * @param {Object}   props                 Props.
  * @param {number}   props.formId          Form ID.
  * @param {string}   props.formTitle       Form title.

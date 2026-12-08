@@ -88,7 +88,7 @@ const APP = () => {
  * Where an AI sign-in that ran in the editor's own tab returns to: the page
  * it started from when that is on this site, else the dashboard.
  *
- * @since x.x.x
+ * @since 2.14.5
  * @return {string} URL.
  */
 const aiReturnUrl = () => {
@@ -114,7 +114,7 @@ const aiReturnUrl = () => {
  * The AI sign-in popup opened by the editor's after-publish panel comes back
  * here (`srfm_ai_popup`). Save the key, tell the editor, and close.
  *
- * @since x.x.x
+ * @since 2.14.5
  * @return {boolean} True when this page is that popup.
  */
 const finishAiPopup = () => {

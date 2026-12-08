@@ -42,7 +42,7 @@ class Onboarding {
 	 * closes the tab mid-setup leaves no trace. This option fills that gap
 	 * and feeds the `onboarding_abandoned` event in admin/analytics.php.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.5
 	 */
 	public const PROGRESS_KEY = 'onboarding_progress';
 
@@ -50,7 +50,7 @@ class Onboarding {
 	 * Step slugs the progress endpoint accepts. Anything else is dropped so
 	 * the option can only ever hold known values.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.5
 	 */
 	public const STEPS = [
 		'start',
@@ -69,7 +69,7 @@ class Onboarding {
 	/**
 	 * Answers to "What made you leave?" on Exit Guided Setup.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.5
 	 */
 	// build_now and no_account are no longer offered; kept so older answers
 	// still validate.
@@ -80,14 +80,14 @@ class Onboarding {
 	 * the Add New Form screen (no goal, or "Something else"), the owner's
 	 * imported forms, or skip.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.5
 	 */
 	public const SETUP_CHOICES = [ 'goal_template', 'ai', 'scratch', 'add_new', 'import', 'skip' ];
 
 	/**
 	 * Answers to "What brings you here today?" when the setup is skipped.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.5
 	 */
 	public const SKIP_REASONS = [ 'exploring', 'build_myself', 'too_many_steps', 'something_else' ];
 
@@ -153,7 +153,7 @@ class Onboarding {
 	/**
 	 * REST callback - record that a setup step was shown.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.5
 	 *
 	 * @param WP_REST_Request $request REST request.
 	 * @return WP_REST_Response|WP_Error
@@ -182,7 +182,7 @@ class Onboarding {
 	 * Steps keep the order they were first reached; going back to an earlier
 	 * step moves `last_step` but does not reorder the list.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.5
 	 *
 	 * @param string      $step Step slug, one of self::STEPS.
 	 * @param string|null $goal Goal picked so far ('' when cleared), or null to keep the saved one.
@@ -215,7 +215,7 @@ class Onboarding {
 	/**
 	 * The saved progress, with every key present and of a known type.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.5
 	 *
 	 * @return array{steps: array<int,string>, last_step: string, started: int, last_seen: int, goal: string}
 	 */
