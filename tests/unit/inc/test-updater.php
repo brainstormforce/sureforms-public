@@ -33,6 +33,11 @@ class Test_Updater extends TestCase {
 			$callbacks['2.12.3'],
 			'The 2.12.3 upgrade must clear Elementor page-assets cache.'
 		);
+		$this->assertContains(
+			'SRFM\Inc\Updater_Callbacks::remove_bfcm_2026_sale_bar_data',
+			$callbacks['2.14.5'] ?? [],
+			'The 2.14.5 upgrade must delete the ended sale bar data.'
+		);
 
 		// Every entry is a version key mapping to an array of callables.
 		foreach ( $callbacks as $version => $fns ) {
@@ -41,6 +46,28 @@ class Test_Updater extends TestCase {
 			foreach ( $fns as $fn ) {
 				$this->assertIsCallable( $fn, "Updater callback for {$version} must be callable." );
 			}
+		}
+	}
+
+	/**
+	 * Upgrading from a version that showed the 2026 sale bar runs its cleanup
+	 * through init(), and an install already past the key does not.
+	 */
+	public function test_init_removes_bfcm_2026_sale_bar_data_on_upgrade() {
+		$saved = get_option( 'srfm-version' );
+
+		try {
+			update_option( 'srfm_bfcm_2026_banner_stats', [ 'click' => [ 'black-friday' => 1 ] ], false );
+			update_option( 'srfm-version', '2.14.5' );
+			( new Updater() )->init();
+			$this->assertNotFalse( get_option( 'srfm_bfcm_2026_banner_stats' ), 'Not run once the saved version is at the key.' );
+
+			update_option( 'srfm-version', '2.14.3' );
+			( new Updater() )->init();
+			$this->assertFalse( get_option( 'srfm_bfcm_2026_banner_stats' ), 'Run when upgrading from 2.14.3.' );
+		} finally {
+			delete_option( 'srfm_bfcm_2026_banner_stats' );
+			update_option( 'srfm-version', $saved );
 		}
 	}
 }
