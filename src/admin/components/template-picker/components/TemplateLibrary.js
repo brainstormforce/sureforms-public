@@ -6,7 +6,7 @@ import {
 	useRef,
 	useState,
 } from '@wordpress/element';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { Text, Title, Toaster, toast } from '@bsf/force-ui';
 import { cn } from '@Utils/Helpers';
@@ -336,6 +336,10 @@ const FestivePicks = ( { templates, presets, onSelect } ) => {
  *                                            Add New Form screen, and while AI can run.
  * @param {boolean}  props.showFestive        Show Festive Picks above the grid. Off in the
  *                                            editor's "Change template", which keeps the regular look.
+ * @param {string}   props.initialCategory    Category to start filtered on, e.g. the goal
+ *                                            picked in the guided setup. Default `all`.
+ * @param {string}   props.initialPlan        Plan filter to start on: `all`, `free` or
+ *                                            `premium`. Default `all`.
  */
 export const TemplateGrid = ( {
 	templates,
@@ -351,8 +355,18 @@ export const TemplateGrid = ( {
 	canCreate = false,
 	onBuildWithAi,
 	showFestive = true,
+	initialCategory = 'all',
+	initialPlan = 'all',
 } ) => {
-	const [ filters, setFilters ] = useState( DEFAULT_FILTERS );
+	const [ filters, setFilters ] = useState( () => ( {
+		...DEFAULT_FILTERS,
+		category: categories.some( ( { id } ) => id === initialCategory )
+			? initialCategory
+			: DEFAULT_FILTERS.category,
+		plan: [ 'free', 'premium' ].includes( initialPlan )
+			? initialPlan
+			: DEFAULT_FILTERS.plan,
+	} ) );
 	const [ ownQuery, setOwnQuery ] = useState( '' );
 	const isControlled = undefined !== controlledQuery;
 	const query = isControlled ? controlledQuery : ownQuery;
@@ -614,6 +628,11 @@ const TemplateLibrary = () => {
 	// The header gets its own search once the big one scrolls out of view.
 	const [ searchInView, setSearchInView ] = useState( true );
 	const navigate = useNavigate();
+	// `&category=` and `&plan=` preselect filters, e.g. from the guided
+	// setup's goal step.
+	const urlParams = new URLSearchParams( useLocation().search );
+	const initialCategory = urlParams.get( 'category' ) || 'all';
+	const initialPlan = urlParams.get( 'plan' ) || 'all';
 	const aiReady = canGenerateWithAi();
 	// Opens the AI screen in place with the prompt typed in, without
 	// generating: that spends a credit, so it waits for the visitor.
@@ -731,6 +750,8 @@ const TemplateLibrary = () => {
 						onSearchVisibility={ setSearchInView }
 						canCreate
 						onBuildWithAi={ aiReady ? openAiBuilder : undefined }
+						initialCategory={ initialCategory }
+						initialPlan={ initialPlan }
 					/>
 				</div>
 			</div>

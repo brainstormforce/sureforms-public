@@ -19,6 +19,27 @@ class Test_Updater extends TestCase {
 	}
 
 	/**
+	 * A version change notes whether the site already had forms, for the
+	 * dashboard's Get started list, and saves the new version.
+	 */
+	public function test_init() {
+		$version = get_option( 'srfm-version' );
+		$saved   = \SRFM\Inc\Helper::get_srfm_option( \SRFM\Inc\Get_Started::OPTION_KEY, [] );
+		// After the last updater callback, so none of them runs here.
+		update_option( 'srfm-version', '2.12.3' );
+		\SRFM\Inc\Helper::update_srfm_option( \SRFM\Inc\Get_Started::OPTION_KEY, [] );
+
+		$updater = new Updater();
+		$updater->init();
+
+		$this->assertSame( SRFM_VER, get_option( 'srfm-version' ) );
+		$this->assertArrayHasKey( 'existing_site', \SRFM\Inc\Helper::get_srfm_option( \SRFM\Inc\Get_Started::OPTION_KEY, [] ) );
+
+		update_option( 'srfm-version', $version );
+		\SRFM\Inc\Helper::update_srfm_option( \SRFM\Inc\Get_Started::OPTION_KEY, $saved );
+	}
+
+	/**
 	 * The updater-callback map must be version-keyed arrays of callables, and must
 	 * include the 2.12.3 entry that clears Elementor's cached page assets so pre-existing
 	 * pages pick up the Payment History stylesheet dependency after upgrade.

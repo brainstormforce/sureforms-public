@@ -269,7 +269,11 @@ function initializePhoneField() {
 		phoneNumber.setAttribute( 'data-srfm-phone-initialized', 'true' );
 
 		const errorMessage = element.querySelector( '.srfm-error-message' );
-		const defaultCountry = phoneNumber.getAttribute( 'default-country' );
+		// data-default-country survives render-time wp_kses() allowlists that
+		// drop bare attributes; default-country covers markup cached before it.
+		const defaultCountry =
+			phoneNumber.getAttribute( 'data-default-country' ) ||
+			phoneNumber.getAttribute( 'default-country' );
 		const phoneFieldName = phoneNumber.getAttribute( 'name' );
 		const enableCountryFilter = phoneNumber.getAttribute(
 			'data-enable-country-filter'

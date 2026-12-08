@@ -3440,6 +3440,31 @@ class Test_Helper extends TestCase {
         remove_filter( 'srfm_pro_tier', $tier );
     }
 
+
+    /**
+     * Another request saved a key after this one loaded the options: writing
+     * a different key must not put back the stale copy (the #3371 race).
+     */
+    public function test_update_srfm_option_keeps_a_key_saved_by_another_request() {
+        update_option( 'srfm_options', [ 'onboarding_completed' => 'no' ] );
+        // This request's cached copy.
+        $this->assertSame( 'no', Helper::get_srfm_option( 'onboarding_completed' ) );
+
+        // Another request finishes setup, straight in the database, past this request's cache.
+        global $wpdb;
+        $wpdb->update(
+            $wpdb->options,
+            [ 'option_value' => maybe_serialize( [ 'onboarding_completed' => 'yes' ] ) ],
+            [ 'option_name' => 'srfm_options' ]
+        );
+
+        Helper::update_srfm_option( 'pointer_popup_accepted', true );
+
+        $saved = maybe_unserialize( $wpdb->get_var( "SELECT option_value FROM {$wpdb->options} WHERE option_name = 'srfm_options'" ) );
+        $this->assertSame( 'yes', $saved['onboarding_completed'], 'The other request\'s save survives.' );
+        $this->assertTrue( $saved['pointer_popup_accepted'] );
+    }
+
     /**
      * Each hit increments its own bucket; buckets never share a count.
      */
@@ -3544,6 +3569,25 @@ class Test_Helper extends TestCase {
                 Helper::admin_bar_icon( 'core-admin/pencil', 'dashicons-edit' )
             );
         }
+    }
+
+    /**
+     * A texturized title comes back as plain text, entities decoded.
+     */
+    public function test_plain_title() {
+        $post = wp_insert_post(
+            [
+                'post_type'   => 'post',
+                'post_status' => 'draft',
+                'post_title'  => "Bob's Q&A",
+            ]
+        );
+
+        $this->assertStringContainsString( '&#', get_the_title( $post ), 'WordPress encodes it.' );
+        $this->assertSame( "Bob\u{2019}s Q&A", Helper::plain_title( $post ) );
+        $this->assertSame( '', Helper::plain_title( 0 ), 'No post, no title.' );
+
+        wp_delete_post( $post, true );
     }
 
 }

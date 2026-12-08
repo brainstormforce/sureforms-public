@@ -24,7 +24,18 @@ export const useOnboardingNavigation = () => {
 	const getVisibleRoutes = () => {
 		const userConnected = isUserConnected();
 
+		const hiddenSteps = Array.isArray( srfm_admin?.onboarding_hidden_steps )
+			? srfm_admin.onboarding_hidden_steps
+			: [];
+
 		return ONBOARDING_ROUTES_CONFIG.filter( ( route ) => {
+			// Steps switched off server side (Admin::get_onboarding_hidden_steps()).
+			if (
+				hiddenSteps.includes( route.url.replace( '/onboarding/', '' ) )
+			) {
+				return false;
+			}
+
 			if ( route.url === '/onboarding/connect' && userConnected ) {
 				return false;
 			}
@@ -185,9 +196,42 @@ export const useOnboardingNavigation = () => {
 			return 1;
 		}
 
-		const maxProgressSteps = Math.max( visibleRoutes.length - 1, 1 );
-		return Math.min( currentIndex + 1, maxProgressSteps );
+		// Routes carry their own number: Welcome is 0, Import and Goal share 1.
+		return visibleRoutes[ currentIndex ]?.step ?? currentIndex + 1;
 	};
+
+	/**
+	 * Labels under the progress bar, one per step. A step shared by two
+	 * routes takes the label of the one on screen, else the last visible one,
+	 * so Import shows "Import" and Goal (where Import leads) shows "Goal".
+	 *
+	 * @since x.x.x
+	 * @return {string[]} Labels for steps 1 to getTotalSteps().
+	 */
+	const getStepLabels = () => {
+		const visibleRoutes = getVisibleRoutes();
+		return Array.from( { length: getTotalSteps() }, ( _, index ) => {
+			const routes = visibleRoutes.filter(
+				( route ) => route.step === index + 1
+			);
+			const current = routes.find(
+				( route ) => route.url === currentRoute
+			);
+			return ( current || routes[ routes.length - 1 ] )?.label || '';
+		} );
+	};
+
+	/**
+	 * Steps in the progress bar: the highest step number in the setup.
+	 *
+	 * @since x.x.x
+	 * @return {number} Number of steps.
+	 */
+	const getTotalSteps = () =>
+		Math.max(
+			1,
+			...ONBOARDING_ROUTES_CONFIG.map( ( route ) => route.step || 0 )
+		);
 
 	/**
 	 * Checks if the current step requires previous steps to be completed.
@@ -251,6 +295,8 @@ export const useOnboardingNavigation = () => {
 		navigateToNextRoute,
 		navigateToPreviousRoute,
 		getCurrentStepNumber,
+		getTotalSteps,
+		getStepLabels,
 		checkRequiredStep,
 		isUserConnected,
 	};

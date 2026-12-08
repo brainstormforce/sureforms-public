@@ -20,6 +20,7 @@ use SRFM\Inc\Features;
 use SRFM\Inc\Form_Start;
 use SRFM\Inc\Form_Templates;
 use SRFM\Inc\Generate_Form_Markup;
+use SRFM\Inc\Get_Started;
 use SRFM\Inc\Global_Settings\Global_Settings;
 use SRFM\Inc\Helper;
 use SRFM\Inc\Onboarding;
@@ -1392,6 +1393,46 @@ JS;
 	}
 
 	/**
+	 * Whether the dashboard offers to resume the guided setup: the owner left
+	 * it with "I'll do this later" and has not finished it since.
+	 *
+	 * @since x.x.x
+	 * @return bool
+	 */
+	public static function should_offer_onboarding_resume() {
+		$analytics = Helper::get_srfm_option( 'onboarding_analytics', [] );
+
+		return is_array( $analytics )
+			&& ! empty( $analytics['exitedEarly'] )
+			&& empty( $analytics['completed'] )
+			&& isset( $analytics['exitReason'] )
+			&& 'later' === $analytics['exitReason'];
+	}
+
+	/**
+	 * Guided setup steps to leave out.
+	 *
+	 * Email delivery and the add-ons upsell no longer run before the first form:
+	 * the dashboard and the editor offer email delivery once there is a form to
+	 * send from, and upgrades are offered once the free plugin has shown its
+	 * value. The filter brings either step back without a code change.
+	 *
+	 * @since x.x.x
+	 * @return array<int, string> Step slugs, as in `/onboarding/<slug>`.
+	 */
+	public static function get_onboarding_hidden_steps() {
+		/**
+		 * Filters which guided setup steps are hidden.
+		 *
+		 * @since x.x.x
+		 * @param array<int, string> $steps Step slugs: `email-delivery`, `premium-features`.
+		 */
+		$steps = apply_filters( 'srfm_onboarding_hidden_steps', [ 'email-delivery', 'premium-features' ] );
+
+		return array_values( array_filter( array_map( 'sanitize_key', is_array( $steps ) ? array_filter( $steps, 'is_string' ) : [] ) ) );
+	}
+
+	/**
 	 * Show action on plugin page.
 	 *
 	 * @param  array $links links.
@@ -2158,6 +2199,16 @@ JS;
 			'migration_banner_dismissed'   => method_exists( $onboarding_instance, 'is_migration_banner_dismissed' ) ? $onboarding_instance->is_migration_banner_dismissed() : false,
 			'migration_settings_url'       => admin_url( 'admin.php?page=sureforms_form_settings&tab=migration-settings' ),
 			'onboarding_redirect'          => isset( $_GET['srfm-activation-redirect'] ), // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce is not required for the activation redirection.
+			'onboarding_hidden_steps'      => self::get_onboarding_hidden_steps(),
+			// The owner left setup with "I'll do this later": the dashboard offers to resume it.
+			'onboarding_resume'            => self::should_offer_onboarding_resume(),
+			// The last run of Guided Setup ended with an exit, not a finish: opened
+			// again, it still asks why the owner is leaving.
+			'onboarding_exited_early'      => ! empty( Helper::get_array_value( Helper::get_srfm_option( 'onboarding_analytics', [] ) )['exitedEarly'] ),
+			// Usable templates per category: the goal step only offers goals this site can start from.
+			'onboarding_goal_templates'    => Form_Templates::get_usable_counts(),
+			// The setup's last step writes the AI request and its heading with it.
+			'site_title'                   => get_bloginfo( 'name' ),
 			'pointer_nonce'                => wp_create_nonce( 'sureforms_pointer_action' ),
 			'general_settings_url'         => admin_url( '/options-general.php' ),
 			'additional_header_nav_items'  => [],
@@ -2213,6 +2264,9 @@ JS;
 			$localization_data['srfm_ai_details'] = [
 				'type' => ! empty( get_option( 'srfm_ai_auth_user_email' ) ) ? 'registered' : 'non-registered',
 			];
+
+			// The dashboard's Get started list and first-entry question.
+			$localization_data['get_started'] = Get_Started::get_instance()->get_state();
 		}
 
 		// Add the Quizzes and Survey Reports nav items when pro is not active.
@@ -4699,6 +4753,13 @@ CSS;
 		} elseif ( $installs || 'open_suremail' === $action_type ) {
 			$item_id = 'email_delivery_setup';
 		} else {
+			return [];
+		}
+
+		// The dashboard's Get started list already leads with this fix: a second
+		// card for it only repeats the button. The failure itself is still
+		// reported, and the card comes back once the list is hidden.
+		if ( 'email_delivery_setup' === $item_id && Get_Started::get_instance()->is_list_kept() ) {
 			return [];
 		}
 
