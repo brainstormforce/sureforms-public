@@ -96,6 +96,46 @@ class Admin {
 	public const THANKYOU_PROMPT_NOTICE_ID = 'srfm-thankyou-prompt';
 
 	/**
+	 * Notice id for the festive templates notice. Carries the season's year so a
+	 * dismissal lasts for this holiday season only.
+	 *
+	 * Holiday 2026: remove the festive templates notice (this constant, its methods, its
+	 * hook, admin/assets/css/festive-notice.css and its notice-response entry) in
+	 * the first release after January 1, 2027.
+	 *
+	 * @since x.x.x
+	 */
+	public const FESTIVE_NOTICE_ID = 'srfm-festive-notice-2026';
+
+	/**
+	 * Set to true locally to test the festive pop-up: it then opens on every
+	 * visit to the SureForms dashboard and closing it is not remembered. Ships
+	 * as false, so the pop-up shows once per user.
+	 *
+	 * Holiday 2026: remove after the holiday season (see FESTIVE_NOTICE_ID).
+	 *
+	 * @since x.x.x
+	 */
+	public const FESTIVE_POPUP_TESTING = false;
+
+	/**
+	 * First and last day (site time, `Y-m-d`) the festive notice and pop-up run.
+	 * A fixed range with a year, so the promotion does not come back next
+	 * December on sites still on this release. Festive Picks and the holiday
+	 * themes keep their yearly window (Form_Templates::is_in_season()).
+	 *
+	 * @since x.x.x
+	 */
+	private const FESTIVE_PROMO_FROM = '2026-12-01';
+
+	/**
+	 * Last day of the festive promotion. See FESTIVE_PROMO_FROM.
+	 *
+	 * @since x.x.x
+	 */
+	private const FESTIVE_PROMO_TO = '2026-12-31';
+
+	/**
 	 * Where the Contact Support button writes to.
 	 *
 	 * An inbox rather than a form, restoring the 2.12.6 behaviour. A mailto: opens
@@ -290,6 +330,10 @@ class Admin {
 		// "Finish setting up" prompt, shown as an Astra Notices admin notice on
 		// every admin screen except the dashboard (#3030).
 		add_action( 'admin_notices', [ $this, 'render_thankyou_prompt_notice' ] );
+
+		// Festive templates notice, December 1 to 31, 2026.
+		// Holiday 2026: remove after the holiday season (see FESTIVE_NOTICE_ID).
+		add_action( 'admin_notices', [ $this, 'render_festive_notice' ] );
 
 		/**
 		 * Suppress foreign (third-party) admin notices on SureForms admin screens.
@@ -982,6 +1026,195 @@ JS;
 		// Track clicks on the CTAs and the dismiss ✕ via the shared notice-response
 		// endpoint, enqueued only when the notice actually renders.
 		add_action( 'astra_notice_after_markup_' . $notice_id, [ $this, 'enqueue_thankyou_notice_tracking' ] );
+	}
+
+	/**
+	 * Whether today falls in the festive promotion, December 1 to 31, 2026.
+	 *
+	 * Holiday 2026: remove after the holiday season (see FESTIVE_NOTICE_ID).
+	 *
+	 * @since x.x.x
+	 * @return bool
+	 */
+	public static function is_festive_promo_live() {
+		/**
+		 * Filters the day, as `Y-m-d` in the site's time zone, that the festive
+		 * notice and pop-up are checked against.
+		 *
+		 * @param string $today Today.
+		 *
+		 * @since x.x.x
+		 */
+		$today = Helper::get_string_value( apply_filters( 'srfm_festive_promo_today', (string) wp_date( 'Y-m-d' ) ) );
+
+		return $today >= self::FESTIVE_PROMO_FROM && $today <= self::FESTIVE_PROMO_TO;
+	}
+
+	/**
+	 * Remember that the current user has seen the festive templates, which
+	 * retires both the festive notice and the festive pop-up.
+	 *
+	 * Holiday 2026: remove after the holiday season (see FESTIVE_NOTICE_ID).
+	 *
+	 * @since x.x.x
+	 * @return void
+	 */
+	public static function mark_festive_seen() {
+		update_user_meta( get_current_user_id(), self::FESTIVE_NOTICE_ID, 'notice-dismissed' );
+	}
+
+	/**
+	 * The festive pop-up for the SureForms dashboard: whether it opens, and what
+	 * it needs. Same season and audience as the festive notice, never with
+	 * promotions hidden, and once per user (every visit while testing).
+	 *
+	 * Holiday 2026: remove after the holiday season (see FESTIVE_NOTICE_ID).
+	 *
+	 * @since x.x.x
+	 * @return array{show: bool, testing: bool, image: string, library: string}
+	 */
+	public function get_festive_popup_data() {
+		$show = Helper::current_user_can()
+			&& ! Helper::hide_promotions()
+			&& self::is_festive_promo_live()
+			&& ( self::FESTIVE_POPUP_TESTING || 'notice-dismissed' !== get_user_meta( get_current_user_id(), self::FESTIVE_NOTICE_ID, true ) );
+
+		/**
+		 * Short-circuit the festive pop-up on the SureForms dashboard.
+		 *
+		 * @param bool $show Whether to show the pop-up.
+		 *
+		 * @since x.x.x
+		 */
+		$show = (bool) apply_filters( 'srfm_show_festive_popup', $show );
+
+		return [
+			'show'    => $show,
+			'testing' => self::FESTIVE_POPUP_TESTING,
+			'image'   => SRFM_URL . 'images/festive-notice-cards.webp',
+			'library' => admin_url( 'admin.php?page=add-new-form&view=templates&srfm_festive=1' ),
+		];
+	}
+
+	/**
+	 * Whether the festive templates notice is due for the current user on this
+	 * screen: December 1 to 31, 2026 (site time), a user who can make forms,
+	 * promotions not hidden, not dismissed, and a screen it belongs on.
+	 *
+	 * The rating and Getting Started notices yield to it while it is due, so only
+	 * one SureForms engagement notice is on screen at a time.
+	 *
+	 * Holiday 2026: remove after the holiday season (see FESTIVE_NOTICE_ID).
+	 *
+	 * @since x.x.x
+	 * @return bool
+	 */
+	public function is_festive_notice_due() {
+		if ( ! Helper::current_user_can() || Helper::hide_promotions() || ! class_exists( 'Astra_Notices' ) ) {
+			return false;
+		}
+
+		/**
+		 * Short-circuit the festive templates notice.
+		 *
+		 * @param bool $show Whether to show the notice. Default true.
+		 *
+		 * @since x.x.x
+		 */
+		if ( ! apply_filters( 'srfm_show_festive_notice', true ) ) {
+			return false;
+		}
+
+		if ( ! self::is_festive_promo_live() ) {
+			return false;
+		}
+
+		// Dismissed with the cross.
+		if ( 'notice-dismissed' === get_user_meta( get_current_user_id(), self::FESTIVE_NOTICE_ID, true ) ) {
+			return false;
+		}
+
+		// The WordPress dashboard, the Plugins screen and the SureForms screens,
+		// but not the template library it points to.
+		$screen = get_current_screen();
+		if ( ! $screen ) {
+			return false;
+		}
+		$page = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only screen detection, no state change.
+		if ( 'add-new-form' === $page ) {
+			return false;
+		}
+
+		return in_array( $screen->id, [ 'dashboard', 'plugins' ], true ) || $this->is_sureforms_owned_admin_page() || Helper::is_sureforms_admin_page();
+	}
+
+	/**
+	 * Register the festive templates notice: the holiday themes, with a link to
+	 * the template library's Festive Picks. Problems with the user's forms and the
+	 * "Finish setting up" prompt come first.
+	 *
+	 * Holiday 2026: remove after the holiday season (see FESTIVE_NOTICE_ID).
+	 *
+	 * @since x.x.x
+	 * @return void
+	 */
+	public function render_festive_notice() {
+		if ( ! $this->is_festive_notice_due() || $this->has_action_item_warnings() || null !== $this->get_displayable_thankyou_prompt() ) {
+			return;
+		}
+
+		Astra_Notices::add_notice(
+			[
+				'id'                         => self::FESTIVE_NOTICE_ID,
+				'type'                       => '',
+				'message'                    => self::build_festive_notice_markup(),
+				'class'                      => 'srfm-festive-notice',
+				'is_dismissible'             => true,
+				'display-with-other-notices' => true,
+				'priority'                   => 100,
+			]
+		);
+
+		add_action( 'astra_notice_before_markup_' . self::FESTIVE_NOTICE_ID, [ $this, 'print_festive_notice_styles' ] );
+		add_action( 'astra_notice_before_markup_' . self::FESTIVE_NOTICE_ID, [ $this, 'track_festive_notice_shown' ] );
+		add_action( 'astra_notice_after_markup_' . self::FESTIVE_NOTICE_ID, [ $this, 'enqueue_notice_response_script' ] );
+	}
+
+	/**
+	 * Count the festive notice being seen, where it renders: once a day per user,
+	 * so the total says how many people it reached, not how many pages they
+	 * opened. Read with `festive_notice_cta` and `festive_notice_dismiss` for the
+	 * notice's click rate.
+	 *
+	 * Holiday 2026: remove after the holiday season (see FESTIVE_NOTICE_ID).
+	 *
+	 * @since x.x.x
+	 * @return void
+	 */
+	public function track_festive_notice_shown() {
+		$key = 'srfm_festive_notice_seen_' . get_current_user_id();
+		if ( get_transient( $key ) ) {
+			return;
+		}
+		set_transient( $key, 1, DAY_IN_SECONDS );
+
+		$this->track_notice_event( 'festive_notice_shown' );
+	}
+
+	/**
+	 * Print the festive notice's stylesheet right before the notice. The snow and
+	 * lights are drawn there, since the library strips styling from the message.
+	 *
+	 * Holiday 2026: remove after the holiday season (see FESTIVE_NOTICE_ID).
+	 *
+	 * @since x.x.x
+	 * @return void
+	 */
+	public function print_festive_notice_styles() {
+		// No web font: this runs on core screens too (Dashboard, Plugins), where a
+		// request to Google would be new. The stylesheet falls back to the system stack.
+		wp_enqueue_style( 'srfm-festive-notice', SRFM_URL . 'admin/assets/css/festive-notice.css', [], SRFM_VER );
+		wp_print_styles( [ 'srfm-festive-notice' ] );
 	}
 
 	/**
@@ -1905,6 +2138,8 @@ JS;
 			'client_logs_nonce'            => Helper::current_user_can() ? wp_create_nonce( 'srfm_client_logs' ) : '',
 			'action_items'                 => $this->get_action_items(),
 			'notice_response_nonce'        => Helper::current_user_can() ? wp_create_nonce( 'srfm_notice_response' ) : '',
+			// Holiday 2026: remove after the holiday season (see FESTIVE_NOTICE_ID).
+			'festive_popup'                => $this->get_festive_popup_data(),
 			'dismiss_action_item_nonce'    => Helper::current_user_can() ? wp_create_nonce( 'srfm_dismiss_action_item' ) : '',
 			'sf_plugin_manager_nonce'      => wp_create_nonce( 'sf_plugin_manager_nonce' ),
 			'plugin_installer_nonce'       => wp_create_nonce( 'updates' ),
@@ -2817,7 +3052,7 @@ JS;
 				// notice does: a specific form to finish beats a recurring review ask,
 				// and a user with three forms who then imports a template would
 				// otherwise see both at once.
-				'show_if'                    => $this->maybe_display_rating_notice() && null === $this->get_displayable_thankyou_prompt() && ! $this->has_action_item_warnings(),
+				'show_if'                    => $this->maybe_display_rating_notice() && null === $this->get_displayable_thankyou_prompt() && ! $this->has_action_item_warnings() && ! $this->is_festive_notice_due(),
 				'display-with-other-notices' => true,
 			]
 		);
@@ -2881,7 +3116,7 @@ JS;
 				// ever on screen. The rating notice supersedes it once the user has real
 				// usage; the Thank You prompt supersedes it because "finish this specific
 				// form" is a concrete next step and this is a generic tour invitation.
-				'show_if'                    => ! $this->maybe_display_rating_notice() && null === $this->get_displayable_thankyou_prompt() && ! $this->has_action_item_warnings(),
+				'show_if'                    => ! $this->maybe_display_rating_notice() && null === $this->get_displayable_thankyou_prompt() && ! $this->has_action_item_warnings() && ! $this->is_festive_notice_due(),
 				'display-notice-after'       => WEEK_IN_SECONDS,
 				'display-with-other-notices' => true,
 			]
@@ -2967,6 +3202,14 @@ JS;
 				'maybe_later'     => 'getting_started_notice_snooze',
 				'dismissed'       => 'getting_started_notice_dismiss',
 			],
+			// Holiday 2026: remove after the holiday season (see FESTIVE_NOTICE_ID).
+			self::FESTIVE_NOTICE_ID       => [
+				'explore_templates' => 'festive_notice_cta',
+				'dismissed'         => 'festive_notice_dismiss',
+				'popup_shown'       => 'festive_popup_shown',
+				'popup_explore'     => 'festive_popup_cta',
+				'popup_closed'      => 'festive_popup_dismiss',
+			],
 			'srfm-plugin-review-notice'   => [
 				'rate_sureforms' => 'rating_notice_cta',
 				'maybe_later'    => 'rating_notice_snooze',
@@ -3033,6 +3276,13 @@ JS;
 		}
 
 		$this->track_notice_event( $valid[ $notice_id ][ $button ] );
+
+		// Closing the festive pop-up, or opening the library from it or the notice,
+		// retires both for good, except while the pop-up is being tested.
+		// Holiday 2026: remove after the holiday season (see FESTIVE_NOTICE_ID).
+		if ( self::FESTIVE_NOTICE_ID === $notice_id && in_array( $button, [ 'popup_closed', 'popup_explore', 'explore_templates' ], true ) && ! self::FESTIVE_POPUP_TESTING ) {
+			self::mark_festive_seen();
+		}
 
 		// Reporting the failures retires the notice until something new fails.
 		// Handled here rather than in the browser so both surfaces share it. The
@@ -4174,6 +4424,36 @@ JS;
 CSS;
 
 		wp_add_inline_style( 'srfm-action-items', $css );
+	}
+
+	/**
+	 * The festive notice's markup.
+	 *
+	 * Holiday 2026: remove after the holiday season (see FESTIVE_NOTICE_ID).
+	 *
+	 * @since x.x.x
+	 * @return string
+	 */
+	private static function build_festive_notice_markup() {
+		$library = admin_url( 'admin.php?page=add-new-form&view=templates&srfm_festive=1' );
+		ob_start();
+		?>
+		<div class="srfm-fn">
+			<div class="srfm-fn__body">
+				<p class="srfm-fn__eyebrow"><?php esc_html_e( 'SureForms · Holiday edition', 'sureforms' ); ?></p>
+				<h2 class="srfm-fn__title"><?php esc_html_e( 'Create a form for the holidays', 'sureforms' ); ?></h2>
+				<p class="srfm-fn__text">
+					<?php esc_html_e( 'Collect donations for a Christmas fundraiser, find out who’s coming to your New Year’s party, or organize a Secret Santa gift exchange.', 'sureforms' ); ?>
+				</p>
+				<div class="srfm-fn__actions">
+					<a class="srfm-fn__cta" href="<?php echo esc_url( $library ); ?>" data-srfm-notice-id="<?php echo esc_attr( self::FESTIVE_NOTICE_ID ); ?>" data-srfm-button="explore_templates"><?php esc_html_e( 'Browse holiday templates →', 'sureforms' ); ?></a>
+				</div>
+			</div>
+			<?php // Giving, Secret Santa and RSVP cards, the green Secret Santa one in the middle. ?>
+			<img class="srfm-fn__cards" src="<?php echo esc_url( SRFM_URL . 'images/festive-notice-cards.webp' ); ?>" alt="" width="380" height="232" />
+		</div>
+		<?php
+		return (string) ob_get_clean();
 	}
 
 	/**

@@ -21,6 +21,7 @@ jest.mock( '../ExtendTab', () => () => null );
 jest.mock( '../ActionItems', () => () => null );
 jest.mock( '../QuickAccessTab', () => () => null );
 jest.mock( '../UpgradeToPro', () => () => null );
+jest.mock( '../FestivePopup', () => () => null );
 jest.mock( '../../components/Header', () => () => null );
 jest.mock( '../../components/AdminNotice', () => () => null );
 

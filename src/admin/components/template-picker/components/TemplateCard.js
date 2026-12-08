@@ -174,6 +174,16 @@ export const CardPicture = ( { template, look } ) => {
 };
 
 /**
+ * Badge on a template in its season (see the library's festive section).
+ */
+const SeasonBadge = () => (
+	<span className="absolute top-2.5 start-2.5 z-[7] inline-flex items-center gap-1 py-[3px] px-2 text-[11px] leading-4 font-semibold text-[#14532D] bg-white/95 border border-solid border-[#D1FAE5] rounded-full shadow-sm">
+		<span aria-hidden="true">🎄</span>
+		{ __( 'Festive', 'sureforms' ) }
+	</span>
+);
+
+/**
  * Gradient crown on a Premium template this site can't use yet. Decorative:
  * the card's label and its hover panel already say it needs Premium.
  */
@@ -339,6 +349,7 @@ const TemplateCard = ( { template, presets, hidden, onSelect } ) => {
 								: __( 'See plans', 'sureforms' ) }
 						</Button>
 					</span>
+					{ template.festive && <SeasonBadge /> }
 					<PremiumCrown />
 				</span>
 				<CardBody template={ template } />
@@ -368,6 +379,7 @@ const TemplateCard = ( { template, presets, hidden, onSelect } ) => {
 			<span className={ cn( tileClass, 'w-full group/tile' ) } style={ tileStyle }>
 				<CardPicture template={ template } look={ look } />
 				<TileShade />
+				{ template.festive && <SeasonBadge /> }
 				<span
 					className={ cn(
 						'absolute inset-0 z-[2] flex items-center justify-center bg-[rgba(17,24,39,.42)]',

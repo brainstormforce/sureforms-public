@@ -7,6 +7,7 @@ import {
 	useState,
 } from '@wordpress/element';
 import { useNavigate } from 'react-router-dom';
+import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { Text, Title, Toaster, toast } from '@bsf/force-ui';
 import { cn } from '@Utils/Helpers';
 import {
@@ -44,6 +45,7 @@ import {
 	useInView,
 } from './LibraryControls.js';
 import useFocusTrap from '../use-focus-trap.js';
+import { styledPreviewUrl } from '../use-preview-restyle.js';
 
 export { TemplatePreview };
 
@@ -93,6 +95,225 @@ const useEmptySearchSignal = ( search, noResult, enabled ) => {
 	}, [ search, noResult, enabled ] );
 };
 
+// Remembers, per browser and per season, that the festive section was closed.
+// The season is named by the year it starts in, so January 1 still counts as the year before.
+const festiveSeasonYear = () => {
+	const now = new Date();
+	return 0 === now.getMonth() ? now.getFullYear() - 1 : now.getFullYear();
+};
+const FESTIVE_HIDDEN_KEY = `srfm_festive_picks_hidden_${ festiveSeasonYear() }`;
+const readFestiveHidden = () => {
+	try {
+		// Arriving from the festive admin notice or pop-up brings the section
+		// back, once: the flag leaves the URL, so closing the section again (or
+		// the section remounting after a search) doesn't undo it.
+		const url = new URL( window.location.href );
+		if ( '1' === url.searchParams.get( 'srfm_festive' ) ) {
+			window.localStorage.removeItem( FESTIVE_HIDDEN_KEY );
+			url.searchParams.delete( 'srfm_festive' );
+			window.history.replaceState( window.history.state, '', url.toString() );
+			return false;
+		}
+		return '1' === window.localStorage.getItem( FESTIVE_HIDDEN_KEY );
+	} catch ( error ) {
+		return false;
+	}
+};
+
+/**
+ * A template as its festive card shows it: in its seasonal theme
+ * (`season_look`) with that theme's picture (`season_image`). The same
+ * template in the grid below keeps its regular look and picture.
+ *
+ * @param {Object} template Template.
+ * @return {Object} Template.
+ */
+const asSeasonal = ( template ) => ( {
+	...template,
+	// Its card carries the Festive badge.
+	festive: true,
+	...( template.season_look && {
+		default_look: template.season_look,
+		// The preview renders in it too; a style picked later is added after
+		// this and wins.
+		preview_url: styledPreviewUrl( template, {
+			look: template.season_look,
+		} ),
+	} ),
+	...( template.season_image && { thumbnail: template.season_image } ),
+} );
+
+/**
+ * Seasonal templates, above the library while they're in season (`featured`,
+ * set by the template's `season`): the holiday picks from December 1 to
+ * January 1. Shown only on the full library, not for a search or filter, and
+ * closed for the season with its X.
+ *
+ * @param {Object}   props           Props.
+ * @param {Object[]} props.templates The seasonal templates, in library order.
+ * @param {Array}    props.presets   Style presets.
+ * @param {Function} props.onSelect  Called with a template id.
+ */
+const FestivePicks = ( { templates, presets, onSelect } ) => {
+	const [ hidden, setHidden ] = useState( readFestiveHidden );
+	const track = useRef( null );
+	// Whether the row can scroll back and on, for the arrows.
+	const [ canScroll, setCanScroll ] = useState( {
+		back: false,
+		next: false,
+	} );
+	const updateArrows = useCallback( () => {
+		const row = track.current;
+		if ( ! row ) {
+			return;
+		}
+		// A pixel of slack for fractional widths.
+		const scrolled = Math.abs( row.scrollLeft );
+		setCanScroll( {
+			back: scrolled > 1,
+			next: scrolled + row.clientWidth < row.scrollWidth - 1,
+		} );
+	}, [] );
+	useEffect( () => {
+		const row = track.current;
+		if ( ! row ) {
+			return;
+		}
+		updateArrows();
+		row.addEventListener( 'scroll', updateArrows, { passive: true } );
+		const observer =
+			'undefined' !== typeof window.ResizeObserver
+				? new window.ResizeObserver( updateArrows )
+				: null;
+		observer?.observe( row );
+		return () => {
+			row.removeEventListener( 'scroll', updateArrows );
+			observer?.disconnect();
+		};
+	}, [ hidden, templates.length, updateArrows ] );
+
+	if ( hidden || ! templates.length ) {
+		return null;
+	}
+	// In RTL the row scrolls the other way: scrollLeft runs from 0 down.
+	const isRTL = Boolean( window.srfm_admin?.is_rtl );
+	// Moves the row by one card.
+	const slide = ( direction ) => {
+		const row = track.current;
+		const card = row?.firstElementChild;
+		if ( ! row || ! card ) {
+			return;
+		}
+		const gap = parseFloat( window.getComputedStyle( row ).columnGap ) || 0;
+		row.scrollBy( {
+			left:
+				( isRTL ? -direction : direction ) *
+				( card.getBoundingClientRect().width + gap ),
+			behavior: 'smooth',
+		} );
+	};
+	const BackIcon = isRTL ? ChevronRight : ChevronLeft;
+	const NextIcon = isRTL ? ChevronLeft : ChevronRight;
+	const arrowClass =
+		'flex items-center justify-center size-8 p-0 text-text-secondary bg-background-primary border border-solid border-[#E5E7EB] rounded-md cursor-pointer hover:text-text-primary hover:bg-background-secondary disabled:opacity-40 disabled:cursor-default disabled:hover:bg-background-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#DC4809]';
+	const hide = () => {
+		setHidden( true );
+		try {
+			window.localStorage.setItem( FESTIVE_HIDDEN_KEY, '1' );
+		} catch ( error ) {
+			// Hidden for this visit only.
+		}
+	};
+
+	return (
+		<section
+			className="flex flex-col gap-4 pt-4 pb-8 mb-8 border-0 border-b border-solid border-[#E5E7EB]"
+			aria-labelledby="srfm-festive-picks-title"
+		>
+			<div className="flex items-start justify-between gap-3">
+				<div className="flex flex-col gap-1">
+					<h2
+						id="srfm-festive-picks-title"
+						className="m-0 flex items-center gap-2 text-lg font-semibold text-text-primary"
+					>
+						<span aria-hidden="true">🎄</span>
+						{ __( 'Festive Picks', 'sureforms' ) }
+					</h2>
+					<Text className="text-[13px] text-text-secondary">
+						{ __(
+							'Ready to publish for Christmas and New Year.',
+							'sureforms'
+						) }
+					</Text>
+				</div>
+				<div className="flex items-center gap-2">
+					{ ( canScroll.back || canScroll.next ) && (
+						<>
+							<button
+								type="button"
+								onClick={ () => slide( -1 ) }
+								disabled={ ! canScroll.back }
+								aria-label={ __(
+									'Previous festive templates',
+									'sureforms'
+								) }
+								className={ arrowClass }
+							>
+								<BackIcon
+									className="size-4"
+									aria-hidden="true"
+								/>
+							</button>
+							<button
+								type="button"
+								onClick={ () => slide( 1 ) }
+								disabled={ ! canScroll.next }
+								aria-label={ __(
+									'Next festive templates',
+									'sureforms'
+								) }
+								className={ arrowClass }
+							>
+								<NextIcon
+									className="size-4"
+									aria-hidden="true"
+								/>
+							</button>
+						</>
+					) }
+					<button
+						type="button"
+						onClick={ hide }
+						aria-label={ __( 'Hide festive picks', 'sureforms' ) }
+						title={ __( 'Hide festive picks', 'sureforms' ) }
+						className="flex items-center justify-center size-8 p-0 text-text-tertiary bg-transparent border-0 rounded-md cursor-pointer hover:text-text-primary hover:bg-background-secondary focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#DC4809]"
+					>
+						<X className="size-4" aria-hidden="true" />
+					</button>
+				</div>
+			</div>
+			{ /* One row, as wide as the grid below; the arrows show the rest. */ }
+			<div
+				ref={ track }
+				className="flex gap-7 overflow-x-auto snap-x snap-mandatory [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+			>
+				{ templates.map( ( template ) => (
+					<div
+						key={ template.id }
+						className="flex shrink-0 snap-start w-full min-[601px]:w-[calc((100%-28px)/2)] min-[901px]:w-[calc((100%-56px)/3)] [&>*]:w-full"
+					>
+						<TemplateCard
+							template={ template }
+							presets={ presets }
+							onSelect={ onSelect }
+						/>
+					</div>
+				) ) }
+			</div>
+		</section>
+	);
+};
+
 /**
  * Search, filters and the grid of template cards. Shared by the template
  * library screen and the editor's "Change template".
@@ -100,8 +321,8 @@ const useEmptySearchSignal = ( search, noResult, enabled ) => {
  * @param {Object}   props                    Props.
  * @param {Array}    props.templates          Templates.
  * @param {Array}    props.categories         Categories.
- * @param {Function} props.onSelect           Called with a template id to preview it, and
- *                                            the templates shown, in order.
+ * @param {Function} props.onSelect           Called with a template id to preview it, the
+ *                                            templates shown, in order, and whether it is a festive card.
  * @param {Array}    props.presets            Style presets, for the cards' colors.
  * @param {Object}   props.children           Intro shown above the search, when there is no heading.
  * @param {string}   props.heading            Page title, shown centered above the search.
@@ -113,6 +334,8 @@ const useEmptySearchSignal = ( search, noResult, enabled ) => {
  *                                            Only on the Add New Form screen.
  * @param {Function} props.onBuildWithAi      Open the AI builder with a prompt. Only on the
  *                                            Add New Form screen, and while AI can run.
+ * @param {boolean}  props.showFestive        Show Festive Picks above the grid. Off in the
+ *                                            editor's "Change template", which keeps the regular look.
  */
 export const TemplateGrid = ( {
 	templates,
@@ -127,6 +350,7 @@ export const TemplateGrid = ( {
 	onSearchVisibility,
 	canCreate = false,
 	onBuildWithAi,
+	showFestive = true,
 } ) => {
 	const [ filters, setFilters ] = useState( DEFAULT_FILTERS );
 	const [ ownQuery, setOwnQuery ] = useState( '' );
@@ -193,6 +417,11 @@ export const TemplateGrid = ( {
 	// says what is missing from it.
 	const searchFoundNothing = Boolean( search ) && 0 === matches.size;
 	useEmptySearchSignal( search, searchFoundNothing, requestsOn );
+
+	// Seasonal templates, as their festive cards show them.
+	const festive = ordered
+		.filter( ( template ) => template.featured && isShown( template ) )
+		.map( asSeasonal );
 
 	// The preview steps through the cards as they are shown now.
 	const selectTemplate = ( id ) =>
@@ -321,6 +550,14 @@ export const TemplateGrid = ( {
 				<NoTemplates canCreate={ canCreate } onAi={ buildWithAi } />
 			) }
 
+			{ showFestive && ! narrowed && (
+				<FestivePicks
+					templates={ festive }
+					presets={ presets }
+					onSelect={ ( id ) => onSelect( id, festive, true ) }
+				/>
+			) }
+
 			<div
 				className={ cn(
 					'grid grid-cols-1 min-[601px]:grid-cols-2 min-[901px]:grid-cols-3 gap-7 pb-7',
@@ -391,9 +628,12 @@ const TemplateLibrary = () => {
 	);
 
 	const closePreview = useCallback( () => setPreviewId( '' ), [] );
-	const openPreview = useCallback( ( id, shown = [] ) => {
+	// Opened from a festive card: preview the seasonal version.
+	const [ previewSeasonal, setPreviewSeasonal ] = useState( false );
+	const openPreview = useCallback( ( id, shown = [], seasonal = false ) => {
 		setPreviewList( shown );
 		setPreviewId( id );
+		setPreviewSeasonal( seasonal );
 	}, [] );
 
 	useEffect( () => {
@@ -402,7 +642,8 @@ const TemplateLibrary = () => {
 	}, [] );
 
 	const isRTL = srfm_admin?.is_rtl;
-	const preview = templates.find( ( t ) => t.id === previewId );
+	const found = templates.find( ( t ) => t.id === previewId );
+	const preview = found && previewSeasonal ? asSeasonal( found ) : found;
 
 	const createFromTemplate = async ( template, style = {}, options = {} ) => {
 		if ( creatingId ) {

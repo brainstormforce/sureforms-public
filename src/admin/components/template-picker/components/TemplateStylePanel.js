@@ -153,20 +153,26 @@ const Swatches = ( { colors, value, onChange, label } ) => {
  * rendered by the real form renderer, and the form is created with exactly
  * this style.
  *
- * @param {Object}   props           Props.
- * @param {Object}   props.style     { preset, background, accent }.
- * @param {Function} props.onChange  Called with the next style.
- * @param {string}   props.theme     The template's own preset id.
- * @param {Array}    props.presets   Style presets; defaults to the admin page's.
- * @param {string}   props.className Classes for the panel, e.g. to show it as a bottom sheet.
- * @param {Function} props.onClose   When given, shows a "Done" button that calls it.
- * @param {string}   props.id        Element id, for the button that toggles the panel.
+ * @param {Object}   props             Props.
+ * @param {Object}   props.style       { preset, background, accent }.
+ * @param {Function} props.onChange    Called with the next style.
+ * @param {string}   props.theme       The template's own preset id.
+ * @param {Array}    props.presets     Style presets; defaults to the admin page's.
+ * @param {Array}    props.looks       The template's own looks to choose from: { id, label, page, accent }.
+ * @param {string}   props.defaultLook The look the template opens in, when not its first.
+ * @param {boolean}  props.ownLook     The template has a look of its own, which is none of the presets.
+ * @param {string}   props.className   Classes for the panel, e.g. to show it as a bottom sheet.
+ * @param {Function} props.onClose     When given, shows a "Done" button that calls it.
+ * @param {string}   props.id          Element id, for the button that toggles the panel.
  */
 const TemplateStylePanel = ( {
 	style,
 	onChange,
 	theme,
 	presets: givenPresets,
+	looks = [],
+	defaultLook = '',
+	ownLook = false,
 	className,
 	onClose,
 	id,
@@ -176,10 +182,16 @@ const TemplateStylePanel = ( {
 	// of the presets.
 	const activePreset =
 		style.preset ||
-		( presets.find( ( preset ) => preset.id === theme )?.default
+		( ownLook || presets.find( ( preset ) => preset.id === theme )?.default
 			? ''
 			: theme );
 	const isCustomized = Object.keys( style ).length > 0;
+	// The look it opens in (its first, or its seasonal one) until another is picked.
+	const activeLook = style.look || defaultLook || looks[ 0 ]?.id;
+	// A picked color stays on the chosen theme. A seasonal preview's URL already
+	// names its theme, and a style without one would replace it with Classic.
+	const keepLook =
+		style.look || defaultLook ? { look: style.look || defaultLook } : {};
 
 	return (
 		<aside
@@ -222,6 +234,63 @@ const TemplateStylePanel = ( {
 				) }
 			</div>
 
+			{ looks.length > 1 && (
+				<Group label={ __( 'Theme', 'sureforms' ) }>
+					<div className="grid grid-cols-2 gap-2">
+						{ looks.map( ( item ) => {
+							const active = activeLook === item.id;
+							return (
+								<button
+									key={ item.id }
+									type="button"
+									aria-pressed={ active }
+									onClick={ () =>
+										// A theme is a whole look: it replaces the picked colors.
+										onChange( { look: item.id } )
+									}
+									className={ cn(
+										'relative flex flex-col items-start gap-1 p-0 bg-transparent border-0 cursor-pointer',
+										ringClass
+									) }
+								>
+									<span
+										className={ cn(
+											'relative flex items-center justify-center w-full h-14 rounded-md border border-solid transition-shadow motion-reduce:transition-none',
+											active
+												? 'border-border-interactive ring-2 ring-border-interactive'
+												: 'border-border-subtle hover:shadow-md'
+										) }
+										style={ { background: item.page } }
+										aria-hidden="true"
+									>
+										{ /* A tiny card with the look's button. */ }
+										<span className="flex flex-col justify-end w-3/5 h-9 p-1 rounded bg-white">
+											<span
+												className="block h-2 w-full rounded-sm"
+												style={ {
+													background: item.accent,
+												} }
+											/>
+										</span>
+										{ active && (
+											<span className="absolute -top-1.5 -right-1.5 flex items-center justify-center size-4 rounded-full bg-button-primary text-text-on-color shadow-sm">
+												<Check
+													className="size-3"
+													strokeWidth={ 3 }
+												/>
+											</span>
+										) }
+									</span>
+									<span className="text-[11px] text-text-secondary">
+										{ item.label }
+									</span>
+								</button>
+							);
+						} ) }
+					</div>
+				</Group>
+			) }
+
 			<Group label={ __( 'Style', 'sureforms' ) }>
 				<div className="grid grid-cols-3 gap-2">
 					{ presets.map( ( preset ) => {
@@ -239,8 +308,14 @@ const TemplateStylePanel = ( {
 								type="button"
 								aria-pressed={ active }
 								onClick={ () =>
-									// A preset is a whole look: it replaces the picked colors.
-									onChange( { preset: preset.id } )
+									// A preset is a whole look: it replaces the picked colors,
+									// on the template's chosen theme.
+									onChange( {
+										preset: preset.id,
+										...( ( style.look || defaultLook ) && {
+											look: style.look || defaultLook,
+										} ),
+									} )
 								}
 								className={ cn(
 									'relative flex flex-col items-start gap-1 p-0 bg-transparent border-0 cursor-pointer',
@@ -299,7 +374,7 @@ const TemplateStylePanel = ( {
 					value={ style.background || '' }
 					label={ __( 'Background', 'sureforms' ) }
 					onChange={ ( background ) =>
-						onChange( { ...style, background } )
+						onChange( { ...style, ...keepLook, background } )
 					}
 				/>
 			</Group>
@@ -309,7 +384,9 @@ const TemplateStylePanel = ( {
 					colors={ ACCENTS }
 					value={ style.accent || '' }
 					label={ __( 'Primary Color', 'sureforms' ) }
-					onChange={ ( accent ) => onChange( { ...style, accent } ) }
+					onChange={ ( accent ) =>
+						onChange( { ...style, ...keepLook, accent } )
+					}
 				/>
 			</Group>
 

@@ -545,6 +545,300 @@ class Test_Form_Templates extends TestCase {
 	}
 
 	/**
+	 * A template with a look of its own (`colors`, `instant_form`, `custom_css`)
+	 * hands it to the form it creates.
+	 */
+	public function test_a_template_can_bring_its_own_look() {
+		$this->login_admin();
+
+		$template = Form_Templates::get_template( 'secret-santa' );
+		$this->assertNotEmpty( $template['custom_css'], 'The stylesheet in catalog/css/ was not read.' );
+		// Saved through wp_strip_all_tags(), so the drawings are URL-encoded SVG.
+		$this->assertSame( trim( $template['custom_css'] ), wp_strip_all_tags( $template['custom_css'] ) );
+		// Custom CSS is printed nested when the form is embedded, where `&` is escaped.
+		$this->assertStringNotContainsString( '&', $template['custom_css'] );
+
+		$theme = Form_Templates::resolve_theme( $template );
+		$this->assertSame( '#0B3B2E', $theme['page'] );
+		$this->assertSame( '#B3122B', $theme['primary'] );
+		$this->assertSame( '#FFFFFF', $theme['background'] );
+
+		$post_id      = Form_Templates::create_form_from_template( 'secret-santa' );
+		$instant_form = get_post_meta( $post_id, '_srfm_instant_form_settings', true );
+
+		$this->assertSame( trim( $template['custom_css'] ), get_post_meta( $post_id, '_srfm_form_custom_css', true ) );
+		$this->assertSame( '#B3122B', get_post_meta( $post_id, '_srfm_forms_styling', true )['primary_color'] );
+		$this->assertSame( '#0B3B2E', $instant_form['cover_color'] );
+		$this->assertTrue( $instant_form['enable_instant_form'] );
+		$this->assertFalse( $instant_form['use_banner_as_page_background'] );
+		$this->assertEquals( 680, $instant_form['form_container_width'] );
+
+		// One sign-up per email address.
+		$this->assertStringContainsString( '"isUnique":true', get_post( $post_id )->post_content );
+	}
+
+	/**
+	 * A template can offer looks to choose from (`looks`): the first is its
+	 * own, and the one in the style is used when it exists.
+	 */
+	public function test_a_template_can_offer_looks() {
+		$this->login_admin();
+		// Out of the holiday season, when the RSVP opens in its Classic theme.
+		add_filter( 'srfm_form_templates_today', [ $this, 'mid_year' ] );
+		$this->reset_template_cache();
+
+		$template = Form_Templates::get_template( 'rsvp' );
+		$this->assertSame( [ 'classic', 'christmas', 'new-year' ], array_keys( Form_Templates::get_template_looks( $template ) ) );
+		$this->assertSame( [ 'look' => 'new-year' ], Form_Templates::sanitize_style( [ 'look' => 'New-Year' ] ) );
+
+		foreach ( [ 'christmas', 'new-year' ] as $id ) {
+			$look = Form_Templates::get_template_looks( $template )[ $id ];
+			$this->assertNotEmpty( $look['custom_css'] );
+			$this->assertSame( trim( $look['custom_css'] ), wp_strip_all_tags( $look['custom_css'] ) );
+			$this->assertStringNotContainsString( '&', $look['custom_css'] );
+		}
+
+		// Classic, its first look, is the template as it always was, also for a
+		// look it does not have.
+		$sunset = Form_Templates::get_themes()['sunset']['page'];
+		$this->assertSame( $sunset, Form_Templates::resolve_theme( Form_Templates::with_look( $template ) )['page'] );
+		$this->assertSame( $sunset, Form_Templates::resolve_theme( Form_Templates::with_look( $template, [ 'look' => 'easter' ] ) )['page'] );
+
+		$classic   = Form_Templates::create_form_from_template( 'rsvp' );
+		$christmas = Form_Templates::create_form_from_template( 'rsvp', [ 'look' => 'christmas' ] );
+		$new_year  = Form_Templates::create_form_from_template( 'rsvp', [ 'look' => 'new-year' ] );
+
+		$this->assertEmpty( get_post_meta( $classic, '_srfm_form_custom_css', true ) );
+		$this->assertStringContainsString( 'srfm-hp-xmas', get_post_meta( $christmas, '_srfm_form_custom_css', true ) );
+		$this->assertStringContainsString( 'srfm-hp-ny', get_post_meta( $new_year, '_srfm_form_custom_css', true ) );
+		$this->assertSame( '#11163B', get_post_meta( $new_year, '_srfm_instant_form_settings', true )['cover_color'] );
+		$this->assertSame( '#C99A2E', get_post_meta( $new_year, '_srfm_forms_styling', true )['primary_color'] );
+		$this->assertEquals( 0, get_post_meta( $new_year, '_srfm_forms_styling', true )['form_padding_top'] );
+
+		// A template without looks is left as it is.
+		$contact = Form_Templates::get_template( 'contact-us' );
+		$this->assertSame( $contact, Form_Templates::with_look( $contact, [ 'look' => 'new-year' ] ) );
+
+		remove_filter( 'srfm_form_templates_today', [ $this, 'mid_year' ] );
+		$this->reset_template_cache();
+	}
+
+	/**
+	 * A day out of every season, for `srfm_form_templates_today`.
+	 *
+	 * @return string
+	 */
+	public function mid_year() {
+		return '06-15';
+	}
+
+	/**
+	 * A template with a `season` is featured, in its seasonal theme and
+	 * picture, from `from` to `to`, also across New Year.
+	 */
+	public function test_seasonal_templates_are_featured_in_season() {
+		$this->login_admin();
+		$christmas = static fn() => '12-20';
+		add_filter( 'srfm_form_templates_today', $christmas );
+		$this->reset_template_cache();
+
+		// The template itself keeps its regular look and picture.
+		$rsvp = Form_Templates::get_template( 'rsvp' );
+		$this->assertStringContainsString( 'rsvp.webp', Form_Templates::get_thumbnail_url( $rsvp ) );
+		$this->assertSame( Form_Templates::get_themes()['sunset']['page'], Form_Templates::resolve_theme( Form_Templates::with_look( $rsvp ) )['page'] );
+		$this->assertStringNotContainsString( 'srfm-hp-xmas', get_post_meta( Form_Templates::create_form_from_template( 'rsvp' ), '_srfm_form_custom_css', true ) );
+		// Its festive card opens in the Christmas theme, with its picture.
+		$this->assertSame( '#5E101C', Form_Templates::resolve_theme( Form_Templates::with_look( $rsvp, [ 'look' => 'christmas' ] ) )['page'] );
+
+		$listed = array_column( Form_Templates::get_templates_for_js(), null, 'id' );
+		$this->assertTrue( $listed['rsvp']['featured'] );
+		$this->assertTrue( $listed['secret-santa']['featured'] );
+		$this->assertSame( 'christmas', $listed['rsvp']['season_look'] );
+		$this->assertStringContainsString( 'rsvp-christmas.webp', $listed['rsvp']['season_image'] );
+		$this->assertSame( '', $listed['secret-santa']['season_look'] );
+		$this->assertTrue( $listed['donation-form']['featured'] );
+		$this->assertSame( 'christmas', $listed['donation-form']['season_look'] );
+		$this->assertStringContainsString( 'donation-form-christmas.webp', $listed['donation-form']['season_image'] );
+		$this->assertFalse( $listed['contact-us']['featured'] );
+
+		remove_filter( 'srfm_form_templates_today', $christmas );
+
+		// Out of season: nothing is featured.
+		add_filter( 'srfm_form_templates_today', [ $this, 'mid_year' ] );
+		$this->reset_template_cache();
+		$listed = array_column( Form_Templates::get_templates_for_js(), null, 'id' );
+		remove_filter( 'srfm_form_templates_today', [ $this, 'mid_year' ] );
+		$this->assertFalse( $listed['rsvp']['featured'] );
+		$this->assertSame( '', $listed['rsvp']['season_look'] );
+		$this->assertSame( '', $listed['rsvp']['season_image'] );
+	}
+
+	public function test_get_template_looks() {
+		$this->assertSame( [ 'classic', 'christmas', 'new-year' ], array_keys( Form_Templates::get_template_looks( Form_Templates::get_template( 'rsvp' ) ) ) );
+		$this->assertSame( [ 'classic', 'christmas' ], array_keys( Form_Templates::get_template_looks( Form_Templates::get_template( 'donation-form' ) ) ) );
+		$this->assertSame( [], Form_Templates::get_template_looks( Form_Templates::get_template( 'secret-santa' ) ) );
+
+		// Ids are cleaned, and anything that is not a look is dropped.
+		$looks = Form_Templates::get_template_looks(
+			[
+				'looks' => [
+					'New Year!' => [ 'label' => 'New Year' ],
+					''          => [ 'label' => 'Empty' ],
+					'broken'    => 'not a look',
+				],
+			]
+		);
+		$this->assertSame( [ 'newyear' ], array_keys( $looks ) );
+	}
+
+	public function test_with_look() {
+		$rsvp = Form_Templates::get_template( 'rsvp' );
+
+		$this->assertSame( '#5E101C', Form_Templates::resolve_theme( Form_Templates::with_look( $rsvp, [ 'look' => 'christmas' ] ) )['page'] );
+		$this->assertSame( '#11163B', Form_Templates::resolve_theme( Form_Templates::with_look( $rsvp, [ 'look' => 'new-year' ] ) )['page'] );
+		// No look, or one the template does not offer: its first, Classic.
+		$classic = Form_Templates::get_themes()['sunset']['page'];
+		$this->assertSame( $classic, Form_Templates::resolve_theme( Form_Templates::with_look( $rsvp ) )['page'] );
+		$this->assertSame( $classic, Form_Templates::resolve_theme( Form_Templates::with_look( $rsvp, [ 'look' => 'easter' ] ) )['page'] );
+		$this->assertStringContainsString( 'srfm-hp-xmas', (string) ( Form_Templates::with_look( $rsvp, [ 'look' => 'christmas' ] )['custom_css'] ?? '' ) );
+
+		// A template without looks comes back as it is.
+		$santa = Form_Templates::get_template( 'secret-santa' );
+		$this->assertSame( $santa, Form_Templates::with_look( $santa, [ 'look' => 'christmas' ] ) );
+	}
+
+	public function test_is_in_season() {
+		$template = [
+			'season' => [
+				'from' => '12-01',
+				'to'   => '01-01',
+			],
+		];
+		foreach ( [ '11-30' => false, '12-01' => true, '12-25' => true, '01-01' => true, '01-02' => false ] as $day => $expected ) {
+			$today = static fn() => $day;
+			add_filter( 'srfm_form_templates_today', $today );
+			$this->assertSame( $expected, Form_Templates::is_in_season( $template ), $day );
+			remove_filter( 'srfm_form_templates_today', $today );
+		}
+
+		// A season inside one year.
+		$summer = static fn() => '07-10';
+		add_filter( 'srfm_form_templates_today', $summer );
+		$this->assertTrue(
+			Form_Templates::is_in_season(
+				[
+					'season' => [
+						'from' => '07-01',
+						'to'   => '07-31',
+					],
+				]
+			)
+		);
+		remove_filter( 'srfm_form_templates_today', $summer );
+
+		$this->assertFalse(
+			Form_Templates::is_in_season(
+				[
+					'season' => [
+						'from' => '12-1',
+						'to'   => '01-01',
+					],
+				]
+			),
+			'Dates must be mm-dd.'
+		);
+		$this->assertFalse( Form_Templates::is_in_season( [] ) );
+	}
+
+	public function test_get_season_look() {
+		$christmas = static fn() => '12-20';
+		add_filter( 'srfm_form_templates_today', $christmas );
+		$this->assertSame( 'christmas', Form_Templates::get_season_look( Form_Templates::get_template( 'rsvp' ) ) );
+		$this->assertSame( 'christmas', Form_Templates::get_season_look( Form_Templates::get_template( 'donation-form' ) ) );
+		// In season, but without a seasonal look.
+		$this->assertSame( '', Form_Templates::get_season_look( Form_Templates::get_template( 'secret-santa' ) ) );
+		// A look the template does not offer.
+		$this->assertSame(
+			'',
+			Form_Templates::get_season_look(
+				[
+					'season' => [
+						'from' => '12-01',
+						'to'   => '01-01',
+						'look' => 'easter',
+					],
+				]
+			)
+		);
+		remove_filter( 'srfm_form_templates_today', $christmas );
+
+		add_filter( 'srfm_form_templates_today', [ $this, 'mid_year' ] );
+		$this->assertSame( '', Form_Templates::get_season_look( Form_Templates::get_template( 'rsvp' ) ) );
+		remove_filter( 'srfm_form_templates_today', [ $this, 'mid_year' ] );
+	}
+
+	public function test_get_season_thumbnail_url() {
+		$christmas = static fn() => '12-20';
+		add_filter( 'srfm_form_templates_today', $christmas );
+		$this->assertStringContainsString( 'rsvp-christmas.webp', Form_Templates::get_season_thumbnail_url( Form_Templates::get_template( 'rsvp' ) ) );
+		$this->assertStringContainsString( 'donation-form-christmas.webp', Form_Templates::get_season_thumbnail_url( Form_Templates::get_template( 'donation-form' ) ) );
+		$this->assertSame( '', Form_Templates::get_season_thumbnail_url( Form_Templates::get_template( 'secret-santa' ) ) );
+		remove_filter( 'srfm_form_templates_today', $christmas );
+
+		add_filter( 'srfm_form_templates_today', [ $this, 'mid_year' ] );
+		$this->assertSame( '', Form_Templates::get_season_thumbnail_url( Form_Templates::get_template( 'rsvp' ) ) );
+		remove_filter( 'srfm_form_templates_today', [ $this, 'mid_year' ] );
+	}
+
+	public function test_template_look_keys_are_cleaned_up() {
+		add_filter(
+			'srfm_form_templates',
+			static fn( $templates ) => array_merge(
+				$templates,
+				[
+					[
+						'id'           => 'own-look',
+						'theme'        => 'midnight',
+						'fields'       => [ Catalog::field( 'input', 'name', 'Name' ) ],
+						'colors'       => [
+							'primary' => '#abc',
+							'page'    => 'not-a-color',
+							'shadow'  => '#000000',
+						],
+						'styling'      => [
+							'form_padding_top' => 0,
+							'not_a_setting'    => 'x',
+						],
+						'instant_form' => [
+							'form_container_width' => 720,
+							'not_a_setting'        => 'x',
+						],
+						'custom_css'   => 'form.srfm-form{color:red}</style><script>alert(1)</script>',
+					],
+				]
+			)
+		);
+		$this->reset_template_cache();
+
+		$template = Form_Templates::get_template( 'own-look' );
+		$theme    = Form_Templates::resolve_theme( $template );
+		$this->assertSame( '#ABC', $theme['primary'] );
+		$this->assertSame( Form_Templates::get_themes()['midnight']['page'], $theme['page'] );
+		$this->assertArrayNotHasKey( 'shadow', $theme );
+
+		$metas = Form_Templates::build_metas( $template );
+		$this->assertEquals( 0, $metas['_srfm_forms_styling']['form_padding_top'] );
+		$this->assertEquals( 28, $metas['_srfm_forms_styling']['form_padding_left'] );
+		$this->assertArrayNotHasKey( 'not_a_setting', $metas['_srfm_forms_styling'] );
+		$this->assertEquals( 720, $metas['_srfm_instant_form_settings']['form_container_width'] );
+		$this->assertArrayNotHasKey( 'not_a_setting', $metas['_srfm_instant_form_settings'] );
+		$this->assertSame( 'form.srfm-form{color:red}', $metas['_srfm_form_custom_css'] );
+
+		// A template without a stylesheet leaves the form's custom CSS alone.
+		$this->assertSame( Form_Templates::build_metas( Form_Templates::get_template( 'contact-us' ) )['_srfm_form_custom_css'] ?? '', \SRFM\Inc\Create_New_Form::get_default_meta_keys()['_srfm_form_custom_css'] ?? '' );
+	}
+
+	/**
 	 * A template on a dark theme starts as a light form on a light page;
 	 * the dark look is only what the Midnight preset gives.
 	 */
@@ -1528,6 +1822,26 @@ class Test_Form_Templates extends TestCase {
 		$this->assertStringContainsString( '<h2 style="text-align: center;">Thanks &lt;b&gt;Jane&lt;/b&gt;</h2>', $message );
 		$this->assertStringNotContainsString( '<script>', $message );
 		$this->assertStringContainsString( 'src="' . SRFM_URL . 'images/check-icon.svg"', wp_kses_post( $message ), 'The icon survives the kses filter the message is saved through.' );
+	}
+
+	public function test_confirmation_message_with_steps() {
+		$this->assertStringNotContainsString( 'What happens next', Form_Templates::confirmation_message( 'Thanks', 'Done.' ) );
+
+		$message = Form_Templates::confirmation_message( 'Thanks', "Done.\n\nCheck your inbox.", [ 'We draw names.', 'Shop day: buy <i>soon</i>.' ] );
+		$saved   = wp_kses_post( $message );
+
+		$this->assertStringContainsString( 'What happens next', $message );
+		$this->assertStringContainsString( '<strong>1.</strong> We draw names.', $message );
+		$this->assertStringContainsString( '<strong>Shop day:</strong> buy &lt;i&gt;soon&lt;/i&gt;.', $message );
+		// The first paragraph leads the box; the rest follow it as notes.
+		$this->assertLessThan( strpos( $message, 'srfm-confirmation-steps' ), strpos( $message, 'Done.' ) );
+		$this->assertStringContainsString( '</div><p class="srfm-confirmation-note" style="text-align: center;">Check your inbox.</p>', $message );
+		$this->assertStringContainsString( 'border: 1px dashed #0000002E', $saved, 'The box keeps its border through the kses filter.' );
+
+		// The Secret Santa template shows its next steps after sign-up.
+		$this->login_admin();
+		$post_id = Form_Templates::create_form_from_template( 'secret-santa' );
+		$this->assertStringContainsString( 'What happens next', get_post_meta( $post_id, '_srfm_form_confirmation', true )[0]['message'] );
 	}
 
 	public function test_maybe_render_preview_does_nothing_on_other_pages() {
@@ -2746,6 +3060,32 @@ class Test_Form_Templates extends TestCase {
 		add_filter( 'sureforms_tracking_enabled', '__return_true' );
 		$this->assertTrue( Form_Templates::get_request_settings_for_js()['enabled'] );
 		remove_filter( 'sureforms_tracking_enabled', '__return_true' );
+	}
+
+	public function test_get_usage_id() {
+		$rsvp = Form_Templates::get_template( 'rsvp' );
+
+		$this->assertSame( 'christmas-rsvp', Form_Templates::get_usage_id( $rsvp, [ 'look' => 'christmas' ] ) );
+		$this->assertSame( 'new-year-rsvp', Form_Templates::get_usage_id( $rsvp, [ 'look' => 'new-year' ] ) );
+		// The template's own look, no look and an unknown one keep the plain id.
+		$this->assertSame( 'rsvp', Form_Templates::get_usage_id( $rsvp, [ 'look' => 'classic' ] ) );
+		$this->assertSame( 'rsvp', Form_Templates::get_usage_id( $rsvp ) );
+		$this->assertSame( 'rsvp', Form_Templates::get_usage_id( $rsvp, [ 'look' => 'easter' ] ) );
+		$this->assertSame( 'secret-santa', Form_Templates::get_usage_id( Form_Templates::get_template( 'secret-santa' ), [ 'look' => 'christmas' ] ) );
+
+		// A themed form is stamped and counted under the themed id.
+		$this->login_admin();
+		update_option( \SRFM\Admin\Analytics::FORM_TEMPLATE_USAGE_OPTION, [], false );
+		add_filter( 'sureforms_tracking_enabled', '__return_true' );
+		$themed = Form_Templates::create_form_from_template( 'rsvp', [ 'look' => 'new-year' ] );
+		$plain  = Form_Templates::create_form_from_template( 'rsvp' );
+		remove_filter( 'sureforms_tracking_enabled', '__return_true' );
+
+		$this->assertSame( 'new-year-rsvp', get_post_meta( $themed, Form_Templates::TEMPLATE_ID_META, true ) );
+		$this->assertSame( 'rsvp', get_post_meta( $plain, Form_Templates::TEMPLATE_ID_META, true ) );
+		$counts = get_option( \SRFM\Admin\Analytics::FORM_TEMPLATE_USAGE_OPTION )['templates'];
+		$this->assertSame( 1, $counts['new-year-rsvp'] );
+		$this->assertSame( 1, $counts['rsvp'] );
 	}
 
 	public function test_rest_record_swap_stamps_the_form() {
