@@ -26,7 +26,7 @@ export const getWelcomeHeading = ( hasForm ) =>
 /**
  * The line under the welcome heading: a second form has no first response.
  *
- * @since x.x.x
+ * @since 2.14.5
  * @param {boolean} hasForm The site already has a form.
  * @return {string} Subtitle.
  */

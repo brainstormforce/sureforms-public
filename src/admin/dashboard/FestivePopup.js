@@ -9,7 +9,7 @@
  * Holiday 2026: remove after the holiday season (see Admin::FESTIVE_NOTICE_ID in
  * admin/admin.php), with its mount in Dashboard.js.
  *
- * @since x.x.x
+ * @since 2.14.5
  */
 import { useState, useEffect } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';

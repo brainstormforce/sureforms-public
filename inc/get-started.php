@@ -9,7 +9,7 @@
  * and one after its first real entry.
  *
  * @package sureforms
- * @since x.x.x
+ * @since 2.14.5
  */
 
 namespace SRFM\Inc;
@@ -31,7 +31,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 /**
  * Get started list and first-form feedback.
  *
- * @since x.x.x
+ * @since 2.14.5
  */
 class Get_Started {
 	use Get_Instance;
@@ -39,7 +39,7 @@ class Get_Started {
 	/**
 	 * Option (inside srfm_options) holding the list's own state.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.5
 	 */
 	public const OPTION_KEY = 'get_started';
 
@@ -48,21 +48,21 @@ class Get_Started {
 	 * this form?" and the notification check. Its own row, not autoloaded,
 	 * so it does not grow the srfm_options row read on every request.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.5
 	 */
 	public const FORMS_OPTION = 'srfm_get_started_forms';
 
 	/**
 	 * Answers to "How was building this form?" after the first publish.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.5
 	 */
 	public const MOODS = [ 'easy', 'okay', 'hard' ];
 
 	/**
 	 * What the owner did in the popup that thanks an "Easy" answer.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.5
 	 */
 	public const PRAISE_ACTIONS = [ 'review', 'upgrade' ];
 
@@ -70,7 +70,7 @@ class Get_Started {
 	 * Answers to "Is this form working for you?" after the first real entry:
 	 * thumbs up or down.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.5
 	 */
 	public const ENTRY_ANSWERS = [ 'up', 'down' ];
 
@@ -78,7 +78,7 @@ class Get_Started {
 	 * Email delivery fixes the setup's email screen handles: installing or
 	 * activating SureMail, and connecting it (SureContact in one click).
 	 *
-	 * @since x.x.x
+	 * @since 2.14.5
 	 */
 	public const EMAIL_SETUP_ACTIONS = [ 'install_activate', 'activate', 'open_suremail' ];
 
@@ -86,7 +86,7 @@ class Get_Started {
 	 * Items the owner ticks off themselves, because nothing on the site can
 	 * tell that they are done (excluding SureForms pages from a cache).
 	 *
-	 * @since x.x.x
+	 * @since 2.14.5
 	 */
 	public const CONFIRMABLE_ITEMS = [ 'cache', 'mail' ];
 
@@ -94,7 +94,7 @@ class Get_Started {
 	 * A test-only notification recipient: transient name prefix, cookie name
 	 * and how long it lasts.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.5
 	 */
 	public const TEST_RECIPIENT_PREFIX = 'srfm_test_recipient_';
 	public const TEST_RECIPIENT_COOKIE = 'srfm_test_recipient';
@@ -105,7 +105,7 @@ class Get_Started {
 	 * (Analytics::track_share_action). Adding to a page is recorded by its own
 	 * route, so it is not sent from the browser.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.5
 	 */
 	public const SHARE_ACTIONS  = [ 'opened', 'instant_on', 'instant_off', 'link_copied', 'live_viewed', 'shortcode_copied' ];
 	public const SHARE_SURFACES = [ 'editor', 'dashboard' ];
@@ -114,7 +114,7 @@ class Get_Started {
 	 * Query parameter that has the block editor add a form to the page it
 	 * opens (src/blocks/add-form-from-url.js).
 	 *
-	 * @since x.x.x
+	 * @since 2.14.5
 	 */
 	public const ADD_FORM_PARAM = 'srfm_add_form';
 
@@ -122,7 +122,7 @@ class Get_Started {
 	 * Posts read per query when looking for pages that still show an
 	 * imported form; the scan reads batch after batch until none are left.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.5
 	 */
 	private const IMPORTED_SOURCE_SCAN_BATCH = 500;
 
@@ -130,21 +130,21 @@ class Get_Started {
 	 * Transient caching the pages that still embed an imported form's original,
 	 * cleared whenever a post is saved or deleted.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.5
 	 */
 	private const SWAP_PAGES_TRANSIENT = 'srfm_get_started_swap_pages';
 
 	/**
 	 * Email delivery states where notification emails are expected to arrive.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.5
 	 */
 	private const MAIL_OK_STATES = [ 'ready', 'other_mailer' ];
 
 	/**
 	 * Constructor.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.5
 	 */
 	public function __construct() {
 		add_action( 'srfm_submission_accepted', [ $this, 'record_entry' ], 10, 2 );
@@ -160,7 +160,7 @@ class Get_Started {
 	/**
 	 * Whether this page is open in the editor's after-publish popup.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.5
 	 * @return bool
 	 */
 	public static function is_popup_view() {
@@ -175,7 +175,7 @@ class Get_Started {
 	 * isolated (Document-Isolation-Policy), so it cannot reach into the frame;
 	 * the page tidies itself and reports a submission with postMessage.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.5
 	 * @return void
 	 */
 	public function popup_view() {
@@ -211,7 +211,7 @@ class Get_Started {
 	 * email setup, and a watch on the delivery status that closes the popup as
 	 * soon as email is going out, so the whole setup stays in the popup.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.5
 	 * @return void
 	 */
 	public function print_popup_suremail_script() {
@@ -312,7 +312,7 @@ class Get_Started {
 	 * editor's frame those cross-site images never finish, so the page never
 	 * fires `load`; the popup has no use for the menu.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.5
 	 * @param \WP_Admin_Bar $bar Admin bar.
 	 * @return void
 	 */
@@ -325,7 +325,7 @@ class Get_Started {
 	 * built. The popup's `load` event is not enough: it waits for every image
 	 * and font, and a cross-site one can hold it back for good.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.5
 	 * @return void
 	 */
 	public function print_popup_ready_script() {
@@ -338,7 +338,7 @@ class Get_Started {
 	/**
 	 * Admin screens in the popup: just the screen, no menu, bar or notices.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.5
 	 * @return void
 	 */
 	public function print_popup_admin_styles() {
@@ -350,7 +350,7 @@ class Get_Started {
 	 * before a redirect confirmation can take the page away, so the test is
 	 * seen even with Entries off.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.5
 	 * @return void
 	 */
 	public function print_popup_form_script() {
@@ -369,7 +369,7 @@ class Get_Started {
 	 *
 	 * @param int $entry_id Entry ID, 0 when entries are not stored.
 	 * @param int $form_id  Form ID.
-	 * @since x.x.x
+	 * @since 2.14.5
 	 * @return void
 	 */
 	public function record_entry( $entry_id, $form_id ) {
@@ -402,7 +402,7 @@ class Get_Started {
 	 * Add the list's REST routes to the SureForms registry.
 	 *
 	 * @param array<string,array<string,mixed>> $endpoints Existing routes.
-	 * @since x.x.x
+	 * @since 2.14.5
 	 * @return array<string,array<string,mixed>>
 	 */
 	public function register_routes( $endpoints ) {
@@ -613,7 +613,7 @@ class Get_Started {
 	 * email step is open, that step is where email delivery gets set up.
 	 * Sites that had forms before the list arrived never get it.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.5
 	 * @return bool
 	 */
 	public function is_list_kept() {
@@ -625,7 +625,7 @@ class Get_Started {
 	 * REST: hide the list for good.
 	 *
 	 * @param WP_REST_Request $request Request.
-	 * @since x.x.x
+	 * @since 2.14.5
 	 * @return WP_REST_Response|WP_Error
 	 */
 	public function rest_hide( $request ) {
@@ -647,7 +647,7 @@ class Get_Started {
 	 * that address again.
 	 *
 	 * @param WP_REST_Request $request Request.
-	 * @since x.x.x
+	 * @since 2.14.5
 	 * @return WP_REST_Response|WP_Error
 	 */
 	public function rest_test_recipient( $request ) {
@@ -689,7 +689,7 @@ class Get_Started {
 	 * @param array<mixed>        $submission_data Submission data.
 	 * @param array<string,mixed> $item            The notification's settings.
 	 * @param array<mixed>        $form_data       The submitted form's data.
-	 * @since x.x.x
+	 * @since 2.14.5
 	 * @return array<string,mixed>
 	 */
 	public function use_test_recipient( $parsed, $submission_data, $item, $form_data ) {
@@ -726,7 +726,7 @@ class Get_Started {
 	 * (record_entry) fires before them, too early to drop it.
 	 *
 	 * @param array<string,mixed> $response The submission's result.
-	 * @since x.x.x
+	 * @since 2.14.5
 	 * @return void
 	 */
 	public function clear_used_test_recipient( $response ) {
@@ -740,7 +740,7 @@ class Get_Started {
 	 * REST: the list as the dashboard shows it, read again when the owner
 	 * comes back from a step opened in another tab.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.5
 	 * @return WP_REST_Response
 	 */
 	public function rest_state() {
@@ -751,7 +751,7 @@ class Get_Started {
 	 * REST: fold the list to one line, or open it again. Kept per site.
 	 *
 	 * @param WP_REST_Request $request Request.
-	 * @since x.x.x
+	 * @since 2.14.5
 	 * @return WP_REST_Response|WP_Error
 	 */
 	public function rest_minimize( $request ) {
@@ -776,7 +776,7 @@ class Get_Started {
 	 * hidden; this is for those hidden before.
 	 *
 	 * @param WP_REST_Request $request Request.
-	 * @since x.x.x
+	 * @since 2.14.5
 	 * @return WP_REST_Response|WP_Error
 	 */
 	public function rest_show( $request ) {
@@ -796,7 +796,7 @@ class Get_Started {
 	 * REST: the owner closed the "You're all set" banner. Kept per site.
 	 *
 	 * @param WP_REST_Request $request Request.
-	 * @since x.x.x
+	 * @since 2.14.5
 	 * @return WP_REST_Response|WP_Error
 	 */
 	public function rest_ready_dismiss( $request ) {
@@ -816,7 +816,7 @@ class Get_Started {
 	 * REST: the owner says an item they can only check by hand is done.
 	 *
 	 * @param WP_REST_Request $request Request.
-	 * @since x.x.x
+	 * @since 2.14.5
 	 * @return WP_REST_Response|WP_Error
 	 */
 	public function rest_confirm( $request ) {
@@ -848,7 +848,7 @@ class Get_Started {
 	 * sign-in window can lose its link back to the editor on the way).
 	 *
 	 * @param WP_REST_Request $request Request.
-	 * @since x.x.x
+	 * @since 2.14.5
 	 * @return WP_REST_Response
 	 */
 	public function rest_editor_data( $request ) {
@@ -862,7 +862,7 @@ class Get_Started {
 	 * each new form gets its own answer.
 	 *
 	 * @param WP_REST_Request $request Request.
-	 * @since x.x.x
+	 * @since 2.14.5
 	 * @return WP_REST_Response|WP_Error
 	 */
 	public function rest_mood( $request ) {
@@ -908,7 +908,7 @@ class Get_Started {
 	 * popup that thanks an "Easy" answer. Each counts once per form.
 	 *
 	 * @param WP_REST_Request $request Request.
-	 * @since x.x.x
+	 * @since 2.14.5
 	 * @return WP_REST_Response|WP_Error
 	 */
 	public function rest_praise( $request ) {
@@ -956,7 +956,7 @@ class Get_Started {
 	 * Drop a deleted form's answers, so the option only holds live forms.
 	 *
 	 * @param int $post_id Deleted post ID.
-	 * @since x.x.x
+	 * @since 2.14.5
 	 * @return void
 	 */
 	public function forget_form( $post_id ) {
@@ -972,7 +972,7 @@ class Get_Started {
 	 * REST: answer to "Is this form working for you?". Asked once per site.
 	 *
 	 * @param WP_REST_Request $request Request.
-	 * @since x.x.x
+	 * @since 2.14.5
 	 * @return WP_REST_Response|WP_Error
 	 */
 	public function rest_entry_feedback( $request ) {
@@ -999,7 +999,7 @@ class Get_Started {
 	/**
 	 * Everything the dashboard needs to draw the list and the feedback card.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.5
 	 * @return array<string,mixed>
 	 */
 	public function get_state() {
@@ -1164,7 +1164,7 @@ class Get_Started {
 	 *
 	 * @param int  $form_id The form being edited, 0 when not known.
 	 * @param bool $full    False for the page-load copy without the queried parts.
-	 * @since x.x.x
+	 * @since 2.14.5
 	 * @return array<string,mixed>
 	 */
 	public function get_editor_data( $form_id = 0, $full = true ) {
@@ -1229,7 +1229,7 @@ class Get_Started {
 	 * The setup's email step on its own: install SureMail, then a free
 	 * SureContact account in one click (dashboard route #/email-setup).
 	 *
-	 * @since x.x.x
+	 * @since 2.14.5
 	 * @return string
 	 */
 	public static function email_setup_url() {
@@ -1240,7 +1240,7 @@ class Get_Started {
 	 * Drop the cached pages that still embed an imported form's original: a
 	 * saved post may have swapped it.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.5
 	 * @return void
 	 */
 	public static function forget_swap_pages() {
@@ -1253,7 +1253,7 @@ class Get_Started {
 	 * made from this version on. Called when the plugin's version changes;
 	 * on a fresh install there are no forms yet, so the list shows.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.5
 	 * @return void
 	 */
 	public static function note_existing_site() {
@@ -1282,7 +1282,7 @@ class Get_Started {
 	 * from the editor (which saves it there).
 	 *
 	 * @param WP_REST_Request $request Request.
-	 * @since x.x.x
+	 * @since 2.14.5
 	 * @return WP_REST_Response|WP_Error
 	 */
 	public function rest_share( $request ) {
@@ -1304,7 +1304,7 @@ class Get_Started {
 	 * The editor saves the form itself instead, so its own state stays right.
 	 *
 	 * @param WP_REST_Request $request Request.
-	 * @since x.x.x
+	 * @since 2.14.5
 	 * @return WP_REST_Response|WP_Error
 	 */
 	public function rest_instant_form( $request ) {
@@ -1341,7 +1341,7 @@ class Get_Started {
 	 * whether it already shows the form.
 	 *
 	 * @param WP_REST_Request $request Request.
-	 * @since x.x.x
+	 * @since 2.14.5
 	 * @return WP_REST_Response|WP_Error
 	 */
 	public function rest_pages( $request ) {
@@ -1387,7 +1387,7 @@ class Get_Started {
 	 * updates it. Either way the page opens in the block editor.
 	 *
 	 * @param WP_REST_Request $request Request.
-	 * @since x.x.x
+	 * @since 2.14.5
 	 * @return WP_REST_Response|WP_Error
 	 */
 	public function rest_add_to_page( $request ) {
@@ -1461,7 +1461,7 @@ class Get_Started {
 	 * The block that shows a form on a page.
 	 *
 	 * @param int $form_id Form ID.
-	 * @since x.x.x
+	 * @since 2.14.5
 	 * @return string Block markup.
 	 */
 	public static function form_block( $form_id ) {
@@ -1473,7 +1473,7 @@ class Get_Started {
 	 * off, visitors who open the link are sent to the home page.
 	 *
 	 * @param int $form_id Form ID.
-	 * @since x.x.x
+	 * @since 2.14.5
 	 * @return bool
 	 */
 	public static function is_instant_form( $form_id ) {
@@ -1486,7 +1486,7 @@ class Get_Started {
 	 * and its cookie. One set for another form is left alone.
 	 *
 	 * @param int $form_id Form ID.
-	 * @since x.x.x
+	 * @since 2.14.5
 	 * @return void
 	 */
 	private function clear_test_recipient( $form_id ) {
@@ -1512,7 +1512,7 @@ class Get_Started {
 	 * One form's answer to "How was building this form?".
 	 *
 	 * @param int $form_id Form ID.
-	 * @since x.x.x
+	 * @since 2.14.5
 	 * @return array<string,mixed> mood and praise, each when given.
 	 */
 	private function get_form_mood( $form_id ) {
@@ -1525,7 +1525,7 @@ class Get_Started {
 	 *
 	 * @param int                 $form_id Form ID.
 	 * @param array<string,mixed> $answer  The answer.
-	 * @since x.x.x
+	 * @since 2.14.5
 	 * @return void
 	 */
 	private function save_form_mood( $form_id, $answer ) {
@@ -1536,7 +1536,7 @@ class Get_Started {
 	 * What is kept for one form (see FORMS_OPTION).
 	 *
 	 * @param int $form_id Form ID.
-	 * @since x.x.x
+	 * @since 2.14.5
 	 * @return array<string,mixed>
 	 */
 	private function get_form_data( $form_id ) {
@@ -1550,7 +1550,7 @@ class Get_Started {
 	 *
 	 * @param int                 $form_id Form ID.
 	 * @param array<string,mixed> $values  Values to set.
-	 * @since x.x.x
+	 * @since 2.14.5
 	 * @return void
 	 */
 	private function update_form_data( $form_id, $values ) {
@@ -1568,7 +1568,7 @@ class Get_Started {
 	 * Saved totals: answers per mood, or praise clicks.
 	 *
 	 * @param string $which mood or praise.
-	 * @since x.x.x
+	 * @since 2.14.5
 	 * @return array<string,int>
 	 */
 	private function count_moods( $which ) {
@@ -1582,7 +1582,7 @@ class Get_Started {
 	 *
 	 * @param string $key         easy, okay or hard.
 	 * @param string $created_via How the form was started.
-	 * @since x.x.x
+	 * @since 2.14.5
 	 * @return void
 	 */
 	private function track_mood_totals( $key, $created_via ) {
@@ -1608,7 +1608,7 @@ class Get_Started {
 	 * then its setup link, then the SureForms email settings.
 	 *
 	 * @param array<string,mixed> $mail Email delivery status.
-	 * @since x.x.x
+	 * @since 2.14.5
 	 * @return string
 	 */
 	private function get_mail_url( $mail ) {
@@ -1633,7 +1633,7 @@ class Get_Started {
 	/**
 	 * The list's saved state.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.5
 	 * @return array<string,mixed>
 	 */
 	private function get_saved() {
@@ -1644,7 +1644,7 @@ class Get_Started {
 	/**
 	 * Forms brought in by the migrator that still exist, oldest first.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.5
 	 * @return array<int,array{id:int,status:string,source_key:string,source_id:string}>
 	 */
 	private function get_imported_forms() {
@@ -1680,7 +1680,7 @@ class Get_Started {
 	 * none, or forms were imported already.
 	 *
 	 * @param int $first The owner's first built form, 0 when there is none.
-	 * @since x.x.x
+	 * @since 2.14.5
 	 * @return array{from:array<int,string>,url:string}|null
 	 */
 	private function get_import_offer( $first ) {
@@ -1713,7 +1713,7 @@ class Get_Started {
 	 * Whether any form the migrator brought in still exists. Stops at the
 	 * first one found.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.5
 	 * @return bool
 	 */
 	private function has_live_imported_form() {
@@ -1734,7 +1734,7 @@ class Get_Started {
 	 * A migrator source's plugin name.
 	 *
 	 * @param string $key Source key.
-	 * @since x.x.x
+	 * @since 2.14.5
 	 * @return string '' for an unknown source.
 	 */
 	private function get_importer_title( $key ) {
@@ -1747,7 +1747,7 @@ class Get_Started {
 	 *
 	 * @param array<int,array<string,mixed>> $imported Imported forms.
 	 * @param string                         $status   Post status, or '' for any.
-	 * @since x.x.x
+	 * @since 2.14.5
 	 * @return int Form ID, 0 when none.
 	 */
 	private function first_imported( array $imported, $status = '' ) {
@@ -1767,7 +1767,7 @@ class Get_Started {
 	 * @param int                            $published First published imported form.
 	 * @param array<string,mixed>            $saved     Saved Get started data.
 	 * @param bool                           $listed    Whether the list can show; the page scan is skipped when not.
-	 * @since x.x.x
+	 * @since 2.14.5
 	 * @return array<int,array<string,mixed>>
 	 */
 	private function get_import_items( array $imported, $published, array $saved, $listed = true ) {
@@ -1818,7 +1818,7 @@ class Get_Started {
 	 * block) which has been imported.
 	 *
 	 * @param array<int,array<string,mixed>> $imported Imported forms.
-	 * @since x.x.x
+	 * @since 2.14.5
 	 * @return array<int,array{title:string,edit_url:string}>
 	 */
 	private function get_pages_with_imported_sources( array $imported ) {
@@ -1932,7 +1932,7 @@ class Get_Started {
 	 * "Build"; migrated forms have their own import steps.
 	 *
 	 * @param string $status Post status to look for; any non-trashed one by default.
-	 * @since x.x.x
+	 * @since 2.14.5
 	 * @return int Form ID, 0 when there is none.
 	 */
 	private function get_first_form( $status = '' ) {
@@ -1964,7 +1964,7 @@ class Get_Started {
 	 * setup, or their first form has a payment field.
 	 *
 	 * @param int $form_id The owner's first form, 0 when there is none.
-	 * @since x.x.x
+	 * @since 2.14.5
 	 * @return bool
 	 */
 	private function wants_payments( $form_id ) {
@@ -1981,7 +1981,7 @@ class Get_Started {
 	 * Whether a form has a payment field.
 	 *
 	 * @param int $form_id Form ID, 0 for none.
-	 * @since x.x.x
+	 * @since 2.14.5
 	 * @return bool
 	 */
 	private function form_has_payment( $form_id ) {
@@ -1996,7 +1996,7 @@ class Get_Started {
 	 * form, whether any payment method is connected.
 	 *
 	 * @param int $form_id Form ID, 0 for none.
-	 * @since x.x.x
+	 * @since 2.14.5
 	 * @return bool
 	 */
 	private function can_take_payments( $form_id ) {
@@ -2025,7 +2025,7 @@ class Get_Started {
 	/**
 	 * The goal picked in setup, if any.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.5
 	 * @return string
 	 */
 	private function get_goal() {
@@ -2037,7 +2037,7 @@ class Get_Started {
 	 * Refuse a form that is not a SureForms form the user can edit.
 	 *
 	 * @param int $form_id Form ID.
-	 * @since x.x.x
+	 * @since 2.14.5
 	 * @return WP_Error|null
 	 */
 	private function check_form( $form_id ) {
@@ -2052,7 +2052,7 @@ class Get_Started {
 	 * Refuse a request without a valid REST nonce.
 	 *
 	 * @param WP_REST_Request $request Request.
-	 * @since x.x.x
+	 * @since 2.14.5
 	 * @return WP_Error|null
 	 */
 	private function verify_nonce( $request ) {

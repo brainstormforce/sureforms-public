@@ -8,7 +8,7 @@
  * read that from here.
  *
  * @package sureforms
- * @since x.x.x
+ * @since 2.14.5
  */
 
 namespace SRFM\Inc;
@@ -20,20 +20,20 @@ if ( ! defined( 'ABSPATH' ) ) {
 /**
  * Finds the pages a form is on, and how a page is built.
  *
- * @since x.x.x
+ * @since 2.14.5
  */
 class Form_Placement {
 	/**
 	 * How many posts a site-wide count reads at most, per kind of content.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.5
 	 */
 	private const SCAN_LIMIT = 2000;
 
 	/**
 	 * How many candidate posts a single form's lookup reads at most.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.5
 	 */
 	private const FIND_LIMIT = 50;
 
@@ -41,7 +41,7 @@ class Form_Placement {
 	 * The first published page (or post) that shows a form.
 	 *
 	 * @param int $form_id Form ID.
-	 * @since x.x.x
+	 * @since 2.14.5
 	 * @return array{page_id:int,title:string,url:string,method:string}|null
 	 */
 	public static function find( $form_id ) {
@@ -147,7 +147,7 @@ class Form_Placement {
 	 * current user can edit.
 	 *
 	 * @param int $form_id Form ID.
-	 * @since x.x.x
+	 * @since 2.14.5
 	 * @return array{id:int,title:string,edit_url:string}|null
 	 */
 	public static function find_draft( $form_id ) {
@@ -200,7 +200,7 @@ class Form_Placement {
 	 *
 	 * @param int $page_id Page ID.
 	 * @param int $form_id Form ID.
-	 * @since x.x.x
+	 * @since 2.14.5
 	 * @return bool
 	 */
 	public static function page_has_form( $page_id, $form_id ) {
@@ -232,7 +232,7 @@ class Form_Placement {
 	 * The page builder a page is edited with, when it is not the block editor.
 	 *
 	 * @param int $page_id Page ID.
-	 * @since x.x.x
+	 * @since 2.14.5
 	 * @return string `elementor`, `bricks` or '' for the block editor.
 	 */
 	public static function page_builder( $page_id ) {
@@ -249,7 +249,7 @@ class Form_Placement {
 	 * Where a page is edited: in its page builder when it has one.
 	 *
 	 * @param int $page_id Page ID.
-	 * @since x.x.x
+	 * @since 2.14.5
 	 * @return string
 	 */
 	public static function edit_url( $page_id ) {
@@ -267,7 +267,7 @@ class Form_Placement {
 	 * How the site's published forms reach visitors, for the `form_display`
 	 * event: counts only.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.5
 	 * @return array<string,int>
 	 */
 	public static function summary() {
@@ -315,7 +315,7 @@ class Form_Placement {
 	/**
 	 * Every form shown on a published page, with the ways it is shown.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.5
 	 * @return array<int,array<string>> Form ID => methods.
 	 */
 	private static function all() {
@@ -389,7 +389,7 @@ class Form_Placement {
 	 * Post types a visitor can open, where a placed form counts as on the
 	 * site: public ones, less forms and attachments.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.5
 	 * @return array<string>
 	 */
 	private static function viewable_types() {
@@ -400,7 +400,7 @@ class Form_Placement {
 	 * Form IDs in a page's content: blocks and shortcodes.
 	 *
 	 * @param string $content Post content.
-	 * @since x.x.x
+	 * @since 2.14.5
 	 * @return array<int>
 	 */
 	private static function ids_in_content( $content ) {
@@ -415,7 +415,7 @@ class Form_Placement {
 	 * escapes it), so the attributes end at the first "} -->" or "} /-->".
 	 *
 	 * @param string $content Post content.
-	 * @since x.x.x
+	 * @since 2.14.5
 	 * @return array<int>
 	 */
 	private static function block_ids( $content ) {
@@ -435,7 +435,7 @@ class Form_Placement {
 	 * Form IDs of the [sureforms] shortcodes in a page's content.
 	 *
 	 * @param string $content Post content.
-	 * @since x.x.x
+	 * @since 2.14.5
 	 * @return array<int>
 	 */
 	private static function shortcode_ids( $content ) {
@@ -451,7 +451,7 @@ class Form_Placement {
 	 * that names this form in it.
 	 *
 	 * @param int $form_id Form ID.
-	 * @since x.x.x
+	 * @since 2.14.5
 	 * @return array<string,array{0:string,1:array<int,string>}> Method => [ meta key, patterns ].
 	 */
 	private static function meta_patterns( $form_id ) {

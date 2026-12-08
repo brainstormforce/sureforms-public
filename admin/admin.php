@@ -104,7 +104,7 @@ class Admin {
 	 * hook, admin/assets/css/festive-notice.css and its notice-response entry) in
 	 * the first release after January 1, 2027.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.5
 	 */
 	public const FESTIVE_NOTICE_ID = 'srfm-festive-notice-2026';
 
@@ -115,7 +115,7 @@ class Admin {
 	 *
 	 * Holiday 2026: remove after the holiday season (see FESTIVE_NOTICE_ID).
 	 *
-	 * @since x.x.x
+	 * @since 2.14.5
 	 */
 	public const FESTIVE_POPUP_TESTING = false;
 
@@ -125,14 +125,14 @@ class Admin {
 	 * December on sites still on this release. Festive Picks and the holiday
 	 * themes keep their yearly window (Form_Templates::is_in_season()).
 	 *
-	 * @since x.x.x
+	 * @since 2.14.5
 	 */
 	private const FESTIVE_PROMO_FROM = '2026-12-01';
 
 	/**
 	 * Last day of the festive promotion. See FESTIVE_PROMO_FROM.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.5
 	 */
 	private const FESTIVE_PROMO_TO = '2026-12-31';
 
@@ -1034,7 +1034,7 @@ JS;
 	 *
 	 * Holiday 2026: remove after the holiday season (see FESTIVE_NOTICE_ID).
 	 *
-	 * @since x.x.x
+	 * @since 2.14.5
 	 * @return bool
 	 */
 	public static function is_festive_promo_live() {
@@ -1044,7 +1044,7 @@ JS;
 		 *
 		 * @param string $today Today.
 		 *
-		 * @since x.x.x
+		 * @since 2.14.5
 		 */
 		$today = Helper::get_string_value( apply_filters( 'srfm_festive_promo_today', (string) wp_date( 'Y-m-d' ) ) );
 
@@ -1057,7 +1057,7 @@ JS;
 	 *
 	 * Holiday 2026: remove after the holiday season (see FESTIVE_NOTICE_ID).
 	 *
-	 * @since x.x.x
+	 * @since 2.14.5
 	 * @return void
 	 */
 	public static function mark_festive_seen() {
@@ -1071,7 +1071,7 @@ JS;
 	 *
 	 * Holiday 2026: remove after the holiday season (see FESTIVE_NOTICE_ID).
 	 *
-	 * @since x.x.x
+	 * @since 2.14.5
 	 * @return array{show: bool, testing: bool, image: string, library: string}
 	 */
 	public function get_festive_popup_data() {
@@ -1085,7 +1085,7 @@ JS;
 		 *
 		 * @param bool $show Whether to show the pop-up.
 		 *
-		 * @since x.x.x
+		 * @since 2.14.5
 		 */
 		$show = (bool) apply_filters( 'srfm_show_festive_popup', $show );
 
@@ -1107,7 +1107,7 @@ JS;
 	 *
 	 * Holiday 2026: remove after the holiday season (see FESTIVE_NOTICE_ID).
 	 *
-	 * @since x.x.x
+	 * @since 2.14.5
 	 * @return bool
 	 */
 	public function is_festive_notice_due() {
@@ -1120,7 +1120,7 @@ JS;
 		 *
 		 * @param bool $show Whether to show the notice. Default true.
 		 *
-		 * @since x.x.x
+		 * @since 2.14.5
 		 */
 		if ( ! apply_filters( 'srfm_show_festive_notice', true ) ) {
 			return false;
@@ -1156,7 +1156,7 @@ JS;
 	 *
 	 * Holiday 2026: remove after the holiday season (see FESTIVE_NOTICE_ID).
 	 *
-	 * @since x.x.x
+	 * @since 2.14.5
 	 * @return void
 	 */
 	public function render_festive_notice() {
@@ -1189,7 +1189,7 @@ JS;
 	 *
 	 * Holiday 2026: remove after the holiday season (see FESTIVE_NOTICE_ID).
 	 *
-	 * @since x.x.x
+	 * @since 2.14.5
 	 * @return void
 	 */
 	public function track_festive_notice_shown() {
@@ -1208,7 +1208,7 @@ JS;
 	 *
 	 * Holiday 2026: remove after the holiday season (see FESTIVE_NOTICE_ID).
 	 *
-	 * @since x.x.x
+	 * @since 2.14.5
 	 * @return void
 	 */
 	public function print_festive_notice_styles() {
@@ -1396,7 +1396,7 @@ JS;
 	 * Whether the dashboard offers to resume the guided setup: the owner left
 	 * it with "I'll do this later" and has not finished it since.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.5
 	 * @return bool
 	 */
 	public static function should_offer_onboarding_resume() {
@@ -1417,14 +1417,14 @@ JS;
 	 * send from, and upgrades are offered once the free plugin has shown its
 	 * value. The filter brings either step back without a code change.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.5
 	 * @return array<int, string> Step slugs, as in `/onboarding/<slug>`.
 	 */
 	public static function get_onboarding_hidden_steps() {
 		/**
 		 * Filters which guided setup steps are hidden.
 		 *
-		 * @since x.x.x
+		 * @since 2.14.5
 		 * @param array<int, string> $steps Step slugs: `email-delivery`, `premium-features`.
 		 */
 		$steps = apply_filters( 'srfm_onboarding_hidden_steps', [ 'email-delivery', 'premium-features' ] );
@@ -4485,7 +4485,7 @@ CSS;
 	 *
 	 * Holiday 2026: remove after the holiday season (see FESTIVE_NOTICE_ID).
 	 *
-	 * @since x.x.x
+	 * @since 2.14.5
 	 * @return string
 	 */
 	private static function build_festive_notice_markup() {

@@ -257,7 +257,7 @@ abstract class Base_Migrator {
 			/**
 			 * Fires after forms were imported from another form plugin.
 			 *
-			 * @since x.x.x
+			 * @since 2.14.5
 			 *
 			 * @param string              $key    Source key (`cf7`, `wpforms`, `gravity`, `ninja`).
 			 * @param array<string,mixed> $result Imported, failed, skipped and unsupported_fields lists.

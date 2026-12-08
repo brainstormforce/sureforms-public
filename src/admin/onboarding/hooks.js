@@ -205,7 +205,7 @@ export const useOnboardingNavigation = () => {
 	 * routes takes the label of the one on screen, else the last visible one,
 	 * so Import shows "Import" and Goal (where Import leads) shows "Goal".
 	 *
-	 * @since x.x.x
+	 * @since 2.14.5
 	 * @return {string[]} Labels for steps 1 to getTotalSteps().
 	 */
 	const getStepLabels = () => {
@@ -224,7 +224,7 @@ export const useOnboardingNavigation = () => {
 	/**
 	 * Steps in the progress bar: the highest step number in the setup.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.5
 	 * @return {number} Number of steps.
 	 */
 	const getTotalSteps = () =>

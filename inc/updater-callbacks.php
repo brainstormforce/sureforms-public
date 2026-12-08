@@ -133,7 +133,7 @@ class Updater_Callbacks {
 	 * so the first site to upgrade clears it for the network; the option is per
 	 * site and goes on each site's first request after the upgrade.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.5
 	 * @return void
 	 */
 	public static function remove_bfcm_2026_sale_bar_data() {

@@ -48,7 +48,7 @@ const OK_MAIL_STATES = [ 'ready', 'other_mailer' ];
  * Whether a message came from a frame on this page (the popups post to
  * `window.parent`), not from another window or tab of the same site.
  *
- * @since x.x.x
+ * @since 2.14.5
  * @param {MessageEvent} event Message event.
  * @return {boolean} True for a frame of this window.
  */
@@ -419,7 +419,7 @@ const FramePopup = ( { title, subtitle, url, onClose, toolbar, children } ) => {
  * AI, a one-tap "how easy was it", tips by email, and a link to the
  * dashboard's Get started list, which holds the rest.
  *
- * @since x.x.x
+ * @since 2.14.5
  * @param {Object} props        Props.
  * @param {number} props.formId Form ID.
  */
@@ -1794,7 +1794,7 @@ let stepsShown = false;
 /**
  * Where the steps show: inside the post-publish panel.
  *
- * @since x.x.x
+ * @since 2.14.5
  */
 export const PublishNextStepsSlot = () => {
 	const slot = useRef( null );
@@ -1812,7 +1812,7 @@ export const PublishNextStepsSlot = () => {
 /**
  * Keeps the steps mounted from the first time the panel shows them.
  *
- * @since x.x.x
+ * @since 2.14.5
  * @param {Object} props        Props.
  * @param {number} props.formId Form ID.
  */

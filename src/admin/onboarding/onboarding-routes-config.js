@@ -12,7 +12,7 @@ import { __ } from '@wordpress/i18n';
  * share step 1: Import takes Goal's place, and "Create a new form" moves on
  * to Goal.
  *
- * @since x.x.x
+ * @since 2.14.5
  */
 const ONBOARDING_ROUTES_CONFIG = [
 	{

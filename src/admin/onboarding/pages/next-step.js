@@ -5,7 +5,7 @@ import { __ } from '@wordpress/i18n';
  * (Form_Templates::all_categories()), so the last step can open the template
  * library filtered to it; `other` opens the regular Add New Form screen.
  *
- * @since x.x.x
+ * @since 2.14.5
  */
 export const GOALS = [
 	{
@@ -44,7 +44,7 @@ export const GOALS = [
  * `other`. A free site is never offered a goal that only has locked
  * templates. Without the counts, every goal is offered.
  *
- * @since x.x.x
+ * @since 2.14.5
  * @param {Object|undefined} usableCounts Category id => usable templates.
  * @return {Array} Goals to show.
  */
@@ -62,7 +62,7 @@ export const getAvailableGoals = ( usableCounts ) => {
  * the forms they imported, browse templates for the goal they picked, or the
  * regular Add New Form screen.
  *
- * @since x.x.x
+ * @since 2.14.5
  * @param {Object}  analytics       Onboarding analytics state.
  * @param {boolean} isPremiumSite   Whether a paid plan is active; free sites open on free templates.
  * @param {Object}  usableCounts    Usable templates per category, as for getAvailableGoals().

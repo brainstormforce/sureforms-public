@@ -173,7 +173,7 @@ class Analytics
     /**
      * `_srfm_created_via` values for forms the site owner built themselves.
      *
-     * @since x.x.x
+     * @since 2.14.5
      */
     public const USER_BUILT_SOURCES = ['ai', 'template', 'scratch'];
     /**
@@ -189,7 +189,7 @@ class Analytics
      * Let a one-time event be tracked again with fresh values.
      *
      * @param string $event_name Event to re-arm.
-     * @since x.x.x
+     * @since 2.14.5
      * @return void
      */
     public static function retrack($event_name)
@@ -230,7 +230,7 @@ class Analytics
      *
      * @param string $action  One of Get_Started::SHARE_ACTIONS, `page_new` or `page_existing`.
      * @param string $surface One of Get_Started::SHARE_SURFACES.
-     * @since x.x.x
+     * @since 2.14.5
      * @return void
      */
     public static function track_share_action($action, $surface)

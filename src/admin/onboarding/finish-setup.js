@@ -8,7 +8,7 @@ import { clearOnboardingStorage } from './onboarding-state';
  * done (so it stops opening on the dashboard) and keeps the analytics blob
  * for onboarding_completed.
  *
- * @since x.x.x
+ * @since 2.14.5
  * @param {Object} analytics Onboarding analytics from state.
  * @param {Object} extra     Keys to add or override, e.g. setupChoice.
  * @return {Promise} Resolves once the server has saved it.

@@ -1290,7 +1290,7 @@ class Form_Templates {
 	 * template's own.
 	 *
 	 * @param array<string, mixed> $template Template.
-	 * @since x.x.x
+	 * @since 2.14.5
 	 * @return array<string, array<string, mixed>>
 	 */
 	public static function get_template_looks( $template ) {
@@ -1310,7 +1310,7 @@ class Form_Templates {
 	 *
 	 * @param array<string, mixed> $template Template.
 	 * @param array<string, mixed> $style    Style from sanitize_style().
-	 * @since x.x.x
+	 * @since 2.14.5
 	 * @return array<string, mixed>
 	 */
 	public static function with_look( $template, $style = [] ) {
@@ -1333,7 +1333,7 @@ class Form_Templates {
 	 *
 	 * @param array<string, mixed> $template Template.
 	 * @param array<string, mixed> $style    Style from sanitize_style().
-	 * @since x.x.x
+	 * @since 2.14.5
 	 * @return string
 	 */
 	public static function get_usage_id( $template, $style = [] ) {
@@ -1412,7 +1412,7 @@ class Form_Templates {
 	 * The guided setup offers a goal only when its category has at least one
 	 * usable template, so a free site is never sent to a page of locked ones.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.5
 	 * @return array<string, int> Category id => usable templates. Categories with none are left out.
 	 */
 	public static function get_usable_counts() {
@@ -2686,7 +2686,7 @@ class Form_Templates {
 	 * Year, e.g. 12-01 to 01-01).
 	 *
 	 * @param array<string, mixed> $template Template.
-	 * @since x.x.x
+	 * @since 2.14.5
 	 * @return bool
 	 */
 	public static function is_in_season( $template ) {
@@ -2701,7 +2701,7 @@ class Form_Templates {
 		/**
 		 * Filters the day, as `mm-dd`, that seasonal templates are checked against.
 		 *
-		 * @since x.x.x
+		 * @since 2.14.5
 		 * @param string $today Today in the site's time zone.
 		 */
 		$today = Helper::get_string_value( apply_filters( 'srfm_form_templates_today', (string) wp_date( 'm-d' ) ) );
@@ -2714,7 +2714,7 @@ class Form_Templates {
 	 * season and offered by the template.
 	 *
 	 * @param array<string, mixed> $template Template.
-	 * @since x.x.x
+	 * @since 2.14.5
 	 * @return string Look id, '' when none.
 	 */
 	public static function get_season_look( $template ) {
@@ -2728,7 +2728,7 @@ class Form_Templates {
 	 * season.
 	 *
 	 * @param array<string, mixed> $template Template.
-	 * @since x.x.x
+	 * @since 2.14.5
 	 * @return string Unescaped URL, '' when none.
 	 */
 	public static function get_season_thumbnail_url( $template ) {
@@ -3379,7 +3379,7 @@ class Form_Templates {
 	 * `background`, `primary`, `text` and `on_primary`, as hex.
 	 *
 	 * @param array<string, mixed> $template Template.
-	 * @since x.x.x
+	 * @since 2.14.5
 	 * @return array<string, string>
 	 */
 	private static function get_template_colors( $template ) {
@@ -3398,7 +3398,7 @@ class Form_Templates {
 	 * swatch is drawn with.
 	 *
 	 * @param array<string, mixed> $template Template.
-	 * @since x.x.x
+	 * @since 2.14.5
 	 * @return array<int, array<string, string|bool>>
 	 */
 	private static function get_look_choices( $template ) {
@@ -3424,7 +3424,7 @@ class Form_Templates {
 	 * `_srfm_form_custom_css` meta is when it is saved.
 	 *
 	 * @param array<string, mixed> $template Template.
-	 * @since x.x.x
+	 * @since 2.14.5
 	 * @return string
 	 */
 	private static function get_template_custom_css( $template ) {
