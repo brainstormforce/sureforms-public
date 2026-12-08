@@ -103,7 +103,7 @@ export default function AutocompleteControl( {
 			setAttributes={ setAttributes }
 			options={ getAutocompleteOptions( tokens, addressComponent ) }
 			help={ __(
-				'What this field collects, so browsers and assistive technology can fill it in. Choose Off if it is not the visitor’s own information.',
+				'Helps browsers fill this field from the visitor’s saved details.',
 				'sureforms'
 			) }
 		/>
