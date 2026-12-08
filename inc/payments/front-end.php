@@ -1721,9 +1721,14 @@ class Front_End {
 	 * Fire the `srfm_payment_completed` action for a freshly linked payment.
 	 *
 	 * Called right after a payment row is linked to its form entry, so `entry_id`
-	 * (and therefore the submitting user) is resolvable. Gated on the `succeeded`
-	 * status so consumers never grant access for pending, failed or refunded
-	 * payments.
+	 * (and therefore the submitting user) is resolvable. Fires only for a paid
+	 * row, so consumers never grant access for pending, failed or refunded
+	 * payments. A row is paid when its status is `succeeded`, or when it is a
+	 * Stripe subscription stored as `active`:
+	 * verify_stripe_subscription_intent_and_save() writes that row only after the
+	 * first invoice's PaymentIntent has succeeded. Subscription rows from other
+	 * gateways can be `active` before the first payment is collected, so they
+	 * fire from their own gateway webhook instead.
 	 *
 	 * @param int $payment_entry_id Primary key of the linked `sureforms_payments` row.
 	 * @since 2.12.0
@@ -1735,15 +1740,18 @@ class Front_End {
 			return;
 		}
 
-		$status = ! empty( $payment['status'] ) && is_string( $payment['status'] ) ? $payment['status'] : '';
-		if ( 'succeeded' !== $status ) {
+		$status  = ! empty( $payment['status'] ) && is_string( $payment['status'] ) ? $payment['status'] : '';
+		$gateway = ! empty( $payment['gateway'] ) && is_string( $payment['gateway'] ) ? $payment['gateway'] : '';
+		$type    = ! empty( $payment['type'] ) && is_string( $payment['type'] ) ? $payment['type'] : '';
+
+		$is_paid_stripe_subscription = 'stripe' === $gateway && 'subscription' === $type && 'active' === $status;
+		if ( 'succeeded' !== $status && ! $is_paid_stripe_subscription ) {
 			return;
 		}
 
 		/**
-		 * Fires when a SureForms payment reaches the `succeeded` state and has been
-		 * linked to its form entry — a one-time payment, or the initial charge of a
-		 * subscription.
+		 * Fires when a SureForms payment has been paid and linked to its form
+		 * entry — a one-time payment, or the initial charge of a subscription.
 		 *
 		 * @param array<string, mixed> $payment Payment record (a `sureforms_payments` row).
 		 * @param array<string, mixed> $context Resolved context: form_id, entry_id,
