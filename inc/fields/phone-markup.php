@@ -139,6 +139,7 @@ class Phone_Markup extends Base {
 					<?php echo ! empty( $this->aria_described_by ) ? "aria-describedby='" . esc_attr( trim( $this->aria_described_by ) ) . "'" : ''; ?> data-srfm-error-target
 					data-required="<?php echo esc_attr( $this->data_require_attr ); ?>"
 					aria-required="<?php echo esc_attr( $this->data_require_attr ); ?>"
+					data-default-country="<?php echo esc_attr( $this->default_country ); ?>"
 					default-country="<?php echo esc_attr( $this->default_country ); ?>"
 					<?php if ( $this->auto_country ) { ?>
 						data-auto-country="true"
