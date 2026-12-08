@@ -21,6 +21,10 @@
 			"type": "string",
 			"default": ""
 		},
+		"addressComponent": {
+			"type": "string",
+			"default": ""
+		},
 		"preview": {
 			"type": "boolean",
 			"default": false

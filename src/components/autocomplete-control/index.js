@@ -1,4 +1,4 @@
-import { __ } from '@wordpress/i18n';
+import { __, sprintf } from '@wordpress/i18n';
 import SRFMSelectControl from '@Components/select-control';
 
 /**
@@ -36,35 +36,74 @@ const getTokenLabels = () => ( {
 } );
 
 /**
+ * Token the frontend prints for each address part when the field sets none.
+ * Must match Base::ADDRESS_COMPONENT_AUTOCOMPLETE in inc/fields/base.php.
+ *
+ * @since 2.14.5
+ */
+const ADDRESS_COMPONENT_TOKENS = {
+	line1: 'address-line1',
+	line2: 'address-line2',
+	city: 'address-level2',
+	state: 'address-level1',
+	postal_code: 'postal-code',
+};
+
+/**
+ * Options for the autocomplete select. When the field is an address part, the
+ * empty option is labelled with the token the frontend prints for it.
+ *
+ * @since 2.14.5
+ *
+ * @param {string[]} [tokens]           Tokens to offer; all of them by default.
+ * @param {string}   [addressComponent] Address part the field collects, if any.
+ * @return {Array<{label: string, value: string}>} Select options.
+ */
+export const getAutocompleteOptions = ( tokens, addressComponent ) => {
+	const labels = getTokenLabels();
+	const defaultToken = ADDRESS_COMPONENT_TOKENS[ addressComponent ];
+	if ( defaultToken ) {
+		labels[ '' ] = sprintf(
+			/* translators: %s: autocomplete option label, e.g. "Address line 1". */
+			__( 'Default (%s)', 'sureforms' ),
+			labels[ defaultToken ]
+		);
+	}
+
+	return ( tokens || Object.keys( labels ) ).map( ( token ) => ( {
+		label: labels[ token ],
+		value: token,
+	} ) );
+};
+
+/**
  * Select for the field's autocomplete token, which tells browsers and assistive
  * technology what the field collects.
  *
  * @since 2.14.5
  *
- * @param {Object}   props               Component props.
- * @param {string}   props.value         The current token.
- * @param {Function} props.setAttributes Block attribute setter.
- * @param {string[]} [props.tokens]      Tokens to offer; all of them by default.
+ * @param {Object}   props                    Component props.
+ * @param {string}   props.value              The current token.
+ * @param {Function} props.setAttributes      Block attribute setter.
+ * @param {string[]} [props.tokens]           Tokens to offer; all of them by default.
+ * @param {string}   [props.addressComponent] Address part the field collects, if any.
  * @return {JSX.Element} The control.
  */
 export default function AutocompleteControl( {
 	value,
 	setAttributes,
 	tokens,
+	addressComponent,
 } ) {
-	const labels = getTokenLabels();
-
 	return (
 		<SRFMSelectControl
 			label={ __( 'Autocomplete', 'sureforms' ) }
+			layout="stack"
 			data={ { value, label: 'autocomplete' } }
 			setAttributes={ setAttributes }
-			options={ ( tokens || Object.keys( labels ) ).map( ( token ) => ( {
-				label: labels[ token ],
-				value: token,
-			} ) ) }
+			options={ getAutocompleteOptions( tokens, addressComponent ) }
 			help={ __(
-				'What this field collects, so browsers and assistive technology can fill it in. Choose None or Off if it is not the visitor’s own information.',
+				'What this field collects, so browsers and assistive technology can fill it in. Choose Off if it is not the visitor’s own information.',
 				'sureforms'
 			) }
 		/>

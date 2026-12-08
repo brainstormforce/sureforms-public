@@ -45,6 +45,7 @@ const Edit = ( props ) => {
 		customInputMask,
 		readOnly,
 		autocomplete,
+		addressComponent,
 	} = attributes;
 	const currentFormId = useGetCurrentFormId( clientId );
 	const blockProps = useBlockProps( {
@@ -330,6 +331,7 @@ const Edit = ( props ) => {
 				<AutocompleteControl
 					value={ autocomplete }
 					setAttributes={ setAttributes }
+					addressComponent={ addressComponent }
 				/>
 			),
 		},

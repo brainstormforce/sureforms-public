@@ -58,7 +58,9 @@ class Base {
 
 	/**
 	 * Autocomplete token for each address part, keyed by the `addressComponent`
-	 * identifier the address sub-fields carry.
+	 * identifier the address sub-fields carry. Must match ADDRESS_COMPONENT_TOKENS
+	 * in src/components/autocomplete-control/index.js, which labels the editor's
+	 * default option with these tokens.
 	 *
 	 * @since 2.14.5
 	 */
