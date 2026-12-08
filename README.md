@@ -436,12 +436,8 @@ You can report security issues through our [Bug Bounty Program](https://brainsto
 
 ## Changelog ##
 ### 2.14.5 - 9th December 2026 ###
-* New: Added a guided setup that helps you build, test, and share your first form.
 * New: Added holiday form templates: Holiday Order, Holiday Party RSVP, and Secret Santa Sign-Up.
-* New: Added the Vendor Application form template.
-* Improvement: Added a Christmas theme to the Donation Form template.
 * Improvement: Added autocomplete attributes and error states to form fields for better accessibility.
-* Improvement: The admin bar now shows "View Form" while you edit a form.
 * Fix: Resolved an issue where popup forms could submit twice.
 * Fix: Resolved an issue where the phone field lost its default country.
 * Fix: Updated outdated country names and their sort order in the country list.
