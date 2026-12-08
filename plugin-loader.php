@@ -46,6 +46,7 @@ use SRFM\Inc\Form_Views;
 use SRFM\Inc\Forms_Data;
 use SRFM\Inc\Frontend_Assets;
 use SRFM\Inc\Generate_Form_Markup;
+use SRFM\Inc\Get_Started;
 use SRFM\Inc\Global_Settings\Email_Summary;
 use SRFM\Inc\Global_Settings\Global_Settings;
 use SRFM\Inc\Global_Settings\Global_Settings_Defaults;
@@ -324,6 +325,7 @@ class Plugin_Loader {
 		Create_New_Form::get_instance();
 		Form_Templates::get_instance();
 		Form_Start::get_instance();
+		Get_Started::get_instance();
 		Global_Settings::get_instance();
 		Global_Settings_Defaults::get_instance();
 		// The summary reports stored entries, so it has nothing to send without them.

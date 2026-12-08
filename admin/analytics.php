@@ -13,9 +13,11 @@ use SRFM\Inc\Database\Register;
 use SRFM\Inc\Database\Tables\Entries;
 use SRFM\Inc\Email_Delivery\Status as Email_Delivery_Status;
 use SRFM\Inc\Features;
+use SRFM\Inc\Form_Placement;
 use SRFM\Inc\Form_Start;
 use SRFM\Inc\Form_Templates;
 use SRFM\Inc\Form_Views;
+use SRFM\Inc\Get_Started;
 use SRFM\Inc\Helper;
 use SRFM\Inc\Learn;
 use SRFM\Inc\Traits\Get_Instance;
@@ -76,6 +78,18 @@ class Analytics {
 	public const UNINSTALL_PREF_KEY = 'remove_analytics_data_on_uninstall';
 
 	/**
+	 * `_srfm_created_via` values for forms the site owner built themselves.
+	 *
+	 * Starter Templates forms carry no value, duplicates `duplicate` and forms
+	 * migrated from another plugin `import`; none of them is in this list. A
+	 * migrated form still counts for first_user_form_published once the owner
+	 * publishes it (see track_first_form_published).
+	 *
+	 * @since x.x.x
+	 */
+	public const USER_BUILT_SOURCES = [ 'ai', 'template', 'scratch' ];
+
+	/**
 	 * BSF_Analytics_Events instance for one-time event tracking.
 	 *
 	 * @var \BSF_Analytics_Events|null
@@ -117,8 +131,18 @@ class Analytics {
 		// Event tracking hooks.
 		add_action( 'current_screen', [ $this, 'track_first_editor_open' ] );
 		add_action( 'transition_post_status', [ $this, 'track_first_form_published' ], 10, 3 );
+		add_action( 'srfm_submission_accepted', [ $this, 'track_first_submission' ], 10, 2 );
 		add_action( 'save_post', [ $this, 'track_embed_styling_configured' ], 10, 2 );
 		add_action( 'admin_init', [ $this, 'track_email_delivery_status' ] );
+		add_action( 'admin_init', [ $this, 'track_form_display' ] );
+		add_action( 'srfm_forms_imported', [ $this, 'track_forms_imported' ], 10, 2 );
+
+		// A notification outcome or a mailer change can change the delivery
+		// status: check it again on the next admin load, not a day later.
+		add_action( 'update_option_' . Email_Delivery_Status::OUTCOMES_OPTION, [ self::class, 'recheck_email_delivery_status' ] );
+		add_action( 'add_option_' . Email_Delivery_Status::OUTCOMES_OPTION, [ self::class, 'recheck_email_delivery_status' ] );
+		add_action( 'activated_plugin', [ self::class, 'recheck_email_delivery_status' ] );
+		add_action( 'deactivated_plugin', [ self::class, 'recheck_email_delivery_status' ] );
 
 		// Detect state-based events on admin load (dedup prevents repeat tracking).
 		$this->detect_state_events();
@@ -256,6 +280,35 @@ class Analytics {
 			);
 		}
 		return self::$events;
+	}
+
+	/**
+	 * Let a one-time event be tracked again with fresh values.
+	 *
+	 * Clears it from the sent list and drops a copy still waiting to go, so
+	 * the next track() call queues the new outcome instead of keeping the old.
+	 *
+	 * @param string $event_name Event to re-arm.
+	 * @since x.x.x
+	 * @return void
+	 */
+	public static function retrack( $event_name ) {
+		self::events()->flush_pushed( [ $event_name ] );
+
+		$pending = Helper::get_srfm_option( 'usage_events_pending', [] );
+		if ( ! is_array( $pending ) || ! in_array( $event_name, array_column( $pending, 'event_name' ), true ) ) {
+			return;
+		}
+
+		$pending = array_values(
+			array_filter(
+				$pending,
+				static function ( $event ) use ( $event_name ) {
+					return ! is_array( $event ) || ( $event['event_name'] ?? '' ) !== $event_name;
+				}
+			)
+		);
+		Helper::update_srfm_option( 'usage_events_pending', $pending );
 	}
 
 	/**
@@ -858,26 +911,152 @@ class Analytics {
 
 		$is_ai       = ! empty( get_post_meta( $post->ID, '_srfm_is_ai_generated', true ) );
 		$block_count = substr_count( $post->post_content, '<!-- wp:srfm/' );
+		$created_via = Helper::get_string_value( get_post_meta( $post->ID, '_srfm_created_via', true ) );
 
-		// Time-to-value: days between install and first form published.
-		$install_time       = get_site_option( 'sureforms_usage_installed_time', 0 );
-		$days_since_install = 0;
-		if ( $install_time > 0 ) {
-			$days_since_install = (int) floor( ( time() - $install_time ) / DAY_IN_SECONDS );
+		$properties = [
+			'is_ai_generated'    => (string) (int) $is_ai,
+			'block_count'        => (string) $block_count,
+			// Time-to-value: days between install and first form published.
+			'days_since_install' => (string) self::days_since_install(),
+			'created_via'        => $created_via,
+			'template_id'        => Helper::get_string_value( get_post_meta( $post->ID, '_srfm_template_id', true ) ),
+			'start_choice'       => Helper::get_string_value( get_post_meta( $post->ID, Form_Start::START_CHOICE_META, true ) ),
+			// How setup ended before this form, so a form built after "Not sure
+			// yet" or outside setup is not read as a start-screen-only form.
+			'setup_outcome'      => self::setup_outcome(),
+		] + self::payment_properties( $post->post_content );
+
+		self::events()->track( 'first_form_published', (string) $post->ID, $properties );
+
+		// first_form_published also fires for forms that arrive published (a
+		// Starter Templates import, a migration), usually on install day, and
+		// then never again. This one waits for a form the owner built, so it
+		// measures real activation. A form imported from another plugin counts
+		// once the owner publishes it themselves (it was saved as a draft).
+		$user_built = in_array( $created_via, self::USER_BUILT_SOURCES, true )
+			|| ( 'import' === $created_via && 'new' !== $old_status );
+		if ( $user_built ) {
+			self::events()->track( 'first_user_form_published', (string) $post->ID, $properties );
+		}
+	}
+
+	/**
+	 * Track the first submission a form receives, split into a test by a site
+	 * admin (`first_test_submission`) and a real one (`first_submission_received`).
+	 *
+	 * The submit request carries no REST nonce, so the current user is always 0
+	 * here. The logged-in cookie still tells us who is submitting; it is only
+	 * read to label the event, never to grant anything.
+	 *
+	 * @param int $entry_id Entry ID, 0 when entries are not stored.
+	 * @param int $form_id  Form ID.
+	 * @since x.x.x
+	 * @return void
+	 */
+	public function track_first_submission( $entry_id, $form_id ) {
+		$user_id = wp_validate_auth_cookie( '', 'logged_in' );
+		$is_test = $user_id && user_can( $user_id, 'manage_options' );
+		$event   = $is_test ? 'first_test_submission' : 'first_submission_received';
+
+		if ( self::events()->is_tracked( $event ) ) {
+			return;
+		}
+
+		$form_id = absint( $form_id );
+
+		self::events()->track(
+			$event,
+			(string) $form_id,
+			[
+				'days_since_install' => (string) self::days_since_install(),
+				'created_via'        => Helper::get_string_value( get_post_meta( $form_id, '_srfm_created_via', true ) ),
+				'entry_stored'       => $entry_id ? 'yes' : 'no',
+				'source'             => self::submission_source( $form_id ),
+			] + self::payment_properties( Helper::get_string_value( get_post_field( 'post_content', $form_id ) ) )
+		);
+	}
+
+	/**
+	 * Track the first import from another form plugin.
+	 *
+	 * Sends counts only; the names of unsupported fields are the owner's own
+	 * labels and stay on the site.
+	 *
+	 * @param string              $source Source key (`cf7`, `wpforms`, `gravity`, `ninja`).
+	 * @param array<string,mixed> $result Import result lists.
+	 * @since x.x.x
+	 * @return void
+	 */
+	public function track_forms_imported( $source, $result ) {
+		$count = static function ( $key ) use ( $result ) {
+			return (string) ( isset( $result[ $key ] ) && is_array( $result[ $key ] ) ? count( $result[ $key ] ) : 0 );
+		};
+
+		// A run that brought nothing over is not the first import: sending it
+		// would use up the one-time event before a real one.
+		if ( '0' === $count( 'imported' ) ) {
+			return;
 		}
 
 		self::events()->track(
-			'first_form_published',
-			(string) $post->ID,
+			'first_forms_imported',
+			sanitize_key( Helper::get_string_value( $source ) ),
 			[
-				'is_ai_generated'    => (string) (int) $is_ai,
-				'block_count'        => (string) $block_count,
-				'days_since_install' => (string) $days_since_install,
-				'created_via'        => Helper::get_string_value( get_post_meta( $post->ID, '_srfm_created_via', true ) ),
-				'template_id'        => Helper::get_string_value( get_post_meta( $post->ID, '_srfm_template_id', true ) ),
-				'start_choice'       => Helper::get_string_value( get_post_meta( $post->ID, Form_Start::START_CHOICE_META, true ) ),
+				'imported'           => $count( 'imported' ),
+				'failed'             => $count( 'failed' ),
+				'skipped'            => $count( 'skipped' ),
+				'unsupported_fields' => $count( 'unsupported_fields' ),
+				'during_setup'       => \SRFM\Inc\Onboarding::get_instance()->get_onboarding_status() ? 'no' : 'yes',
+				'days_since_install' => (string) self::days_since_install(),
 			]
 		);
+	}
+
+	/**
+	 * Track how owners share a form once it is published: the "Add your form
+	 * to your site" dialog opened, Instant Form on or off, link copied, live
+	 * form viewed, new page, existing page, shortcode copied, each split by
+	 * where it was done (editor or dashboard).
+	 *
+	 * Keeps cumulative counters in srfm_options and queues the latest totals as
+	 * `form_share_actions` each time, like `ai_starter_usage`. The first share
+	 * also sends `first_form_shared` once, with how it was done. Only counts and
+	 * labels are sent: never a link, page or title.
+	 *
+	 * @param string $action  One of Get_Started::SHARE_ACTIONS, `page_new` or `page_existing`.
+	 * @param string $surface One of Get_Started::SHARE_SURFACES.
+	 * @since x.x.x
+	 * @return void
+	 */
+	public static function track_share_action( $action, $surface ) {
+		$actions = array_merge( Get_Started::SHARE_ACTIONS, [ 'page_new', 'page_existing' ] );
+		if ( ! in_array( $action, $actions, true ) || ! in_array( $surface, Get_Started::SHARE_SURFACES, true ) ) {
+			return;
+		}
+
+		$key    = $action . '_' . $surface;
+		$counts = Helper::get_srfm_option( 'share_actions', [] );
+		$counts = is_array( $counts ) ? array_map( 'absint', $counts ) : [];
+
+		$counts[ $key ] = absint( $counts[ $key ] ?? 0 ) + 1;
+		Helper::update_srfm_option( 'share_actions', $counts );
+
+		$properties = array_map( 'strval', $counts );
+
+		// $force = true: the next flush sends these totals, replacing any queued copy.
+		self::events()->track( 'form_share_actions', (string) array_sum( $counts ), $properties, true );
+
+		// Opening the dialog or switching Instant Form off shares nothing.
+		if ( ! in_array( $action, [ 'opened', 'instant_off' ], true ) && ! self::events()->is_tracked( 'first_form_shared' ) ) {
+			self::events()->track(
+				'first_form_shared',
+				$action,
+				[
+					'surface'            => $surface,
+					'days_since_install' => (string) self::days_since_install(),
+				]
+			);
+		}
 	}
 
 	/**
@@ -1177,7 +1356,8 @@ class Analytics {
 		if ( 'view' === $action ) {
 			$funnel['views'] = Helper::get_integer_value( $funnel['views'] ?? 0 ) + 1;
 		} elseif ( 'choose' === $action ) {
-			if ( '' === $choice ) {
+			// `setup` tags forms from the guided setup; it is never picked on the start screen.
+			if ( '' === $choice || 'setup' === $choice ) {
 				return false;
 			}
 			$funnel[ 'choice_' . $choice ] = Helper::get_integer_value( $funnel[ 'choice_' . $choice ] ?? 0 ) + 1;
@@ -1194,7 +1374,10 @@ class Analytics {
 				$funnel['first_choice'] = $choice;
 			}
 		} elseif ( in_array( $action, Form_Start::STEPS, true ) ) {
-			$funnel[ 'step_' . $action ] = Helper::get_integer_value( $funnel[ 'step_' . $action ] ?? 0 ) + 1;
+			// Steps after the guided setup are kept apart, so they don't
+			// inflate the start screen's own step counts.
+			$key            = 'setup' === $choice ? 'step_setup_' . $action : 'step_' . $action;
+			$funnel[ $key ] = Helper::get_integer_value( $funnel[ $key ] ?? 0 ) + 1;
 		} else {
 			return false;
 		}
@@ -1494,6 +1677,49 @@ class Analytics {
 	}
 
 	/**
+	 * Let the next admin load check the email delivery status again.
+	 *
+	 * @since x.x.x
+	 * @return void
+	 */
+	public static function recheck_email_delivery_status() {
+		delete_transient( 'srfm_email_delivery_state_checked' );
+	}
+
+	/**
+	 * Track how the site's published forms reach visitors: on their own
+	 * Instant Form page, on a page of the site (block, shortcode, Elementor,
+	 * Bricks), both, or neither yet (Form_Placement::summary()).
+	 *
+	 * A state, so it is re-sent (forced) whenever the counts change, and read
+	 * at most daily: it scans the site's pages. Counts only, never a page or
+	 * form.
+	 *
+	 * @since x.x.x
+	 * @return void
+	 */
+	public function track_form_display() {
+		if ( false !== get_transient( 'srfm_form_display_checked' ) ) {
+			return;
+		}
+
+		set_transient( 'srfm_form_display_checked', 1, DAY_IN_SECONDS );
+
+		$summary = Form_Placement::summary();
+		if ( empty( $summary['published'] ) ) {
+			return;
+		}
+
+		$properties  = array_map( 'strval', $summary );
+		$fingerprint = implode( '|', $properties );
+
+		if ( Helper::get_srfm_option( 'form_display_tracked', '' ) !== $fingerprint ) {
+			self::events()->track( 'form_display', (string) $summary['published'], $properties, true );
+			Helper::update_srfm_option( 'form_display_tracked', $fingerprint );
+		}
+	}
+
+	/**
 	 * Track the site's email delivery state.
 	 *
 	 * Whether form notifications have a real mailer behind them. A state, not a
@@ -1532,6 +1758,89 @@ class Analytics {
 			self::events()->track( 'email_delivery_status', $delivery_state, $delivery_props, true );
 			Helper::update_srfm_option( 'email_delivery_state_tracked', $fingerprint );
 		}
+	}
+
+	/**
+	 * Whether a form takes payments, and whether it can: a payment form with
+	 * no gateway connected still accepts submissions, but collects no money.
+	 *
+	 * @param string $content Form post content.
+	 * @since x.x.x
+	 * @return array<string,string> `has_payment`, plus `stripe_connected` for a payment form.
+	 */
+	private static function payment_properties( $content ) {
+		if ( false === strpos( $content, '<!-- wp:srfm/payment' ) ) {
+			return [ 'has_payment' => 'no' ];
+		}
+
+		return [
+			'has_payment'      => 'yes',
+			'stripe_connected' => class_exists( '\SRFM\Inc\Payments\Stripe\Stripe_Helper' ) && \SRFM\Inc\Payments\Stripe\Stripe_Helper::is_stripe_connected() ? 'yes' : 'no',
+		];
+	}
+
+	/**
+	 * How the setup ended, as of now.
+	 *
+	 * The way out picked (`goal_template`, `ai`, `scratch`, `add_new`,
+	 * `import`, `skip`), `exited` for Exit Guided Setup, `completed` for an
+	 * older setup that saved no choice, or `not_finished`.
+	 *
+	 * @since x.x.x
+	 * @return string
+	 */
+	private static function setup_outcome() {
+		if ( ! \SRFM\Inc\Onboarding::get_instance()->get_onboarding_status() ) {
+			return 'not_finished';
+		}
+
+		$blob = Helper::get_srfm_option( 'onboarding_analytics', [] );
+		$blob = is_array( $blob ) ? $blob : [];
+
+		if ( ! empty( $blob['exitedEarly'] ) ) {
+			return 'exited';
+		}
+
+		$choice = $blob['setupChoice'] ?? '';
+		return in_array( $choice, \SRFM\Inc\Onboarding::SETUP_CHOICES, true ) ? $choice : 'completed';
+	}
+
+	/**
+	 * Whole days since SureForms was first installed on this site.
+	 *
+	 * @since x.x.x
+	 * @return int Days, 0 when the install time is unknown.
+	 */
+	private static function days_since_install() {
+		$install_time = Helper::get_integer_value( get_site_option( 'sureforms_usage_installed_time', 0 ) );
+
+		return $install_time > 0 ? (int) floor( ( time() - $install_time ) / DAY_IN_SECONDS ) : 0;
+	}
+
+	/**
+	 * Where a submission came from: the form's own Instant Form page, or a
+	 * page the form is on. Read from the submit request's Referer.
+	 *
+	 * @param int $form_id Form ID.
+	 * @since x.x.x
+	 * @return string `instant_form`, `page` or `unknown`.
+	 */
+	private static function submission_source( $form_id ) {
+		$referer = isset( $_SERVER['HTTP_REFERER'] ) ? esc_url_raw( wp_unslash( $_SERVER['HTTP_REFERER'] ) ) : '';
+		if ( '' === $referer ) {
+			return 'unknown';
+		}
+		$form_id = absint( $form_id );
+		if ( absint( url_to_postid( $referer ) ) === $form_id ) {
+			return 'instant_form';
+		}
+
+		// Plain permalinks: the form's own page is ?sureforms_form=<slug>.
+		$query = [];
+		wp_parse_str( Helper::get_string_value( wp_parse_url( $referer, PHP_URL_QUERY ) ), $query );
+		$slug = isset( $query[ SRFM_FORMS_POST_TYPE ] ) && is_string( $query[ SRFM_FORMS_POST_TYPE ] ) ? $query[ SRFM_FORMS_POST_TYPE ] : '';
+
+		return '' !== $slug && get_post_field( 'post_name', $form_id ) === $slug ? 'instant_form' : 'page';
 	}
 
 	/**
@@ -1877,6 +2186,45 @@ class Analytics {
 	}
 
 	/**
+	 * Track a setup that was started and then left without Finish or Exit.
+	 *
+	 * The onboarding_completed event only fires on those two buttons, so an
+	 * owner who closes the tab is invisible to it. The steps reached are saved
+	 * as each one opens (Onboarding::record_step()); once a day passes with no
+	 * new step, the last one reached is where they stopped. Sent once. An
+	 * owner who comes back and finishes later still sends onboarding_completed.
+	 *
+	 * @since x.x.x
+	 * @return void
+	 */
+	private function track_onboarding_abandoned() {
+		if ( self::events()->is_tracked( 'onboarding_abandoned' ) ) {
+			return;
+		}
+
+		$progress = \SRFM\Inc\Onboarding::get_instance()->get_progress();
+
+		if ( '' === $progress['last_step'] || time() - $progress['last_seen'] < DAY_IN_SECONDS ) {
+			return;
+		}
+
+		$properties = [
+			'steps_viewed'       => implode( ',', $progress['steps'] ),
+			'step_count'         => (string) count( $progress['steps'] ),
+			// Minutes between the first and the last step reached.
+			'minutes_in_setup'   => (string) (int) floor( max( 0, $progress['last_seen'] - $progress['started'] ) / MINUTE_IN_SECONDS ),
+			'days_since_install' => (string) self::days_since_install(),
+		];
+
+		// The goal picked before leaving, which otherwise only lived in the browser.
+		if ( '' !== $progress['goal'] ) {
+			$properties['goal'] = $progress['goal'];
+		}
+
+		self::events()->track( 'onboarding_abandoned', $progress['last_step'], $properties );
+	}
+
+	/**
 	 * Detect state-based events that can't use direct hooks.
 	 * Uses dedup in self::events()->track() — safe to call repeatedly.
 	 *
@@ -1980,6 +2328,12 @@ class Analytics {
 					$onboarding_props['exited_early'] = (bool) $onboarding_analytics['exitedEarly'] ? 'yes' : 'no';
 				}
 
+				// Finished after an earlier Exit or Skip; that first outcome was
+				// sent as its own onboarding_completed row on an earlier day.
+				if ( ! empty( $onboarding_analytics['resumed'] ) ) {
+					$onboarding_props['resumed'] = 'yes';
+				}
+
 				// Add-ons step: the wizard shows one feature tab at a time
 				// instead of a checkbox list, so we report which tabs were opened and
 				// whether Upgrade was clicked. Blobs written by older wizards carry
@@ -2013,9 +2367,51 @@ class Analytics {
 				if ( isset( $onboarding_analytics['cacheConflictAcknowledged'] ) ) {
 					$onboarding_props['cache_conflict_acknowledged'] = (bool) $onboarding_analytics['cacheConflictAcknowledged'] ? 'yes' : 'no';
 				}
+
+				// What the owner said they want to build, from the goal step.
+				if ( ! empty( $onboarding_analytics['goal'] ) && is_scalar( $onboarding_analytics['goal'] ) ) {
+					$onboarding_props['goal'] = sanitize_key( (string) $onboarding_analytics['goal'] );
+				}
+
+				// Every step that was shown, in order, and the last one reached. With
+				// exited_early this gives the drop-off per step.
+				if ( ! empty( $onboarding_analytics['stepsViewed'] ) && is_array( $onboarding_analytics['stepsViewed'] ) ) {
+					$onboarding_props['steps_viewed'] = implode(
+						',',
+						array_map( 'sanitize_key', array_map( 'strval', array_filter( $onboarding_analytics['stepsViewed'], 'is_scalar' ) ) )
+					);
+				}
+
+				if ( ! empty( $onboarding_analytics['lastStep'] ) && is_scalar( $onboarding_analytics['lastStep'] ) ) {
+					$onboarding_props['last_step'] = sanitize_key( (string) $onboarding_analytics['lastStep'] );
+				}
+
+				// The one-tap answer to "What made you leave?" on Exit. A closed
+				// list, so anything else in the blob is dropped.
+				if ( isset( $onboarding_analytics['exitReason'] )
+					&& in_array( $onboarding_analytics['exitReason'], \SRFM\Inc\Onboarding::EXIT_REASONS, true ) ) {
+					$onboarding_props['exit_reason'] = $onboarding_analytics['exitReason'];
+				}
+
+				// What the owner typed under "Something else" stays on the site:
+				// free text can carry a name or an email, so it is never sent.
+
+				// One-screen setup: which way out was taken, and why it was
+				// skipped. Closed lists; anything else in the blob is dropped.
+				if ( isset( $onboarding_analytics['setupChoice'] )
+					&& in_array( $onboarding_analytics['setupChoice'], \SRFM\Inc\Onboarding::SETUP_CHOICES, true ) ) {
+					$onboarding_props['setup_choice'] = $onboarding_analytics['setupChoice'];
+				}
+
+				if ( isset( $onboarding_analytics['skipReason'] )
+					&& in_array( $onboarding_analytics['skipReason'], \SRFM\Inc\Onboarding::SKIP_REASONS, true ) ) {
+					$onboarding_props['skip_reason'] = $onboarding_analytics['skipReason'];
+				}
 			}
 
 			self::events()->track( 'onboarding_completed', '', $onboarding_props );
+		} else {
+			$this->track_onboarding_abandoned();
 		}
 
 		// stripe_connected: detect connection state.

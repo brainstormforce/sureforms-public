@@ -100,3 +100,22 @@ export const validateClassName = ( className ) => {
 	// Check if the className matches the pattern
 	return classNameRegex.test( className );
 };
+
+/**
+ * Close the block editor's "Welcome to the editor" tour on a form. It covers
+ * the first form a new site opens and is about posts, not forms. Closing it
+ * here is the same as clicking its close button: WordPress remembers it per
+ * user, as it does when the tour is closed by hand.
+ *
+ * @since x.x.x
+ */
+export const closeWelcomeGuide = () => {
+	const preferences = select( 'core/preferences' );
+	if ( preferences?.get( 'core/edit-post', 'welcomeGuide' ) ) {
+		dispatch( 'core/preferences' ).set(
+			'core/edit-post',
+			'welcomeGuide',
+			false
+		);
+	}
+};

@@ -42,11 +42,14 @@ class Form_Start {
 	public const START_CHOICE_META = '_srfm_start_choice';
 
 	/**
-	 * Ways to start a form.
+	 * Ways to start a form: the three start screen choices, plus `setup` for
+	 * a form started from the guided setup's last step, which skips the
+	 * start screen. `setup` is never a start screen choice, so its forms are
+	 * counted apart from the start screen's.
 	 *
 	 * @since 2.13.0
 	 */
-	public const CHOICES = [ 'ai', 'template', 'scratch' ];
+	public const CHOICES = [ 'ai', 'template', 'scratch', 'setup' ];
 
 	/**
 	 * Steps inside a path that are counted while a choice is in play.

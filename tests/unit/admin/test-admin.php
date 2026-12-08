@@ -3068,6 +3068,31 @@ class Test_Admin extends TestCase {
 		$this->assertMatchesRegularExpression( '/class="button"[^>]*data-srfm-button="contact_support"/', $html );
 		$this->assertLessThan( strpos( $html, 'help_me_fix' ), strpos( $html, 'connect_surecontact' ) );
 	}
+
+	/**
+	 * The dashboard offers to resume the setup only after "I'll do this later",
+	 * and stops once the setup is finished.
+	 *
+	 * @return void
+	 */
+	public function test_should_offer_onboarding_resume() {
+		$backup = Helper::get_srfm_option( 'onboarding_analytics', [] );
+
+		$cases = [
+			[ [], false ],
+			[ [ 'exitedEarly' => true, 'completed' => false, 'exitReason' => 'later' ], true ],
+			[ [ 'exitedEarly' => true, 'completed' => false, 'exitReason' => 'explore' ], false ],
+			[ [ 'exitedEarly' => true, 'completed' => false ], false ],
+			[ [ 'exitedEarly' => true, 'completed' => true, 'exitReason' => 'later' ], false ],
+		];
+
+		foreach ( $cases as [ $blob, $expected ] ) {
+			Helper::update_srfm_option( 'onboarding_analytics', $blob );
+			$this->assertSame( $expected, Admin::should_offer_onboarding_resume(), wp_json_encode( $blob ) );
+		}
+
+		Helper::update_srfm_option( 'onboarding_analytics', $backup );
+	}
 }
 
 /**
@@ -4585,8 +4610,29 @@ class Test_Thankyou_Prompt_Notice extends TestCase {
 		$pagenow = $previous_pagenow;
 	}
 
+	/**
+	 * Email delivery and the add-ons upsell are left out of the guided setup by
+	 * default, and the filter can bring them back or hide more.
+	 *
+	 * @return void
+	 */
+	public function test_get_onboarding_hidden_steps_default_and_filter() {
+		$this->assertSame( [ 'email-delivery', 'premium-features' ], Admin::get_onboarding_hidden_steps() );
 
+		$restore = static function () {
+			return [];
+		};
+		add_filter( 'srfm_onboarding_hidden_steps', $restore );
+		$this->assertSame( [], Admin::get_onboarding_hidden_steps() );
+		remove_filter( 'srfm_onboarding_hidden_steps', $restore );
 
+		$bad = static function () {
+			return [ 'Goal', 42, '<b>x</b>', '' ];
+		};
+		add_filter( 'srfm_onboarding_hidden_steps', $bad );
+		$this->assertSame( [ 'goal', 'bxb' ], Admin::get_onboarding_hidden_steps() );
+		remove_filter( 'srfm_onboarding_hidden_steps', $bad );
+	}
 }
 
 /**

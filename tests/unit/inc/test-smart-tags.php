@@ -62,6 +62,16 @@ class Test_Smart_Tags extends TestCase {
 		foreach ( $this->post_ids as $post_id ) {
 			wp_delete_post( $post_id, true );
 		}
+		/*
+		 * This class is a plain TestCase, so nothing ends the transaction that
+		 * WP_UnitTestCase leaves open on the shared connection (autocommit = 0).
+		 * Rows this test wrote, srfm_options among them, would stay locked, and
+		 * the @runInSeparateProcess children below, which write srfm_options
+		 * while the plugin boots, would wait out innodb_lock_wait_timeout.
+		 */
+		global $wpdb;
+		$wpdb->query( 'ROLLBACK' );
+		wp_cache_flush();
 		parent::tearDown();
 	}
 
