@@ -260,7 +260,7 @@ return [
 			Catalog::field( 'url', 'website', __( 'Website or social link (optional)', 'sureforms' ), false, [ 'helpText' => __( 'Anywhere we can see your products.', 'sureforms' ) ] ),
 			Catalog::step( 'stall-step', __( 'Your stall', 'sureforms' ) ),
 			Catalog::attrs(
-				Catalog::field( 'multi-choice', 'category', __( 'What do you sell?', 'sureforms' ), true, Catalog::choice_options( [ __( '🍔 Food', 'sureforms' ), __( '🍹 Drink', 'sureforms' ), __( '🎁 Crafts and gifts', 'sureforms' ), __( '💍 Jewellery', 'sureforms' ), __( '🕯️ Candles and home', 'sureforms' ), __( '👕 Clothing', 'sureforms' ), __( '🌿 Plants and flowers', 'sureforms' ), __( '🎨 Art and prints', 'sureforms' ), __( '🧸 Toys and games', 'sureforms' ), __( '✨ Something else', 'sureforms' ) ], true ) ),
+				Catalog::field( 'multi-choice', 'category', __( 'What do you sell?', 'sureforms' ), true, Catalog::choice_options( [ __( '🍔 Food', 'sureforms' ), __( '🍹 Drink', 'sureforms' ), __( '🎁 Crafts and gifts', 'sureforms' ), __( '💍 Jewelry', 'sureforms' ), __( '🕯️ Candles and home', 'sureforms' ), __( '👕 Clothing', 'sureforms' ), __( '🌿 Plants and flowers', 'sureforms' ), __( '🎨 Art and prints', 'sureforms' ), __( '🧸 Toys and games', 'sureforms' ), __( '✨ Something else', 'sureforms' ) ], true ) ),
 				[ 'choiceWidth' => 50 ]
 			),
 			Catalog::attrs(
