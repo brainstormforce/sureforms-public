@@ -54,6 +54,8 @@ class Test_Field_Rules extends SRFM_Unit_Test_Case {
 			'<!-- wp:srfm/gdpr {"block_id":"gd000001","slug":"consent","label":"Consent"} /-->',
 			'<!-- wp:srfm/input {"block_id":"in000002","slug":"subject","label":"Subject","textLength":30} /-->',
 			'<!-- wp:srfm/textarea {"block_id":"ta000001","slug":"message","label":"Message","maxLength":200} /-->',
+			'<!-- wp:srfm/phone {"block_id":"ph000001","slug":"phone","label":"Phone"} /-->',
+			'<!-- wp:srfm/url {"block_id":"ur000001","slug":"website","label":"Website"} /-->',
 		];
 
 		$this->form_id = $this->form( implode( "\n", $blocks ) );
@@ -68,6 +70,8 @@ class Test_Field_Rules extends SRFM_Unit_Test_Case {
 			'consent'  => $this->key( 'gdpr', 'gd000001', 'Consent', 'consent' ),
 			'subject'  => $this->key( 'input', 'in000002', 'Subject', 'subject' ),
 			'message'  => $this->key( 'textarea', 'ta000001', 'Message', 'message' ),
+			'phone'    => $this->key( 'phone', 'ph000001', 'Phone', 'phone' ),
+			'website'  => $this->key( 'url', 'ur000001', 'Website', 'website' ),
 		];
 	}
 
@@ -132,6 +136,8 @@ class Test_Field_Rules extends SRFM_Unit_Test_Case {
 				'consent'  => 'on',
 				'subject'  => 'Hello',
 				'message'  => 'A short message.',
+				'phone'    => '+14155552671',
+				'website'  => 'https://example.com',
 			],
 			$overrides
 		);
@@ -206,6 +212,14 @@ class Test_Field_Rules extends SRFM_Unit_Test_Case {
 			'subject over max length'   => [ 'subject', str_repeat( 'x', 45 ) ],
 			'message over max length'   => [ 'message', str_repeat( 'y', 260 ) ],
 			'name sent as an array'     => [ 'name', [ 'Jane' ] ],
+			'phone not a number'        => [ 'phone', 'hello' ],
+			'phone with formatting'     => [ 'phone', '+1 (415) 555-2671' ],
+			'phone without country'     => [ 'phone', '4155552671' ],
+			'phone with trailing line'  => [ 'phone', "+14155552671\n" ],
+			'url not a url'             => [ 'website', 'hello' ],
+			'url script scheme'         => [ 'website', 'javascript:alert(1)' ],
+			'url with a space'          => [ 'website', 'https://example.com/a b' ],
+			'url with trailing line'    => [ 'website', "https://example.com\n" ],
 		];
 	}
 
@@ -244,6 +258,12 @@ class Test_Field_Rules extends SRFM_Unit_Test_Case {
 			// A browser counts each line break once; the submitted value carries CRLF.
 			'message with crlf at max'        => [ 'message', implode( "\r\n", array_fill( 0, 20, str_repeat( 'z', 9 ) ) ) ],
 			'number too long to show'         => [ 'quantity', '∞' ],
+			'optional phone empty'            => [ 'phone', '' ],
+			'phone short country number'      => [ 'phone', '+6834001' ],
+			'optional url empty'              => [ 'website', '' ],
+			'url without scheme'              => [ 'website', 'example.com' ],
+			'url in capitals'                 => [ 'website', 'HTTP://WWW.EXAMPLE.COM' ],
+			'url with ip port path and query' => [ 'website', 'http://192.168.1.1:8080/a/b.html?x=1&y=2#top' ],
 		];
 	}
 
@@ -318,6 +338,29 @@ class Test_Field_Rules extends SRFM_Unit_Test_Case {
 
 		$this->assertSame( [], Field_Validation::validate_form_data( [ $key => $default ], $form_id, [ $key => $default ] ) );
 		$this->assertNotEmpty( Field_Validation::validate_form_data( [ $key => $default . 'x' ], $form_id, [ $key => $default . 'x' ] ) );
+	}
+
+	/**
+	 * url.js checks the format on the change event, so the field's own default,
+	 * which the visitor never changed, is submitted unchecked.
+	 */
+	public function test_url_default_is_not_format_checked() {
+		$form_id = $this->form( '<!-- wp:srfm/url {"block_id":"ud000001","slug":"site","label":"Site","defaultValue":"see our site"} /-->' );
+		$key     = $this->key( 'url', 'ud000001', 'Site', 'site' );
+
+		$this->assertSame( [], Field_Validation::validate_form_data( [ $key => 'see our site' ], $form_id, [ $key => 'see our site' ] ) );
+		$this->assertCount( 1, Field_Validation::validate_form_data( [ $key => 'typed text' ], $form_id, [ $key => 'typed text' ] ), 'The default only covers its own value.' );
+	}
+
+	/**
+	 * phone.js normalises a default number on load and flags an invalid one, so a
+	 * phone default is not exempt: the browser only ever posts E.164.
+	 */
+	public function test_phone_default_is_still_format_checked() {
+		$form_id = $this->form( '<!-- wp:srfm/phone {"block_id":"pd000001","slug":"tel","label":"Tel","defaultValue":"call me"} /-->' );
+		$key     = $this->key( 'phone', 'pd000001', 'Tel', 'tel' );
+
+		$this->assertCount( 1, Field_Validation::validate_form_data( [ $key => 'call me' ], $form_id, [ $key => 'call me' ] ) );
 	}
 
 	/**
