@@ -414,7 +414,7 @@ return [
 			// A December date, for a holiday order.
 			array_merge(
 				Catalog::date_field( 'order-date', __( 'Preferred pickup or delivery date', 'sureforms' ), true, true ),
-				[ 'placeholder' => __( 'e.g. 18 December', 'sureforms' ) ]
+				[ 'placeholder' => __( 'e.g. 25 December', 'sureforms' ) ]
 			),
 			// Free: always shown, for deliveries only. Pro shows it, required, only for deliveries.
 			Catalog::field(
