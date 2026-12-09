@@ -1228,10 +1228,10 @@ class Field_Validation {
 		$number_config['format_type'] = isset( $attrs['formatType'] ) && is_string( $attrs['formatType'] ) ? sanitize_text_field( $attrs['formatType'] ) : 'us-style';
 
 		// Range, stored only when Number_Markup renders it as the input's min/max attribute.
-		if ( ! empty( $attrs['minValue'] ) && is_numeric( $attrs['minValue'] ) ) {
+		if ( isset( $attrs['minValue'] ) && is_numeric( $attrs['minValue'] ) ) {
 			$number_config['min'] = floatval( $attrs['minValue'] );
 		}
-		if ( ! empty( $attrs['maxValue'] ) && is_numeric( $attrs['maxValue'] ) ) {
+		if ( isset( $attrs['maxValue'] ) && is_numeric( $attrs['maxValue'] ) ) {
 			$number_config['max'] = floatval( $attrs['maxValue'] );
 		}
 

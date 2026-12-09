@@ -369,7 +369,7 @@ class Field_Rules {
 	 * mirrors validation.js: the value is normalised for its format, read the way
 	 * parseFloat() reads it (its leading number, so "-" alone is skipped as the
 	 * browser skips it), and compared to the min/max Number_Markup renders, which
-	 * are only rendered when not empty.
+	 * are rendered whenever numeric, 0 included.
 	 *
 	 * @param string              $value Submitted value.
 	 * @param array<string,mixed> $attrs Field attributes.
@@ -396,10 +396,10 @@ class Field_Rules {
 		$min    = $attrs['minValue'] ?? '';
 		$max    = $attrs['maxValue'] ?? '';
 
-		if ( ! empty( $min ) && is_numeric( $min ) && $number < (float) $min ) {
+		if ( is_numeric( $min ) && $number < (float) $min ) {
 			return sprintf( self::message( 'srfm_input_min_value' ), $min );
 		}
-		if ( ! empty( $max ) && is_numeric( $max ) && $number > (float) $max ) {
+		if ( is_numeric( $max ) && $number > (float) $max ) {
 			return sprintf( self::message( 'srfm_input_max_value' ), $max );
 		}
 

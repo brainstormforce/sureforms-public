@@ -188,9 +188,9 @@ class Test_Field_Validation extends TestCase {
 		Field_Validation::add_block_config( $blocks, $form_id );
 		$config = get_post_meta( $form_id, '_srfm_block_config', true );
 
-		// A negative minimum is kept; a 0 maximum renders no max attribute, so it is not stored.
+		// A negative minimum and a 0 maximum are both rendered, so both are stored.
 		$this->assertSame( -5.0, $config['numneg']['min'] );
-		$this->assertArrayNotHasKey( 'max', $config['numneg'] );
+		$this->assertSame( 0.0, $config['numneg']['max'] );
 		$this->assertFalse( $config['numneg']['read_only'] );
 		$this->assertArrayNotHasKey( 'defaultValue', $config['numneg'] );
 
