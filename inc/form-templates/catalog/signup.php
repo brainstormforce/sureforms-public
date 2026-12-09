@@ -369,6 +369,16 @@ return [
 			Catalog::field( 'input', 'team-or-group', __( 'Team or group', 'sureforms' ), false, [ 'helpText' => __( 'Optional: department, class, or family branch.', 'sureforms' ) ] ),
 			Catalog::field( 'multi-choice', 'are-you-in', __( 'Are you in?', 'sureforms' ), true, Catalog::choice_options( [ __( '🎁 Yes, count me in', 'sureforms' ), __( '🙈 Not this year', 'sureforms' ) ], true ) ),
 			Catalog::field( 'textarea', 'wish-list', __( 'Your wish list', 'sureforms' ), true, [ 'helpText' => __( 'Share three gift ideas within the budget. Links are welcome.', 'sureforms' ) ] ),
+			Catalog::field(
+				'multi-choice',
+				'gifts-you-would-love',
+				__( 'Gifts you\'d love', 'sureforms' ),
+				false,
+				array_merge(
+					Catalog::choice_options( [ __( '☕ Cozy and comfy', 'sureforms' ), __( '📚 Books and stationery', 'sureforms' ), __( '🍫 Food and treats', 'sureforms' ), __( '🎧 Tech and gadgets', 'sureforms' ), __( '🕯️ Self-care', 'sureforms' ), __( '😂 Funny and quirky', 'sureforms' ), __( '✨ Surprise me', 'sureforms' ) ], false ),
+					[ 'helpText' => __( 'Pick as many as you like.', 'sureforms' ) ]
+				)
+			),
 			Catalog::field( 'textarea', 'anything-to-avoid', __( 'Anything to avoid?', 'sureforms' ), false, [ 'helpText' => __( 'Allergies, dislikes, or things you already own.', 'sureforms' ) ] ),
 			Catalog::field( 'textarea', 'note-for-your-santa', __( 'A note for your Secret Santa', 'sureforms' ), false, [ 'helpText' => __( 'Optional: a hint, a fun fact, or a holiday wish.', 'sureforms' ) ] ),
 			Catalog::attrs( Catalog::field( 'dropdown', 'gift-delivery', __( 'How should your gift reach you?', 'sureforms' ), true, Catalog::dropdown_options( [ __( 'Hand it to me at the party', 'sureforms' ), __( 'Leave it on my desk', 'sureforms' ), __( 'Mail it to me', 'sureforms' ) ] ) ), $no_search ),
