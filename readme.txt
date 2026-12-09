@@ -436,7 +436,7 @@ You can report security issues through our [Bug Bounty Program](https://brainsto
 
 == Changelog ==
 = 2.14.5 - 9th December 2026 =
-* New: Added Holiday Order and Secret Santa Sign-Up form templates, plus Christmas and New Year themes for the RSVP template.
+* New: Added festive form templates.
 * Improvement: Added autocomplete attributes and error states to form fields for better accessibility.
 * Fix: Resolved an issue where popup forms could submit twice.
 * Fix: Resolved an issue where the phone field lost its default country.
