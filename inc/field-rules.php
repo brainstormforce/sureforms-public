@@ -62,6 +62,32 @@ class Field_Rules {
 	private const EMAIL_PATTERN = '/^(([^<>()[\]\\\\.,;:\s@"]+(\.[^<>()[\]\\\\.,;:\s@"]+)*)|(".+"))@((\[[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\])|(([a-zA-Z\-0-9]+\.)+[a-zA-Z]{2,}))$/u';
 
 	/**
+	 * The browser's URL pattern (blocks/url.js), matching the same strings.
+	 *
+	 * A domain label is written `[a-z\d](?:[a-z\d-]*[a-z\d])?`. It matches the same
+	 * labels as the script's `[a-z\d]([a-z\d-]*[a-z\d])*` without the nested
+	 * repetition, so matching stays linear in the length of the value. `D` keeps
+	 * `$` from matching before a trailing newline, as the script's `$` does not.
+	 *
+	 * @since 2.14.5
+	 */
+	private const URL_PATTERN = '/^(https?:\/\/)?(([a-z\d](?:[a-z\d-]*[a-z\d])?\.)+[a-z]{2,}|(\d{1,3}\.){3}\d{1,3})(:\d+)?(\/[-a-z\d%_.~+]*)*(\?[;&a-z\d%_.~+=-]*)?(#[-a-z\d_]*)?$/iD';
+
+	/**
+	 * The shape of every number the phone field submits: E.164, a `+` and digits.
+	 *
+	 * The script blocks/phone.js only lets a number through once intl-tel-input's
+	 * isValidNumber() accepts it, and posts it as getNumber(), which is E.164.
+	 * The visible input posts the typed text under the same name, but before that
+	 * hidden input, and PHP keeps the last value of a repeated name. The digit
+	 * count is kept loose (E.164 allows 15) so no number the browser accepts is
+	 * turned away; the country-specific check stays with the browser.
+	 *
+	 * @since 2.14.5
+	 */
+	private const PHONE_PATTERN = '/^\+[1-9]\d{3,19}$/D';
+
+	/**
 	 * Separator the browser joins multi-select values with (frontend.js `prepareValue`).
 	 *
 	 * @since 2.13.1
@@ -281,6 +307,13 @@ class Field_Rules {
 				// validation.js checks the format on the input event, after trimming,
 				// so a value the visitor never typed (the field's default) is not checked.
 				return 1 === preg_match( self::EMAIL_PATTERN, trim( $value ) ) || self::is_rendered_default( $value, $attrs, $context ) ? '' : self::message( 'srfm_valid_email' );
+			case 'url':
+				// url.js checks the untrimmed value on the change event, so a default
+				// the visitor never changed is not checked.
+				return 1 === preg_match( self::URL_PATTERN, $value ) || self::is_rendered_default( $value, $attrs, $context ) ? '' : self::message( 'srfm_valid_url' );
+			case 'phone':
+				// phone.js normalises and checks a default on load too, so no default is exempt.
+				return 1 === preg_match( self::PHONE_PATTERN, $value ) ? '' : self::message( 'srfm_valid_phone_number' );
 			case 'number':
 				return self::check_number( $value, $attrs );
 			case 'dropdown':
