@@ -440,6 +440,7 @@ You can report security issues through our [Bug Bounty Program](https://brainsto
 * Improvement: Added autocomplete attributes and error states to form fields for better accessibility.
 * Fix: Resolved an issue where popup forms could submit twice.
 * Fix: Resolved an issue where the phone field lost its default country.
+* Fix: Resolved an issue where a minimum or maximum value of 0 on the Number field was ignored.
 * Fix: Updated outdated country names and their sort order in the country list.
 = 2.14.4 - 3rd December 2026 =
 * New: Import your Fluent Forms into SureForms.
