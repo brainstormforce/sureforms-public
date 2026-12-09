@@ -16,6 +16,8 @@
 
 namespace SRFM\Inc\Migrator;
 
+use SRFM\Inc\Form_Templates;
+
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
@@ -227,7 +229,11 @@ abstract class Base_Migrator {
 			if ( $existing_id && 'create' !== $action ) {
 				$post_id = $this->update_form_post( $existing_id, $form, $markup, $metas );
 			} else {
-				$post_id = $this->insert_form_post( $form, $markup, $metas, $post_status );
+				// Marks a migrated form. Not one of USER_BUILT_SOURCES: it counts
+				// for first_user_form_published only once the owner publishes it
+				// (it is saved as a draft), and never ticks "Build" in Get started.
+				$metas[ Form_Templates::CREATED_VIA_META ] = 'import';
+				$post_id                                   = $this->insert_form_post( $form, $markup, $metas, $post_status );
 			}
 
 			if ( $post_id ) {
@@ -247,6 +253,16 @@ abstract class Base_Migrator {
 
 		if ( $dry_run ) {
 			$result['preview'] = $preview;
+		} else {
+			/**
+			 * Fires after forms were imported from another form plugin.
+			 *
+			 * @since 2.14.5
+			 *
+			 * @param string              $key    Source key (`cf7`, `wpforms`, `gravity`, `ninja`).
+			 * @param array<string,mixed> $result Imported, failed, skipped and unsupported_fields lists.
+			 */
+			do_action( 'srfm_forms_imported', $this->key, $result );
 		}
 
 		return $result;

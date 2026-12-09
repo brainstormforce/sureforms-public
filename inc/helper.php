@@ -133,6 +133,18 @@ class Helper {
 	}
 
 	/**
+	 * A post's title as plain text for the React screens: get_the_title()
+	 * texturizes it ("Bob&#8217;s Form"), and React prints entities as typed.
+	 *
+	 * @param int|\WP_Post $post Post ID or object.
+	 * @since 2.14.5
+	 * @return string
+	 */
+	public static function plain_title( $post ) {
+		return html_entity_decode( self::get_string_value( get_the_title( $post ) ), ENT_QUOTES, get_bloginfo( 'charset' ) );
+	}
+
+	/**
 	 * Validate a date string in Y-m-d format.
 	 *
 	 * @param string $date The date string to validate.
@@ -2196,7 +2208,15 @@ class Helper {
 	 * @return void
 	 */
 	public static function update_srfm_option( $key, $value ) {
-		$options = get_option( 'srfm_options', [] );
+		// Every SureForms setting shares this one row, and a request that loaded
+		// it earlier would write back its old copy, undoing any key another
+		// request saved since (setup finishing while a step was being recorded
+		// lost onboarding_completed). Read the row fresh, right before writing.
+		// This narrows the race to the moment between that read and the write;
+		// two requests writing at that same moment can still lose one key.
+		global $wpdb;
+		$fresh   = $wpdb->get_var( $wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s LIMIT 1", 'srfm_options' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Must bypass the options cache, which holds the copy loaded at the start of the request.
+		$options = null === $fresh ? get_option( 'srfm_options', [] ) : maybe_unserialize( $fresh );
 		if ( ! is_array( $options ) ) {
 			$options = [];
 		}

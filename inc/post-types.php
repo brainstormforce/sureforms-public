@@ -107,6 +107,12 @@ class Post_Types {
 			return;
 		}
 
+		$screen = is_admin() && function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+		if ( $screen && 'post' === $screen->base ) {
+			$this->add_view_form_to_admin_bar_menu( $wp_admin_bar, $post, $screen );
+			return;
+		}
+
 		$icon = Helper::admin_bar_icon( 'core-admin/pencil', 'dashicons-edit' );
 
 		$wp_admin_bar->add_node(
@@ -1485,6 +1491,52 @@ class Post_Types {
 
 		// Exclude the SureForms post type from AIOSEO's public post types.
 		add_filter( 'aioseo_public_post_types', [ $this, 'unset_sureforms_post_type' ] );
+	}
+
+	/**
+	 * Add a "View Form" link to the admin bar while editing a form.
+	 *
+	 * Mirrors core's "View Post" node: unpublished forms get the preview link,
+	 * which opens in the same named tab as the editor's own Preview button. The
+	 * node takes core's `view` id (core adds none for forms, which are not
+	 * show_in_admin_bar) so the block editor keeps its link current after a
+	 * publish or slug change.
+	 * Adds nothing on the new-form screen, where there is nothing to view yet.
+	 *
+	 * @param WP_Admin_Bar $wp_admin_bar WP_Admin_Bar instance.
+	 * @param \WP_Post     $post         The form being edited.
+	 * @param \WP_Screen   $screen       The current editor screen.
+	 * @since 2.14.5
+	 * @return void
+	 */
+	private function add_view_form_to_admin_bar_menu( $wp_admin_bar, $post, $screen ) {
+		if ( 'add' === $screen->action ) {
+			return;
+		}
+
+		$view_link = is_post_publicly_viewable( $post ) ? get_permalink( $post ) : get_preview_post_link( $post );
+		$post_type = get_post_type_object( $post->post_type );
+		if ( ! $view_link || ! $post_type ) {
+			return;
+		}
+
+		$icon = Helper::admin_bar_icon( 'core-admin/external', 'dashicons-external' );
+
+		$wp_admin_bar->add_node(
+			[
+				'id'    => 'view',
+				'title' => $icon['prefix'] . sprintf(
+					'<span class="ab-label" style="position:relative;top:-1px;">%s</span>',
+					esc_html( $post_type->labels->view_item )
+				),
+				'icon'  => $icon['icon'],
+				'href'  => esc_url( $view_link ),
+				'meta'  => [
+					'target' => 'wp-preview-' . $post->ID,
+				],
+				'html'  => true,
+			]
+		);
 	}
 
 	/**

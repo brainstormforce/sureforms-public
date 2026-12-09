@@ -16,7 +16,17 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit; // Exit if accessed directly.
 }
 
-$c         = Catalog::common_fields();
+$c = Catalog::common_fields();
+
+// A festive RSVP theme draws its own card in its stylesheet, so the form's own
+// box sits exactly behind it: no padding, and the card's corners.
+$holiday_box = [];
+foreach ( [ 'top', 'right', 'bottom', 'left' ] as $side ) {
+	$holiday_box[ 'form_padding_' . $side ]               = 0;
+	$holiday_box[ 'instant_form_padding_' . $side ]       = 0;
+	$holiday_box[ 'form_border_radius_' . $side ]         = 28;
+	$holiday_box[ 'instant_form_border_radius_' . $side ] = 28;
+}
 $no_search = [ 'searchable' => false ];
 
 // With SureForms Pro, the appointment date shares its row with a time picker.
@@ -191,8 +201,54 @@ return [
 		'theme'         => 'sunset',
 		'icon'          => 'party-popper',
 		'title'         => __( 'RSVP', 'sureforms' ),
-		'description'   => __( 'Find out who is coming to your party, wedding or gathering.', 'sureforms' ),
+		'description'   => __( 'Find out who is coming to your party, wedding or gathering. Includes Christmas and New Year themes.', 'sureforms' ),
+		// Featured for the holidays, opening in its Christmas theme.
+		'season'        => [
+			'from'    => '12-01',
+			'to'      => '01-01',
+			'look'    => 'christmas',
+			'picture' => 'rsvp-christmas.webp',
+		],
 		'submit_text'   => __( 'Send my RSVP', 'sureforms' ),
+		// Themes to choose from in the preview. Classic is the template's own
+		// look; a festive theme brings its page colors and a stylesheet from
+		// catalog/css/. Add another event (Easter, Diwali) the same way.
+		'looks'         => [
+			'classic'   => [
+				'label' => __( 'Classic', 'sureforms' ),
+			],
+			'christmas' => [
+				'label'        => __( 'Christmas', 'sureforms' ),
+				'colors'       => [
+					'page'    => '#5E101C',
+					'primary' => '#0F5132',
+					'text'    => '#2B1A14',
+				],
+				'styling'      => $holiday_box,
+				'instant_form' => [
+					'enable_instant_form'           => true,
+					'form_container_width'          => 680,
+					'use_banner_as_page_background' => false,
+				],
+				'custom_css'   => Catalog::css( 'rsvp-christmas' ),
+			],
+			'new-year'  => [
+				'label'        => __( 'New Year', 'sureforms' ),
+				'colors'       => [
+					'page'       => '#11163B',
+					'primary'    => '#C99A2E',
+					'text'       => '#141A3A',
+					'on_primary' => '#1A1405',
+				],
+				'styling'      => $holiday_box,
+				'instant_form' => [
+					'enable_instant_form'           => true,
+					'form_container_width'          => 680,
+					'use_banner_as_page_background' => false,
+				],
+				'custom_css'   => Catalog::css( 'rsvp-new-year' ),
+			],
+		],
 		'fields'        => [
 			$c['first_name'],
 			$c['last_name'],

@@ -26,6 +26,53 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 class Base {
 	/**
+	 * Autocomplete tokens a field may print, from the HTML autofill spec. This
+	 * list must match the options offered in src/components/autocomplete-control.
+	 *
+	 * @since 2.14.5
+	 */
+	protected const AUTOCOMPLETE_TOKENS = [
+		'off',
+		'name',
+		'honorific-prefix',
+		'given-name',
+		'additional-name',
+		'family-name',
+		'honorific-suffix',
+		'nickname',
+		'username',
+		'organization',
+		'organization-title',
+		'email',
+		'tel',
+		'url',
+		'street-address',
+		'address-line1',
+		'address-line2',
+		'address-level2',
+		'address-level1',
+		'postal-code',
+		'country-name',
+		'bday',
+	];
+
+	/**
+	 * Autocomplete token for each address part, keyed by the `addressComponent`
+	 * identifier the address sub-fields carry. Must match ADDRESS_COMPONENT_TOKENS
+	 * in src/components/autocomplete-control/index.js, which labels the editor's
+	 * default option with these tokens.
+	 *
+	 * @since 2.14.5
+	 */
+	protected const ADDRESS_COMPONENT_AUTOCOMPLETE = [
+		'line1'       => 'address-line1',
+		'line2'       => 'address-line2',
+		'city'        => 'address-level2',
+		'state'       => 'address-level1',
+		'postal_code' => 'postal-code',
+	];
+
+	/**
 	 * Stores the attributes of the block.
 	 *
 	 * @var array<mixed> $attributes Block attributes.
@@ -354,6 +401,14 @@ class Base {
 	protected $field_config;
 
 	/**
+	 * The autocomplete attribute fragment for the field's control, or ''.
+	 *
+	 * @var string
+	 * @since 2.14.5
+	 */
+	protected $autocomplete_attr = '';
+
+	/**
 	 * Render the sureforms default
 	 *
 	 * @since 0.0.2
@@ -538,6 +593,27 @@ class Base {
 		} elseif ( '' !== $this->placeholder ) {
 			$this->placeholder_attr = ' placeholder="' . esc_attr( $this->placeholder ) . '" ';
 		}
+	}
+
+	/**
+	 * Setter for the autocomplete attribute.
+	 *
+	 * Uses the block's `autocomplete` token, else the token for its address part,
+	 * else `$fallback`. Only a token from AUTOCOMPLETE_TOKENS is printed.
+	 *
+	 * @param array<string, mixed> $attributes Block attributes.
+	 * @param string               $fallback   Token used when the block sets none.
+	 * @since 2.14.5
+	 * @return void
+	 */
+	protected function set_autocomplete( $attributes, $fallback = '' ) {
+		$token = $attributes['autocomplete'] ?? '';
+		if ( ! is_string( $token ) || '' === $token ) {
+			$component = $attributes['addressComponent'] ?? '';
+			$token     = is_string( $component ) && isset( self::ADDRESS_COMPONENT_AUTOCOMPLETE[ $component ] ) ? self::ADDRESS_COMPONENT_AUTOCOMPLETE[ $component ] : $fallback;
+		}
+
+		$this->autocomplete_attr = in_array( $token, self::AUTOCOMPLETE_TOKENS, true ) ? ' autocomplete="' . esc_attr( $token ) . '"' : '';
 	}
 
 	/**

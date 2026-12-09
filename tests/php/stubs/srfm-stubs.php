@@ -171,6 +171,31 @@ class Analytics
 {
     use \SRFM\Inc\Traits\Get_Instance;
     /**
+     * `_srfm_created_via` values for forms the site owner built themselves.
+     *
+     * @since 2.14.5
+     */
+    public const USER_BUILT_SOURCES = ['ai', 'template', 'scratch'];
+    /**
+     * BSF_Analytics_Events instance for one-time event tracking.
+     *
+     * @since 2.5.1
+     * @return \BSF_Analytics_Events
+     */
+    public static function events()
+    {
+    }
+    /**
+     * Let a one-time event be tracked again with fresh values.
+     *
+     * @param string $event_name Event to re-arm.
+     * @since 2.14.5
+     * @return void
+     */
+    public static function retrack($event_name)
+    {
+    }
+    /**
      * Class constructor.
      *
      * @return void
@@ -198,6 +223,17 @@ class Analytics
      * @return void
      */
     public static function track_ai_starter_usage($starter_id, $edited)
+    {
+    }
+    /**
+     * Track how owners share a form once it is published.
+     *
+     * @param string $action  One of Get_Started::SHARE_ACTIONS, `page_new` or `page_existing`.
+     * @param string $surface One of Get_Started::SHARE_SURFACES.
+     * @since 2.14.5
+     * @return void
+     */
+    public static function track_share_action($action, $surface)
     {
     }
     /**
@@ -951,6 +987,22 @@ namespace SRFM\Inc {
     }
 }
 namespace {
+    /**
+     * One-time analytics events (inc/lib/bsf-analytics, excluded from analysis).
+     */
+    class BSF_Analytics_Events
+    {
+        /**
+         * @param string               $event_name  Event identifier.
+         * @param string               $event_value Primary value.
+         * @param array<string, mixed> $properties  Extra properties.
+         * @param bool                 $force       Retrackable.
+         * @return void
+         */
+        public function track($event_name, $event_value = '', $properties = array(), $force = false)
+        {
+        }
+    }
     /**
      * ActionScheduler Exception Interface.
      *

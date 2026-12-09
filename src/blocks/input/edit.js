@@ -25,6 +25,7 @@ import { useErrMessage } from '@Blocks/util';
 import ConditionalLogic from '@Components/conditional-logic';
 import { attributeOptionsWithFilter, afterAttributePanelBody } from '@Components/hooks';
 import EditorPremiumBadge from '@Admin/components/EditorPremiumBadge';
+import AutocompleteControl from '@Components/autocomplete-control';
 
 const Edit = ( props ) => {
 	const { clientId, attributes, setAttributes } = props;
@@ -43,6 +44,8 @@ const Edit = ( props ) => {
 		inputMask,
 		customInputMask,
 		readOnly,
+		autocomplete,
+		addressComponent,
 	} = attributes;
 	const currentFormId = useGetCurrentFormId( clientId );
 	const blockProps = useBlockProps( {
@@ -319,6 +322,16 @@ const Edit = ( props ) => {
 					onChange={ ( value ) =>
 						setAttributes( { textLength: Number( value ) } )
 					}
+				/>
+			),
+		},
+		{
+			id: 'autocomplete',
+			component: (
+				<AutocompleteControl
+					value={ autocomplete }
+					setAttributes={ setAttributes }
+					addressComponent={ addressComponent }
 				/>
 			),
 		},

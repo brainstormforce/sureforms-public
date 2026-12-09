@@ -1,11 +1,5 @@
 import { registerPlugin } from '@wordpress/plugins';
 
-import {
-	ClipboardButton,
-	PanelRow,
-	BaseControl,
-	TextControl,
-} from '@wordpress/components';
 import { __ } from '@wordpress/i18n';
 import { useState, useEffect, createRoot } from '@wordpress/element';
 
@@ -44,8 +38,12 @@ import { useDeviceType } from '@Controls/getPreviewType';
 import ProPanel from './components/pro-panel/index.js';
 import useSubmitButton from './components/useSubmitButton.js';
 import SureFormsDescription from './components/SureFormsDescription.js';
-import { defaultKeys, forcePanel } from './utils.js';
+import { closeWelcomeGuide, defaultKeys, forcePanel } from './utils.js';
 import InstantForm from './InstantForm.js';
+import {
+	PublishNextStepsHost,
+	PublishNextStepsSlot,
+} from './components/PublishNextSteps.js';
 import useContainerDynamicClass from './components/useContainerDynamicClass.js';
 import { useShouldIframe } from '@Utils/Helpers';
 
@@ -56,7 +54,6 @@ const _learnUrlSource = new URLSearchParams( window.location.search ).get(
 );
 
 const SureformsFormSpecificSettings = () => {
-	const [ hasCopied, setHasCopied ] = useState( false );
 	const [ enableQuickActionSidebar, setEnableQuickActionSidebar ] =
 		useState( 'enabled' );
 
@@ -767,36 +764,12 @@ const SureformsFormSpecificSettings = () => {
 						) }
 					</InspectorTab>
 				</InspectorTabs>
-				<PluginPostPublishPanel>
-					<PanelRow>
-						<BaseControl
-							id="srfm-form-shortcode"
-							label={ __( 'Form Shortcode', 'sureforms' ) }
-							help={ __(
-								'Paste this shortcode on the page or post to render this form.',
-								'sureforms'
-							) }
-						>
-							<div className="srfm-shortcode">
-								<TextControl
-									__next40pxDefaultSize
-									value={ `[sureforms id="${ postId }"]` }
-									disabled
-								/>
-								<ClipboardButton
-									onCopy={ () => setHasCopied( true ) }
-									onFinishCopy={ () => setHasCopied( false ) }
-									icon={ hasCopied ? 'yes' : 'admin-page' }
-									text={ `[sureforms id="${ postId }"]` }
-									style={ {
-										marginTop: '5px',
-									} }
-								/>
-							</div>
-						</BaseControl>
-					</PanelRow>
-				</PluginPostPublishPanel>
 			</PluginDocumentSettingPanel>
+			{ /* Outside Form Options: that panel unmounts while a block is selected, and its fills go with it. */ }
+			<PluginPostPublishPanel>
+				<PublishNextStepsSlot />
+			</PluginPostPublishPanel>
+			<PublishNextStepsHost formId={ postId } />
 		</>
 	);
 };
@@ -807,6 +780,7 @@ registerPlugin( 'srfm-form-specific-settings', {
 } );
 
 wp.domReady( () => {
+	closeWelcomeGuide();
 	forcePanel();
 
 	// Add the header center container.

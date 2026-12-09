@@ -17,6 +17,10 @@
 		}
 	},
 	"attributes": {
+		"autocomplete": {
+			"type": "string",
+			"default": "tel"
+		},
 		"preview": {
 			"type": "boolean",
 			"default": false
