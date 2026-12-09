@@ -437,6 +437,7 @@ You can report security issues through our [Bug Bounty Program](https://brainsto
 ## Changelog ##
 ### 2.14.5 - 9th December 2026 ###
 * New: Added festive form templates.
+* New: Guided setup and a Get started checklist to launch your first form faster.
 * Improvement: Added autocomplete attributes and error states to form fields for better accessibility.
 * Fix: Resolved an issue where popup forms could submit twice.
 * Fix: Resolved an issue where the phone field lost its default country.
