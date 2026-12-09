@@ -411,7 +411,11 @@ return [
 				),
 				[ 'choiceWidth' => 50 ]
 			),
-			Catalog::date_field( 'order-date', __( 'Preferred pickup or delivery date', 'sureforms' ), true, true ),
+			// A December date, for a holiday order.
+			array_merge(
+				Catalog::date_field( 'order-date', __( 'Preferred pickup or delivery date', 'sureforms' ), true, true ),
+				[ 'placeholder' => __( 'e.g. 18 December', 'sureforms' ) ]
+			),
 			// Free: always shown, for deliveries only. Pro shows it, required, only for deliveries.
 			Catalog::field(
 				'textarea',
@@ -419,7 +423,7 @@ return [
 				__( 'Delivery address (for delivery only)', 'sureforms' ),
 				false,
 				[
-					'placeholder' => __( 'Street, town and postal code', 'sureforms' ),
+					'placeholder' => __( 'Street, city and ZIP code', 'sureforms' ),
 					'pro'         => [
 						'label'    => __( 'Delivery address', 'sureforms' ),
 						'required' => true,
