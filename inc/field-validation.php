@@ -1228,11 +1228,12 @@ class Field_Validation {
 		$number_config['format_type'] = isset( $attrs['formatType'] ) && is_string( $attrs['formatType'] ) ? sanitize_text_field( $attrs['formatType'] ) : 'us-style';
 
 		// Range, stored only when Number_Markup renders it as the input's min/max attribute.
-		if ( ! empty( $attrs['minValue'] ) && is_numeric( $attrs['minValue'] ) ) {
-			$number_config['min'] = floatval( $attrs['minValue'] );
+		$range = Fields\Number_Markup::range( $attrs );
+		if ( null !== $range['min'] ) {
+			$number_config['min'] = floatval( $range['min'] );
 		}
-		if ( ! empty( $attrs['maxValue'] ) && is_numeric( $attrs['maxValue'] ) ) {
-			$number_config['max'] = floatval( $attrs['maxValue'] );
+		if ( null !== $range['max'] ) {
+			$number_config['max'] = floatval( $range['max'] );
 		}
 
 		// Read-only state and default, so a value the form defines can be read from stored config.

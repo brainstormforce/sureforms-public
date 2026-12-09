@@ -399,6 +399,33 @@ class Test_Field_Rules extends SRFM_Unit_Test_Case {
 	}
 
 	/**
+	 * A number range of 0 is a limit; a cleared one (saved as null) is not.
+	 */
+	public function test_number_range_of_zero_is_a_limit() {
+		$form_id = $this->form(
+			'<!-- wp:srfm/number {"block_id":"nz000001","slug":"low","label":"Low","minValue":0,"maxValue":10} /-->'
+			. '<!-- wp:srfm/number {"block_id":"nz000002","slug":"high","label":"High","minValue":-10,"maxValue":0} /-->'
+			. '<!-- wp:srfm/number {"block_id":"nz000003","slug":"open","label":"Open","minValue":null,"maxValue":null} /-->'
+			. '<!-- wp:srfm/number {"block_id":"nz000004","slug":"flip","label":"Flip","minValue":0,"maxValue":-5} /-->'
+		);
+		$low  = $this->key( 'number', 'nz000001', 'Low', 'low' );
+		$high = $this->key( 'number', 'nz000002', 'High', 'high' );
+		$open = $this->key( 'number', 'nz000003', 'Open', 'open' );
+		$flip = $this->key( 'number', 'nz000004', 'Flip', 'flip' );
+
+		$check = static function ( $values ) use ( $form_id ) {
+			return Field_Validation::validate_form_data( $values, $form_id, $values );
+		};
+
+		$this->assertSame( [], $check( [ $low => '0', $high => '0', $open => '-99' ] ), 'The bounds themselves pass.' );
+		$this->assertArrayHasKey( $low, $check( [ $low => '-2', $high => '', $open => '' ] ), 'Below a minimum of 0.' );
+		$this->assertArrayHasKey( $high, $check( [ $low => '', $high => '2', $open => '' ] ), 'Above a maximum of 0.' );
+		$this->assertSame( [], $check( [ $low => '', $high => '', $open => '-99' ] ), 'A cleared range is no limit.' );
+		$this->assertSame( [], $check( [ $flip => '-10' ] ), 'A minimum above the maximum is dropped, so the field stays submittable.' );
+		$this->assertArrayHasKey( $flip, $check( [ $flip => '-2' ] ), 'The maximum still applies.' );
+	}
+
+	/**
 	 * The rules can be switched off per form.
 	 */
 	public function test_rules_can_be_disabled_per_form() {
