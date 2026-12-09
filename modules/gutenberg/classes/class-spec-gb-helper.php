@@ -181,6 +181,24 @@ if ( ! class_exists( 'Spec_Gb_Helper' ) ) {
 		}
 
 		/**
+		 * Get a block's default attributes.
+		 *
+		 * Blocks can render before init_block_attributes() runs on `init` (another
+		 * plugin rendering content earlier on the same hook), so the list is
+		 * loaded here on first use when it is still empty.
+		 *
+		 * @since 2.14.6
+		 * @param string $block_name Block name, e.g. 'srfm/image'.
+		 * @return array<string, mixed>
+		 */
+		public static function get_block_defaults( $block_name ) {
+			if ( empty( self::$block_list ) ) {
+				self::init_block_attributes();
+			}
+			return self::$block_list[ $block_name ]['attributes'] ?? [];
+		}
+
+		/**
 		 * Get form id content.
 		 *
 		 * @param string $id form id.

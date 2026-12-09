@@ -127,6 +127,35 @@ class Test_Class_Spec_Gb_Helper extends TestCase {
 	}
 
 	/**
+	 * A block rendered before the `init` callback has filled the defaults list
+	 * gets the same CSS as one rendered after it.
+	 *
+	 * @dataProvider colour_attr_provider
+	 *
+	 * @param string $block Block name.
+	 * @param string $attr  Colour attribute.
+	 */
+	public function test_css_renders_with_defaults_before_init_callback( $block, $attr ): void {
+		$attrs = [
+			'block_id'              => 'abc123',
+			$attr                   => '#123456',
+			'imageBoxShadowHOffset' => 5,
+		];
+		$after_init = $this->css_for( $block, $attrs );
+
+		Spec_Gb_Helper::$block_list = null;
+
+		$this->assertSame( $after_init, $this->css_for( $block, $attrs ) );
+	}
+
+	/**
+	 * A block with no registered defaults gets an empty array, never null.
+	 */
+	public function test_get_block_defaults_unknown_block_is_empty_array(): void {
+		$this->assertSame( [], Spec_Gb_Helper::get_block_defaults( 'srfm/not-a-block' ) );
+	}
+
+	/**
 	 * An object where a colour string is expected emits neither its keys nor its values.
 	 *
 	 * @dataProvider colour_attr_provider
