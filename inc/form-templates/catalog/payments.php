@@ -145,7 +145,7 @@ return [
 				Catalog::field(
 					'multi-choice',
 					'amount',
-					__( 'Choose an amount', 'sureforms' ),
+					__( 'How much would you like to give?', 'sureforms' ),
 					true,
 					$priced_options( [ [ $money( 25 ), 25 ], [ $money( 50 ), 50 ], [ $money( 100 ), 100 ], [ $money( 250 ), 250 ] ] )
 				),
@@ -158,6 +158,8 @@ return [
 					'paymentType'                     => 'both',
 					'oneTimeLabel'                    => __( 'Give once', 'sureforms' ),
 					'subscriptionLabel'               => __( 'Give monthly', 'sureforms' ),
+					// Donors can't cancel a subscription themselves: the site owner does.
+					'helpText'                        => __( 'You can stop a monthly gift anytime by contacting us.', 'sureforms' ),
 					'defaultPaymentChoice'            => 'one-time',
 					'amountType'                      => 'variable',
 					'variableAmountField'             => 'amount',
@@ -174,7 +176,7 @@ return [
 					'customerEmailField'              => 'email',
 				]
 			),
-			Catalog::attrs( Catalog::field( 'textarea', 'dedication', __( 'Dedicate your gift', 'sureforms' ), false, [ 'placeholder' => __( 'Optional: in honor or memory of someone, or a note for our team', 'sureforms' ) ] ), [ 'rows' => 2 ] ),
+			Catalog::attrs( Catalog::field( 'textarea', 'dedication', __( 'Dedicate your gift (optional)', 'sureforms' ), false, [ 'placeholder' => __( 'In honor or memory of someone, or a note for our team', 'sureforms' ) ] ), [ 'rows' => 2 ] ),
 			Catalog::field( 'checkbox', 'anonymous', __( 'Keep my donation anonymous', 'sureforms' ) ),
 			$c['consent'],
 		],

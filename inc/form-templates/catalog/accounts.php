@@ -389,7 +389,7 @@ return [
 			Catalog::field(
 				'repeater',
 				'more-items',
-				__( 'Anything else? (optional)', 'sureforms' ),
+				__( 'Extra item', 'sureforms' ),
 				false,
 				[
 					'pro_tier'    => 'business',
