@@ -465,15 +465,23 @@ class Test_Rest_Api extends TestCase {
 	 * publish: already published, or in the trash.
 	 */
 	public function test_forms_manage_publish() {
-		wp_set_current_user( self::factory()->user->create( [ 'role' => 'administrator' ] ) );
-		$draft     = self::factory()->post->create( [ 'post_type' => 'sureforms_form', 'post_status' => 'draft' ] );
-		$published = self::factory()->post->create( [ 'post_type' => 'sureforms_form', 'post_status' => 'publish' ] );
-		$trashed   = self::factory()->post->create( [ 'post_type' => 'sureforms_form', 'post_status' => 'trash' ] );
+		wp_set_current_user( $this->create_test_admin() );
+		$form = static fn( $status ) => wp_insert_post(
+			[
+				'post_type'   => 'sureforms_form',
+				'post_status' => $status,
+				'post_title'  => 'Bulk publish ' . $status,
+			]
+		);
+		$draft     = $form( 'draft' );
+		$published = $form( 'publish' );
+		$trashed   = $form( 'trash' );
 
 		$request = new WP_REST_Request( 'POST', '/sureforms/v1/forms/manage' );
 		$request->set_header( 'X-WP-Nonce', wp_create_nonce( 'wp_rest' ) );
-		$request->set_body_params( [ 'form_ids' => [ $draft, $published, $trashed ], 'action' => 'publish' ] );
-		$data = rest_get_server()->dispatch( $request )->get_data();
+		$request->set_param( 'form_ids', [ $draft, $published, $trashed ] );
+		$request->set_param( 'action', 'publish' );
+		$data = rest_ensure_response( $this->rest_api->manage_form_lifecycle( $request ) )->get_data();
 
 		$this->assertSame( 'publish', get_post_status( $draft ) );
 		$this->assertSame( 'publish', get_post_status( $published ) );
