@@ -368,8 +368,8 @@ class Field_Rules {
 	 * typed into the field. The range check
 	 * mirrors validation.js: the value is normalised for its format, read the way
 	 * parseFloat() reads it (its leading number, so "-" alone is skipped as the
-	 * browser skips it), and compared to the min/max Number_Markup renders, which
-	 * are rendered whenever numeric, 0 included.
+	 * browser skips it), and compared to the min/max Number_Markup renders, read
+	 * through the same Number_Markup::range().
 	 *
 	 * @param string              $value Submitted value.
 	 * @param array<string,mixed> $attrs Field attributes.
@@ -393,13 +393,14 @@ class Field_Rules {
 		}
 
 		$number = (float) $match[0];
-		$min    = $attrs['minValue'] ?? '';
-		$max    = $attrs['maxValue'] ?? '';
+		$range  = Fields\Number_Markup::range( $attrs );
+		$min    = $range['min'];
+		$max    = $range['max'];
 
-		if ( is_numeric( $min ) && $number < (float) $min ) {
+		if ( null !== $min && $number < (float) $min ) {
 			return sprintf( self::message( 'srfm_input_min_value' ), $min );
 		}
-		if ( is_numeric( $max ) && $number > (float) $max ) {
+		if ( null !== $max && $number > (float) $max ) {
 			return sprintf( self::message( 'srfm_input_max_value' ), $max );
 		}
 

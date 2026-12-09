@@ -49,6 +49,21 @@ class Test_Number_Markup extends TestCase {
 	}
 
 	/**
+	 * range() keeps a bound only when numeric, and drops a minimum above the maximum.
+	 */
+	public function test_range() {
+		$range = static fn( $attrs ) => Number_Markup::range( $attrs );
+
+		$this->assertSame( [ 'min' => null, 'max' => null ], $range( [] ), 'Absent.' );
+		$this->assertSame( [ 'min' => null, 'max' => null ], $range( [ 'minValue' => null, 'maxValue' => '' ] ), 'Cleared.' );
+		$this->assertSame( [ 'min' => null, 'max' => null ], $range( [ 'minValue' => 'abc', 'maxValue' => true ] ), 'Not numeric.' );
+		$this->assertSame( [ 'min' => 0, 'max' => '0' ], $range( [ 'minValue' => 0, 'maxValue' => '0' ] ), 'Zero, as a number or a string.' );
+		$this->assertSame( [ 'min' => -2.5, 'max' => 0.1 ], $range( [ 'minValue' => -2.5, 'maxValue' => 0.1 ] ), 'Negative and float.' );
+		$this->assertSame( [ 'min' => null, 'max' => -5 ], $range( [ 'minValue' => 0, 'maxValue' => -5 ] ), 'Minimum above the maximum.' );
+		$this->assertSame( [ 'min' => 0, 'max' => null ], $range( [ 'minValue' => 0 ] ), 'Minimum alone.' );
+	}
+
+	/**
 	 * A range of 0 renders as min/max; a cleared range (null) renders neither.
 	 */
 	public function test_zero_range_renders_and_null_does_not() {
@@ -59,6 +74,10 @@ class Test_Number_Markup extends TestCase {
 		$open = ( new Number_Markup( [ 'block_id' => 'num003', 'slug' => 'open', 'minValue' => null, 'maxValue' => null ] ) )->markup();
 		$this->assertStringNotContainsString( 'min="', $open );
 		$this->assertStringNotContainsString( 'max="', $open );
+
+		$flip = ( new Number_Markup( [ 'block_id' => 'num004', 'slug' => 'flip', 'minValue' => 0, 'maxValue' => -5 ] ) )->markup();
+		$this->assertStringNotContainsString( 'min="', $flip, 'A minimum above the maximum is dropped.' );
+		$this->assertStringContainsString( 'max="-5"', $flip );
 	}
 
 	/**

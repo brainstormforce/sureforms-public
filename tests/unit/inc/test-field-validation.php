@@ -179,6 +179,14 @@ class Test_Field_Validation extends TestCase {
 			[
 				'blockName' => 'srfm/number',
 				'attrs'     => [
+					'block_id' => 'numflip',
+					'minValue' => 0,
+					'maxValue' => -5,
+				],
+			],
+			[
+				'blockName' => 'srfm/number',
+				'attrs'     => [
 					'block_id' => 'numlegacy',
 					'min'      => 5,
 					'max'      => 10,
@@ -193,6 +201,10 @@ class Test_Field_Validation extends TestCase {
 		$this->assertSame( 0.0, $config['numneg']['max'] );
 		$this->assertFalse( $config['numneg']['read_only'] );
 		$this->assertArrayNotHasKey( 'defaultValue', $config['numneg'] );
+
+		// A minimum above the maximum is dropped, as it is when rendered.
+		$this->assertArrayNotHasKey( 'min', $config['numflip'] );
+		$this->assertSame( -5.0, $config['numflip']['max'] );
 
 		// `min`/`max` are not number block attributes.
 		$this->assertArrayNotHasKey( 'min', $config['numlegacy'] );
