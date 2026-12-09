@@ -29,7 +29,8 @@ class Test_Class_Spec_Block_Helper extends TestCase {
 	private function assert_same_css_before_init( $getter, array $attrs ) {
 		$after_init = Spec_Block_Helper::$getter( $attrs, 'abc123' );
 
-		Spec_Gb_Helper::$block_list = null;
+		Spec_Gb_Helper::$block_list         = null;
+		Spec_Block_Config::$block_attributes = null;
 
 		$this->assertSame( $after_init, Spec_Block_Helper::$getter( $attrs, 'abc123' ) );
 		$this->assertNotEmpty( Spec_Gb_Helper::$block_list, 'The getter loaded the defaults.' );

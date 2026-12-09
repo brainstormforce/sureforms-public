@@ -183,9 +183,10 @@ if ( ! class_exists( 'Spec_Gb_Helper' ) ) {
 		/**
 		 * Get a block's default attributes.
 		 *
-		 * Blocks can render before init_block_attributes() runs on `init` (another
-		 * plugin rendering content earlier on the same hook), so the list is
-		 * loaded here on first use when it is still empty.
+		 * Blocks can render before init_block_attributes() runs on `init` (the
+		 * `render_block` filter is live from plugin load, so another plugin may
+		 * render content earlier), so the list is loaded here on first use when
+		 * it is still empty.
 		 *
 		 * @since 2.14.6
 		 * @param string $block_name Block name, e.g. 'srfm/image'.
