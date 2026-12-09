@@ -1,6 +1,16 @@
 import { __ } from '@wordpress/i18n';
 import { useState } from '@wordpress/element';
-import { Edit3, Trash, RotateCcw, Eye, Share, Copy, Check, FilePen } from 'lucide-react';
+import {
+	Edit3,
+	Trash,
+	RotateCcw,
+	Eye,
+	Share,
+	Copy,
+	Check,
+	FilePen,
+	Send,
+} from 'lucide-react';
 import { Button, Container, Badge, Text, Tooltip } from '@bsf/force-ui';
 import Table from '@Admin/common/listing/components/Table';
 import { exportForms } from '../utils';
@@ -25,6 +35,7 @@ import { isFeatureEnabled } from '@Utils/features';
  * @param {Function} props.onEdit               - Handler for edit action
  * @param {Function} props.onTrash              - Handler for trash action
  * @param {Function} props.onRestore            - Handler for restore action
+ * @param {Function} props.onPublish            - Handler for publish action (draft forms)
  * @param {Function} props.onDelete             - Handler for delete action
  * @param {Function} props.onDuplicate          - Handler for duplicate action
  * @param {Object}   props.paginationProps      - Props for pagination component
@@ -46,6 +57,7 @@ const FormsTable = ( {
 	onDelete,
 	onDuplicate,
 	onDraft,
+	onPublish,
 	paginationProps,
 	// Comes from the list payload, not from the page-load localized flag: the
 	// setting can be changed in another tab, and gating on a stale snapshot would
@@ -310,13 +322,20 @@ const FormsTable = ( {
 						onClick: () => onDuplicate?.( form ),
 					} );
 
-					// Switch to Draft action (only for published forms)
+					// Switch to Draft for published forms, Publish for the rest.
 					if ( form.status === 'publish' ) {
 						actions.push( {
 							key: 'draft',
 							label: __( 'Switch to Draft', 'sureforms' ),
 							icon: <FilePen className="size-4" />,
 							onClick: () => onDraft?.( form ),
+						} );
+					} else if ( onPublish ) {
+						actions.push( {
+							key: 'publish',
+							label: __( 'Publish', 'sureforms' ),
+							icon: <Send className="size-4" />,
+							onClick: () => onPublish( form ),
 						} );
 					}
 

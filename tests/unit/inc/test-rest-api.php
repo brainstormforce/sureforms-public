@@ -246,8 +246,8 @@ class Test_Rest_Api extends TestCase {
 		$args      = $endpoints['forms/manage']['args'];
 		$this->assertTrue( $args['form_ids']['required'] );
 		$this->assertTrue( $args['action']['required'] );
-		// 'draft' joined the set when bulk un-publishing landed (rest-api.php:1910).
-		$this->assertEquals( [ 'trash', 'restore', 'delete', 'draft' ], $args['action']['enum'] );
+		// 'draft' joined the set when bulk un-publishing landed, 'publish' with bulk publishing.
+		$this->assertEquals( [ 'trash', 'restore', 'delete', 'draft', 'publish' ], $args['action']['enum'] );
 	}
 
 	public function test_forms_duplicate_requires_form_id() {
@@ -458,6 +458,28 @@ class Test_Rest_Api extends TestCase {
 		$request->set_body_params( [ 'form_ids' => [ 1 ], 'action' => 'trash' ] );
 		$response = rest_get_server()->dispatch( $request );
 		$this->assertEquals( 401, $response->get_status() );
+	}
+
+	/**
+	 * Bulk publish publishes drafts and reports, per form, those it cannot
+	 * publish: already published, or in the trash.
+	 */
+	public function test_forms_manage_publish() {
+		wp_set_current_user( self::factory()->user->create( [ 'role' => 'administrator' ] ) );
+		$draft     = self::factory()->post->create( [ 'post_type' => 'sureforms_form', 'post_status' => 'draft' ] );
+		$published = self::factory()->post->create( [ 'post_type' => 'sureforms_form', 'post_status' => 'publish' ] );
+		$trashed   = self::factory()->post->create( [ 'post_type' => 'sureforms_form', 'post_status' => 'trash' ] );
+
+		$request = new WP_REST_Request( 'POST', '/sureforms/v1/forms/manage' );
+		$request->set_header( 'X-WP-Nonce', wp_create_nonce( 'wp_rest' ) );
+		$request->set_body_params( [ 'form_ids' => [ $draft, $published, $trashed ], 'action' => 'publish' ] );
+		$data = rest_get_server()->dispatch( $request )->get_data();
+
+		$this->assertSame( 'publish', get_post_status( $draft ) );
+		$this->assertSame( 'publish', get_post_status( $published ) );
+		$this->assertSame( 'trash', get_post_status( $trashed ) );
+		$this->assertSame( [ $draft ], $data['processed_ids'] );
+		$this->assertSame( [ $published, $trashed ], array_column( $data['errors'], 'form_id' ) );
 	}
 
 	public function test_unauthorized_access_generate_form() {
