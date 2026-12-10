@@ -2700,16 +2700,17 @@ class Test_Helper extends TestCase {
     }
 
     /**
-     * An opted-in header is read: first comma-separated value, trimmed.
+     * An opted-in header resolves to its right-most visitor address, trimmed:
+     * entries to its left were sent by the client.
      */
-    public function test_get_visitor_ip_reads_trusted_header_first_value() {
+    public function test_get_visitor_ip_reads_trusted_header_right_most_value() {
         $this->clear_ip_server_vars();
         $_SERVER['HTTP_X_FORWARDED_FOR'] = '  198.51.100.10 , 70.41.3.18, 150.172.238.178';
         $_SERVER['REMOTE_ADDR']          = '203.0.113.45';
         $trust                           = $this->trust_proxy_headers( [ 'HTTP_X_FORWARDED_FOR' ] );
 
         try {
-            $this->assertSame( '198.51.100.10', Helper::get_visitor_ip() );
+            $this->assertSame( '150.172.238.178', Helper::get_visitor_ip() );
         } finally {
             remove_filter( 'srfm_trusted_proxy_headers', $trust );
             $this->clear_ip_server_vars();
@@ -2783,7 +2784,7 @@ class Test_Helper extends TestCase {
             'not an ip'           => [ 'not-an-ip' ],
             'empty string'        => [ '' ],
             'only commas'         => [ ',,' ],
-            'empty first value'   => [ ', 198.51.100.10' ],
+            'invalid last value'  => [ '198.51.100.10, not-an-ip' ],
             'array'               => [ [ '198.51.100.10' ] ],
             'integer'             => [ 3325256704 ],
             'null'                => [ null ],
@@ -2859,6 +2860,62 @@ class Test_Helper extends TestCase {
             unset( $_SERVER['HTTP_CF_IPCOUNTRY'] );
             $this->clear_ip_server_vars();
         }
+    }
+
+    /**
+     * Without any opt-in, a connection from a Cloudflare edge or a private/loopback
+     * proxy resolves to the client its headers name; any other connection keeps
+     * REMOTE_ADDR, whatever headers it sends.
+     *
+     * @dataProvider provide_proxy_connections
+     *
+     * @param string               $remote_addr REMOTE_ADDR.
+     * @param array<string,string> $headers     $_SERVER header values.
+     * @param string               $expected    Resolved IP.
+     */
+    public function test_get_visitor_ip_reads_proxy_headers_only_from_proxy_connections( $remote_addr, $headers, $expected ) {
+        $this->clear_ip_server_vars();
+        $_SERVER['REMOTE_ADDR'] = $remote_addr;
+        foreach ( $headers as $key => $value ) {
+            $_SERVER[ $key ] = $value;
+        }
+
+        try {
+            $this->assertSame( $expected, Helper::get_visitor_ip() );
+        } finally {
+            $this->clear_ip_server_vars();
+        }
+    }
+
+    /**
+     * @return array<string, array<int, mixed>>
+     */
+    public function provide_proxy_connections() {
+        $spoof = [
+            'HTTP_CF_CONNECTING_IP' => '198.51.100.16',
+            'HTTP_X_FORWARDED_FOR'  => '198.51.100.11',
+            'HTTP_X_REAL_IP'        => '198.51.100.12',
+        ];
+
+        return [
+            'cloudflare ipv4 edge'                  => [ '104.16.0.1', [ 'HTTP_CF_CONNECTING_IP' => '198.51.100.16' ], '198.51.100.16' ],
+            'cloudflare ipv6 edge'                  => [ '2606:4700::1', [ 'HTTP_CF_CONNECTING_IP' => '2001:db8::7' ], '2001:db8::7' ],
+            'cloudflare edge as ipv4-mapped ipv6'   => [ '::ffff:104.16.0.1', [ 'HTTP_CF_CONNECTING_IP' => '198.51.100.16' ], '198.51.100.16' ],
+            'cloudflare edge naming a cf address'   => [ '104.16.0.1', [ 'HTTP_CF_CONNECTING_IP' => '104.16.0.9', 'HTTP_X_FORWARDED_FOR' => '198.51.100.11, 104.16.0.9' ], '198.51.100.11' ],
+            'cloudflare edge, header missing'       => [ '104.16.0.1', [], '104.16.0.1' ],
+            'address just outside cloudflare range' => [ '104.28.0.1', $spoof, '104.28.0.1' ],
+            'public peer'                           => [ '203.0.113.45', $spoof, '203.0.113.45' ],
+            'public peer as ipv4-mapped ipv6'       => [ '::ffff:203.0.113.45', $spoof, '203.0.113.45' ],
+            'private peer, client-prepended entry'  => [ '10.0.0.2', [ 'HTTP_X_FORWARDED_FOR' => '1.1.1.1, 198.51.100.20' ], '198.51.100.20' ],
+            'private peer, internal hop appended'   => [ '10.0.0.2', [ 'HTTP_X_FORWARDED_FOR' => '198.51.100.20, 10.0.0.5' ], '198.51.100.20' ],
+            'private peer behind cloudflare'        => [ '10.0.0.2', [ 'HTTP_X_FORWARDED_FOR' => '198.51.100.20, 162.158.1.1' ], '198.51.100.20' ],
+            'private peer, only internal entries'   => [ '10.0.0.2', [ 'HTTP_X_FORWARDED_FOR' => '192.168.1.50, 10.0.0.5' ], '192.168.1.50' ],
+            'private peer ignores cf header'        => [ '10.0.0.2', [ 'HTTP_CF_CONNECTING_IP' => '198.51.100.16' ], '10.0.0.2' ],
+            'private peer, invalid last entry'      => [ '10.0.0.2', [ 'HTTP_X_FORWARDED_FOR' => '198.51.100.20, bogus' ], '10.0.0.2' ],
+            'loopback peer, x-real-ip only'         => [ '127.0.0.1', [ 'HTTP_X_REAL_IP' => '198.51.100.12' ], '198.51.100.12' ],
+            'ipv6 loopback peer'                    => [ '::1', [ 'HTTP_X_FORWARDED_FOR' => '2001:db8::9' ], '2001:db8::9' ],
+            'private peer, no headers'              => [ '10.0.0.2', [], '10.0.0.2' ],
+        ];
     }
 
     /**

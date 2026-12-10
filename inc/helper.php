@@ -2762,51 +2762,63 @@ class Helper {
 	/**
 	 * Get the visitor's IP address.
 	 *
-	 * Single IP-resolution implementation for the plugin. The client address is
-	 * the connection's REMOTE_ADDR. Forwarded headers are read only when listed
-	 * through the `srfm_trusted_proxy_headers` filter, in the order listed; the
-	 * first valid address among them wins, otherwise REMOTE_ADDR is used.
+	 * Single IP-resolution implementation for the plugin. The client address is the
+	 * connection's REMOTE_ADDR unless the connection comes from a proxy: a Cloudflare
+	 * edge (CF-Connecting-IP, then X-Forwarded-For) or a private/loopback address such
+	 * as a local reverse proxy or load balancer (X-Forwarded-For, then X-Real-IP).
+	 * Headers listed through `srfm_trusted_proxy_headers` are read first, for any
+	 * connection. A forwarded value resolves to its right-most address that is not a
+	 * proxy hop (see get_forwarded_client_ip()), so entries a client prepends are
+	 * never chosen over the address the proxy appended.
+	 *
+	 * Mirrored in SureForms Pro's form restrictions; change both together.
 	 *
 	 * @since 2.8.0
-	 * @since x.x.x Forwarded headers are read only when opted in via `srfm_trusted_proxy_headers`.
+	 * @since x.x.x Forwarded headers are read only from proxy connections or when opted in via `srfm_trusted_proxy_headers`.
 	 * @return string Validated IP address, or empty string if unavailable.
 	 */
 	public static function get_visitor_ip() {
+		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Validated by FILTER_VALIDATE_IP in normalize_ip().
+		$remote = isset( $_SERVER['REMOTE_ADDR'] ) && is_string( $_SERVER['REMOTE_ADDR'] ) ? self::normalize_ip( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '';
+
 		/**
 		 * Filters the $_SERVER keys of request headers set by a trusted reverse proxy or
-		 * CDN, e.g. [ 'HTTP_CF_CONNECTING_IP' ]. Headers are read in the order listed; the
-		 * first entry of a comma-separated value is used, and a value that is not a valid
-		 * IP address is skipped. List only headers the proxy always sets, replacing any
-		 * value sent by the client: a proxy that appends to X-Forwarded-For leaves the
-		 * client's own value first. Shared with SureForms Pro, whose form restrictions
-		 * also read a listed CDN country header such as 'HTTP_CF_IPCOUNTRY'.
+		 * CDN, e.g. [ 'HTTP_X_FORWARDED_FOR' ] behind CloudFront. Listed headers are read first, in
+		 * order, whatever address the request comes from. Not needed for Cloudflare or a
+		 * proxy on a private/loopback address: their headers are read automatically. List
+		 * only headers the proxy always sets or appends to. Shared with SureForms Pro,
+		 * whose form restrictions also read a listed CDN country header such as
+		 * 'HTTP_CLOUDFRONT_VIEWER_COUNTRY'.
 		 *
 		 * @since x.x.x
 		 *
-		 * @param array<int,string> $headers $_SERVER keys. Default empty: REMOTE_ADDR only.
+		 * @param array<int,string> $headers $_SERVER keys. Default empty.
 		 */
 		$headers = apply_filters( 'srfm_trusted_proxy_headers', [] );
-		$ip      = '';
+		$headers = is_array( $headers ) ? array_filter( $headers, 'is_string' ) : [];
 
-		foreach ( is_array( $headers ) ? $headers : [] as $header ) {
-			if ( ! is_string( $header ) || ! isset( $_SERVER[ $header ] ) ) {
+		if ( '' !== $remote && self::is_proxy_hop( $remote ) ) {
+			if ( self::is_cloudflare_ip( $remote ) ) {
+				$headers[] = 'HTTP_CF_CONNECTING_IP';
+			}
+			$headers[] = 'HTTP_X_FORWARDED_FOR';
+			$headers[] = 'HTTP_X_REAL_IP';
+		}
+
+		$ip = '';
+		foreach ( $headers as $header ) {
+			if ( ! isset( $_SERVER[ $header ] ) || ! is_string( $_SERVER[ $header ] ) ) {
 				continue;
 			}
-			// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Validated by FILTER_VALIDATE_IP below.
-			$raw = wp_unslash( $_SERVER[ $header ] );
-			if ( ! is_string( $raw ) ) {
-				continue;
-			}
-			// A proxy chain is comma-separated; the first entry is the original client.
-			$ip = (string) filter_var( trim( explode( ',', $raw )[0] ), FILTER_VALIDATE_IP );
+			// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Validated by FILTER_VALIDATE_IP in normalize_ip().
+			$ip = self::get_forwarded_client_ip( wp_unslash( $_SERVER[ $header ] ) );
 			if ( '' !== $ip ) {
 				break;
 			}
 		}
 
-		if ( '' === $ip && isset( $_SERVER['REMOTE_ADDR'] ) && is_string( $_SERVER['REMOTE_ADDR'] ) ) {
-			// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Validated by FILTER_VALIDATE_IP.
-			$ip = (string) filter_var( wp_unslash( $_SERVER['REMOTE_ADDR'] ), FILTER_VALIDATE_IP );
+		if ( '' === $ip ) {
+			$ip = $remote;
 		}
 
 		if ( '' === $ip ) {
@@ -3021,6 +3033,132 @@ class Helper {
 		}
 
 		return self::get_integer_value( get_transient( $prefix . $hash ) );
+	}
+
+	/**
+	 * Resolve the client address from a forwarded header value.
+	 *
+	 * Entries are read right to left, skipping proxy hops (private, reserved and
+	 * Cloudflare addresses); the first other address is the client. A value made only
+	 * of private/reserved addresses resolves to its left-most one. An invalid entry
+	 * reached before the client resolves to an empty string.
+	 *
+	 * @param string $value Raw header value, e.g. "203.0.113.7, 10.0.0.2".
+	 * @since x.x.x
+	 * @return string Validated IP address, or empty string.
+	 */
+	private static function get_forwarded_client_ip( $value ) {
+		$internal = '';
+
+		foreach ( array_reverse( explode( ',', $value ) ) as $entry ) {
+			$entry = trim( $entry );
+			if ( '' === $entry ) {
+				continue;
+			}
+
+			$ip = self::normalize_ip( $entry );
+			if ( '' === $ip ) {
+				return '';
+			}
+			if ( ! self::is_proxy_hop( $ip ) ) {
+				return $ip;
+			}
+			if ( ! self::is_cloudflare_ip( $ip ) ) {
+				$internal = $ip;
+			}
+		}
+
+		return $internal;
+	}
+
+	/**
+	 * Validate an IP address and unwrap an IPv4-mapped IPv6 address (::ffff:a.b.c.d)
+	 * to its IPv4 form, so range checks see one representation.
+	 *
+	 * @param mixed $ip Candidate address.
+	 * @since x.x.x
+	 * @return string Validated IP address, or empty string.
+	 */
+	private static function normalize_ip( $ip ) {
+		$ip = is_string( $ip ) ? filter_var( trim( $ip ), FILTER_VALIDATE_IP ) : false;
+		if ( ! is_string( $ip ) ) {
+			return '';
+		}
+
+		$packed = inet_pton( $ip );
+		if ( is_string( $packed ) && 16 === strlen( $packed ) && str_repeat( "\0", 10 ) . "\xff\xff" === substr( $packed, 0, 12 ) ) {
+			return (string) inet_ntop( substr( $packed, 12 ) );
+		}
+
+		return $ip;
+	}
+
+	/**
+	 * Whether a validated address belongs to a proxy rather than a visitor: private,
+	 * reserved (loopback, link-local) or a Cloudflare edge.
+	 *
+	 * @param string $ip Address from normalize_ip().
+	 * @since x.x.x
+	 * @return bool
+	 */
+	private static function is_proxy_hop( $ip ) {
+		return false === filter_var( $ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE ) || self::is_cloudflare_ip( $ip );
+	}
+
+	/**
+	 * Whether a validated address is in Cloudflare's published edge ranges
+	 * (https://www.cloudflare.com/ips/, checked 2026-12-10).
+	 *
+	 * @param string $ip Address from normalize_ip().
+	 * @since x.x.x
+	 * @return bool
+	 */
+	private static function is_cloudflare_ip( $ip ) {
+		$ranges = [
+			'173.245.48.0/20',
+			'103.21.244.0/22',
+			'103.22.200.0/22',
+			'103.31.4.0/22',
+			'141.101.64.0/18',
+			'108.162.192.0/18',
+			'190.93.240.0/20',
+			'188.114.96.0/20',
+			'197.234.240.0/22',
+			'198.41.128.0/17',
+			'162.158.0.0/15',
+			'104.16.0.0/13',
+			'104.24.0.0/14',
+			'172.64.0.0/13',
+			'131.0.72.0/22',
+			'2400:cb00::/32',
+			'2606:4700::/32',
+			'2803:f800::/32',
+			'2405:b500::/32',
+			'2405:8100::/32',
+			'2a06:98c0::/29',
+			'2c0f:f248::/32',
+		];
+
+		$packed = inet_pton( $ip );
+		if ( ! is_string( $packed ) ) {
+			return false;
+		}
+
+		foreach ( $ranges as $range ) {
+			[ $subnet, $bits ] = explode( '/', $range );
+			$subnet            = (string) inet_pton( $subnet );
+			$bits              = (int) $bits;
+			if ( strlen( $subnet ) !== strlen( $packed ) ) {
+				continue;
+			}
+			$bytes = intdiv( $bits, 8 );
+			$mask  = 0xFF << 8 - $bits % 8 & 0xFF;
+			if ( substr( $packed, 0, $bytes ) === substr( $subnet, 0, $bytes ) && ( 0 === $mask || ( ord( $packed[ $bytes ] ) & $mask ) === ( ord( $subnet[ $bytes ] ) & $mask ) ) ) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	/**
