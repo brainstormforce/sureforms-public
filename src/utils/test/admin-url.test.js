@@ -44,32 +44,38 @@ describe( 'getAdminUrl', () => {
 	} );
 } );
 
-describe( 'admin URLs in src/', () => {
-	const SRC = path.resolve( __dirname, '../..' );
-	// A root-relative '/wp-admin/…' literal, or one appended to location.origin.
-	const ROOT_RELATIVE = /(['"`])\/wp-admin\/|location\.origin\s*\}?\s*\+?\s*['"`]?\/wp-admin\//;
+describe( 'admin URLs in src/ and modules/', () => {
+	const ROOT = path.resolve( __dirname, '../../..' );
+	// A root-relative '/wp-admin…' literal (also as a pathname to compare
+	// against), or one appended to location.origin / location.host.
+	const ROOT_RELATIVE =
+		/(['"`])\/wp-admin\b|location\.(origin|host)\s*\}?\s*\+?\s*['"`]?\/wp-admin\b/;
 
 	const sourceFiles = ( dir ) =>
 		fs.readdirSync( dir, { withFileTypes: true } ).flatMap( ( entry ) => {
 			const full = path.join( dir, entry.name );
 			if ( entry.isDirectory() ) {
-				return 'test' === entry.name ? [] : sourceFiles( full );
+				return [ 'test', 'node_modules', 'build' ].includes( entry.name )
+					? []
+					: sourceFiles( full );
 			}
 			return /\.(js|jsx|ts|tsx)$/.test( entry.name ) ? [ full ] : [];
 		} );
 
 	it( 'never builds a wp-admin URL that drops a core subdirectory', () => {
-		const offenders = sourceFiles( SRC ).flatMap( ( file ) =>
-			fs
-				.readFileSync( file, 'utf8' )
-				.split( '\n' )
-				.map( ( line, i ) => ( { line, i } ) )
-				.filter( ( { line } ) => ROOT_RELATIVE.test( line ) )
-				.map(
-					( { line, i } ) =>
-						`${ path.relative( SRC, file ) }:${ i + 1 }: ${ line.trim() }`
-				)
-		);
+		const offenders = [ 'src', 'modules' ]
+			.flatMap( ( dir ) => sourceFiles( path.join( ROOT, dir ) ) )
+			.flatMap( ( file ) =>
+				fs
+					.readFileSync( file, 'utf8' )
+					.split( '\n' )
+					.map( ( line, i ) => ( { line, i } ) )
+					.filter( ( { line } ) => ROOT_RELATIVE.test( line ) )
+					.map(
+						( { line, i } ) =>
+							`${ path.relative( ROOT, file ) }:${ i + 1 }: ${ line.trim() }`
+					)
+			);
 		// Use getAdminUrl() from src/utils/admin-url.js instead.
 		expect( offenders ).toEqual( [] );
 	} );
