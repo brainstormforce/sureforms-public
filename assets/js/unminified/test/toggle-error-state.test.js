@@ -74,4 +74,63 @@ describe( 'toggleErrorState', () => {
 			'Confirm'
 		);
 	} );
+
+	it( 'marks the field invalid only while the error is shown', () => {
+		const { container, input } = renderField();
+
+		window.srfm.toggleErrorState( container, true );
+		expect( input.getAttribute( 'aria-invalid' ) ).toBe( 'true' );
+
+		window.srfm.toggleErrorState( container, false );
+		expect( input.hasAttribute( 'aria-invalid' ) ).toBe( false );
+	} );
+
+	it( 'keeps the confirm email invalid while its own error still shows', () => {
+		document.body.innerHTML = `
+			<div class="srfm-block wrap">
+				<div class="srfm-email-block">
+					<input id="main" data-srfm-error-target />
+				</div>
+				<div class="srfm-email-confirm-block">
+					<input id="confirm" data-srfm-error-target />
+				</div>
+			</div>`;
+		const wrap = document.querySelector( '.wrap' );
+		const confirmBlock = document.querySelector(
+			'.srfm-email-confirm-block'
+		);
+
+		window.srfm.toggleErrorState( wrap, true );
+		window.srfm.toggleErrorState( confirmBlock, true );
+		window.srfm.toggleErrorState( wrap, false );
+
+		expect( document.getElementById( 'main' ).hasAttribute( 'aria-invalid' ) ).toBe(
+			false
+		);
+		expect(
+			document.getElementById( 'confirm' ).getAttribute( 'aria-invalid' )
+		).toBe( 'true' );
+	} );
+
+	it( 'marks a radio or checkbox group invalid on its fieldset, not on an option', () => {
+		document.body.innerHTML = `
+			<div class="srfm-block">
+				<fieldset>
+					<legend>Pick one</legend>
+					<input type="radio" id="opt-0" name="g" data-srfm-error-target />
+					<input type="radio" id="opt-1" name="g" />
+				</fieldset>
+			</div>`;
+		const container = document.querySelector( '.srfm-block' );
+		const fieldset = container.querySelector( 'fieldset' );
+
+		window.srfm.toggleErrorState( container, true );
+		expect( fieldset.getAttribute( 'aria-invalid' ) ).toBe( 'true' );
+		expect(
+			document.getElementById( 'opt-0' ).hasAttribute( 'aria-invalid' )
+		).toBe( false );
+
+		window.srfm.toggleErrorState( container, false );
+		expect( fieldset.hasAttribute( 'aria-invalid' ) ).toBe( false );
+	} );
 } );

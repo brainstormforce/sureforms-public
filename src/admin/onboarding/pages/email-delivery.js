@@ -4,7 +4,7 @@ import {
 	useEffect,
 	useRef,
 } from '@wordpress/element';
-import { Text } from '@bsf/force-ui';
+import { Alert, Text } from '@bsf/force-ui';
 import { Check, ExternalLink } from 'lucide-react';
 import apiFetch from '@wordpress/api-fetch';
 import { useOnboardingNavigation } from '../hooks';
@@ -156,7 +156,38 @@ const fetchStatus = () =>
 		method: 'GET',
 	} );
 
-const EmailDelivery = () => {
+/**
+ * A SureMail address that stays in the editor's popup when this screen is in
+ * it: the `srfm_popup` flag hides the admin menu and bar there.
+ *
+ * @param {string} url SureMail admin address.
+ * @return {string} Address, with the flag when this page has it.
+ */
+const keepPopupFlag = ( url ) => {
+	if ( ! new URLSearchParams( window.location.search ).get( 'srfm_popup' ) ) {
+		return url;
+	}
+	try {
+		const next = new URL( url, window.location.href );
+		next.searchParams.set( 'srfm_popup', '1' );
+		return next.toString();
+	} catch ( e ) {
+		return url;
+	}
+};
+
+/**
+ * The email delivery step: install SureMail, then a free SureContact account in
+ * one click, or another SMTP plugin.
+ *
+ * @param {Object}   props
+ * @param {Function} props.onLeave Called with the action instead of moving to
+ *                                 the next setup step; the standalone screen
+ *                                 (dashboard #/email-setup) passes it, and
+ *                                 Back is hidden there.
+ * @return {JSX.Element} Email delivery step.
+ */
+const EmailDelivery = ( { onLeave } = {} ) => {
 	const [ onboardingState, actions ] = useOnboardingState();
 	const { navigateToNextRoute, navigateToPreviousRoute } =
 		useOnboardingNavigation();
@@ -391,6 +422,10 @@ const EmailDelivery = () => {
 			provision,
 			option,
 		} );
+		if ( onLeave ) {
+			onLeave( action );
+			return;
+		}
 		navigateToNextRoute();
 	};
 
@@ -509,6 +544,13 @@ const EmailDelivery = () => {
 			// for later rather than sending the owner out of the setup. The
 			// dashboard keeps reminding them until it is connected.
 			if ( 'other_smtp' === optionRef.current ) {
+				// On the standalone screen there is no next step to move on to:
+				// go straight on to connecting the provider in SureMail.
+				const setupUrl = next?.action?.url || next?.links?.setup;
+				if ( onLeave && setupUrl ) {
+					window.location.href = keepPopupFlag( setupUrl );
+					return;
+				}
 				leave( 'install_other_smtp' );
 				return;
 			}
@@ -531,13 +573,21 @@ const EmailDelivery = () => {
 		}
 	};
 
-	// window.open() straight from the click, so popup blockers allow it.
+	// window.open() straight from the click, so popup blockers allow it. On the
+	// standalone screen (the editor's popup, or #/email-setup) SureMail opens in
+	// its place instead, so the setup never leaves the popup; SureMail's screen
+	// there links back and closes the popup once email is going out
+	// (Get_Started::print_popup_suremail_script).
 	const openSureMail = ( target = '' ) => {
 		const url =
 			( 'string' === typeof target && target ) ||
 			status?.action?.url ||
 			status?.links?.setup;
 		if ( ! url ) {
+			return;
+		}
+		if ( onLeave ) {
+			window.location.href = keepPopupFlag( url );
 			return;
 		}
 		window.open( url, '_blank', 'noopener' );
@@ -703,12 +753,17 @@ const EmailDelivery = () => {
 			);
 			if ( false === status?.can_install ) {
 				body = (
-					<Text size={ 14 } color="secondary">
-						{ __(
-							'Your account cannot install plugins. Ask a site administrator to set up email delivery.',
+					<Alert
+						variant="warning"
+						title={ __(
+							'Your account cannot install plugins.',
 							'sureforms'
 						) }
-					</Text>
+						content={ __(
+							'Ask a site administrator to set up email delivery.',
+							'sureforms'
+						) }
+					/>
 				);
 				continueProps = {
 					onClick: () => leave( 'cannot_install', { skipped: true } ),
@@ -835,7 +890,7 @@ const EmailDelivery = () => {
 				continueProps = {
 					onClick: openSureMail,
 					text: __( 'Set Up in SureMail', 'sureforms' ),
-					icon: <ExternalLink />,
+					icon: onLeave ? undefined : <ExternalLink />,
 				};
 			} else if ( canProvision( status ) && 'unavailable' !== provision ) {
 				continueProps = {
@@ -851,7 +906,7 @@ const EmailDelivery = () => {
 				continueProps = {
 					onClick: openSureMail,
 					text: __( 'Connect in SureMail', 'sureforms' ),
-					icon: <ExternalLink />,
+					icon: onLeave ? undefined : <ExternalLink />,
 				};
 			}
 			skipProps = {
@@ -891,7 +946,7 @@ const EmailDelivery = () => {
 				: {
 					onClick: openSureMail,
 					text: __( 'Finish in SureMail', 'sureforms' ),
-					icon: <ExternalLink />,
+					icon: onLeave ? undefined : <ExternalLink />,
 				  };
 			break;
 
@@ -908,7 +963,7 @@ const EmailDelivery = () => {
 				? {
 					onClick: openSureMail,
 					text: status.action.label,
-					icon: <ExternalLink />,
+					icon: onLeave ? undefined : <ExternalLink />,
 				  }
 				: {};
 			break;
@@ -992,8 +1047,10 @@ const EmailDelivery = () => {
 				<Divider />
 
 				<NavigationButtons
+					// No Back on the standalone screen, so keep the actions right.
+					containerProps={ onLeave ? { justify: 'end' } : {} }
 					backProps={ {
-						onClick: navigateToPreviousRoute,
+						onClick: onLeave ? undefined : navigateToPreviousRoute,
 						disabled: busy,
 					} }
 					continueProps={ continueProps }

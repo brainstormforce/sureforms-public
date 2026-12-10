@@ -70,7 +70,7 @@ if ( $use_banner_as_page_background ) {
 	?>
 	<style>
 		<?php
-		echo wp_kses_post( Helper::get_meta_value( $srfm_custom_post_id, '_srfm_form_custom_css' ) );
+		echo wp_strip_all_tags( Helper::get_string_value( Helper::get_meta_value( $srfm_custom_post_id, '_srfm_form_custom_css' ) ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- CSS inside <style>: with every tag removed it cannot close the element.
 
 		if ( $srfm_live_mode_data ) {
 			?>
@@ -205,7 +205,9 @@ if ( $use_banner_as_page_background ) {
 		<?php
 	}
 
-	if ( ! $srfm_form_preview && empty( $enable_instant_form ) ) {
+	// Not in the editor's test popup: there the form is being tried out, and
+	// the badge would contradict the panel saying it is published.
+	if ( ! $srfm_form_preview && empty( $enable_instant_form ) && ! \SRFM\Inc\Get_Started::is_popup_view() ) {
 		?>
 		<div class="srfm-form-status-badge"><?php esc_html_e( 'Instant Form Disabled', 'sureforms' ); ?></div>
 		<?php

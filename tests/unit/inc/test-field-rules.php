@@ -54,6 +54,8 @@ class Test_Field_Rules extends SRFM_Unit_Test_Case {
 			'<!-- wp:srfm/gdpr {"block_id":"gd000001","slug":"consent","label":"Consent"} /-->',
 			'<!-- wp:srfm/input {"block_id":"in000002","slug":"subject","label":"Subject","textLength":30} /-->',
 			'<!-- wp:srfm/textarea {"block_id":"ta000001","slug":"message","label":"Message","maxLength":200} /-->',
+			'<!-- wp:srfm/phone {"block_id":"ph000001","slug":"phone","label":"Phone"} /-->',
+			'<!-- wp:srfm/url {"block_id":"ur000001","slug":"website","label":"Website"} /-->',
 		];
 
 		$this->form_id = $this->form( implode( "\n", $blocks ) );
@@ -68,6 +70,8 @@ class Test_Field_Rules extends SRFM_Unit_Test_Case {
 			'consent'  => $this->key( 'gdpr', 'gd000001', 'Consent', 'consent' ),
 			'subject'  => $this->key( 'input', 'in000002', 'Subject', 'subject' ),
 			'message'  => $this->key( 'textarea', 'ta000001', 'Message', 'message' ),
+			'phone'    => $this->key( 'phone', 'ph000001', 'Phone', 'phone' ),
+			'website'  => $this->key( 'url', 'ur000001', 'Website', 'website' ),
 		];
 	}
 
@@ -132,6 +136,8 @@ class Test_Field_Rules extends SRFM_Unit_Test_Case {
 				'consent'  => 'on',
 				'subject'  => 'Hello',
 				'message'  => 'A short message.',
+				'phone'    => '+14155552671',
+				'website'  => 'https://example.com',
 			],
 			$overrides
 		);
@@ -206,6 +212,14 @@ class Test_Field_Rules extends SRFM_Unit_Test_Case {
 			'subject over max length'   => [ 'subject', str_repeat( 'x', 45 ) ],
 			'message over max length'   => [ 'message', str_repeat( 'y', 260 ) ],
 			'name sent as an array'     => [ 'name', [ 'Jane' ] ],
+			'phone not a number'        => [ 'phone', 'hello' ],
+			'phone with formatting'     => [ 'phone', '+1 (415) 555-2671' ],
+			'phone without country'     => [ 'phone', '4155552671' ],
+			'phone with trailing line'  => [ 'phone', "+14155552671\n" ],
+			'url not a url'             => [ 'website', 'hello' ],
+			'url script scheme'         => [ 'website', 'javascript:alert(1)' ],
+			'url with a space'          => [ 'website', 'https://example.com/a b' ],
+			'url with trailing line'    => [ 'website', "https://example.com\n" ],
 		];
 	}
 
@@ -244,6 +258,12 @@ class Test_Field_Rules extends SRFM_Unit_Test_Case {
 			// A browser counts each line break once; the submitted value carries CRLF.
 			'message with crlf at max'        => [ 'message', implode( "\r\n", array_fill( 0, 20, str_repeat( 'z', 9 ) ) ) ],
 			'number too long to show'         => [ 'quantity', '∞' ],
+			'optional phone empty'            => [ 'phone', '' ],
+			'phone short country number'      => [ 'phone', '+6834001' ],
+			'optional url empty'              => [ 'website', '' ],
+			'url without scheme'              => [ 'website', 'example.com' ],
+			'url in capitals'                 => [ 'website', 'HTTP://WWW.EXAMPLE.COM' ],
+			'url with ip port path and query' => [ 'website', 'http://192.168.1.1:8080/a/b.html?x=1&y=2#top' ],
 		];
 	}
 
@@ -318,6 +338,29 @@ class Test_Field_Rules extends SRFM_Unit_Test_Case {
 
 		$this->assertSame( [], Field_Validation::validate_form_data( [ $key => $default ], $form_id, [ $key => $default ] ) );
 		$this->assertNotEmpty( Field_Validation::validate_form_data( [ $key => $default . 'x' ], $form_id, [ $key => $default . 'x' ] ) );
+	}
+
+	/**
+	 * url.js checks the format on the change event, so the field's own default,
+	 * which the visitor never changed, is submitted unchecked.
+	 */
+	public function test_url_default_is_not_format_checked() {
+		$form_id = $this->form( '<!-- wp:srfm/url {"block_id":"ud000001","slug":"site","label":"Site","defaultValue":"see our site"} /-->' );
+		$key     = $this->key( 'url', 'ud000001', 'Site', 'site' );
+
+		$this->assertSame( [], Field_Validation::validate_form_data( [ $key => 'see our site' ], $form_id, [ $key => 'see our site' ] ) );
+		$this->assertCount( 1, Field_Validation::validate_form_data( [ $key => 'typed text' ], $form_id, [ $key => 'typed text' ] ), 'The default only covers its own value.' );
+	}
+
+	/**
+	 * phone.js normalises a default number on load and flags an invalid one, so a
+	 * phone default is not exempt: the browser only ever posts E.164.
+	 */
+	public function test_phone_default_is_still_format_checked() {
+		$form_id = $this->form( '<!-- wp:srfm/phone {"block_id":"pd000001","slug":"tel","label":"Tel","defaultValue":"call me"} /-->' );
+		$key     = $this->key( 'phone', 'pd000001', 'Tel', 'tel' );
+
+		$this->assertCount( 1, Field_Validation::validate_form_data( [ $key => 'call me' ], $form_id, [ $key => 'call me' ] ) );
 	}
 
 	/**
@@ -396,6 +439,33 @@ class Test_Field_Rules extends SRFM_Unit_Test_Case {
 		$this->assertArrayHasKey( $pick, $check( [ $pick => 'A | B | C', $many => '' ] ), 'Above the maximum.' );
 		$this->assertArrayHasKey( $many, $check( [ $pick => '', $many => 'A | B' ] ), 'Dropdown above its maximum.' );
 		$this->assertSame( [], $check( [ $pick => '', $many => '' ] ), 'Optional fields left empty skip the limits, as in the browser.' );
+	}
+
+	/**
+	 * A number range of 0 is a limit; a cleared one (saved as null) is not.
+	 */
+	public function test_number_range_of_zero_is_a_limit() {
+		$form_id = $this->form(
+			'<!-- wp:srfm/number {"block_id":"nz000001","slug":"low","label":"Low","minValue":0,"maxValue":10} /-->'
+			. '<!-- wp:srfm/number {"block_id":"nz000002","slug":"high","label":"High","minValue":-10,"maxValue":0} /-->'
+			. '<!-- wp:srfm/number {"block_id":"nz000003","slug":"open","label":"Open","minValue":null,"maxValue":null} /-->'
+			. '<!-- wp:srfm/number {"block_id":"nz000004","slug":"flip","label":"Flip","minValue":0,"maxValue":-5} /-->'
+		);
+		$low  = $this->key( 'number', 'nz000001', 'Low', 'low' );
+		$high = $this->key( 'number', 'nz000002', 'High', 'high' );
+		$open = $this->key( 'number', 'nz000003', 'Open', 'open' );
+		$flip = $this->key( 'number', 'nz000004', 'Flip', 'flip' );
+
+		$check = static function ( $values ) use ( $form_id ) {
+			return Field_Validation::validate_form_data( $values, $form_id, $values );
+		};
+
+		$this->assertSame( [], $check( [ $low => '0', $high => '0', $open => '-99' ] ), 'The bounds themselves pass.' );
+		$this->assertArrayHasKey( $low, $check( [ $low => '-2', $high => '', $open => '' ] ), 'Below a minimum of 0.' );
+		$this->assertArrayHasKey( $high, $check( [ $low => '', $high => '2', $open => '' ] ), 'Above a maximum of 0.' );
+		$this->assertSame( [], $check( [ $low => '', $high => '', $open => '-99' ] ), 'A cleared range is no limit.' );
+		$this->assertSame( [], $check( [ $flip => '-10' ] ), 'A minimum above the maximum is dropped, so the field stays submittable.' );
+		$this->assertArrayHasKey( $flip, $check( [ $flip => '-2' ] ), 'The maximum still applies.' );
 	}
 
 	/**

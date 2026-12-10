@@ -551,6 +551,20 @@ const TemplatePreview = ( {
 		() => resolveLook( {}, template.theme, themePresets ),
 		[ template.theme, themePresets ]
 	);
+	// A template with a look of its own (Secret Santa) paints its own page
+	// color behind the form, unless another color style has been picked.
+	// A template with looks to choose from (Christmas, New Year) paints the
+	// chosen one's.
+	const looks = template.looks || [];
+	const chosenLook =
+		looks.find( ( item ) => item.id === style.look ) ||
+		looks.find( ( item ) => item.id === template.default_look ) ||
+		looks[ 0 ];
+	const ownPage = chosenLook
+		? chosenLook.own && chosenLook.page
+		: template.page_color;
+	const stagePage =
+		ownPage && ! style.preset && ! style.background ? ownPage : look.page;
 	// Colors only change from the Customize panel, so the preview gets ready
 	// to restyle once it has been open.
 	const canRestyle = showPanel && ! template.is_locked;
@@ -714,13 +728,19 @@ const TemplatePreview = ( {
 			  }
 			: {};
 
+	// A seasonal preview's theme counts as chosen even when left untouched.
 	const use = () =>
-		onUse( template, style, {
-			enableSpamProtection: showSpamOption && protectFromSpam,
-			messages: canEditMessages
-				? buildMessageChanges( template.messages, messageValues )
-				: undefined,
-		} );
+		onUse(
+			template,
+			! style.look && template.default_look
+				? { ...style, look: template.default_look }
+				: style,
+			{
+				enableSpamProtection: showSpamOption && protectFromSpam,
+				messages: canEditMessages
+					? buildMessageChanges( template.messages, messageValues )
+					: undefined,
+			} );
 
 	const openFullScreen = () => {
 		setTab( 'form' );
@@ -735,6 +755,9 @@ const TemplatePreview = ( {
 			style={ style }
 			theme={ template.theme }
 			presets={ presets }
+			looks={ template.looks }
+			defaultLook={ template.default_look }
+			ownLook={ !! ownPage }
 			onChange={ setStyle }
 			className={
 				isNarrow
@@ -981,7 +1004,7 @@ const TemplatePreview = ( {
 								fullScreen &&
 									'fixed inset-0 z-50 pt-16 rounded-none border-0'
 							) }
-							style={ { background: look.page } }
+							style={ { background: stagePage } }
 							role={ fullScreen ? 'region' : undefined }
 							aria-label={
 								fullScreen
@@ -1044,7 +1067,7 @@ const TemplatePreview = ( {
 						>
 							<div
 								className={ cn( stageClass, 'flex overflow-y-auto' ) }
-								style={ { background: look.page } }
+								style={ { background: stagePage } }
 							>
 								<div className="m-auto w-full px-3 sm:px-6 py-8 sm:py-10">
 									<ThankYouPanel
@@ -1066,7 +1089,7 @@ const TemplatePreview = ( {
 						>
 							<div
 								className={ cn( stageClass, 'flex overflow-y-auto' ) }
-								style={ { background: look.page } }
+								style={ { background: stagePage } }
 							>
 								<div className="m-auto w-full px-3 sm:px-6 py-8 sm:py-10">
 									<EmailsPanel

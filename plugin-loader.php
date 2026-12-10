@@ -19,7 +19,6 @@ use SRFM\Inc\Abilities\Abilities_Registrar;
 use SRFM\Inc\Activator;
 use SRFM\Inc\Admin\Editor_Nudge;
 use SRFM\Inc\Admin\Html_Form_Detector;
-use SRFM\Inc\Admin\Promotion;
 use SRFM\Inc\Admin_Ajax;
 use SRFM\Inc\AI_Form_Builder\AI_Auth;
 use SRFM\Inc\AI_Form_Builder\AI_Form_Builder;
@@ -46,6 +45,7 @@ use SRFM\Inc\Form_Views;
 use SRFM\Inc\Forms_Data;
 use SRFM\Inc\Frontend_Assets;
 use SRFM\Inc\Generate_Form_Markup;
+use SRFM\Inc\Get_Started;
 use SRFM\Inc\Global_Settings\Email_Summary;
 use SRFM\Inc\Global_Settings\Global_Settings;
 use SRFM\Inc\Global_Settings\Global_Settings_Defaults;
@@ -324,6 +324,7 @@ class Plugin_Loader {
 		Create_New_Form::get_instance();
 		Form_Templates::get_instance();
 		Form_Start::get_instance();
+		Get_Started::get_instance();
 		Global_Settings::get_instance();
 		Global_Settings_Defaults::get_instance();
 		// The summary reports stored entries, so it has nothing to send without them.
@@ -348,7 +349,6 @@ class Plugin_Loader {
 		AI_Auth::get_instance();
 		Updater::get_instance();
 		Onboarding::get_instance();
-		Promotion::get_instance();
 		DatabaseRegister::init();
 		Form_Restriction::get_instance();
 		Abilities_Registrar::get_instance();

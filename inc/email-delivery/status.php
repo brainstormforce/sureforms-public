@@ -260,7 +260,7 @@ class Status {
 	 * Stored send outcomes with defaults filled in.
 	 *
 	 * @since 2.12.9
-	 * @return array{last_result:string,last_success_at:int,last_failure_at:int,last_failure_form_id:int,last_failure_reason:string,last_failure_mailer:string,last_failure_entry_saved:bool,consecutive_failures:int,suremail_connected_at:int,suremail_lost_at:int,open_forms:array<int,int>,open_details:array<int,array{reason:string,mailer:string,entry_saved:bool}>}
+	 * @return array{last_result:string,last_success_at:int,last_failure_at:int,last_failure_form_id:int,last_failure_reason:string,last_failure_mailer:string,last_failure_entry_saved:bool,consecutive_failures:int,suremail_connected_at:int,suremail_lost_at:int,suremail_connections:int,open_forms:array<int,int>,open_details:array<int,array{reason:string,mailer:string,entry_saved:bool}>}
 	 */
 	public static function get_outcomes() {
 		$stored = get_option( self::OUTCOMES_OPTION, [] );
@@ -277,6 +277,9 @@ class Status {
 			'consecutive_failures'     => isset( $stored['consecutive_failures'] ) ? absint( $stored['consecutive_failures'] ) : 0,
 			'suremail_connected_at'    => isset( $stored['suremail_connected_at'] ) ? absint( $stored['suremail_connected_at'] ) : 0,
 			'suremail_lost_at'         => isset( $stored['suremail_lost_at'] ) ? absint( $stored['suremail_lost_at'] ) : 0,
+			// -1 until first seen, so a site updating to this does not read its
+			// existing connections as newly added.
+			'suremail_connections'     => isset( $stored['suremail_connections'] ) ? absint( $stored['suremail_connections'] ) : -1,
 			'open_forms'               => self::read_open_forms( $stored ),
 			'open_details'             => self::read_open_details( $stored ),
 		];
@@ -507,15 +510,32 @@ class Status {
 	 * @return bool Whether a previously seen connection is gone.
 	 */
 	private static function track_suremail_connection( array &$outcomes, $connections, $at = null ) {
-		$seen = ! empty( $outcomes['suremail_connected_at'] );
+		$seen  = ! empty( $outcomes['suremail_connected_at'] );
+		$known = Helper::get_integer_value( $outcomes['suremail_connections'] );
 
 		if ( $connections > 0 ) {
-			if ( ! $seen || ! empty( $outcomes['suremail_lost_at'] ) ) {
+			// A first connection, one restored after being lost, or one more than
+			// before: another provider added, often to replace one that cannot send
+			// (PHP mail() on a host that blocks it). Failures before it belonged to
+			// the setup it changed.
+			$added = $known >= 0 && $connections > $known;
+			if ( ! $seen || ! empty( $outcomes['suremail_lost_at'] ) || $added ) {
 				$outcomes['suremail_connected_at'] = null === $at ? time() : (int) $at;
 				$outcomes['suremail_lost_at']      = 0;
+				$outcomes['suremail_connections']  = $connections;
+				update_option( self::OUTCOMES_OPTION, $outcomes, false );
+			} elseif ( $known !== $connections ) {
+				$outcomes['suremail_connections'] = $connections;
 				update_option( self::OUTCOMES_OPTION, $outcomes, false );
 			}
 			return false;
+		}
+
+		if ( 0 !== $known ) {
+			$outcomes['suremail_connections'] = 0;
+			if ( ! $seen ) {
+				update_option( self::OUTCOMES_OPTION, $outcomes, false );
+			}
 		}
 
 		if ( ! $seen ) {
@@ -524,6 +544,8 @@ class Status {
 
 		if ( empty( $outcomes['suremail_lost_at'] ) ) {
 			$outcomes['suremail_lost_at'] = time();
+			update_option( self::OUTCOMES_OPTION, $outcomes, false );
+		} elseif ( 0 !== $known ) {
 			update_option( self::OUTCOMES_OPTION, $outcomes, false );
 		}
 		return true;

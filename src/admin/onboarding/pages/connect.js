@@ -82,7 +82,14 @@ const Connect = () => {
 						? __( 'Continue', 'sureforms' )
 						: __( 'Connect and Activate AI', 'sureforms' ),
 				} }
-				skipProps={ { onClick: handleSkip } }
+				// AI is optional: skipping it is a full, visible choice, not a
+				// faint link.
+				skipProps={ {
+					onClick: handleSkip,
+					text: __( 'Continue without AI', 'sureforms' ),
+					variant: 'outline',
+					className: '',
+				} }
 			/>
 		</div>
 	);
