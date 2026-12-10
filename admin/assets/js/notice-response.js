@@ -49,9 +49,14 @@
 		body.append( 'notice_id', noticeId );
 		body.append( 'button', button );
 
-		fetch( srfmNoticeResponse.ajaxurl, { method: 'POST', body } ).catch(
-			() => {}
-		);
+		// keepalive: a click on a link (the festive notice's "Browse holiday
+		// templates") navigates away, which would otherwise cancel the request.
+		fetch( srfmNoticeResponse.ajaxurl, {
+			method: 'POST',
+			credentials: 'same-origin',
+			keepalive: true,
+			body,
+		} ).catch( () => {} );
 	}
 
 	// Action-item notices declare what to record on the element itself, so a new

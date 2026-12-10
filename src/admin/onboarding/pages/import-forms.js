@@ -1,10 +1,11 @@
 /**
  * ImportForms — the conditional onboarding step that detects existing form
- * plugins (CF7, WPForms, Gravity Forms, Ninja Forms) and offers to import
+ * plugins (CF7, WPForms, Gravity Forms, Ninja Forms, Fluent Forms) and offers to import
  * them into SureForms in one click.
  *
- * The step is registered between `/onboarding/premium-features` and
- * `/onboarding/cache-conflict` and is **hidden silently** when:
+ * The step comes after Welcome and takes the Goal step's place: "Create a
+ * new form instead" moves on to Goal, and after an import the setup closes
+ * on the forms list. It is **hidden silently** when:
  *  - the migration sources REST call fails, OR
  *  - no source plugin is installed, OR
  *  - all installed sources have zero forms.
@@ -18,7 +19,7 @@
 
 import { Container, Text, Loader, Alert } from '@bsf/force-ui';
 import { __, _n, sprintf } from '@wordpress/i18n';
-import { useState, useMemo, useEffect } from '@wordpress/element';
+import { useState, useMemo, useEffect, useRef } from '@wordpress/element';
 import { CheckCircle2 } from 'lucide-react';
 import { Divider, Header } from '../components';
 import NavigationButtons from '../components/navigation-buttons';
@@ -26,6 +27,7 @@ import SourceMigrationCard from '../components/source-migration-card';
 import { useOnboardingState } from '../onboarding-state';
 import { useOnboardingNavigation } from '../hooks';
 import { importForms } from '@Admin/settings/migration/api';
+import finishSetup from '../finish-setup';
 
 const ImportForms = () => {
 	const [ onboardingState, actions ] = useOnboardingState();
@@ -126,6 +128,9 @@ const ImportForms = () => {
 		);
 	}, [ selectedSource, selectedFormCount ] );
 
+	// The setup-finish request started when an import succeeds.
+	const finished = useRef( Promise.resolve() );
+
 	const handleImport = async () => {
 		if ( ! selectedSource || status === 'importing' ) {
 			return;
@@ -151,6 +156,12 @@ const ImportForms = () => {
 			);
 			setResult( res );
 			setStatus( 'success' );
+			// Setup is done once the forms are in, however the owner leaves
+			// this screen; otherwise the dashboard would reopen the setup.
+			finished.current = finishSetup( onboardingState.analytics, {
+				goal: '',
+				setupChoice: 'import',
+			} ).catch( () => {} );
 			actions.setMigrationResult( selectedSource.key, {
 				imported: ( res?.imported || [] ).length,
 				failed: ( res?.failed || [] ).length,
@@ -175,6 +186,21 @@ const ImportForms = () => {
 
 	const handleContinue = () => {
 		navigateToNextRoute();
+	};
+
+	// After an import: one form opens in the editor to review and publish
+	// (its after-publish checklist follows); several open the forms list.
+	const [ opening, setOpening ] = useState( false );
+	const importedForms = result?.imported || [];
+	const openImportedForms = () => {
+		setOpening( true );
+		const single =
+			1 === importedForms.length ? importedForms[ 0 ]?.edit_url : '';
+		finished.current.then( () => {
+			window.location.href =
+				single ||
+				`${ srfm_admin.site_url }/wp-admin/admin.php?page=sureforms_forms`;
+		} );
 	};
 
 	const handleRetry = () => {
@@ -297,8 +323,12 @@ const ImportForms = () => {
 				<Divider />
 				<NavigationButtons
 					continueProps={ {
-						onClick: handleContinue,
-						text: __( 'Continue', 'sureforms' ),
+						onClick: openImportedForms,
+						text:
+							1 === importedForms.length
+								? __( 'Review and publish it', 'sureforms' )
+								: __( 'Open your imported forms', 'sureforms' ),
+						disabled: opening,
 					} }
 				/>
 			</div>
@@ -337,12 +367,14 @@ const ImportForms = () => {
 				) ) }
 			</div>
 
-			<Text size={ 13 } color="secondary">
-				{ __(
-					'Importing more than one plugin? You can import additional sources later from Settings → Migration.',
+			<Alert
+				variant="info"
+				title={ __( 'Importing more than one plugin?', 'sureforms' ) }
+				content={ __(
+					'You can import additional sources later from Settings → Migration.',
 					'sureforms'
 				) }
-			</Text>
+			/>
 
 			{ status === 'error' && (
 				<Alert
@@ -358,7 +390,7 @@ const ImportForms = () => {
 				backProps={ { onClick: navigateToPreviousRoute } }
 				skipProps={ {
 					onClick: handleSkip,
-					text: __( "I'll do this later", 'sureforms' ),
+					text: __( 'Create a new form instead', 'sureforms' ),
 				} }
 				continueProps={ {
 					onClick: status === 'error' ? handleRetry : handleImport,

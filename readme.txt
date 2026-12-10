@@ -2,9 +2,9 @@
 Contributors: brainstormforce
 Tags: forms, ai forms, contact form, form builder, payment form
 Requires at least: 6.4
-Tested up to: 7.1.5
+Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 2.14.3
+Stable tag: 2.14.5
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -133,7 +133,15 @@ Customize colors, typography, spacing, borders, field appearance, buttons, and l
 
 #### Form Import Tools
 
-Move supported forms into SureForms instead of rebuilding everything manually. Imported forms remain editable inside the WordPress block editor.
+Move your existing forms into SureForms instead of rebuilding everything manually. SureForms can import forms from:
+
+-   Contact Form 7
+-   WPForms
+-   Gravity Forms
+-   Ninja Forms
+-   Fluent Forms
+
+Imported forms remain editable inside the WordPress block editor.
 
 #### Built-In Translations
 
@@ -146,6 +154,7 @@ SureForms includes built-in translations for:
 -   Dutch
 -   Polish
 -   Portuguese
+-   Japanese
 
 SureForms is also translation-ready and works with multilingual tools such as WPML, Polylang, and TranslatePress. See SureForms in the [WPML compatibility directory](https://wpml.org/plugin/sureforms/).
 
@@ -426,15 +435,22 @@ Visit the [SureForms features page](https://sureforms.com/features/?utm_source=w
 You can report security issues through our [Bug Bounty Program](https://brainstormforce.com/bug-bounty-program/). We collaborate with Patchstack to validate, triage, and handle security reports.
 
 == Changelog ==
+= 2.14.5 - 9th December 2026 =
+* New: Added festive form templates.
+* New: Guided setup and a Get started checklist to launch your first form faster.
+* Improvement: Added autocomplete attributes and error states to form fields for better accessibility.
+* Fix: Resolved an issue where popup forms could submit twice.
+* Fix: Resolved an issue where the phone field lost its default country.
+* Fix: Resolved an issue where a minimum or maximum value of 0 on the Number field was ignored.
+* Fix: Resolved an issue where the Phone and URL fields accepted an invalid number or URL sent directly to the server.
+* Fix: Updated outdated country names and their sort order in the country list.
+= 2.14.4 - 3rd December 2026 =
+* New: Import your Fluent Forms into SureForms.
+* Improvement: Added compatibility with WordPress 7.2.
+* Improvement: Added Japanese language support.
+* Fix: This update addressed a security bug. Props to AndrewN from Patchstack for reporting it responsibly to our team.
 = 2.14.3 - 26th November 2026 =
 * Fix: Security hardening improvements.
-= 2.14.2 - 24th November 2026 =
-* Fix: Apple Pay no longer shows "Unable to show Apple Pay" on sites where form checks take a moment to finish.
-* Fix: The Convert to SureForms button now appears on Custom HTML blocks that contain a form on WordPress 7.1 and later.
-* Fix: This update addressed security bugs. Props to dzaku and Santh from Patchstack for reporting them responsibly to our team.
-= 2.14.1 - 19th November 2026 =
-* Fix: This update addressed a security bug. Props to Dthangws from Patchstack for reporting it responsibly to our team.
-* Fix: WPML sites now send translated notification emails and redirect to the translated thank-you page.
 The full changelog is available [here](https://sureforms.com/whats-new/?utm_source=wordpress.org&utm_medium=whats_new).
 
 == Upgrade Notice ==

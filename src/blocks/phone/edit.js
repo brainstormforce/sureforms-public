@@ -21,6 +21,7 @@ import { FieldsPreview } from '../FieldsPreview.jsx';
 import { useErrMessage } from '@Blocks/util';
 import ConditionalLogic from '@Components/conditional-logic';
 import { afterAttributePanelBody } from '@Components/hooks';
+import AutocompleteControl from '@Components/autocomplete-control';
 import countries from './countries.json';
 import Select from 'react-select';
 
@@ -42,6 +43,7 @@ const Edit = ( props ) => {
 		countryFilterType,
 		includeCountries,
 		excludeCountries,
+		autocomplete,
 	} = attributes;
 	const currentFormId = useGetCurrentFormId( clientId );
 	const blockProps = useBlockProps( {
@@ -351,6 +353,11 @@ const Edit = ( props ) => {
 									) }
 								</div>
 							) }
+							<AutocompleteControl
+								value={ autocomplete }
+								setAttributes={ setAttributes }
+								tokens={ [ 'tel', 'off' ] }
+							/>
 						</SRFMAdvancedPanelBody>
 						{ afterAttributePanelBody( props ).map(
 							( panel ) => panel.component

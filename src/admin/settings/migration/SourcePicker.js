@@ -14,14 +14,14 @@ import { Button, Container, Table, Text } from '@bsf/force-ui';
 import { ArrowRight } from 'lucide-react';
 
 const SourcePicker = ( { sources, onSelect } ) => {
-	// Show only sources available on this site (an active plugin we support).
+	// Show only sources with importable data (an active plugin, or Fluent Forms tables left behind).
 	const available = sources.filter( ( s ) => s.installed );
 
 	if ( available.length === 0 ) {
 		return (
 			<Text size={ 14 } color="secondary">
 				{ __(
-					'No supported form plugins are active on this site. Activate one (such as Contact Form 7) with at least one form to import it into SureForms.',
+					'No forms to import were found on this site. Activate a supported form plugin (such as Contact Form 7 or Fluent Forms) with at least one form to import it into SureForms.',
 					'sureforms'
 				) }
 			</Text>

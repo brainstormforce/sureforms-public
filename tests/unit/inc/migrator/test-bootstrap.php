@@ -77,6 +77,7 @@ class Test_Bootstrap extends TestCase {
 		// plugins are active, both appear in the source list.
 		$keys = array_column( $data['sources'], 'key' );
 		$this->assertContains( 'cf7', $keys );
+		$this->assertContains( 'fluent', $keys );
 		$this->assertContains( 'wpforms', $keys );
 	}
 
@@ -172,5 +173,30 @@ class Test_Bootstrap extends TestCase {
 		$this->assertContains( '12', $out );
 		$this->assertContains( '34', $out );
 		$this->assertContains( 'abc-99', $out );
+	}
+
+	/**
+	 * Every source the migrator knows, keyed by source key, each an importer
+	 * that names its plugin.
+	 */
+	public function test_get_importers() {
+		$importers = $this->bootstrap()->get_importers();
+		$this->assertSame( [ 'cf7', 'wpforms', 'gravity', 'ninja', 'fluent' ], array_keys( $importers ) );
+		foreach ( $importers as $importer ) {
+			$this->assertInstanceOf( \SRFM\Inc\Migrator\Base_Migrator::class, $importer );
+			$this->assertNotSame( '', $importer->get_title() );
+		}
+		$this->assertSame( 'Fluent Forms', $importers['fluent']->get_title() );
+	}
+
+	/**
+	 * A known source key gives its importer; an unknown one gives null.
+	 */
+	public function test_get_importer() {
+		$bootstrap = $this->bootstrap();
+		$this->assertInstanceOf( \SRFM\Inc\Migrator\Importers\Wpforms_Importer::class, $bootstrap->get_importer( 'wpforms' ) );
+		$this->assertInstanceOf( \SRFM\Inc\Migrator\Importers\Wpforms_Importer::class, $bootstrap->get_importer( 'WPForms' ), 'Sanitized like a key.' );
+		$this->assertNull( $bootstrap->get_importer( 'typeform' ) );
+		$this->assertNull( $bootstrap->get_importer( '' ) );
 	}
 }

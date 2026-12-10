@@ -1,5 +1,7 @@
 export { default as OnboardingLayout } from './onboarding-layout';
+export { default as Ready } from './pages/ready';
 export { default as Welcome } from './pages/welcome';
+export { default as Goal } from './pages/goal';
 export { default as Connect } from './pages/connect';
 export { default as EmailDelivery } from './pages/email-delivery';
 export { default as PremiumFeatures } from './pages/premium-features';
