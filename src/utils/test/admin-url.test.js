@@ -46,10 +46,12 @@ describe( 'getAdminUrl', () => {
 
 describe( 'admin URLs in src/ and modules/', () => {
 	const ROOT = path.resolve( __dirname, '../../..' );
-	// A root-relative '/wp-admin…' literal (also as a pathname to compare
-	// against), or one appended to location.origin / location.host.
+	// A root-relative '/wp-admin…' or '/wp-json…' literal (also as a pathname to
+	// compare against), or one appended to location.origin / location.host.
+	// REST URLs come from rest_url() / apiFetch paths, admin URLs from
+	// getAdminUrl().
 	const ROOT_RELATIVE =
-		/(['"`])\/wp-admin\b|location\.(origin|host)\s*\}?\s*\+?\s*['"`]?\/wp-admin\b/;
+		/(['"`])\/wp-(admin|json)\b|location\.(origin|host)\s*\}?\s*\+?\s*['"`]?\/wp-(admin|json)\b/;
 
 	const sourceFiles = ( dir ) =>
 		fs.readdirSync( dir, { withFileTypes: true } ).flatMap( ( entry ) => {
