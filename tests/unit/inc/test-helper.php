@@ -2842,6 +2842,26 @@ class Test_Helper extends TestCase {
     }
 
     /**
+     * The filter is shared with Pro, which also lists CDN country headers in it. A
+     * listed header holding a country code is not an IP and is skipped.
+     */
+    public function test_get_visitor_ip_skips_listed_country_header() {
+        $this->clear_ip_server_vars();
+        $_SERVER['HTTP_CF_IPCOUNTRY']     = 'PL';
+        $_SERVER['HTTP_CF_CONNECTING_IP'] = '198.51.100.16';
+        $_SERVER['REMOTE_ADDR']           = '203.0.113.45';
+        $trust                            = $this->trust_proxy_headers( [ 'HTTP_CF_IPCOUNTRY', 'HTTP_CF_CONNECTING_IP' ] );
+
+        try {
+            $this->assertSame( '198.51.100.16', Helper::get_visitor_ip() );
+        } finally {
+            remove_filter( 'srfm_trusted_proxy_headers', $trust );
+            unset( $_SERVER['HTTP_CF_IPCOUNTRY'] );
+            $this->clear_ip_server_vars();
+        }
+    }
+
+    /**
      * Test get_visitor_ip returns empty string when no IP is available.
      */
     public function test_get_visitor_ip_returns_empty_when_unavailable() {
@@ -3156,9 +3176,6 @@ class Test_Helper extends TestCase {
     }
 
     /**
-     * Clear all IP-related $_SERVER variables for a clean test state.
-     */
-    /**
      * Register a srfm_trusted_proxy_headers callback returning $headers.
      *
      * @param mixed $headers Filter return value.
@@ -3172,6 +3189,9 @@ class Test_Helper extends TestCase {
         return $callback;
     }
 
+    /**
+     * Clear all IP-related $_SERVER variables for a clean test state.
+     */
     private function clear_ip_server_vars() {
         unset(
             $_SERVER['HTTP_CF_CONNECTING_IP'],

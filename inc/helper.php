@@ -2773,9 +2773,13 @@ class Helper {
 	 */
 	public static function get_visitor_ip() {
 		/**
-		 * Filters the $_SERVER keys of forwarded-client-IP headers set by a trusted
-		 * reverse proxy or CDN, e.g. [ 'HTTP_CF_CONNECTING_IP' ]. List only headers
-		 * that the proxy always sets, replacing any value sent by the client.
+		 * Filters the $_SERVER keys of request headers set by a trusted reverse proxy or
+		 * CDN, e.g. [ 'HTTP_CF_CONNECTING_IP' ]. Headers are read in the order listed; the
+		 * first entry of a comma-separated value is used, and a value that is not a valid
+		 * IP address is skipped. List only headers the proxy always sets, replacing any
+		 * value sent by the client: a proxy that appends to X-Forwarded-For leaves the
+		 * client's own value first. Shared with SureForms Pro, whose form restrictions
+		 * also read a listed CDN country header such as 'HTTP_CF_IPCOUNTRY'.
 		 *
 		 * @since x.x.x
 		 *
