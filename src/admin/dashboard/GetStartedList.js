@@ -236,7 +236,7 @@ const lockReason = ( item, all ) => {
  * is done it shows as its own prompt. Minimize folds the list to one line
  * that keeps the next step in view; the site remembers it.
  *
- * @since x.x.x
+ * @since 2.14.5
  */
 const GetStartedList = () => {
 	const [ state, setState ] = useState( srfm_admin?.get_started || {} );

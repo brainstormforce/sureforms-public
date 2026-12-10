@@ -110,7 +110,7 @@ const getPrompt = ( goal, site ) => {
  * The template library, asked for once per page: the Goal step starts the
  * request so the Ready step usually has it by the time it opens.
  *
- * @since x.x.x
+ * @since 2.14.5
  */
 let templatesRequest = null;
 export const loadTemplates = () => {
@@ -169,7 +169,7 @@ const preloadPictures = ( list, wait = 2000 ) =>
 /**
  * Starts loading a goal's templates and first pictures as soon as it is picked.
  *
- * @since x.x.x
+ * @since 2.14.5
  * @param {string} goal Goal id.
  */
 export const prefetchGoal = ( goal ) => {
@@ -208,7 +208,7 @@ const CardPlaceholder = () => (
  * filled in. Picking either closes the setup and opens the new form in the
  * editor.
  *
- * @since x.x.x
+ * @since 2.14.5
  */
 const Ready = () => {
 	const { navigateToPreviousRoute } = useOnboardingNavigation();

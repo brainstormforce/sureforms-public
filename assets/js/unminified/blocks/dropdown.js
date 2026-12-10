@@ -50,24 +50,26 @@ function initializeDropdown() {
 				plugins: [ 'remove_button', 'clear_button' ], // Adding remove button to the selected options and clear button for the dropdown.
 				openOnFocus: false, // Stop the dropdown from opening on focus.
 				/**
-				 * Mirror the select's aria-describedby onto the search input, so the error
-				 * (linked only while shown) and the help text are announced on focus.
+				 * Mirror the select's aria-describedby and aria-invalid onto the search
+				 * input, so the error (linked only while shown), the invalid state and
+				 * the help text are announced on focus.
 				 *
 				 * If there are selected options, announce them on field focus.
 				 */
 				onFocus() {
-					const describedBy =
-						element.getAttribute( 'aria-describedby' );
-					if ( describedBy ) {
-						tomInputInstance.control_input.setAttribute(
-							'aria-describedby',
-							describedBy
-						);
-					} else {
-						tomInputInstance.control_input.removeAttribute(
-							'aria-describedby'
-						);
-					}
+					[ 'aria-describedby', 'aria-invalid' ].forEach( ( attr ) => {
+						const value = element.getAttribute( attr );
+						if ( value ) {
+							tomInputInstance.control_input.setAttribute(
+								attr,
+								value
+							);
+						} else {
+							tomInputInstance.control_input.removeAttribute(
+								attr
+							);
+						}
+					} );
 					if (
 						tomInputInstance.hasOptions &&
 						tomInputInstance.items

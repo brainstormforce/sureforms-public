@@ -221,6 +221,9 @@ const usePreviewRestyle = ( {
 		if (
 			isOriginal &&
 			probe &&
+			// A look of the template's own brings its own stylesheet, which
+			// only a new render loads.
+			! style.look &&
 			restyleDocument(
 				readDocument( nodes.current[ shown ] ),
 				renderedLook,
@@ -270,6 +273,7 @@ const usePreviewRestyle = ( {
 		needsProbe,
 		renderedLook,
 		look,
+		style.look,
 		url,
 		frames,
 		shown,

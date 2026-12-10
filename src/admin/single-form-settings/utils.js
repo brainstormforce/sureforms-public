@@ -107,7 +107,7 @@ export const validateClassName = ( className ) => {
  * here is the same as clicking its close button: WordPress remembers it per
  * user, as it does when the tour is closed by hand.
  *
- * @since x.x.x
+ * @since 2.14.5
  */
 export const closeWelcomeGuide = () => {
 	const preferences = select( 'core/preferences' );
