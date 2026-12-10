@@ -19,6 +19,7 @@ import { FieldsPreview } from '../FieldsPreview.jsx';
 import { useErrMessage } from '@Blocks/util';
 import ConditionalLogic from '@Components/conditional-logic';
 import { afterAttributePanelBody } from '@Components/hooks';
+import AutocompleteControl from '@Components/autocomplete-control';
 
 const Edit = ( props ) => {
 	const { attributes, setAttributes, clientId } = props;
@@ -37,6 +38,7 @@ const Edit = ( props ) => {
 		preview,
 		className,
 		readOnly,
+		autocomplete,
 	} = attributes;
 	const currentFormId = useGetCurrentFormId( clientId );
 	const blockProps = useBlockProps( {
@@ -179,6 +181,11 @@ const Edit = ( props ) => {
 								onChange={ ( checked ) =>
 									setAttributes( { isConfirmEmail: checked } )
 								}
+							/>
+							<AutocompleteControl
+								value={ autocomplete }
+								setAttributes={ setAttributes }
+								tokens={ [ 'email', 'off' ] }
 							/>
 						</SRFMAdvancedPanelBody>
 						{ afterAttributePanelBody( props ).map(

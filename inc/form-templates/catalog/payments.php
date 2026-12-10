@@ -26,6 +26,15 @@ $symbol    = Catalog::currency_symbol();
 $money     = [ Catalog::class, 'money' ];
 $setup     = [ 'stripe', 'paypal' ];
 
+// A festive theme's card: drawn by its stylesheet, so no padding of its own.
+$holiday_box = [];
+foreach ( [ 'top', 'right', 'bottom', 'left' ] as $side ) {
+	$holiday_box[ 'form_padding_' . $side ]               = 0;
+	$holiday_box[ 'instant_form_padding_' . $side ]       = 0;
+	$holiday_box[ 'form_border_radius_' . $side ]         = 28;
+	$holiday_box[ 'instant_form_border_radius_' . $side ] = 28;
+}
+
 /*
  * A payment field. Stripe takes the payment on every plan; with SureForms
  * Business the visitor can also pay with PayPal.
@@ -97,8 +106,37 @@ return [
 		'icon'          => 'hand-heart',
 		'setup'         => $setup,
 		'title'         => __( 'Donation Form', 'sureforms' ),
-		'description'   => __( 'Accept one-time or monthly donations from supporters.', 'sureforms' ),
+		'description'   => __( 'Accept one-time or monthly donations from supporters. Includes a Christmas theme.', 'sureforms' ),
+		// Featured for the holidays, opening in its Christmas theme.
+		'season'        => [
+			'from'    => '12-01',
+			'to'      => '01-01',
+			'look'    => 'christmas',
+			'picture' => 'donation-form-christmas.webp',
+		],
 		'submit_text'   => __( 'Donate now', 'sureforms' ),
+		// Classic is the template's own look. The Christmas theme is about
+		// giving: gold hearts, candlelight and a crimson Donate button.
+		'looks'         => [
+			'classic'   => [
+				'label' => __( 'Classic', 'sureforms' ),
+			],
+			'christmas' => [
+				'label'        => __( 'Christmas', 'sureforms' ),
+				'colors'       => [
+					'page'    => '#4E0D1A',
+					'primary' => '#B3122B',
+					'text'    => '#2B1A14',
+				],
+				'styling'      => $holiday_box,
+				'instant_form' => [
+					'enable_instant_form'           => true,
+					'form_container_width'          => 680,
+					'use_banner_as_page_background' => false,
+				],
+				'custom_css'   => Catalog::css( 'donation-christmas' ),
+			],
+		],
 		'fields'        => [
 			$c['first_name'],
 			$c['last_name'],
@@ -107,7 +145,7 @@ return [
 				Catalog::field(
 					'multi-choice',
 					'amount',
-					__( 'Choose an amount', 'sureforms' ),
+					__( 'How much would you like to give?', 'sureforms' ),
 					true,
 					$priced_options( [ [ $money( 25 ), 25 ], [ $money( 50 ), 50 ], [ $money( 100 ), 100 ], [ $money( 250 ), 250 ] ] )
 				),
@@ -120,6 +158,8 @@ return [
 					'paymentType'                     => 'both',
 					'oneTimeLabel'                    => __( 'Give once', 'sureforms' ),
 					'subscriptionLabel'               => __( 'Give monthly', 'sureforms' ),
+					// Donors can't cancel a subscription themselves: the site owner does.
+					'helpText'                        => __( 'You can stop a monthly gift anytime by contacting us.', 'sureforms' ),
 					'defaultPaymentChoice'            => 'one-time',
 					'amountType'                      => 'variable',
 					'variableAmountField'             => 'amount',
@@ -136,7 +176,7 @@ return [
 					'customerEmailField'              => 'email',
 				]
 			),
-			Catalog::attrs( Catalog::field( 'textarea', 'dedication', __( 'Dedicate your gift', 'sureforms' ), false, [ 'placeholder' => __( 'Optional: in honor or memory of someone, or a note for our team', 'sureforms' ) ] ), [ 'rows' => 2 ] ),
+			Catalog::attrs( Catalog::field( 'textarea', 'dedication', __( 'Dedicate your gift (optional)', 'sureforms' ), false, [ 'placeholder' => __( 'In honor or memory of someone, or a note for our team', 'sureforms' ) ] ), [ 'rows' => 2 ] ),
 			Catalog::field( 'checkbox', 'anonymous', __( 'Keep my donation anonymous', 'sureforms' ) ),
 			$c['consent'],
 		],

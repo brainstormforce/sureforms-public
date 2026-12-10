@@ -55,6 +55,19 @@ class Test_Catalog extends TestCase {
 		}
 	}
 
+	public function test_css() {
+		foreach ( [ 'secret-santa', 'rsvp-christmas', 'rsvp-new-year', 'donation-christmas', 'order-christmas', 'vendor-christmas' ] as $name ) {
+			$css = Catalog::css( $name );
+			$this->assertStringContainsString( 'form.srfm-form', $css, $name );
+			// Nothing is forced, so the form's own style settings can still change it.
+			$this->assertStringNotContainsString( 'important', $css, $name );
+			// Saved as custom CSS, which goes through wp_strip_all_tags().
+			$this->assertSame( trim( $css ), trim( wp_strip_all_tags( $css ) ), $name );
+		}
+		$this->assertSame( '', Catalog::css( 'no-such-theme' ) );
+		$this->assertSame( '', Catalog::css( '../catalog' ) );
+	}
+
 	public function test_currency_symbol() {
 		$this->with_currency( 'USD', fn() => $this->assertSame( '$', Catalog::currency_symbol() ) );
 		$this->with_currency( 'EUR', fn() => $this->assertSame( '€', Catalog::currency_symbol() ) );

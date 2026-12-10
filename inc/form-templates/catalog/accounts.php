@@ -24,6 +24,15 @@ if ( ! defined( 'ABSPATH' ) ) {
 $c         = Catalog::common_fields();
 $no_search = [ 'searchable' => false ];
 
+// A festive theme's card: drawn by its stylesheet, so no padding of its own.
+$holiday_box = [];
+foreach ( [ 'top', 'right', 'bottom', 'left' ] as $side ) {
+	$holiday_box[ 'form_padding_' . $side ]               = 0;
+	$holiday_box[ 'instant_form_padding_' . $side ]       = 0;
+	$holiday_box[ 'form_border_radius_' . $side ]         = 28;
+	$holiday_box[ 'instant_form_border_radius_' . $side ] = 28;
+}
+
 /*
  * An image upload, such as a featured image or a logo.
  */
@@ -303,6 +312,152 @@ return [
 			'lines'    => [
 				__( 'Thank you for your catering order for {form:guests} guests, for {form:fulfilment} on {form:delivery-date} at {form:delivery-time}.', 'sureforms' ),
 				__( 'This is not a confirmation yet: we will check availability and reply with the total before we confirm.', 'sureforms' ),
+			],
+		],
+	],
+	// A small seller's order request for the holidays (gift boxes, treats,
+	// hampers): free, with Pro adding more items and a delivery-only address.
+	[
+		'id'            => 'holiday-order',
+		'preview_image' => 'holiday-order.webp',
+		'category'      => 'contact',
+		'theme'         => 'sand',
+		'icon'          => 'gift',
+		'title'         => __( 'Holiday Order', 'sureforms' ),
+		'description'   => __( 'Take orders for gift boxes, treats or hampers, for pickup or delivery. Includes Christmas and New Year themes.', 'sureforms' ),
+		// Featured for the holidays, opening in its Christmas theme.
+		'season'        => [
+			'from'    => '12-01',
+			'to'      => '01-01',
+			'look'    => 'christmas',
+			'picture' => 'holiday-order-christmas.webp',
+		],
+		'submit_text'   => __( 'Send my order', 'sureforms' ),
+		'looks'         => [
+			'classic'   => [
+				'label' => __( 'Classic', 'sureforms' ),
+			],
+			'christmas' => [
+				'label'        => __( 'Christmas', 'sureforms' ),
+				'colors'       => [
+					'page'    => '#F4E3C9',
+					'primary' => '#B3262B',
+					'text'    => '#2B1A14',
+				],
+				'styling'      => $holiday_box,
+				'instant_form' => [
+					'enable_instant_form'           => true,
+					'form_container_width'          => 680,
+					'use_banner_as_page_background' => false,
+				],
+				'custom_css'   => Catalog::css( 'order-christmas' ),
+			],
+			'new-year'  => [
+				'label'        => __( 'New Year', 'sureforms' ),
+				'colors'       => [
+					'page'       => '#11163B',
+					'primary'    => '#C99A2E',
+					'text'       => '#141A3A',
+					'on_primary' => '#1A1405',
+				],
+				'styling'      => $holiday_box,
+				'instant_form' => [
+					'enable_instant_form'           => true,
+					'form_container_width'          => 680,
+					'use_banner_as_page_background' => false,
+				],
+				'custom_css'   => Catalog::css( 'rsvp-new-year' ),
+			],
+		],
+		'fields'        => [
+			// What and how many first: the seller checks the order before the details.
+			Catalog::width(
+				Catalog::field(
+					'dropdown',
+					'item',
+					__( 'What would you like to order?', 'sureforms' ),
+					true,
+					array_merge(
+						Catalog::dropdown_options( [ __( 'Gift box', 'sureforms' ), __( 'Treat box', 'sureforms' ), __( 'Hamper', 'sureforms' ), __( 'Something else', 'sureforms' ) ] ),
+						[ 'placeholder' => __( 'Choose an item', 'sureforms' ) ]
+					)
+				),
+				75
+			),
+			Catalog::width( Catalog::attrs( Catalog::number_field( 'quantity', __( 'Quantity', 'sureforms' ), true, 1, 100 ), [ 'defaultValue' => '1' ] ), 25 ),
+			// With SureForms Business, room for a few more items in the same order.
+			Catalog::field(
+				'repeater',
+				'more-items',
+				__( 'Extra item', 'sureforms' ),
+				false,
+				[
+					'pro_tier'    => 'business',
+					'minItems'    => 1,
+					'maxItems'    => 10,
+					'innerFields' => [
+						Catalog::width( Catalog::field( 'input', 'extra-item', __( 'Item', 'sureforms' ), false, [ 'placeholder' => __( 'e.g. Holiday cookie tin', 'sureforms' ) ] ), 75 ),
+						Catalog::width( Catalog::number_field( 'extra-quantity', __( 'Quantity', 'sureforms' ), false, 1, 100 ), 25 ),
+					],
+				]
+			),
+			Catalog::attrs(
+				Catalog::field(
+					'multi-choice',
+					'fulfilment',
+					__( 'Pickup or delivery?', 'sureforms' ),
+					true,
+					Catalog::choice_options( [ __( 'Pickup', 'sureforms' ), __( 'Delivery', 'sureforms' ) ], true )
+				),
+				[ 'choiceWidth' => 50 ]
+			),
+			// A December date, for a holiday order.
+			array_merge(
+				Catalog::date_field( 'order-date', __( 'Preferred pickup or delivery date', 'sureforms' ), true, true ),
+				[ 'placeholder' => __( 'e.g. 25 December', 'sureforms' ) ]
+			),
+			// Free: always shown, for deliveries only. Pro shows it, required, only for deliveries.
+			Catalog::field(
+				'textarea',
+				'delivery-address',
+				__( 'Delivery address (for delivery only)', 'sureforms' ),
+				false,
+				[
+					'placeholder' => __( 'Street, city and ZIP code', 'sureforms' ),
+					'pro'         => [
+						'label'    => __( 'Delivery address', 'sureforms' ),
+						'required' => true,
+					],
+				]
+			),
+			Catalog::width( Catalog::field( 'input', 'name', __( 'Name', 'sureforms' ), true, [ 'placeholder' => __( 'Jane Smith', 'sureforms' ) ] ), 50 ),
+			Catalog::width( $c['email'], 50 ),
+			array_merge( $c['phone'], [ 'label' => __( 'Phone (optional)', 'sureforms' ) ] ),
+			Catalog::attrs(
+				Catalog::field( 'textarea', 'notes', __( 'Gift message or special requests (optional)', 'sureforms' ), false, [ 'placeholder' => __( 'A message for the card, allergies, packaging or delivery instructions', 'sureforms' ) ] ),
+				[ 'rows' => 3 ]
+			),
+			array_merge( $c['consent'], [ 'label' => __( 'I agree to have this website store my details so it can confirm my order.', 'sureforms' ) ] ),
+		],
+		// With SureForms Pro, the delivery address only shows for deliveries.
+		'conditions'    => [
+			'delivery-address' => [
+				'action' => 'show',
+				'logic'  => [ [ [ 'fulfilment', '==', __( 'Delivery', 'sureforms' ) ] ] ],
+			],
+		],
+		'confirmation'  => [
+			'heading' => __( 'Thanks for your order, {form:name}!', 'sureforms' ),
+			'text'    => __( 'We will check availability for {form:order-date} and email you at {form:email} to confirm your order, the total and how to pay.', 'sureforms' ),
+		],
+		'email_subject' => __( 'New order from {form:name}: {form:quantity} × {form:item} for {form:order-date}', 'sureforms' ),
+		'email_intro'   => __( '{form:name} ordered {form:quantity} × {form:item}, for {form:fulfilment} on {form:order-date}. Reply to confirm the order and its total.', 'sureforms' ),
+		'autoresponder' => [
+			'subject'  => __( 'We received your order', 'sureforms' ),
+			'greeting' => __( 'Hi {form:name},', 'sureforms' ),
+			'lines'    => [
+				__( 'Thank you for your order: {form:quantity} × {form:item}, for {form:fulfilment} on {form:order-date}.', 'sureforms' ),
+				__( 'This is not a confirmation yet: we will check availability and reply with the total and how to pay.', 'sureforms' ),
 			],
 		],
 	],

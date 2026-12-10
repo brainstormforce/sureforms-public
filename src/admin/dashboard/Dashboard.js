@@ -14,6 +14,8 @@ import FormsOverview from './FormsOverview';
 import AdminNotice from '../components/AdminNotice';
 import { cn } from '@Utils/Helpers';
 import { isFeatureEnabled } from '@Utils/features';
+// Holiday 2026: remove after the holiday season (see FestivePopup.js).
+import FestivePopup from './FestivePopup';
 
 export default () => {
 	const nav = <Header />;
@@ -52,6 +54,8 @@ export default () => {
 
 	return (
 		<Container className="h-full" direction="column" gap={ 0 }>
+			{ /* Festive templates pop-up, December 1 to January 1. Holiday 2026: remove after the holiday season. */ }
+			<FestivePopup />
 			{ /* top banner */ }
 			{ /* nav */ }
 			{ nav }

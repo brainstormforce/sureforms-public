@@ -36,7 +36,7 @@ const GOAL_ICONS = {
  * "Browse all templates" closes the setup on the template library with no
  * category picked, where AI and a blank form are on offer too.
  *
- * @since x.x.x
+ * @since 2.14.5
  */
 const Goal = () => {
 	const { navigateToNextRoute } = useOnboardingNavigation();

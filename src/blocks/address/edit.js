@@ -58,6 +58,7 @@ const Edit = ( props ) => {
 			{
 				label: 'Address Line 1',
 				fieldWidth: 50,
+				autocomplete: 'address-line1',
 			},
 		],
 		[
@@ -65,6 +66,7 @@ const Edit = ( props ) => {
 			{
 				label: 'Address Line 2',
 				fieldWidth: 50,
+				autocomplete: 'address-line2',
 			},
 		],
 		[
@@ -72,6 +74,7 @@ const Edit = ( props ) => {
 			{
 				label: 'City',
 				fieldWidth: 50,
+				autocomplete: 'address-level2',
 			},
 		],
 		[
@@ -79,6 +82,7 @@ const Edit = ( props ) => {
 			{
 				label: 'State',
 				fieldWidth: 50,
+				autocomplete: 'address-level1',
 			},
 		],
 		[
@@ -86,6 +90,7 @@ const Edit = ( props ) => {
 			{
 				label: 'Postal Code',
 				fieldWidth: 50,
+				autocomplete: 'postal-code',
 			},
 		],
 		[

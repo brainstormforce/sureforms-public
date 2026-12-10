@@ -11,7 +11,7 @@ import { OnboardingProvider } from '../onboarding/onboarding-state';
  * In the popup it tells the editor it is done, which closes it; opened as a
  * page it goes back to the dashboard.
  *
- * @since x.x.x
+ * @since 2.14.5
  * @return {JSX.Element} Email setup screen.
  */
 const EmailSetup = () => {

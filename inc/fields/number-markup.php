@@ -19,17 +19,17 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 class Number_Markup extends Base {
 	/**
-	 * Minimum value allowed for the input field.
+	 * Minimum value allowed for the input field, or '' for no limit.
 	 *
-	 * @var string
+	 * @var float|int|string
 	 * @since 0.0.2
 	 */
 	protected $min_value;
 
 	/**
-	 * Maximum value allowed for the input field.
+	 * Maximum value allowed for the input field, or '' for no limit.
 	 *
-	 * @var string
+	 * @var float|int|string
 	 * @since 0.0.2
 	 */
 	protected $max_value;
@@ -99,12 +99,13 @@ class Number_Markup extends Base {
 	public function __construct( $attributes ) {
 		$this->slug = 'number';
 		$this->set_properties( $attributes );
-		$this->min_value      = $attributes['minValue'] ?? '';
-		$this->max_value      = $attributes['maxValue'] ?? '';
+		$range                = self::range( $attributes );
+		$this->min_value      = $range['min'] ?? '';
+		$this->max_value      = $range['max'] ?? '';
 		$this->format_type    = $attributes['formatType'] ?? '';
 		$this->format_attr    = $this->format_type ? ' format-type="' . esc_attr( $this->format_type ) . '" ' : '';
-		$this->min_value_attr = $this->min_value ? ' min="' . esc_attr( $this->min_value ) . '" ' : '';
-		$this->max_value_attr = $this->max_value ? ' max="' . esc_attr( $this->max_value ) . '" ' : '';
+		$this->min_value_attr = '' !== $this->min_value ? ' min="' . esc_attr( (string) $this->min_value ) . '" ' : '';
+		$this->max_value_attr = '' !== $this->max_value ? ' max="' . esc_attr( (string) $this->max_value ) . '" ' : '';
 		$this->prefix         = $attributes['prefix'] ?? '';
 		$this->suffix         = $attributes['suffix'] ?? '';
 		$this->read_only      = ! empty( trim( $this->default ) ) && $attributes['readOnly'];
@@ -115,6 +116,32 @@ class Number_Markup extends Base {
 		$this->set_markup_properties( $this->input_label );
 		$this->set_aria_described_by();
 		$this->set_label_as_placeholder( $this->input_label );
+	}
+
+	/**
+	 * The range a number block enforces: rendered as the input's min/max, checked
+	 * by Field_Rules::check_number() and stored by Field_Validation.
+	 *
+	 * A bound is kept only when numeric, so 0 is a limit and a cleared one (saved
+	 * as null) is not. A minimum above the maximum is dropped, so the field stays
+	 * submittable.
+	 *
+	 * @param array<mixed> $attrs Block attributes.
+	 * @since 2.14.6
+	 * @return array{min: float|int|string|null, max: float|int|string|null}
+	 */
+	public static function range( $attrs ) {
+		$min = isset( $attrs['minValue'] ) && is_numeric( $attrs['minValue'] ) ? $attrs['minValue'] : null;
+		$max = isset( $attrs['maxValue'] ) && is_numeric( $attrs['maxValue'] ) ? $attrs['maxValue'] : null;
+
+		if ( null !== $min && null !== $max && (float) $min > (float) $max ) {
+			$min = null;
+		}
+
+		return [
+			'min' => $min,
+			'max' => $max,
+		];
 	}
 
 	/**

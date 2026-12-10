@@ -5,13 +5,13 @@ import { __ } from '@wordpress/i18n';
  * checklist and in the dashboard's Get started list, so the two say the
  * same thing for the same step.
  *
- * @since x.x.x
+ * @since 2.14.5
  */
 
 /**
  * The test response step.
  *
- * @since x.x.x
+ * @since 2.14.5
  * @return {{title: string, text: string}} Title and detail.
  */
 export const testStepCopy = () => ( {
@@ -25,7 +25,7 @@ export const testStepCopy = () => ( {
 /**
  * The email delivery step.
  *
- * @since x.x.x
+ * @since 2.14.5
  * @param {'setup'|'fix'|'check'} state Set up a sender, fix a failed one, or
  *                                      check the inbox.
  * @return {{title: string, text: string}} Title and detail.
@@ -56,7 +56,7 @@ export const mailStepCopy = ( state ) => {
  * The email delivery step's button. One label everywhere; SureMail is named
  * on the screen it opens, not here.
  *
- * @since x.x.x
+ * @since 2.14.5
  * @param {boolean} failed The last notification email could not be sent.
  * @return {string} Button label.
  */
@@ -68,7 +68,7 @@ export const mailActionLabel = ( failed ) =>
 /**
  * The step a payment form needs before it can take money.
  *
- * @since x.x.x
+ * @since 2.14.5
  * @return {{title: string, text: string, action: string}} Title, detail and button.
  */
 export const stripeStepCopy = () => ( {
@@ -83,7 +83,7 @@ export const stripeStepCopy = () => ( {
 /**
  * The step that puts the form where visitors can reach it.
  *
- * @since x.x.x
+ * @since 2.14.5
  * @return {{title: string, text: string, action: string}} Title, detail and button.
  */
 export const siteStepCopy = () => ( {
@@ -101,7 +101,7 @@ export const siteStepCopy = () => ( {
  * owners skip it. The server's Get_Started::get_state() uses the same rule
  * to decide whether the dashboard list shows.
  *
- * @since x.x.x
+ * @since 2.14.5
  * @param {{id: string, optional?: boolean}} item A step.
  * @return {boolean} The step is required.
  */
@@ -117,7 +117,7 @@ export const isRequiredStep = ( item ) =>
  * worked has no email step to do, and fixing it moves the bar forward
  * instead of dropping the step.
  *
- * @since x.x.x
+ * @since 2.14.5
  * @param {{id: string, optional?: boolean}} item            A step.
  * @param {boolean}                          mailNeededSetup Email delivery needed work during this visit.
  * @return {boolean} The step counts.

@@ -53,6 +53,40 @@ function toggleErrorState( container, hasError ) {
 	if ( errorMessage ) {
 		linkErrorMessage( errorMessage, container, hasError );
 	}
+
+	syncInvalidState( container );
+}
+
+/**
+ * Sets `aria-invalid="true"` on the field controls inside `scope` that sit in an
+ * error container, and removes it from the rest.
+ *
+ * The state is read from the DOM rather than from `hasError`, because containers
+ * nest: clearing the email wrap must leave a confirm box that is still in error
+ * marked invalid. A radio or checkbox group is marked on its `<fieldset>`, not on
+ * the option that carries `data-srfm-error-target`.
+ *
+ * @since 2.14.5
+ *
+ * @param {HTMLElement} scope - The element containing the field controls.
+ */
+function syncInvalidState( scope ) {
+	scope
+		.querySelectorAll( '[data-srfm-error-target]' )
+		.forEach( ( control ) => {
+			let target = control;
+			if ( control.type === 'radio' || control.type === 'checkbox' ) {
+				const group = control.closest( 'fieldset' );
+				if ( group && scope.contains( group ) ) {
+					target = group;
+				}
+			}
+			if ( target.closest( '.srfm-error' ) ) {
+				target.setAttribute( 'aria-invalid', 'true' );
+			} else {
+				target.removeAttribute( 'aria-invalid' );
+			}
+		} );
 }
 
 /**
@@ -144,6 +178,7 @@ function srfmSprintfString( str, ...args ) {
 // Add the functions in the srfm global object so they can be accessed from anywhere within the project.
 addGlobalSrfmObject( 'toggleErrorState', toggleErrorState );
 addGlobalSrfmObject( 'linkErrorMessage', linkErrorMessage );
+addGlobalSrfmObject( 'syncInvalidState', syncInvalidState );
 addGlobalSrfmObject( 'srfmSprintfString', srfmSprintfString );
 
 // Character counter for textarea/input fields with min or max length configured.
