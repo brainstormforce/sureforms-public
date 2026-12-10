@@ -620,6 +620,25 @@ class Test_Front_End_Payments extends TestCase {
 		}
 	}
 
+	public function test_get_user_ip_ignores_forwarded_headers_without_opt_in() {
+		$original_remote                 = $_SERVER['REMOTE_ADDR'] ?? null;
+		$_SERVER['REMOTE_ADDR']          = '203.0.113.45';
+		$_SERVER['HTTP_X_FORWARDED_FOR'] = '198.51.100.11';
+		$_SERVER['HTTP_X_REAL_IP']       = '198.51.100.12';
+		$_SERVER['HTTP_CLIENT_IP']       = '198.51.100.10';
+
+		try {
+			$this->assertSame( '203.0.113.45', $this->call_private_method( $this->front_end, 'get_user_ip', [] ) );
+		} finally {
+			unset( $_SERVER['HTTP_X_FORWARDED_FOR'], $_SERVER['HTTP_X_REAL_IP'], $_SERVER['HTTP_CLIENT_IP'] );
+			if ( null === $original_remote ) {
+				unset( $_SERVER['REMOTE_ADDR'] );
+			} else {
+				$_SERVER['REMOTE_ADDR'] = $original_remote;
+			}
+		}
+	}
+
 	// --- verify_stripe_payment ---
 
 	public function test_verify_stripe_payment_subscription_type_empty_subscription_id() {

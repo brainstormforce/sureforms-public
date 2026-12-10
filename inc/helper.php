@@ -2762,55 +2762,61 @@ class Helper {
 	/**
 	 * Get the visitor's IP address.
 	 *
-	 * Centralised IP detection that checks common proxy headers before
-	 * falling back to REMOTE_ADDR. Handles comma-separated IPs that
-	 * load-balancers / CDNs may append (takes the first, i.e. client IP).
-	 *
-	 * NOTE: Existing callers (Smart_Tags::get_the_user_ip, Front_End::get_user_ip,
-	 * inline reads in Form_Submit) can be migrated to this method in the future
-	 * to avoid duplicating the same header-chain logic.
+	 * Single IP-resolution implementation for the plugin. The client address is
+	 * the connection's REMOTE_ADDR. Forwarded headers are read only when listed
+	 * through the `srfm_trusted_proxy_headers` filter, in the order listed; the
+	 * first valid address among them wins, otherwise REMOTE_ADDR is used.
 	 *
 	 * @since 2.8.0
+	 * @since x.x.x Forwarded headers are read only when opted in via `srfm_trusted_proxy_headers`.
 	 * @return string Validated IP address, or empty string if unavailable.
 	 */
 	public static function get_visitor_ip() {
-		$headers = [
-			'HTTP_CLIENT_IP',
-			'HTTP_X_FORWARDED_FOR',
-			'HTTP_X_REAL_IP',
-			'HTTP_X_FORWARDED',
-			'HTTP_FORWARDED_FOR',
-			'HTTP_FORWARDED',
-			'REMOTE_ADDR',
-		];
+		/**
+		 * Filters the $_SERVER keys of forwarded-client-IP headers set by a trusted
+		 * reverse proxy or CDN, e.g. [ 'HTTP_CF_CONNECTING_IP' ]. List only headers
+		 * that the proxy always sets, replacing any value sent by the client.
+		 *
+		 * @since x.x.x
+		 *
+		 * @param array<int,string> $headers $_SERVER keys. Default empty: REMOTE_ADDR only.
+		 */
+		$headers = apply_filters( 'srfm_trusted_proxy_headers', [] );
+		$ip      = '';
 
-		foreach ( $headers as $header ) {
-			if ( empty( $_SERVER[ $header ] ) ) {
+		foreach ( is_array( $headers ) ? $headers : [] as $header ) {
+			if ( ! is_string( $header ) || ! isset( $_SERVER[ $header ] ) ) {
 				continue;
 			}
-
 			// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Validated by FILTER_VALIDATE_IP below.
 			$raw = wp_unslash( $_SERVER[ $header ] );
-
-			// Proxies may send comma-separated IPs; the first is the original client.
-			if ( false !== strpos( $raw, ',' ) ) {
-				$raw = trim( explode( ',', $raw )[0] );
+			if ( ! is_string( $raw ) ) {
+				continue;
 			}
-
-			$ip = filter_var( $raw, FILTER_VALIDATE_IP );
-			if ( false !== $ip ) {
-				/**
-				 * Filters the detected visitor IP address.
-				 *
-				 * @since 2.8.0
-				 *
-				 * @param string $ip Validated IP address.
-				 */
-				return apply_filters( 'srfm_visitor_ip', $ip );
+			// A proxy chain is comma-separated; the first entry is the original client.
+			$ip = (string) filter_var( trim( explode( ',', $raw )[0] ), FILTER_VALIDATE_IP );
+			if ( '' !== $ip ) {
+				break;
 			}
 		}
 
-		return '';
+		if ( '' === $ip && isset( $_SERVER['REMOTE_ADDR'] ) && is_string( $_SERVER['REMOTE_ADDR'] ) ) {
+			// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Validated by FILTER_VALIDATE_IP.
+			$ip = (string) filter_var( wp_unslash( $_SERVER['REMOTE_ADDR'] ), FILTER_VALIDATE_IP );
+		}
+
+		if ( '' === $ip ) {
+			return '';
+		}
+
+		/**
+		 * Filters the detected visitor IP address.
+		 *
+		 * @since 2.8.0
+		 *
+		 * @param string $ip Validated IP address.
+		 */
+		return apply_filters( 'srfm_visitor_ip', $ip );
 	}
 
 	/**
