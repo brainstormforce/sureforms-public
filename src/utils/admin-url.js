@@ -14,6 +14,8 @@
  */
 export const getAdminUrl = ( path = '' ) => {
 	const relative = path.replace( /^\/+/, '' );
+	// Must stay `srfm_admin.site_url`: `srfm_block_data.site_url` is the bare
+	// host (no scheme, no core subdirectory) and would rebuild the broken URL.
 	const siteUrl = window.srfm_admin?.site_url;
 
 	return siteUrl
