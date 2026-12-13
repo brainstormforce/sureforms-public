@@ -757,22 +757,26 @@ class Form_Submit {
 			// Same language switch as the stored-entry path below, so the notification,
 			// confirmation and redirect follow the visitor's language here too.
 			$provider = Multilingual_Manager::get_instance()->provider();
-			if ( $provider->is_active() && '' !== $entry_language ) {
+			$switched = $provider->is_active() && '' !== $entry_language;
+			if ( $switched ) {
 				$provider->switch_language( $entry_language );
 			}
 
-			// Send email before early return. No entry is created in this path so {entry_id} will be empty — that is expected.
-			// The email is the only copy of this submission, so a failure is recorded as such.
-			$send_email = $this->send_email( $id, $submission_data, $form_data, [ 'entry_saved' => false ] );
-			if ( $send_email ) {
-				$emails = $send_email['emails'];
-			}
+			try {
+				// Send email before early return. No entry is created in this path so {entry_id} will be empty — that is expected.
+				// The email is the only copy of this submission, so a failure is recorded as such.
+				$send_email = $this->send_email( $id, $submission_data, $form_data, [ 'entry_saved' => false ] );
+				if ( $send_email ) {
+					$emails = $send_email['emails'];
+				}
 
-			$confirmation_message = Generate_Form_Markup::get_confirmation_markup( $form_data, $submission_data );
-			$redirect_url         = Generate_Form_Markup::get_redirect_url( $form_data, $submission_data );
-
-			if ( $provider->is_active() && '' !== $entry_language ) {
-				$provider->restore_language();
+				$confirmation_message = Generate_Form_Markup::get_confirmation_markup( $form_data, $submission_data );
+				$redirect_url         = Generate_Form_Markup::get_redirect_url( $form_data, $submission_data );
+			} finally {
+				// The switch can change the WordPress locale too, so it is undone however this block exits.
+				if ( $switched ) {
+					$provider->restore_language();
+				}
 			}
 
 			$form_submit_response = [
@@ -910,35 +914,39 @@ class Form_Submit {
 			// switch the provider would return strings in its default language
 			// even though the visitor filled the form in another language.
 			$provider = Multilingual_Manager::get_instance()->provider();
-			if ( $provider->is_active() && '' !== $entry_language ) {
+			$switched = $provider->is_active() && '' !== $entry_language;
+			if ( $switched ) {
 				$provider->switch_language( $entry_language );
 			}
 
-			// Entries::add() has stored the logs collected so far. Start the instance
-			// empty so the update below writes only what send_email() records --
-			// Entries::update() merges with the stored logs, so anything left here
-			// would be written twice.
-			$entries_db_instance = Entries::get_instance();
-			$entries_db_instance->reset_logs();
+			try {
+				// Entries::add() has stored the logs collected so far. Start the instance
+				// empty so the update below writes only what send_email() records --
+				// Entries::update() merges with the stored logs, so anything left here
+				// would be written twice.
+				$entries_db_instance = Entries::get_instance();
+				$entries_db_instance->reset_logs();
 
-			// Send email after entry creation so {entry_id} is available when smart tags are processed.
-			$send_email = $this->send_email( $id, $submission_data, $form_data, [ 'entry_saved' => true ] );
-			if ( $send_email ) {
-				$emails = $send_email['emails'];
-			}
+				// Send email after entry creation so {entry_id} is available when smart tags are processed.
+				$send_email = $this->send_email( $id, $submission_data, $form_data, [ 'entry_saved' => true ] );
+				if ( $send_email ) {
+					$emails = $send_email['emails'];
+				}
 
-			// send_email() logs to the in-memory instance; the entry already exists,
-			// so the log only reaches it through an update.
-			$notification_logs = $entries_db_instance->get_logs();
-			if ( ! empty( $notification_logs ) ) {
-				Entries::update( Helper::get_integer_value( $entry_id ), [ 'logs' => $notification_logs ] );
-			}
+				// send_email() logs to the in-memory instance; the entry already exists,
+				// so the log only reaches it through an update.
+				$notification_logs = $entries_db_instance->get_logs();
+				if ( ! empty( $notification_logs ) ) {
+					Entries::update( Helper::get_integer_value( $entry_id ), [ 'logs' => $notification_logs ] );
+				}
 
-			$confirmation_message = Generate_Form_Markup::get_confirmation_markup( $form_data, $submission_data );
-			$redirect_url         = Generate_Form_Markup::get_redirect_url( $form_data, $submission_data );
-
-			if ( $provider->is_active() && '' !== $entry_language ) {
-				$provider->restore_language();
+				$confirmation_message = Generate_Form_Markup::get_confirmation_markup( $form_data, $submission_data );
+				$redirect_url         = Generate_Form_Markup::get_redirect_url( $form_data, $submission_data );
+			} finally {
+				// The switch can change the WordPress locale too, so it is undone however this block exits.
+				if ( $switched ) {
+					$provider->restore_language();
+				}
 			}
 
 			$after_submit_nonce = wp_create_nonce( 'srfm_after_submission_' . Helper::get_string_value( $entry_id ) );

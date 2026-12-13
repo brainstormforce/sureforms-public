@@ -4004,6 +4004,47 @@ class Test_Form_Submit extends SRFM_Unit_Test_Case {
 	}
 
 	/**
+	 * An exception thrown while the visitor's language is switched in must not
+	 * leave the request in that language, on either submission path.
+	 *
+	 * @dataProvider stores_entries_provider
+	 * @param bool $store_entries Whether the form stores entries.
+	 */
+	public function test_handle_form_entry_restores_the_language_when_sending_throws( $store_entries ) {
+		$stub    = $this->use_language_stub();
+		$form_id = $this->create_multilingual_form( $store_entries );
+		$throw   = static function () {
+			throw new \RuntimeException( 'mailer failed' );
+		};
+		add_filter( 'pre_wp_mail', $throw, 100 );
+
+		$thrown = null;
+		try {
+			$this->submit_in_spanish( $form_id );
+		} catch ( \RuntimeException $e ) {
+			$thrown = $e;
+		}
+		remove_filter( 'pre_wp_mail', $throw, 100 );
+
+		$this->assertInstanceOf( \RuntimeException::class, $thrown );
+		$this->assertSame( 'en', $stub->language, 'The request language must be restored when sending throws.' );
+
+		wp_delete_post( $form_id, true );
+	}
+
+	/**
+	 * Both submission paths: entries stored and not stored.
+	 *
+	 * @return array<string,array{0:bool}>
+	 */
+	public function stores_entries_provider() {
+		return [
+			'entry stored'     => [ true ],
+			'entry not stored' => [ false ],
+		];
+	}
+
+	/**
 	 * The submission language is stored on the entry, so a later resend can
 	 * send the notification in the same language.
 	 */

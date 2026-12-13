@@ -884,7 +884,7 @@ class Test_String_Collector extends TestCase {
 		$this->assertArrayNotHasKey( 'block_lst1_tips', $values, 'A list is not registered as one string.' );
 	}
 
-	public function test_a_rest_save_registers_the_meta_it_writes() {
+	public function test_on_rest_form_save_registers_the_meta_it_writes() {
 		$stub    = $this->install_stub_provider();
 		$form_id = $this->make_form();
 		wp_set_current_user( wp_insert_user( [ 'user_login' => 'srfm_ml_admin_' . wp_generate_password( 6, false ), 'user_pass' => wp_generate_password(), 'role' => 'administrator' ] ) );
