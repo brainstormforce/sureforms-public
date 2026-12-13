@@ -451,4 +451,109 @@ class Test_Wpml_Provider extends TestCase {
 		$this->assertIsString( $url );
 		$this->assertStringContainsString( '/form/6/', $url );
 	}
+
+	public function test_switch_and_restore_language_reload_text_domains_when_the_locale_changes() {
+		global $l10n;
+		$language = '';
+		$track    = static function ( $code ) use ( &$language ) {
+			$language = (string) $code;
+		};
+		// WPML reports the switched language's locale through the 'locale' filter.
+		$locale  = static function ( $value ) use ( &$language ) {
+			return 'de' === $language ? 'de_DE' : $value;
+		};
+		$domains = static function ( $list ) {
+			$list['srfm_test_domain'] = 'sureforms/languages';
+			return $list;
+		};
+		// A default locale that differs from the one WPML's switch reports.
+		$languages = static function () {
+			return [ 'de' => [ 'default_locale' => 'en_US' ] ];
+		};
+		add_action( 'wpml_switch_language', $track );
+		add_filter( 'locale', $locale );
+		add_filter( 'srfm_multilingual_text_domains', $domains );
+		add_filter( 'wpml_active_languages', $languages );
+
+		$provider                     = new Srfm_Active_Wpml_Provider();
+		$l10n['srfm_test_domain']     = new MO();
+		$l10n['srfm_untouched_domain'] = new MO();
+
+		$provider->switch_language( 'de' );
+		$after_switch = is_textdomain_loaded( 'srfm_test_domain' );
+		$untouched    = is_textdomain_loaded( 'srfm_untouched_domain' );
+		$wpml_locale  = determine_locale();
+
+		$l10n['srfm_test_domain'] = new MO();
+		$provider->restore_language();
+		$after_restore = is_textdomain_loaded( 'srfm_test_domain' );
+
+		remove_action( 'wpml_switch_language', $track );
+		remove_filter( 'locale', $locale );
+		remove_filter( 'srfm_multilingual_text_domains', $domains );
+		remove_filter( 'wpml_active_languages', $languages );
+		unset( $l10n['srfm_test_domain'], $l10n['srfm_untouched_domain'] );
+
+		$this->assertSame( 'de_DE', $wpml_locale, 'The locale WPML switched to is kept.' );
+		$this->assertFalse( $after_switch, 'Translations loaded for the old locale are dropped on switch.' );
+		$this->assertTrue( $untouched, 'Only the listed text domains are reloaded.' );
+		$this->assertFalse( $after_restore, 'Translations loaded for the switched locale are dropped on restore.' );
+	}
+
+	public function test_switch_language_keeps_text_domains_when_the_locale_is_unchanged() {
+		global $l10n;
+		$domains = static function ( $list ) {
+			$list['srfm_test_domain'] = 'sureforms/languages';
+			return $list;
+		};
+		add_filter( 'srfm_multilingual_text_domains', $domains );
+
+		$provider                 = new Srfm_Active_Wpml_Provider();
+		$l10n['srfm_test_domain'] = new MO();
+
+		$provider->switch_language( 'de' );
+		$loaded = is_textdomain_loaded( 'srfm_test_domain' );
+		$provider->restore_language();
+
+		remove_filter( 'srfm_multilingual_text_domains', $domains );
+		unset( $l10n['srfm_test_domain'] );
+
+		$this->assertTrue( $loaded );
+	}
+
+	public function test_switch_language_switches_the_wordpress_locale_when_wpml_does_not() {
+		global $l10n;
+		// The user's own locale, which WPML's switch does not change.
+		$user_locale = static function () {
+			return 'de_DE';
+		};
+		$languages   = static function () {
+			return [ 'en' => [ 'default_locale' => 'en_US' ] ];
+		};
+		$domains     = static function ( $list ) {
+			$list['srfm_test_domain'] = 'sureforms/languages';
+			return $list;
+		};
+		add_filter( 'locale', $user_locale, 1 );
+		add_filter( 'wpml_active_languages', $languages );
+		add_filter( 'srfm_multilingual_text_domains', $domains );
+
+		$provider                 = new Srfm_Active_Wpml_Provider();
+		$l10n['srfm_test_domain'] = new MO();
+
+		$provider->switch_language( 'en' );
+		$switched = determine_locale();
+		$reloaded = ! is_textdomain_loaded( 'srfm_test_domain' );
+		$provider->restore_language();
+		$restored = determine_locale();
+
+		remove_filter( 'locale', $user_locale, 1 );
+		remove_filter( 'wpml_active_languages', $languages );
+		remove_filter( 'srfm_multilingual_text_domains', $domains );
+		unset( $l10n['srfm_test_domain'] );
+
+		$this->assertSame( 'en_US', $switched );
+		$this->assertTrue( $reloaded, 'Translations are reloaded for the switched locale.' );
+		$this->assertSame( 'de_DE', $restored );
+	}
 }

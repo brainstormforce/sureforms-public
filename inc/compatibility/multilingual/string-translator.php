@@ -34,6 +34,8 @@ if ( ! defined( 'ABSPATH' ) ) {
  *  - Form restriction message: `restriction_message`
  *  - Block string attribute:   `block_{block_id}_{attribute}`
  *  - Block option label:       `block_{block_id}_option_{N}_label`
+ *  - Block list-attribute item: `block_{block_id}_{attribute}_{N}`
+ *  - Add-on string:            any name from `srfm_multilingual_form_strings`
  *
  * Built-in validation messages stay flat global strings (domain `sureforms`,
  * `validation_{key}`) since they are not per-form. When the provider can't do
@@ -64,12 +66,15 @@ class String_Translator {
 	 * Keys correspond to the `name` field in each block's `block.json`. Values
 	 * are the attribute keys whose `string` value is shown to the visitor and
 	 * therefore needs to be registered with WPML and translated at render time.
+	 * An attribute holding a list of strings is handled item by item, as
+	 * `block_{block_id}_{attribute}_{N}`.
 	 *
 	 * Blocks that store option lists (dropdown, multi-choice) declare ONLY their
 	 * scalar attributes here; their `options[*].label` strings are walked
 	 * separately by {@see translatable_option_blocks()}.
 	 *
 	 * @since 2.11.0
+	 * @since x.x.x List-of-strings attributes are supported.
 	 * @return array<string, array<int, string>>
 	 */
 	public static function translatable_block_attributes(): array {
@@ -543,6 +548,24 @@ class String_Translator {
 	}
 
 	/**
+	 * Translate a per-form string an add-on registered through the
+	 * `srfm_multilingual_form_strings` filter.
+	 *
+	 * @param int    $form_id Form post ID.
+	 * @param string $name    Package-scoped name the string was registered under.
+	 * @param string $value   Original value.
+	 * @since x.x.x
+	 * @return string Translated value, or the original when no provider/translation is available.
+	 */
+	public function translate_form_string( int $form_id, string $name, string $value ): string {
+		if ( '' === $value || '' === $name ) {
+			return $value;
+		}
+
+		return $this->dispatch_package( $form_id, $name, $value );
+	}
+
+	/**
 	 * Translate a single option label inside a dropdown / multi-choice block.
 	 *
 	 * @param int    $form_id      Form post ID.
@@ -687,6 +710,16 @@ class String_Translator {
 			// Translate scalar attributes for known SureForms blocks.
 			if ( '' !== $block_id && isset( $attribute_map[ $block_name ] ) ) {
 				foreach ( $attribute_map[ $block_name ] as $attribute_key ) {
+					// A list of strings is translated item by item, as the collector registers it.
+					if ( isset( $attrs[ $attribute_key ] ) && is_array( $attrs[ $attribute_key ] ) ) {
+						foreach ( $attrs[ $attribute_key ] as $item_index => $item ) {
+							if ( is_int( $item_index ) && is_string( $item ) ) {
+								$attrs[ $attribute_key ][ $item_index ] = $this->translate_block_attribute( $form_id, $block_id, $attribute_key . '_' . $item_index, $item );
+							}
+						}
+						continue;
+					}
+
 					$value = self::block_attribute_value( $block_name, $attrs, $attribute_key );
 					if ( '' === $value ) {
 						continue;

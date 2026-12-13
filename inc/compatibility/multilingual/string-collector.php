@@ -71,6 +71,10 @@ class String_Collector {
 	public function __construct() {
 		add_action( 'save_post_' . SRFM_FORMS_POST_TYPE, [ $this, 'on_form_save' ], 20, 1 );
 
+		// The REST posts controller (block editor saves) writes meta after save_post has
+		// fired, so collect again once the meta holds the values just saved.
+		add_action( 'rest_after_insert_' . SRFM_FORMS_POST_TYPE, [ $this, 'on_rest_form_save' ], 10, 1 );
+
 		// Prune the form's String Package when the form is permanently deleted so
 		// orphaned packages and their translations don't linger. Fires only on
 		// permanent delete, not on trash (a trashed form may be restored).
@@ -150,6 +154,20 @@ class String_Collector {
 		}
 
 		$this->collect( $form_id );
+	}
+
+	/**
+	 * Entry point hooked to rest_after_insert_{post_type}, which fires after the
+	 * request's meta is written.
+	 *
+	 * @param mixed $post The inserted or updated form post.
+	 * @since x.x.x
+	 * @return void
+	 */
+	public function on_rest_form_save( $post ): void {
+		if ( $post instanceof \WP_Post ) {
+			$this->on_form_save( $post->ID );
+		}
 	}
 
 	/**
@@ -322,6 +340,8 @@ class String_Collector {
 			}
 		}
 
+		$this->collect_add_on_strings( $form_id );
+
 		// Block-attribute strings (field labels, placeholders, option labels, etc.).
 		$this->collect_block_strings( $form_id );
 
@@ -464,6 +484,22 @@ class String_Collector {
 
 			if ( $has_attributes ) {
 				foreach ( $attribute_map[ $block_name ] as $attribute_key ) {
+					// A list of strings (e.g. rating tooltips) registers one string per item.
+					if ( isset( $attrs[ $attribute_key ] ) && is_array( $attrs[ $attribute_key ] ) ) {
+						foreach ( $attrs[ $attribute_key ] as $item_index => $item ) {
+							if ( ! is_int( $item_index ) || ! is_string( $item ) ) {
+								continue;
+							}
+							$this->register_form_string(
+								$form_id,
+								String_Translator::block_attribute_name( $block_id, $attribute_key . '_' . $item_index ),
+								$item,
+								$field_group . ': ' . $this->attribute_label( $attribute_key ) . ' ' . ( $item_index + 1 )
+							);
+						}
+						continue;
+					}
+
 					$this->register_form_string(
 						$form_id,
 						String_Translator::block_attribute_name( $block_id, $attribute_key ),
@@ -507,6 +543,46 @@ class String_Collector {
 			if ( ! empty( $block['innerBlocks'] ) && is_array( $block['innerBlocks'] ) ) {
 				$this->walk_blocks_for_collection( $form_id, $block['innerBlocks'] );
 			}
+		}
+	}
+
+	/**
+	 * Register the per-form strings that add-ons store in their own settings.
+	 *
+	 * Runs inside collect()'s package bracket, so finish_package() keeps these
+	 * strings and their translations. An add-on reads them back at render time with
+	 * {@see String_Translator::translate_form_string()} under the same name.
+	 *
+	 * @param int $form_id Form post ID.
+	 * @since x.x.x
+	 * @return void
+	 */
+	private function collect_add_on_strings( int $form_id ): void {
+		/**
+		 * Filters the add-on strings registered in a form's string package.
+		 *
+		 * Names are package-scoped, so prefix them with the feature they belong to
+		 * (e.g. `page_break_next_button_text`) to stay clear of SureForms' own names.
+		 *
+		 * @since x.x.x
+		 * @param array<string, array{value: string, title?: string, type?: string}> $strings Name => value, Translation Editor title, and editor type (LINE, AREA or VISUAL).
+		 * @param int                                                                $form_id Form post ID.
+		 */
+		$strings = apply_filters( 'srfm_multilingual_form_strings', [], $form_id );
+
+		if ( ! is_array( $strings ) ) {
+			return;
+		}
+
+		foreach ( $strings as $name => $string ) {
+			if ( ! is_string( $name ) || ! is_array( $string ) || ! isset( $string['value'] ) || ! is_string( $string['value'] ) ) {
+				continue;
+			}
+
+			$title = isset( $string['title'] ) && is_string( $string['title'] ) ? $string['title'] : '';
+			$type  = isset( $string['type'] ) && in_array( $string['type'], [ 'LINE', 'AREA', 'VISUAL' ], true ) ? $string['type'] : 'LINE';
+
+			$this->register_form_string( $form_id, $name, $string['value'], $title, $type );
 		}
 	}
 
@@ -593,6 +669,12 @@ class String_Collector {
 			'paymentDescription' => __( 'Payment description', 'sureforms' ),
 			'oneTimeLabel'       => __( 'One-time label', 'sureforms' ),
 			'subscriptionLabel'  => __( 'Subscription label', 'sureforms' ),
+			'ratingText'         => __( 'Rating text', 'sureforms' ),
+			'thumbsText'         => __( 'Thumbs text', 'sureforms' ),
+			'lowLabel'           => __( 'Low label', 'sureforms' ),
+			'highLabel'          => __( 'High label', 'sureforms' ),
+			'leftLabel'          => __( 'Left label', 'sureforms' ),
+			'rightLabel'         => __( 'Right label', 'sureforms' ),
 		];
 
 		return $labels[ $attribute ] ?? $attribute;

@@ -45,6 +45,13 @@ class Srfm_String_Collector_Stub_Provider implements Provider {
 	 */
 	public $deleted_packages = [];
 
+	/**
+	 * Package lifecycle and string registrations in call order: 'start', 'finish' or the string name.
+	 *
+	 * @var array<int, string>
+	 */
+	public $sequence = [];
+
 	public function is_active(): bool {
 		return true;
 	}
@@ -87,10 +94,12 @@ class Srfm_String_Collector_Stub_Provider implements Provider {
 
 	public function start_package( array $package ): void {
 		$this->package_events[] = [ 'start', $package ];
+		$this->sequence[]       = 'start';
 	}
 
 	public function finish_package( array $package ): void {
 		$this->package_events[] = [ 'finish', $package ];
+		$this->sequence[]       = 'finish';
 	}
 
 	public function register_package_string( array $package, string $name, string $value, string $title = '', string $type = 'LINE' ): void {
@@ -100,6 +109,7 @@ class Srfm_String_Collector_Stub_Provider implements Provider {
 			'value'  => $value,
 			'domain' => 'sureforms',
 		];
+		$this->sequence[]        = $name;
 		$this->package_strings[] = [
 			'name'    => $name,
 			'value'   => $value,
@@ -802,6 +812,93 @@ class Test_String_Collector extends TestCase {
 		$this->assertArrayHasKey( $conf, $by_name );
 		$this->assertSame( 'AREA', $by_name[ $conf ]['type'], 'Confirmation message uses a multi-line editor type.' );
 		$this->assertStringContainsString( ': ', $by_name[ $conf ]['title'], 'Confirmation title uses the Group: Leaf separator.' );
+	}
+
+	public function test_collect_registers_add_on_form_strings_inside_the_package() {
+		$stub    = $this->install_stub_provider();
+		$form_id = $this->make_form();
+		$filter  = static function ( $strings ) {
+			$strings['addon_next']  = [
+				'value' => 'Next',
+				'title' => 'Multi-step: Next button text',
+			];
+			$strings['addon_note']  = [
+				'value' => 'Check your answers.',
+				'title' => 'Multi-step: Review notice',
+				'type'  => 'AREA',
+			];
+			$strings['addon_empty'] = [ 'value' => '  ' ];
+			$strings['addon_bad']   = 'Not an array';
+			$strings['addon_type']  = [
+				'value' => 'Back',
+				'type'  => 'SCRIPT',
+			];
+			$strings[7]             = [ 'value' => 'Numeric name' ];
+			return $strings;
+		};
+		add_filter( 'srfm_multilingual_form_strings', $filter );
+		$stub->sequence        = [];
+		$stub->package_strings = [];
+
+		String_Collector::get_instance()->collect( $form_id );
+		remove_filter( 'srfm_multilingual_form_strings', $filter );
+
+		$by_name = array_column( $stub->package_strings, null, 'name' );
+		$this->assertSame( 'Next', $by_name['addon_next']['value'] );
+		$this->assertSame( 'Multi-step: Next button text', $by_name['addon_next']['title'] );
+		$this->assertSame( 'LINE', $by_name['addon_next']['type'] );
+		$this->assertSame( 'AREA', $by_name['addon_note']['type'] );
+		$this->assertSame( 'LINE', $by_name['addon_type']['type'], 'An unknown editor type falls back to LINE.' );
+		$this->assertArrayNotHasKey( 'addon_empty', $by_name );
+		$this->assertArrayNotHasKey( 'addon_bad', $by_name );
+		$this->assertArrayNotHasKey( 7, $by_name );
+
+		// Registered between start and finish, so finish_package() does not prune them.
+		$position = array_search( 'addon_next', $stub->sequence, true );
+		$this->assertGreaterThan( array_search( 'start', $stub->sequence, true ), $position );
+		$this->assertLessThan( array_search( 'finish', $stub->sequence, true ), $position );
+	}
+
+	public function test_collect_registers_each_string_of_a_list_attribute() {
+		$stub   = $this->install_stub_provider();
+		$filter = static function ( $map ) {
+			$map['srfm/test-list'] = [ 'tips' ];
+			return $map;
+		};
+		add_filter( 'srfm_translatable_block_attributes', $filter );
+		$form_id               = $this->make_form(
+			[
+				'post_content' => '<!-- wp:srfm/test-list {"block_id":"lst1","tips":["Bad","",5,"Good"]} /-->',
+			]
+		);
+		$stub->package_strings = [];
+
+		String_Collector::get_instance()->collect( $form_id );
+		remove_filter( 'srfm_translatable_block_attributes', $filter );
+
+		$values = array_column( $stub->package_strings, 'value', 'name' );
+		$this->assertSame( 'Bad', $values['block_lst1_tips_0'] ?? null );
+		$this->assertSame( 'Good', $values['block_lst1_tips_3'] ?? null );
+		$this->assertArrayNotHasKey( 'block_lst1_tips_1', $values, 'Empty items are skipped.' );
+		$this->assertArrayNotHasKey( 'block_lst1_tips_2', $values, 'Non-string items are skipped.' );
+		$this->assertArrayNotHasKey( 'block_lst1_tips', $values, 'A list is not registered as one string.' );
+	}
+
+	public function test_a_rest_save_registers_the_meta_it_writes() {
+		$stub    = $this->install_stub_provider();
+		$form_id = $this->make_form();
+		wp_set_current_user( wp_insert_user( [ 'user_login' => 'srfm_ml_admin_' . wp_generate_password( 6, false ), 'user_pass' => wp_generate_password(), 'role' => 'administrator' ] ) );
+		$stub->package_strings = [];
+
+		// The posts controller writes meta after wp_update_post() has fired save_post.
+		$request = new WP_REST_Request( 'POST', '/wp/v2/' . SRFM_FORMS_POST_TYPE . '/' . $form_id );
+		$request->set_body_params( [ 'meta' => [ '_srfm_submit_button_text' => 'Send it now' ] ] );
+		$response = rest_do_request( $request );
+		wp_set_current_user( 0 );
+
+		$this->assertSame( 200, $response->get_status() );
+		$submit = array_values( array_filter( $stub->package_strings, static fn( $string ) => String_Translator::submit_button_name() === $string['name'] ) );
+		$this->assertSame( 'Send it now', end( $submit )['value'] ?? null, 'The last registration carries the value just saved.' );
 	}
 
 	/**

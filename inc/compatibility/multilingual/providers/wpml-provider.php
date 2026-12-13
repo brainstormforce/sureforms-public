@@ -49,6 +49,14 @@ class WPML_Provider implements Provider {
 	private $previous_language = [];
 
 	/**
+	 * Whether each {@see switch_language()} call also switched the WordPress locale.
+	 *
+	 * @since x.x.x
+	 * @var array<int, bool>
+	 */
+	private $switched_locale = [];
+
+	/**
 	 * Whether WPML is active and at the minimum supported version.
 	 *
 	 * @since 2.11.0
@@ -154,8 +162,18 @@ class WPML_Provider implements Provider {
 			return;
 		}
 
+		$locale_before = determine_locale();
+
 		$this->previous_language[] = $this->current_language();
 		do_action( 'wpml_switch_language', $language );
+
+		// WPML's switch changes what get_locale() reports, but determine_locale() prefers the
+		// user's profile language on admin screens and `_locale=user` REST requests. When the
+		// switch left determine_locale() where it was, switch WordPress to the language's locale.
+		$locale                  = determine_locale() === $locale_before ? $this->locale_for( $language ) : '';
+		$this->switched_locale[] = '' !== $locale && determine_locale() !== $locale && switch_to_locale( $locale );
+
+		$this->reload_text_domains( $locale_before );
 	}
 
 	/**
@@ -173,8 +191,16 @@ class WPML_Provider implements Provider {
 			return;
 		}
 
+		$locale_before = determine_locale();
+
 		$previous = array_pop( $this->previous_language );
 		do_action( 'wpml_switch_language', $previous );
+
+		if ( array_pop( $this->switched_locale ) ) {
+			restore_previous_locale();
+		}
+
+		$this->reload_text_domains( $locale_before );
 	}
 
 	/**
@@ -402,5 +428,67 @@ class WPML_Provider implements Provider {
 			return home_url( '/' );
 		}
 		return '';
+	}
+
+	/**
+	 * Reload SureForms' translations when the locale differs from `$locale_before`.
+	 *
+	 * A text domain loaded before a language switch keeps serving the old language:
+	 * WPML's switch changes the reported locale without reloading text domains.
+	 * Unloading them and registering their folder again makes the next gettext call
+	 * load the current locale's file.
+	 *
+	 * @param string $locale_before Locale before the switch.
+	 * @since x.x.x
+	 * @return void
+	 */
+	private function reload_text_domains( string $locale_before ): void {
+		if ( determine_locale() === $locale_before ) {
+			return;
+		}
+
+		/**
+		 * Filters the text domains reloaded when SureForms switches language.
+		 *
+		 * @since x.x.x
+		 * @param array<string, string> $domains Text domain => languages folder, relative to the plugins folder.
+		 */
+		$domains = apply_filters( 'srfm_multilingual_text_domains', [ 'sureforms' => dirname( plugin_basename( SRFM_FILE ) ) . '/languages' ] );
+
+		if ( ! is_array( $domains ) ) {
+			return;
+		}
+
+		foreach ( $domains as $domain => $path ) {
+			if ( is_string( $domain ) && is_string( $path ) ) {
+				unload_textdomain( $domain, true );
+				load_plugin_textdomain( $domain, false, $path );
+			}
+		}
+	}
+
+	/**
+	 * WordPress locale of a WPML language, e.g. `de_DE` for `de`.
+	 *
+	 * Reads WPML's own language-to-locale map, the one its `locale` filter uses,
+	 * and falls back to the language's default locale.
+	 *
+	 * @param string $language Language code.
+	 * @since x.x.x
+	 * @return string Locale, or '' when unknown.
+	 */
+	private function locale_for( string $language ): string {
+		global $sitepress;
+
+		if ( is_object( $sitepress ) && method_exists( $sitepress, 'get_locale' ) ) {
+			$locale = $sitepress->get_locale( $language );
+			if ( is_string( $locale ) && '' !== $locale ) {
+				return $locale;
+			}
+		}
+
+		$languages = apply_filters( 'wpml_active_languages', null, 'skip_missing=0' );
+
+		return is_array( $languages ) && isset( $languages[ $language ]['default_locale'] ) && is_string( $languages[ $language ]['default_locale'] ) ? $languages[ $language ]['default_locale'] : '';
 	}
 }
