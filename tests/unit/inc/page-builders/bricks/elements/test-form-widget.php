@@ -12,6 +12,11 @@ namespace {
 			return ! empty( $GLOBALS['srfm_test_bricks_is_builder'] );
 		}
 	}
+	if ( ! function_exists( 'bricks_is_builder_call' ) ) {
+		function bricks_is_builder_call() { // phpcs:ignore
+			return ! empty( $GLOBALS['srfm_test_bricks_is_builder_call'] );
+		}
+	}
 }
 
 // Stub \Bricks\Element so Form_Widget can be autoloaded without Bricks Builder.
@@ -76,10 +81,9 @@ namespace SRFM\Inc\Page_Builders\Bricks\Elements {
 		 * Earlier render tests in the suite can leave these handles queued.
 		 */
 		private function reset_enqueue_state() {
-			unset( $GLOBALS['srfm_test_bricks_is_builder'] );
+			unset( $GLOBALS['srfm_test_bricks_is_builder'], $GLOBALS['srfm_test_bricks_is_builder_call'] );
 			wp_dequeue_script( 'srfm-phone' );
 			wp_dequeue_script( 'srfm-dropdown' );
-			remove_all_actions( 'srfm_enqueue_common_field_assets' );
 		}
 
 		/**
@@ -87,36 +91,35 @@ namespace SRFM\Inc\Page_Builders\Bricks\Elements {
 		 * form's own blocks enqueue what they need, so nothing extra is queued.
 		 */
 		public function test_enqueue_scripts_skips_common_field_assets_on_frontend() {
-			$fired = 0;
-			add_action(
-				'srfm_enqueue_common_field_assets',
-				static function () use ( &$fired ) {
-					$fired++;
-				}
-			);
+			$before = did_action( 'srfm_enqueue_common_field_assets' );
 
 			( new Form_Widget() )->enqueue_scripts();
 
 			$this->assertNotContains( 'srfm-phone', wp_scripts()->queue );
 			$this->assertNotContains( 'srfm-dropdown', wp_scripts()->queue );
-			$this->assertSame( 0, $fired );
+			$this->assertSame( $before, did_action( 'srfm_enqueue_common_field_assets' ) );
+		}
+
+		/**
+		 * Builder AJAX/REST re-renders keep the full asset set, as before.
+		 */
+		public function test_enqueue_scripts_loads_common_field_assets_on_builder_call() {
+			$GLOBALS['srfm_test_bricks_is_builder_call'] = true;
+
+			( new Form_Widget() )->enqueue_scripts();
+
+			$this->assertContains( 'srfm-phone', wp_scripts()->queue );
 		}
 
 		public function test_enqueue_scripts_loads_common_field_assets_in_builder() {
 			$GLOBALS['srfm_test_bricks_is_builder'] = true;
-			$fired                                  = 0;
-			add_action(
-				'srfm_enqueue_common_field_assets',
-				static function () use ( &$fired ) {
-					$fired++;
-				}
-			);
+			$before                                 = did_action( 'srfm_enqueue_common_field_assets' );
 
 			( new Form_Widget() )->enqueue_scripts();
 
 			$this->assertContains( 'srfm-phone', wp_scripts()->queue );
 			$this->assertContains( 'srfm-dropdown', wp_scripts()->queue );
-			$this->assertSame( 1, $fired );
+			$this->assertSame( $before + 1, did_action( 'srfm_enqueue_common_field_assets' ) );
 		}
 
 		// -----------------------------------------------------------------------

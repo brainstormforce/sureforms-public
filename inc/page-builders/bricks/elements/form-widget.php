@@ -490,7 +490,7 @@ class Form_Widget extends \Bricks\Element {
 	 * @return void
 	 */
 	public function enqueue_scripts() {
-		if ( ! bricks_is_builder() ) {
+		if ( ! bricks_is_builder() && ! bricks_is_builder_call() ) {
 			return;
 		}
 
