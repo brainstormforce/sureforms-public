@@ -125,6 +125,36 @@ class Test_Generate_Form_Markup extends TestCase {
 	}
 
 	/**
+	 * Every rendered form posts a non-empty sureforms_form_submit field.
+	 *
+	 * CleanTalk Anti-Spam's SureForms integration only checks a submission
+	 * when this param is non-empty, so removing it or emptying it turns that
+	 * spam check off without any error.
+	 */
+	public function test_get_form_markup_outputs_sureforms_form_submit_field() {
+		remove_all_actions( 'wp_insert_post_data' );
+
+		$form_id = wp_insert_post(
+			[
+				'post_title'   => 'CleanTalk Compat Form',
+				'post_type'    => SRFM_FORMS_POST_TYPE,
+				'post_status'  => 'publish',
+				'post_content' => 'simple content',
+			]
+		);
+
+		$markup = Generate_Form_Markup::get_form_markup( $form_id );
+
+		$this->assertMatchesRegularExpression(
+			'/<input type="hidden" value="[^"]+" name="sureforms_form_submit">/',
+			$markup,
+			'The form must post a non-empty sureforms_form_submit field for third-party anti-spam integrations.'
+		);
+
+		wp_delete_post( $form_id, true );
+	}
+
+	/**
 	 * Only forms made from (or swapped to) a template get the class that scopes
 	 * the template success-message colors, so existing forms look the same.
 	 */
