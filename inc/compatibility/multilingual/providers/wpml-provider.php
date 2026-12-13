@@ -447,6 +447,12 @@ class WPML_Provider implements Provider {
 			return;
 		}
 
+		// Translations are looked up for the controller's locale. load_textdomain() sets it,
+		// but load_plugin_textdomain() may only record the path, so set it to match here.
+		if ( class_exists( 'WP_Translation_Controller' ) ) {
+			\WP_Translation_Controller::get_instance()->set_locale( determine_locale() );
+		}
+
 		/**
 		 * Filters the text domains reloaded when SureForms switches language.
 		 *

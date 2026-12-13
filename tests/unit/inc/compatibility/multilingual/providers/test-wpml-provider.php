@@ -29,6 +29,44 @@ class Srfm_Active_Wpml_Provider extends WPML_Provider {
 class Test_Wpml_Provider extends TestCase {
 
 	/**
+	 * Restoring hands the translation controller back to the restored locale, so
+	 * text domains loaded only in that locale translate again straight away.
+	 */
+	public function test_restore_language_resets_the_translation_controller_locale() {
+		if ( ! class_exists( 'WP_Translation_Controller' ) ) {
+			$this->markTestSkipped( 'WP_Translation_Controller needs WordPress 6.5+.' );
+		}
+		$language = '';
+		$track    = static function ( $code ) use ( &$language ) {
+			$language = (string) $code;
+		};
+		$locale   = static function ( $value ) use ( &$language ) {
+			return 'de' === $language ? 'de_DE' : $value;
+		};
+		add_action( 'wpml_switch_language', $track );
+		add_filter( 'locale', $locale );
+
+		$controller = WP_Translation_Controller::get_instance();
+		$before     = determine_locale();
+		$controller->set_locale( $before );
+		$provider = new Srfm_Active_Wpml_Provider();
+
+		$provider->switch_language( 'de' );
+		$during = $controller->get_locale();
+		// A text domain loaded while switched moves the controller to that locale.
+		$controller->set_locale( 'de_DE' );
+		$provider->restore_language();
+		$after = $controller->get_locale();
+
+		remove_action( 'wpml_switch_language', $track );
+		remove_filter( 'locale', $locale );
+		$controller->set_locale( $before );
+
+		$this->assertSame( 'de_DE', $during, 'The controller follows the switched locale.' );
+		$this->assertSame( $before, $after, 'The controller returns to the restored locale.' );
+	}
+
+	/**
 	 * Provider under test (default inactive state).
 	 *
 	 * @var WPML_Provider

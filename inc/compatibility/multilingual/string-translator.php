@@ -637,10 +637,10 @@ class String_Translator {
 			return [ $post_content, [] ];
 		}
 
-		// The `v2` in the key changes with how translations are processed, so markup cached by an older version is not served.
+		// The `v3` in the key changes with how translations are processed, so markup cached by an older version is not served.
 		$language  = $provider->current_language();
 		$modified  = $post instanceof \WP_Post ? (string) $post->post_modified_gmt : '';
-		$cache_key = 'srfm_xl_form_v2_' . $form_id . '_' . md5( $language . '|' . $modified . '|' . md5( $post_content ) );
+		$cache_key = 'srfm_xl_form_v3_' . $form_id . '_' . md5( $language . '|' . $modified . '|' . md5( $post_content ) );
 
 		$cached = wp_cache_get( $cache_key, 'srfm_multilingual' );
 		if ( is_string( $cached ) ) {
