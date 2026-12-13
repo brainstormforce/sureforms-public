@@ -9,7 +9,7 @@
 namespace {
 	if ( ! function_exists( 'bricks_is_builder' ) ) {
 		function bricks_is_builder() { // phpcs:ignore
-			return false;
+			return ! empty( $GLOBALS['srfm_test_bricks_is_builder'] );
 		}
 	}
 }
@@ -57,6 +57,67 @@ namespace SRFM\Inc\Page_Builders\Bricks\Elements {
 	 *   - get_block_attrs()
 	 */
 	class Test_Form_Widget extends TestCase {
+
+		// -----------------------------------------------------------------------
+		// enqueue_scripts
+		// -----------------------------------------------------------------------
+
+		protected function setUp(): void {
+			parent::setUp();
+			$this->reset_enqueue_state();
+		}
+
+		protected function tearDown(): void {
+			$this->reset_enqueue_state();
+			parent::tearDown();
+		}
+
+		/**
+		 * Earlier render tests in the suite can leave these handles queued.
+		 */
+		private function reset_enqueue_state() {
+			unset( $GLOBALS['srfm_test_bricks_is_builder'] );
+			wp_dequeue_script( 'srfm-phone' );
+			wp_dequeue_script( 'srfm-dropdown' );
+			remove_all_actions( 'srfm_enqueue_common_field_assets' );
+		}
+
+		/**
+		 * Bricks calls enqueue_scripts() on frontend page loads too; there the
+		 * form's own blocks enqueue what they need, so nothing extra is queued.
+		 */
+		public function test_enqueue_scripts_skips_common_field_assets_on_frontend() {
+			$fired = 0;
+			add_action(
+				'srfm_enqueue_common_field_assets',
+				static function () use ( &$fired ) {
+					$fired++;
+				}
+			);
+
+			( new Form_Widget() )->enqueue_scripts();
+
+			$this->assertNotContains( 'srfm-phone', wp_scripts()->queue );
+			$this->assertNotContains( 'srfm-dropdown', wp_scripts()->queue );
+			$this->assertSame( 0, $fired );
+		}
+
+		public function test_enqueue_scripts_loads_common_field_assets_in_builder() {
+			$GLOBALS['srfm_test_bricks_is_builder'] = true;
+			$fired                                  = 0;
+			add_action(
+				'srfm_enqueue_common_field_assets',
+				static function () use ( &$fired ) {
+					$fired++;
+				}
+			);
+
+			( new Form_Widget() )->enqueue_scripts();
+
+			$this->assertContains( 'srfm-phone', wp_scripts()->queue );
+			$this->assertContains( 'srfm-dropdown', wp_scripts()->queue );
+			$this->assertSame( 1, $fired );
+		}
 
 		// -----------------------------------------------------------------------
 		// resolve_bricks_color
