@@ -2818,7 +2818,8 @@ class Helper {
 	 * lookups for the same IP resolve instantly. Failures are cached for a short TTL
 	 * (see get_geo_failure_ttl()) to avoid retry storms while still self-healing, and
 	 * a site-wide hourly cap (filterable via `srfm_geo_api_hourly_cap`, default 40)
-	 * bounds outbound calls. Private/reserved IPs are rejected up front.
+	 * bounds outbound calls. Private/reserved IPs are rejected up front. When the WP
+	 * Consent API is active, the API call is made only with 'preferences' consent.
 	 *
 	 * Intended to be called per-visitor (e.g. via the geo-country REST route) so
 	 * the result is correct on full-page-cached sites instead of being baked into
@@ -2831,6 +2832,7 @@ class Helper {
 	 *
 	 * @param string $fallback Country code returned when detection is unavailable.
 	 * @since 2.11.1
+	 * @since 2.14.6 Skips the geo API call without WP Consent API 'preferences' consent.
 	 * @return string Lowercase 2-letter country code.
 	 */
 	public static function get_geo_country( $fallback = 'us' ) {
@@ -2861,6 +2863,13 @@ class Helper {
 		$cached    = get_transient( $cache_key );
 		if ( is_string( $cached ) && '' !== $cached ) {
 			return $cached;
+		}
+
+		// The lookup sends the visitor's IP off-site, so with the WP Consent API
+		// active it only runs once the visitor has allowed 'preferences'. Without
+		// a consent banner plugin the API itself reports consent, so nothing changes.
+		if ( function_exists( 'wp_has_consent' ) && ! wp_has_consent( 'preferences', SRFM_BASENAME ) ) {
+			return $fallback;
 		}
 
 		// Site-wide hourly cap on outbound geo API calls; the counter rolls over

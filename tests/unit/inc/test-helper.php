@@ -2806,6 +2806,91 @@ class Test_Helper extends TestCase {
     }
 
     /**
+     * Test that when a consent plugin reports no 'preferences' consent,
+     * get_geo_country makes no outbound call, writes no per-IP transient and
+     * does not spend hourly quota — it returns the fallback.
+     */
+    public function test_get_geo_country_skips_api_without_consent() {
+        require_once dirname( __DIR__ ) . '/mock/wp-consent-api.php';
+        $this->clear_geo_server_vars();
+
+        $ip = '203.0.113.55';
+        $_SERVER['REMOTE_ADDR'] = $ip;
+        $cache_key = 'srfm_geo_v2_' . md5( $ip );
+        $quota_key = 'srfm_geo_quota_' . gmdate( 'YmdH' );
+        delete_transient( $cache_key );
+        delete_transient( $quota_key );
+
+        $asked   = [];
+        $consent = static function ( $has, $category, $requested_by ) use ( &$asked ) {
+            $asked = [ $category, $requested_by ];
+            return false;
+        };
+        add_filter( 'wp_has_consent', $consent, 10, 3 );
+
+        $requests = 0;
+        $stub     = static function () use ( &$requests ) {
+            $requests++;
+            return new \WP_Error( 'unexpected', 'No HTTP request expected without consent.' );
+        };
+        add_filter( 'pre_http_request', $stub );
+
+        $this->assertSame( 'in', Helper::get_geo_country( 'in' ) );
+        $this->assertSame( 0, $requests, 'No outbound call may be made without consent.' );
+        $this->assertSame( [ 'preferences', SRFM_BASENAME ], $asked, 'Consent must be checked for the preferences category, as SureForms.' );
+        $this->assertFalse( get_transient( $cache_key ), 'No per-IP transient may be written without consent.' );
+        $this->assertFalse( get_transient( $quota_key ), 'Hourly quota must not be spent without consent.' );
+
+        remove_filter( 'pre_http_request', $stub );
+        remove_filter( 'wp_has_consent', $consent, 10 );
+        $this->clear_geo_server_vars();
+    }
+
+    /**
+     * Test that once the visitor consents, get_geo_country performs the lookup.
+     */
+    public function test_get_geo_country_calls_api_with_consent() {
+        require_once dirname( __DIR__ ) . '/mock/wp-consent-api.php';
+        $this->clear_geo_server_vars();
+
+        $ip = '203.0.113.56';
+        $_SERVER['REMOTE_ADDR'] = $ip;
+        delete_transient( 'srfm_geo_v2_' . md5( $ip ) );
+
+        add_filter( 'wp_has_consent', '__return_true' );
+
+        $requests = 0;
+        $stub     = static function () use ( &$requests ) {
+            $requests++;
+            return [
+                'headers'  => [],
+                'body'     => (string) wp_json_encode( [ 'country' => 'DE' ] ),
+                'response' => [
+                    'code'    => 200,
+                    'message' => 'OK',
+                ],
+            ];
+        };
+        add_filter( 'pre_http_request', $stub );
+
+        $this->assertSame( 'de', Helper::get_geo_country() );
+        $this->assertSame( 1, $requests );
+
+        remove_filter( 'pre_http_request', $stub );
+        remove_filter( 'wp_has_consent', '__return_true' );
+        delete_transient( 'srfm_geo_v2_' . md5( $ip ) );
+        $this->clear_geo_server_vars();
+    }
+
+    /**
+     * Test SureForms declares WP Consent API support, so consent plugins do not
+     * flag it as non-compliant.
+     */
+    public function test_registers_with_wp_consent_api() {
+        $this->assertTrue( (bool) apply_filters( 'wp_consent_api_registered_' . SRFM_BASENAME, false ) );
+    }
+
+    /**
      * Test that when the hourly outbound cap is already reached, get_geo_country
      * returns the fallback WITHOUT making a request and WITHOUT writing a per-IP
      * transient (so spoofed IPs can't churn the cache past the cap).
