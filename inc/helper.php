@@ -2762,14 +2762,12 @@ class Helper {
 	/**
 	 * Get the visitor's IP address.
 	 *
-	 * Single IP-resolution implementation for the plugin. The client address is the
-	 * connection's REMOTE_ADDR unless the connection comes from a proxy: a Cloudflare
-	 * edge (CF-Connecting-IP, then X-Forwarded-For) or a private/loopback address such
-	 * as a local reverse proxy or load balancer (X-Forwarded-For, then X-Real-IP).
-	 * Headers listed through `srfm_trusted_proxy_headers` are read first, for any
-	 * connection. A forwarded value resolves to its right-most address that is not a
-	 * proxy hop (see get_forwarded_client_ip()), so entries a client prepends are
-	 * never chosen over the address the proxy appended.
+	 * Single IP-resolution implementation for the plugin. Headers listed through
+	 * `srfm_trusted_proxy_headers` are read first, for any connection. Otherwise the
+	 * client address is the connection's REMOTE_ADDR unless the connection comes from a
+	 * proxy (see get_proxied_client_ip()). A forwarded value resolves to its right-most
+	 * address that is not a proxy hop (see get_forwarded_client_ip()), so entries a
+	 * client prepends are never chosen over the address the proxy appended.
 	 *
 	 * Mirrored in SureForms Pro's form restrictions; change both together.
 	 *
@@ -2784,9 +2782,10 @@ class Helper {
 		/**
 		 * Filters the $_SERVER keys of request headers set by a trusted reverse proxy or
 		 * CDN, e.g. [ 'HTTP_X_FORWARDED_FOR' ] behind CloudFront. Listed headers are read first, in
-		 * order, whatever address the request comes from. Not needed for Cloudflare or a
-		 * proxy on a private/loopback address: their headers are read automatically. List
-		 * only headers the proxy always sets or appends to. Shared with SureForms Pro,
+		 * order, whatever address the request comes from. Not needed for Cloudflare, a
+		 * proxy on a private/loopback address, or a proxy listed by srfm_trusted_proxies:
+		 * their headers are read automatically. List only headers the proxy always sets or
+		 * appends to. Shared with SureForms Pro,
 		 * whose form restrictions also read a listed CDN country header such as
 		 * 'HTTP_CLOUDFRONT_VIEWER_COUNTRY'.
 		 *
@@ -2797,24 +2796,16 @@ class Helper {
 		$headers = apply_filters( 'srfm_trusted_proxy_headers', [] );
 		$headers = is_array( $headers ) ? array_filter( $headers, 'is_string' ) : [];
 
-		if ( '' !== $remote && self::is_proxy_hop( $remote ) ) {
-			if ( self::is_cloudflare_ip( $remote ) ) {
-				$headers[] = 'HTTP_CF_CONNECTING_IP';
-			}
-			$headers[] = 'HTTP_X_FORWARDED_FOR';
-			$headers[] = 'HTTP_X_REAL_IP';
-		}
-
 		$ip = '';
 		foreach ( $headers as $header ) {
-			if ( ! isset( $_SERVER[ $header ] ) || ! is_string( $_SERVER[ $header ] ) ) {
-				continue;
-			}
-			// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Validated by FILTER_VALIDATE_IP in normalize_ip().
-			$ip = self::get_forwarded_client_ip( wp_unslash( $_SERVER[ $header ] ) );
+			$ip = self::get_forwarded_client_ip( self::get_server_header( $header ) );
 			if ( '' !== $ip ) {
 				break;
 			}
+		}
+
+		if ( '' === $ip && '' !== $remote ) {
+			$ip = self::get_proxied_client_ip( $remote );
 		}
 
 		if ( '' === $ip ) {
@@ -3038,10 +3029,10 @@ class Helper {
 	/**
 	 * Resolve the client address from a forwarded header value.
 	 *
-	 * Entries are read right to left, skipping proxy hops (private, reserved and
-	 * Cloudflare addresses); the first other address is the client. A value made only
-	 * of private/reserved addresses resolves to its left-most one. An invalid entry
-	 * reached before the client resolves to an empty string.
+	 * Entries are read right to left, skipping proxy hops (see is_proxy_hop()); the
+	 * first other address is the client. A value made only of hops resolves to its
+	 * left-most private/reserved address, or to an empty string when it has none. An
+	 * invalid entry reached before the client resolves to an empty string.
 	 *
 	 * @param string $value Raw header value, e.g. "203.0.113.7, 10.0.0.2".
 	 * @since x.x.x
@@ -3063,7 +3054,7 @@ class Helper {
 			if ( ! self::is_proxy_hop( $ip ) ) {
 				return $ip;
 			}
-			if ( ! self::is_cloudflare_ip( $ip ) ) {
+			if ( ! self::is_public_ip( $ip ) ) {
 				$internal = $ip;
 			}
 		}
@@ -3094,15 +3085,91 @@ class Helper {
 	}
 
 	/**
+	 * Resolve the client of a connection that comes from a proxy.
+	 *
+	 * - A Cloudflare edge: CF-Connecting-IP as sent, whatever address it holds, since
+	 *   Cloudflare overwrites it. Nothing else, so without it the edge is the client.
+	 * - A private/reserved address, or one listed by srfm_trusted_proxies: the address
+	 *   X-Forwarded-For resolves to. When that is a Cloudflare edge, CF-Connecting-IP
+	 *   names the client instead; without it, the edge is the client. When
+	 *   X-Forwarded-For resolves to nothing, X-Real-IP is read.
+	 * - Any other connection is not a proxy: an empty string.
+	 *
+	 * A proxy that sets only X-Real-IP (and does not add to X-Forwarded-For) should have
+	 * HTTP_X_REAL_IP listed in srfm_trusted_proxy_headers, which is read first.
+	 *
+	 * @param string $remote REMOTE_ADDR from normalize_ip().
+	 * @since x.x.x
+	 * @return string Validated IP address, or empty string.
+	 */
+	private static function get_proxied_client_ip( $remote ) {
+		if ( self::is_cloudflare_ip( $remote ) ) {
+			return self::normalize_ip( self::get_server_header( 'HTTP_CF_CONNECTING_IP' ) );
+		}
+
+		if ( ! self::is_proxy_hop( $remote ) ) {
+			return '';
+		}
+
+		$hop = self::get_forwarded_client_ip( self::get_server_header( 'HTTP_X_FORWARDED_FOR' ) );
+		if ( '' !== $hop && self::is_cloudflare_ip( $hop ) ) {
+			$client = self::normalize_ip( self::get_server_header( 'HTTP_CF_CONNECTING_IP' ) );
+			return '' !== $client ? $client : $hop;
+		}
+
+		return '' !== $hop ? $hop : self::get_forwarded_client_ip( self::get_server_header( 'HTTP_X_REAL_IP' ) );
+	}
+
+	/**
+	 * Read a request header from $_SERVER as an unslashed string.
+	 *
+	 * @param string $key $_SERVER key, e.g. 'HTTP_X_FORWARDED_FOR'.
+	 * @since x.x.x
+	 * @return string Raw value, or empty string when absent or not a string.
+	 */
+	private static function get_server_header( $key ) {
+		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Callers validate with normalize_ip().
+		return isset( $_SERVER[ $key ] ) && is_string( $_SERVER[ $key ] ) ? wp_unslash( $_SERVER[ $key ] ) : '';
+	}
+
+	/**
+	 * Whether a validated address is public (neither private nor reserved).
+	 *
+	 * @param string $ip Address from normalize_ip().
+	 * @since x.x.x
+	 * @return bool
+	 */
+	private static function is_public_ip( $ip ) {
+		return false !== filter_var( $ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE );
+	}
+
+	/**
 	 * Whether a validated address belongs to a proxy rather than a visitor: private,
-	 * reserved (loopback, link-local) or a Cloudflare edge.
+	 * reserved (loopback, link-local) or listed by srfm_trusted_proxies.
 	 *
 	 * @param string $ip Address from normalize_ip().
 	 * @since x.x.x
 	 * @return bool
 	 */
 	private static function is_proxy_hop( $ip ) {
-		return false === filter_var( $ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE ) || self::is_cloudflare_ip( $ip );
+		if ( ! self::is_public_ip( $ip ) ) {
+			return true;
+		}
+
+		/**
+		 * Filters the addresses of the site's own proxies and CDN edges, as IPs or CIDR
+		 * ranges, e.g. CloudFront's published ranges in front of a load balancer.
+		 * A connection from a listed address has its X-Forwarded-For read, and listed
+		 * addresses in X-Forwarded-For are skipped as proxy hops. Shared with SureForms
+		 * Pro's form restrictions. Private, loopback and Cloudflare addresses need no entry.
+		 *
+		 * @since x.x.x
+		 *
+		 * @param array<int,string> $ranges IPs or CIDR ranges. Default empty.
+		 */
+		$ranges = apply_filters( 'srfm_trusted_proxies', [] );
+
+		return is_array( $ranges ) && self::ip_in_ranges( $ip, $ranges );
 	}
 
 	/**
@@ -3139,16 +3206,44 @@ class Helper {
 			'2c0f:f248::/32',
 		];
 
+		return self::ip_in_ranges( $ip, $ranges );
+	}
+
+	/**
+	 * Whether a validated address falls in any of the given IPs or CIDR ranges.
+	 * Entries that are not a valid IP or range are ignored.
+	 *
+	 * @param string                  $ip     Address from normalize_ip().
+	 * @param array<int|string,mixed> $ranges IPs or CIDR ranges, e.g. '104.16.0.0/13'.
+	 * @since x.x.x
+	 * @return bool
+	 */
+	private static function ip_in_ranges( $ip, $ranges ) {
 		$packed = inet_pton( $ip );
 		if ( ! is_string( $packed ) ) {
 			return false;
 		}
 
 		foreach ( $ranges as $range ) {
-			[ $subnet, $bits ] = explode( '/', $range );
-			$subnet            = (string) inet_pton( $subnet );
-			$bits              = (int) $bits;
-			if ( strlen( $subnet ) !== strlen( $packed ) ) {
+			if ( ! is_string( $range ) ) {
+				continue;
+			}
+			$parts  = explode( '/', trim( $range ), 2 );
+			$subnet = filter_var( $parts[0], FILTER_VALIDATE_IP ) ? inet_pton( $parts[0] ) : false;
+			if ( ! is_string( $subnet ) || strlen( $subnet ) !== strlen( $packed ) ) {
+				continue;
+			}
+			$bits = isset( $parts[1] ) ? filter_var(
+				$parts[1],
+				FILTER_VALIDATE_INT,
+				[
+					'options' => [
+						'min_range' => 0,
+						'max_range' => strlen( $packed ) * 8,
+					],
+				]
+			) : strlen( $packed ) * 8;
+			if ( ! is_int( $bits ) ) {
 				continue;
 			}
 			$bytes = intdiv( $bits, 8 );

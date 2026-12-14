@@ -2901,20 +2901,98 @@ class Test_Helper extends TestCase {
             'cloudflare ipv4 edge'                  => [ '104.16.0.1', [ 'HTTP_CF_CONNECTING_IP' => '198.51.100.16' ], '198.51.100.16' ],
             'cloudflare ipv6 edge'                  => [ '2606:4700::1', [ 'HTTP_CF_CONNECTING_IP' => '2001:db8::7' ], '2001:db8::7' ],
             'cloudflare edge as ipv4-mapped ipv6'   => [ '::ffff:104.16.0.1', [ 'HTTP_CF_CONNECTING_IP' => '198.51.100.16' ], '198.51.100.16' ],
-            'cloudflare edge naming a cf address'   => [ '104.16.0.1', [ 'HTTP_CF_CONNECTING_IP' => '104.16.0.9', 'HTTP_X_FORWARDED_FOR' => '198.51.100.11, 104.16.0.9' ], '198.51.100.11' ],
+            'cloudflare edge naming a cf address'   => [ '104.16.0.1', [ 'HTTP_CF_CONNECTING_IP' => '104.16.0.9', 'HTTP_X_FORWARDED_FOR' => '198.51.100.11, 104.16.0.9' ], '104.16.0.9' ],
+            'cloudflare edge, worker client'        => [ '172.68.1.1', [ 'HTTP_CF_CONNECTING_IP' => '2a06:98c0:3600::103', 'HTTP_X_FORWARDED_FOR' => '9.9.9.9, 2a06:98c0:3600::103' ], '2a06:98c0:3600::103' ],
+            'cloudflare edge, xff without cf header'=> [ '104.16.0.1', [ 'HTTP_X_FORWARDED_FOR' => '9.9.9.9' ], '104.16.0.1' ],
+            'cloudflare edge, invalid cf header'    => [ '104.16.0.1', [ 'HTTP_CF_CONNECTING_IP' => 'bogus', 'HTTP_X_FORWARDED_FOR' => '9.9.9.9' ], '104.16.0.1' ],
             'cloudflare edge, header missing'       => [ '104.16.0.1', [], '104.16.0.1' ],
             'address just outside cloudflare range' => [ '104.28.0.1', $spoof, '104.28.0.1' ],
             'public peer'                           => [ '203.0.113.45', $spoof, '203.0.113.45' ],
             'public peer as ipv4-mapped ipv6'       => [ '::ffff:203.0.113.45', $spoof, '203.0.113.45' ],
             'private peer, client-prepended entry'  => [ '10.0.0.2', [ 'HTTP_X_FORWARDED_FOR' => '1.1.1.1, 198.51.100.20' ], '198.51.100.20' ],
             'private peer, internal hop appended'   => [ '10.0.0.2', [ 'HTTP_X_FORWARDED_FOR' => '198.51.100.20, 10.0.0.5' ], '198.51.100.20' ],
-            'private peer behind cloudflare'        => [ '10.0.0.2', [ 'HTTP_X_FORWARDED_FOR' => '198.51.100.20, 162.158.1.1' ], '198.51.100.20' ],
+            'private peer behind cloudflare'        => [ '10.0.0.2', [ 'HTTP_CF_CONNECTING_IP' => '198.51.100.20', 'HTTP_X_FORWARDED_FOR' => '9.9.9.9, 198.51.100.20, 162.158.1.1' ], '198.51.100.20' ],
+            'private peer, cf hop without header'   => [ '10.0.0.2', [ 'HTTP_X_FORWARDED_FOR' => '9.9.9.9, 162.158.1.1' ], '162.158.1.1' ],
+            'private peer, worker hop in xff'       => [ '10.0.0.2', [ 'HTTP_X_FORWARDED_FOR' => '9.9.9.9, 2a06:98c0:3600::103' ], '2a06:98c0:3600::103' ],
             'private peer, only internal entries'   => [ '10.0.0.2', [ 'HTTP_X_FORWARDED_FOR' => '192.168.1.50, 10.0.0.5' ], '192.168.1.50' ],
             'private peer ignores cf header'        => [ '10.0.0.2', [ 'HTTP_CF_CONNECTING_IP' => '198.51.100.16' ], '10.0.0.2' ],
             'private peer, invalid last entry'      => [ '10.0.0.2', [ 'HTTP_X_FORWARDED_FOR' => '198.51.100.20, bogus' ], '10.0.0.2' ],
             'loopback peer, x-real-ip only'         => [ '127.0.0.1', [ 'HTTP_X_REAL_IP' => '198.51.100.12' ], '198.51.100.12' ],
             'ipv6 loopback peer'                    => [ '::1', [ 'HTTP_X_FORWARDED_FOR' => '2001:db8::9' ], '2001:db8::9' ],
             'private peer, no headers'              => [ '10.0.0.2', [], '10.0.0.2' ],
+        ];
+    }
+
+    /**
+     * A proxy that sets only X-Real-IP passes a client's X-Forwarded-For through; once
+     * the site lists HTTP_X_REAL_IP in srfm_trusted_proxy_headers, X-Real-IP decides.
+     */
+    public function test_get_visitor_ip_x_real_ip_only_proxy_with_opt_in() {
+        $this->clear_ip_server_vars();
+        $_SERVER['REMOTE_ADDR']          = '10.0.0.2';
+        $_SERVER['HTTP_X_FORWARDED_FOR'] = '9.9.9.9';
+        $_SERVER['HTTP_X_REAL_IP']       = '198.51.100.7';
+        $trust                           = $this->trust_proxy_headers( [ 'HTTP_X_REAL_IP' ] );
+
+        try {
+            $this->assertSame( '198.51.100.7', Helper::get_visitor_ip() );
+        } finally {
+            remove_filter( 'srfm_trusted_proxy_headers', $trust );
+            $this->clear_ip_server_vars();
+        }
+    }
+
+    /**
+     * Addresses listed by srfm_trusted_proxies are proxy hops: a peer in a listed range
+     * has its X-Forwarded-For read, and a listed address in X-Forwarded-For is skipped,
+     * so a CDN in front of a load balancer resolves to the visitor. Unlisted, the CDN's
+     * public address is the client.
+     *
+     * @dataProvider provide_trusted_proxy_ranges
+     *
+     * @param mixed                $ranges      srfm_trusted_proxies value; null adds no filter.
+     * @param string               $remote_addr REMOTE_ADDR.
+     * @param array<string,string> $headers     $_SERVER header values.
+     * @param string               $expected    Resolved IP.
+     */
+    public function test_get_visitor_ip_skips_trusted_proxy_ranges( $ranges, $remote_addr, $headers, $expected ) {
+        $this->clear_ip_server_vars();
+        $_SERVER['REMOTE_ADDR'] = $remote_addr;
+        foreach ( $headers as $key => $value ) {
+            $_SERVER[ $key ] = $value;
+        }
+        $filter = static function () use ( $ranges ) {
+            return $ranges;
+        };
+        if ( null !== $ranges ) {
+            add_filter( 'srfm_trusted_proxies', $filter );
+        }
+
+        try {
+            $this->assertSame( $expected, Helper::get_visitor_ip() );
+        } finally {
+            remove_filter( 'srfm_trusted_proxies', $filter );
+            $this->clear_ip_server_vars();
+        }
+    }
+
+    /**
+     * @return array<string, array<int, mixed>>
+     */
+    public function provide_trusted_proxy_ranges() {
+        $alb_xff = [ 'HTTP_X_FORWARDED_FOR' => '9.9.9.9, 198.51.100.7, 54.239.1.1' ];
+
+        return [
+            'cdn behind load balancer, unlisted'   => [ null, '10.0.0.2', $alb_xff, '54.239.1.1' ],
+            'cdn behind load balancer, cidr'       => [ [ '54.239.0.0/16' ], '10.0.0.2', $alb_xff, '198.51.100.7' ],
+            'cdn behind load balancer, single ip'  => [ [ '54.239.1.1' ], '10.0.0.2', $alb_xff, '198.51.100.7' ],
+            'cdn as peer, unlisted'                => [ null, '54.239.1.1', [ 'HTTP_X_FORWARDED_FOR' => '9.9.9.9, 198.51.100.7' ], '54.239.1.1' ],
+            'cdn as peer, listed'                  => [ [ '54.239.0.0/16' ], '54.239.1.1', [ 'HTTP_X_FORWARDED_FOR' => '9.9.9.9, 198.51.100.7' ], '198.51.100.7' ],
+            'ipv6 cdn as peer, listed'             => [ [ '2600:9000::/28' ], '2600:9000::1', [ 'HTTP_X_FORWARDED_FOR' => '2001:db8::7' ], '2001:db8::7' ],
+            'only listed hops in xff'              => [ [ '54.239.0.0/16' ], '10.0.0.2', [ 'HTTP_X_FORWARDED_FOR' => '54.239.1.1' ], '10.0.0.2' ],
+            'malformed entries ignored'            => [ [ 'bogus', '54.239.0.0/99', 42, '', '54.239.0.0/16' ], '10.0.0.2', $alb_xff, '198.51.100.7' ],
+            'not an array'                         => [ '54.239.0.0/16', '10.0.0.2', $alb_xff, '54.239.1.1' ],
+            'public peer outside listed range'     => [ [ '54.239.0.0/16' ], '203.0.113.45', [ 'HTTP_X_FORWARDED_FOR' => '9.9.9.9' ], '203.0.113.45' ],
         ];
     }
 

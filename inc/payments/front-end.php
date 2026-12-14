@@ -1662,7 +1662,8 @@ class Front_End {
 	/**
 	 * Get user IP address
 	 *
-	 * Resolved by Helper::get_visitor_ip(); '127.0.0.1' when no valid address exists.
+	 * Resolved by Helper::get_visitor_ip(); '127.0.0.1' when that is not a public
+	 * address.
 	 *
 	 * @since 2.0.0
 	 * @return string User IP address.
@@ -1670,7 +1671,7 @@ class Front_End {
 	private function get_user_ip() {
 		$ip = Helper::get_visitor_ip();
 
-		return '' !== $ip ? $ip : '127.0.0.1';
+		return false !== filter_var( $ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE ) ? $ip : '127.0.0.1';
 	}
 
 	/**

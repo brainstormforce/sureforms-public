@@ -536,6 +536,20 @@ class Test_Front_End_Payments extends TestCase {
 	}
 
 	/**
+	 * Stripe metadata never carries a private or reserved address: a request with no
+	 * public client address falls back to 127.0.0.1, as before the shared resolver.
+	 */
+	public function test_get_user_ip_rejects_private_addresses() {
+		$_SERVER['REMOTE_ADDR'] = '10.0.0.2';
+
+		try {
+			$this->assertSame( '127.0.0.1', $this->call_private_method( $this->front_end, 'get_user_ip', [] ) );
+		} finally {
+			unset( $_SERVER['REMOTE_ADDR'] );
+		}
+	}
+
+	/**
 	 * A form with no payment block is unaffected.
 	 */
 	public function test_validate_payment_fields_form_without_payment_block_unchanged() {
