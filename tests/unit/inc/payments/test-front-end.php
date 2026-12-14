@@ -540,12 +540,17 @@ class Test_Front_End_Payments extends TestCase {
 	 * public client address falls back to 127.0.0.1, as before the shared resolver.
 	 */
 	public function test_get_user_ip_rejects_private_addresses() {
+		$original_remote        = $_SERVER['REMOTE_ADDR'] ?? null;
 		$_SERVER['REMOTE_ADDR'] = '10.0.0.2';
 
 		try {
 			$this->assertSame( '127.0.0.1', $this->call_private_method( $this->front_end, 'get_user_ip', [] ) );
 		} finally {
-			unset( $_SERVER['REMOTE_ADDR'] );
+			if ( null === $original_remote ) {
+				unset( $_SERVER['REMOTE_ADDR'] );
+			} else {
+				$_SERVER['REMOTE_ADDR'] = $original_remote;
+			}
 		}
 	}
 
