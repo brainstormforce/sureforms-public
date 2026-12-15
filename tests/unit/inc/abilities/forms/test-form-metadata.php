@@ -698,4 +698,66 @@ class Test_Form_Metadata extends TestCase {
 		$this->assertArrayNotHasKey( 'notificationsNotAdded', $this->call( 'delivery_settings', $form_id ) );
 		wp_delete_post( $form_id, true );
 	}
+
+	/**
+	 * The text "false" is off, as core reads booleans, so it neither deletes a notification nor enables one.
+	 */
+	public function test_text_false_is_false() {
+		$metas = $this->overrides(
+			[ '_srfm_email_notification' => [ [ 'id' => 2, 'status' => true, 'name' => 'Admin' ] ] ],
+			[ 'emailNotifications' => [ [ 'id' => 2, 'delete' => 'false', 'status' => 'false' ] ] ]
+		);
+
+		$this->assertCount( 1, $metas['_srfm_email_notification'] );
+		$this->assertFalse( $metas['_srfm_email_notification'][0]['status'] );
+	}
+
+	/**
+	 * Redirect query parameters stay for the same host and are switched off for a new one.
+	 */
+	public function test_query_params_are_not_passed_to_a_new_host() {
+		$stored = [ '_srfm_form_confirmation' => [ [ 'id' => 1, 'confirmation_type' => 'custom url', 'custom_url' => 'https://example.com/a', 'enable_query_params' => true, 'query_params' => [ [ 'email' => '{form:email}' ] ] ] ] ];
+		$enabled = function ( $url ) use ( $stored ) {
+			return $this->overrides( $stored, [ 'formConfirmation' => [ 'customUrl' => $url ] ] )['_srfm_form_confirmation'][0]['enable_query_params'];
+		};
+
+		$this->assertTrue( $enabled( 'https://example.com/b' ) );
+		$this->assertFalse( $enabled( 'https://example.org/b' ) );
+	}
+
+	/**
+	 * Call the trait's apply_metadata_overrides().
+	 *
+	 * @param array<string,mixed> $post_metas Stored metas.
+	 * @param array<string,mixed> $meta_data  Input.
+	 * @return array<string,mixed>
+	 */
+	private function overrides( $post_metas, $meta_data ) {
+		$method = new \ReflectionMethod( $this->ability, 'apply_metadata_overrides' );
+		$method->setAccessible( true );
+		return $method->invoke( $this->ability, $post_metas, $meta_data );
+	}
+
+	/**
+	 * A notification added in the same call as a delete does not take the deleted one's id.
+	 */
+	public function test_deleted_notification_id_is_not_reused() {
+		$metas = $this->overrides(
+			[ '_srfm_email_notification' => [ [ 'id' => 1 ], [ 'id' => 2 ] ] ],
+			[ 'emailNotifications' => [ [ 'id' => 2, 'delete' => true ], [ 'name' => 'Receipt' ] ] ]
+		);
+
+		$this->assertSame( [ 1, 3 ], array_column( $metas['_srfm_email_notification'], 'id' ) );
+	}
+
+	/**
+	 * Auto-delete is not switched on without a number of days.
+	 */
+	public function test_auto_delete_needs_days() {
+		$auto_delete = fn( $days ) => $this->overrides( [], [ 'compliance' => [ 'autoDeleteEntries' => true ] + $days ] )['_srfm_compliance'][0]['auto_delete_entries'];
+
+		$this->assertFalse( $auto_delete( [] ) );
+		$this->assertFalse( $auto_delete( [ 'autoDeleteEntriesDays' => '0' ] ) );
+		$this->assertTrue( $auto_delete( [ 'autoDeleteEntriesDays' => '30' ] ) );
+	}
 }

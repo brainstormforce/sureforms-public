@@ -2994,16 +2994,20 @@ class Test_Admin extends TestCase {
 		Admin::get_instance()->enqueue_scripts();
 		$this->assertNotEmpty( $captured, 'The dashboard localization must run.' );
 		$this->assertTrue( $captured[0]['can_install_plugins'] );
+		$this->assertTrue( $captured[0]['can_activate_plugins'] );
 
-		// Same as a multisite subsite admin or a DISALLOW_FILE_MODS site.
-		$deny = static function ( $caps, $cap ) {
-			return 'install_plugins' === $cap ? [ 'do_not_allow' ] : $caps;
-		};
-		add_filter( 'map_meta_cap', $deny, 10, 2 );
-		$captured = [];
-		Admin::get_instance()->enqueue_scripts();
-		remove_filter( 'map_meta_cap', $deny, 10 );
-		$this->assertFalse( $captured[0]['can_install_plugins'] );
+		// DISALLOW_FILE_MODS denies only installing; a multisite subsite admin may not activate either.
+		foreach ( [ 'install_plugins', 'activate_plugins' ] as $denied ) {
+			$deny = static function ( $caps, $cap ) use ( $denied ) {
+				return $denied === $cap ? [ 'do_not_allow' ] : $caps;
+			};
+			add_filter( 'map_meta_cap', $deny, 10, 2 );
+			$captured = [];
+			Admin::get_instance()->enqueue_scripts();
+			remove_filter( 'map_meta_cap', $deny, 10 );
+			$this->assertSame( 'install_plugins' !== $denied, $captured[0]['can_install_plugins'] );
+			$this->assertSame( 'activate_plugins' !== $denied, $captured[0]['can_activate_plugins'] );
+		}
 	}
 
 	/**

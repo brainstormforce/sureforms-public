@@ -61,7 +61,7 @@ class Test_Create_Form extends TestCase {
 		$this->assertFalse( $annotations['destructive'] );
 		$this->assertFalse( $annotations['idempotent'] );
 		$this->assertEquals( 2.0, $annotations['priority'] );
-		$this->assertFalse( $annotations['openWorldHint'] );
+		$this->assertTrue( $annotations['openWorldHint'] );
 	}
 
 	/**

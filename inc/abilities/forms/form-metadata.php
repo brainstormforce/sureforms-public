@@ -34,6 +34,14 @@ trait Form_Metadata {
 	protected $notifications_not_added = 0;
 
 	/**
+	 * Whether the last apply_metadata_overrides() call left auto-delete off because no number of days is set.
+	 *
+	 * @since x.x.x
+	 * @var bool
+	 */
+	protected $auto_delete_needs_days = false;
+
+	/**
 	 * Get the `formMetaData` properties shared by the create-form and update-form input schemas.
 	 *
 	 * @since x.x.x
@@ -104,8 +112,14 @@ trait Form_Metadata {
 				'properties' => [
 					'enableCompliance'      => [ 'type' => 'boolean' ],
 					'neverStoreEntries'     => [ 'type' => 'boolean' ],
-					'autoDeleteEntries'     => [ 'type' => 'boolean' ],
-					'autoDeleteEntriesDays' => [ 'type' => 'string' ],
+					'autoDeleteEntries'     => [
+						'type'        => 'boolean',
+						'description' => __( 'Delete entries after autoDeleteEntriesDays days. Needs that number to be set.', 'sureforms' ),
+					],
+					'autoDeleteEntriesDays' => [
+						'type'        => 'string',
+						'description' => __( 'Days to keep entries, 1 or more.', 'sureforms' ),
+					],
 				],
 			],
 			'instantForm'        => [
@@ -249,6 +263,7 @@ trait Form_Metadata {
 	 */
 	protected function apply_metadata_overrides( $post_metas, $meta_data ) {
 		$this->notifications_not_added = 0;
+		$this->auto_delete_needs_days  = false;
 
 		if ( empty( $meta_data ) ) {
 			return $post_metas;
@@ -261,7 +276,7 @@ trait Form_Metadata {
 				$post_metas['_srfm_submit_button_text'] = sanitize_text_field( Helper::get_string_value( $general['submitText'] ) );
 			}
 			if ( isset( $general['useLabelAsPlaceholder'] ) ) {
-				$post_metas['_srfm_use_label_as_placeholder'] = (bool) $general['useLabelAsPlaceholder'];
+				$post_metas['_srfm_use_label_as_placeholder'] = $this->to_bool( $general['useLabelAsPlaceholder'] );
 			}
 		}
 
@@ -296,7 +311,12 @@ trait Form_Metadata {
 				}
 			}
 			if ( isset( $form_confirmation['customUrl'] ) ) {
-				$item['custom_url'] = esc_url_raw( Helper::get_string_value( $form_confirmation['customUrl'] ) );
+				$custom_url = esc_url_raw( Helper::get_string_value( $form_confirmation['customUrl'] ) );
+				// Query parameters can carry submitted values, so they are not passed on to a different host.
+				if ( wp_parse_url( $custom_url, PHP_URL_HOST ) !== wp_parse_url( Helper::get_string_value( $item['custom_url'] ?? '' ), PHP_URL_HOST ) ) {
+					$item['enable_query_params'] = false;
+				}
+				$item['custom_url'] = $custom_url;
 			}
 			if ( in_array( $form_confirmation['submissionAction'] ?? '', [ 'hide form', 'reset form' ], true ) ) {
 				$item['submission_action'] = $form_confirmation['submissionAction'];
@@ -324,10 +344,10 @@ trait Form_Metadata {
 			$instant_settings = Helper::get_array_value( $post_metas['_srfm_instant_form_settings'] ?? [] );
 
 			if ( isset( $instant['instantForm'] ) ) {
-				$instant_settings['enable_instant_form'] = (bool) $instant['instantForm'];
+				$instant_settings['enable_instant_form'] = $this->to_bool( $instant['instantForm'] );
 			}
 			if ( isset( $instant['showTitle'] ) ) {
-				$instant_settings['single_page_form_title'] = (bool) $instant['showTitle'];
+				$instant_settings['single_page_form_title'] = $this->to_bool( $instant['showTitle'] );
 			}
 			if ( ! empty( $instant['formWidth'] ) ) {
 				$width = Helper::get_integer_value( $instant['formWidth'] );
@@ -373,23 +393,29 @@ trait Form_Metadata {
 				];
 
 			if ( isset( $compliance['enableCompliance'] ) ) {
-				$item['gdpr'] = (bool) $compliance['enableCompliance'];
+				$item['gdpr'] = $this->to_bool( $compliance['enableCompliance'] );
 			}
 			// Never storing entries and auto-deleting them are exclusive; never storing wins.
 			if ( isset( $compliance['autoDeleteEntries'] ) ) {
-				$item['auto_delete_entries'] = (bool) $compliance['autoDeleteEntries'];
+				$item['auto_delete_entries'] = $this->to_bool( $compliance['autoDeleteEntries'] );
 				if ( $item['auto_delete_entries'] ) {
 					$item['do_not_store_entries'] = false;
 				}
 			}
 			if ( isset( $compliance['neverStoreEntries'] ) ) {
-				$item['do_not_store_entries'] = (bool) $compliance['neverStoreEntries'];
+				$item['do_not_store_entries'] = $this->to_bool( $compliance['neverStoreEntries'] );
 				if ( $item['do_not_store_entries'] ) {
 					$item['auto_delete_entries'] = false;
 				}
 			}
 			if ( ! empty( $compliance['autoDeleteEntriesDays'] ) ) {
 				$item['auto_delete_days'] = sanitize_text_field( Helper::get_string_value( $compliance['autoDeleteEntriesDays'] ) );
+			}
+
+			// Auto-delete runs on the number of days, so it stays off until there is one.
+			if ( ! empty( $item['auto_delete_entries'] ) && absint( $item['auto_delete_days'] ?? 0 ) < 1 ) {
+				$item['auto_delete_entries']  = false;
+				$this->auto_delete_needs_days = true;
 			}
 
 			$post_metas['_srfm_compliance'] = [ $item ];
@@ -417,7 +443,7 @@ trait Form_Metadata {
 				}
 			}
 			if ( isset( $form_styling['disableDefaultStyles'] ) ) {
-				$styling_data['disable_default_styles'] = (bool) $form_styling['disableDefaultStyles'];
+				$styling_data['disable_default_styles'] = $this->to_bool( $form_styling['disableDefaultStyles'] );
 			}
 
 			$post_metas['_srfm_forms_styling'] = $styling_data;
@@ -437,6 +463,8 @@ trait Form_Metadata {
 		$notifications = Helper::get_array_value( $meta_data['emailNotifications'] ?? [] );
 		if ( ! empty( $notifications ) ) {
 			$notif_data = $this->with_notification_ids( Helper::get_array_value( $post_metas['_srfm_email_notification'] ?? [] ) );
+			// Other settings can refer to a notification by id, so a deleted one's id is not given to a new one.
+			$last_id = max( array_merge( [ 0 ], array_map( static fn( $n ) => Helper::get_integer_value( $n['id'] ?? 0 ), $notif_data ) ) );
 
 			foreach ( $notifications as $notification ) {
 				if ( ! is_array( $notification ) ) {
@@ -453,7 +481,7 @@ trait Form_Metadata {
 				}
 
 				if ( null !== $index ) {
-					if ( ! empty( $notification['delete'] ) ) {
+					if ( $this->to_bool( $notification['delete'] ?? false ) ) {
 						array_splice( $notif_data, $index, 1 );
 						continue;
 					}
@@ -461,7 +489,7 @@ trait Form_Metadata {
 					continue;
 				}
 
-				if ( ! empty( $notification['delete'] ) ) {
+				if ( $this->to_bool( $notification['delete'] ?? false ) ) {
 					continue;
 				}
 				if ( count( $notif_data ) >= $this->max_notifications() ) {
@@ -469,8 +497,8 @@ trait Form_Metadata {
 					continue;
 				}
 
-				$next_id      = empty( $notif_data ) ? 1 : max( array_map( static fn( $n ) => Helper::get_integer_value( $n['id'] ?? 0 ), $notif_data ) ) + 1;
-				$notif_data[] = $this->merge_notification( $this->default_notification( $next_id ), $notification );
+				++$last_id;
+				$notif_data[] = $this->merge_notification( $this->default_notification( $last_id ), $notification );
 			}
 
 			$post_metas['_srfm_email_notification'] = $notif_data;
@@ -503,7 +531,7 @@ trait Form_Metadata {
 
 			foreach ( $bool_fields as $key ) {
 				if ( isset( $restriction[ $key ] ) ) {
-					$restriction_data[ $key ] = (bool) $restriction[ $key ];
+					$restriction_data[ $key ] = $this->to_bool( $restriction[ $key ] );
 				}
 			}
 			foreach ( $int_fields as $key ) {
@@ -529,6 +557,17 @@ trait Form_Metadata {
 		}
 
 		return $post_metas;
+	}
+
+	/**
+	 * Read a boolean the way the input schema does, so the text "false" is off.
+	 *
+	 * @param mixed $value Value from ability input.
+	 * @since x.x.x
+	 * @return bool
+	 */
+	protected function to_bool( $value ) {
+		return is_scalar( $value ) && rest_sanitize_boolean( is_float( $value ) ? (int) $value : $value );
 	}
 
 	/**
@@ -609,8 +648,16 @@ trait Form_Metadata {
 			'emailNotifications' => $notifications,
 			'confirmation'       => array_intersect_key( $confirmation, array_flip( [ 'confirmationType', 'pageUrl', 'customUrl' ] ) ),
 		];
+		$stored   = Helper::get_array_value( Helper::get_array_value( get_post_meta( $form_id, '_srfm_form_confirmation', true ) )[0] ?? [] );
+		if ( ! empty( $stored['enable_query_params'] ) ) {
+			$settings['confirmation']['queryParams'] = Helper::get_array_value( $stored['query_params'] ?? [] );
+		}
 		if ( $this->notifications_not_added > 0 ) {
 			$settings['notificationsNotAdded'] = $this->notifications_not_added;
+		}
+
+		if ( $this->auto_delete_needs_days ) {
+			$settings['autoDeleteNotEnabled'] = __( 'Auto-delete needs autoDeleteEntriesDays of 1 or more.', 'sureforms' );
 		}
 
 		return $settings;
@@ -630,7 +677,7 @@ trait Form_Metadata {
 				continue;
 			}
 			if ( 'status' === $input_key ) {
-				$item[ $meta_key ] = (bool) $input[ $input_key ];
+				$item[ $meta_key ] = $this->to_bool( $input[ $input_key ] );
 			} elseif ( 'emailBody' === $input_key ) {
 				$item[ $meta_key ] = Helper::kses_post( $input[ $input_key ] );
 			} else {
@@ -735,6 +782,13 @@ trait Form_Metadata {
 			unset( $form_styling['fieldSpacing'] );
 		}
 
+		$restriction = is_array( $restriction ) ? $restriction : [];
+		foreach ( [ 'meridiem', 'startMeridiem' ] as $key ) {
+			if ( ! in_array( $restriction[ $key ] ?? '', [ 'AM', 'PM' ], true ) ) {
+				unset( $restriction[ $key ] );
+			}
+		}
+
 		return [
 			'general'            => [
 				'submitText'            => Helper::get_string_value( get_post_meta( $form_id, '_srfm_submit_button_text', true ) ),
@@ -764,7 +818,7 @@ trait Form_Metadata {
 			],
 			'formStyling'        => $form_styling,
 			'emailNotifications' => $notifications,
-			'formRestriction'    => is_array( $restriction ) ? $restriction : [],
+			'formRestriction'    => $restriction,
 			'formCustomCss'      => Helper::get_string_value( get_post_meta( $form_id, '_srfm_form_custom_css', true ) ),
 		];
 	}

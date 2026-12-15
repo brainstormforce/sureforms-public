@@ -30,7 +30,7 @@ class Get_Form extends Abstract_Ability {
 	/**
 	 * Block attributes whose name differs from the field property that sets them.
 	 */
-	private const INPUT_NAMES = [
+	public const INPUT_NAMES = [
 		'textarea'    => [ 'maxLength' => 'textLength' ],
 		'upload'      => [
 			'fileSizeLimit' => 'uploadSize',
@@ -229,6 +229,12 @@ class Get_Form extends Abstract_Ability {
 			}
 
 			$attrs = Helper::get_array_value( $block['attrs'] ?? [] );
+
+			// Saved markup leaves out attributes at their default, so read them the way the block renders.
+			$block_type = \WP_Block_Type_Registry::get_instance()->get_registered( $block_name );
+			if ( $block_type ) {
+				$attrs = $block_type->prepare_attributes_for_render( $attrs );
+			}
 
 			$field = [
 				'type'     => str_replace( 'srfm/', '', $block_name ),

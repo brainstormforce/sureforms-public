@@ -293,11 +293,12 @@ const activatePlugin = async ( slug, init ) => {
 };
 
 // install_plugins is not granted on every site (multisite subsites, or a
-// DISALLOW_FILE_MODS install). Activation only needs activate_plugins (see
-// Admin_Ajax::required_plugin_activate), so a plugin already on disk can
-// still be activated without it.
+// DISALLOW_FILE_MODS install), but a plugin already on disk doesn't need it.
+// Every setup ends in an activation, which needs activate_plugins (see
+// Admin_Ajax::required_plugin_activate).
 const canSetUpPlugin = ( status ) =>
-	'installed' === status || !! srfm_admin?.can_install_plugins;
+	!! srfm_admin?.can_activate_plugins &&
+	( 'installed' === status || !! srfm_admin?.can_install_plugins );
 
 /**
  * Installs (when needed) and activates one plugin from PLUGINS, then reloads
@@ -348,7 +349,7 @@ const usePluginSetup = ( initialStatuses ) => {
 const zipAiActionLabel = ( zipAiStatus ) =>
 	'installed' === zipAiStatus
 		? __( 'Activate ZIP AI', 'sureforms' )
-		: __( 'Install ZIP AI', 'sureforms' );
+		: __( 'Install & Activate ZIP AI', 'sureforms' );
 
 const ZipAiDialog = ( {
 	open,
@@ -451,7 +452,6 @@ const McpAdapterPrompt = ( { adapterStatus } ) => {
 	const [ isDialogOpen, setIsDialogOpen ] = useState( false );
 	const isInstalled = 'installed' === statuses.adapter;
 	const isBusy = '' !== busyLabel;
-	const canInstall = !! srfm_admin?.can_install_plugins;
 	const offerZipAi =
 		'active' !== statuses.zipAi && canSetUpPlugin( statuses.zipAi );
 	// Without install_plugins an installed ZIP AI can still be activated, and
@@ -502,7 +502,7 @@ const McpAdapterPrompt = ( { adapterStatus } ) => {
 				'sureforms'
 			);
 		}
-		return canInstall
+		return canSetUpAdapter
 			? __(
 				'The MCP Adapter plugin is required to connect AI clients to your forms. It is free on WordPress.org and can be installed from here.',
 				'sureforms'
@@ -539,7 +539,7 @@ const McpAdapterPrompt = ( { adapterStatus } ) => {
 			<p className="text-sm text-text-secondary m-0">
 				{ createInterpolateElement(
 					__(
-						'You do not have permission to install plugins on this site. Ask an administrator to install <a>MCP Adapter</a>.',
+						'You do not have permission to set up plugins on this site. Ask an administrator to install and activate <a>MCP Adapter</a>.',
 						'sureforms'
 					),
 					{
@@ -577,7 +577,7 @@ const McpAdapterPrompt = ( { adapterStatus } ) => {
 
 // Offered on the configured screen too, so sites already running the
 // standalone MCP Adapter can still add ZIP AI.
-const ZipAiOffer = () => {
+const ZipAiOffer = ( { hasUnsavedChanges } ) => {
 	const { statuses, busyLabel, error, setUp } = usePluginSetup( {
 		zipAi: srfm_admin?.zip_ai_status || 'not_installed',
 	} );
@@ -596,11 +596,20 @@ const ZipAiOffer = () => {
 				variant="outline"
 				size="md"
 				onClick={ () => setIsDialogOpen( true ) }
-				disabled={ isBusy }
+				disabled={ isBusy || hasUnsavedChanges }
 				loading={ isBusy }
 			>
 				{ isBusy ? busyLabel : zipAiActionLabel( statuses.zipAi ) }
 			</Button>
+			{ /* Setup ends in a page reload, which would drop unsaved settings. */ }
+			{ hasUnsavedChanges && (
+				<p className="text-sm text-text-secondary m-0">
+					{ __(
+						'Save your changes before setting up ZIP AI.',
+						'sureforms'
+					) }
+				</p>
+			) }
 			<SetupStatus busyLabel={ busyLabel } error={ error } />
 			<ZipAiDialog
 				open={ isDialogOpen }
@@ -617,7 +626,12 @@ const ZipAiOffer = () => {
 	);
 };
 
-const MCPPage = ( { loading, mcpTabOptions, updateGlobalSettings } ) => {
+const MCPPage = ( {
+	loading,
+	mcpTabOptions,
+	updateGlobalSettings,
+	hasUnsavedChanges,
+} ) => {
 	const mcpEndpointUrl = srfm_admin.mcp_endpoint_url;
 	const adapterStatus = srfm_admin?.mcp_adapter_status || 'not_installed';
 	const isAdapterActive = 'active' === adapterStatus;
@@ -653,7 +667,7 @@ const MCPPage = ( { loading, mcpTabOptions, updateGlobalSettings } ) => {
 				label={ {
 					heading: __( 'Enable Delete Abilities', 'sureforms' ),
 					description: __(
-						'When enabled, AI clients can permanently delete forms and entries. Deleted data cannot be recovered. When disabled, delete abilities are unregistered and AI clients cannot remove any data.',
+						'When enabled, AI clients can permanently delete forms and entries. Deleted data cannot be recovered. When disabled, delete abilities are unregistered. Edit abilities can still change a form, including removing its fields and email notifications.',
 						'sureforms'
 					),
 				} }
@@ -820,7 +834,9 @@ const MCPPage = ( { loading, mcpTabOptions, updateGlobalSettings } ) => {
 				<ContentSection
 					loading={ loading }
 					title={ __( 'ZIP AI', 'sureforms' ) }
-					content={ <ZipAiOffer /> }
+					content={
+						<ZipAiOffer hasUnsavedChanges={ hasUnsavedChanges } />
+					}
 				/>
 			) }
 		</div>

@@ -363,4 +363,28 @@ class Test_Get_Form extends TestCase {
 			'maxDate'          => [ 'type' => 'string' ],
 		];
 	}
+
+	/**
+	 * Fields left at their defaults are read with them, and can be sent back.
+	 */
+	public function test_default_settings_round_trip() {
+		$form_id = wp_insert_post(
+			[
+				'post_type'    => SRFM_FORMS_POST_TYPE,
+				'post_status'  => 'publish',
+				'post_content' => '<!-- wp:srfm/email {"block_id":"em000001","slug":"email"} /--><!-- wp:srfm/multi-choice {"block_id":"mc000001","slug":"choice"} /-->',
+			]
+		);
+		$first   = ( new Get_Form() )->execute( [ 'form_id' => $form_id ] )['fields'];
+		$input   = array_map( static fn( $field ) => [ 'fieldType' => $field['type'] ] + $field, $first );
+		unset( $input[1]['fieldOptions'] );
+		$update = ( new \SRFM\Inc\Abilities\Forms\Update_Form() )->execute( [ 'form_id' => $form_id, 'formFields' => $input ] );
+		$second = ( new Get_Form() )->execute( [ 'form_id' => $form_id ] )['fields'];
+		wp_delete_post( $form_id, true );
+
+		$this->assertSame( 'Email', $first[0]['label'] );
+		$this->assertNotEmpty( $first[1]['fieldOptions'] );
+		$this->assertIsArray( $update );
+		$this->assertSame( $first, $second );
+	}
 }

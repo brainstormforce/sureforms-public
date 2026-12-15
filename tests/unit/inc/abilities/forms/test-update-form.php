@@ -76,7 +76,7 @@ class Test_Update_Form extends TestCase {
 		// Adding a notification is not safe to repeat.
 		$this->assertFalse( $annotations['idempotent'] );
 		$this->assertEquals( 2.0, $annotations['priority'] );
-		$this->assertFalse( $annotations['openWorldHint'] );
+		$this->assertTrue( $annotations['openWorldHint'] );
 	}
 
 	/**
@@ -279,5 +279,71 @@ class Test_Update_Form extends TestCase {
 		$this->assertContainsOnly( 'string', $examples );
 		$this->assertSame( 'write', $ability->get_tool_type() );
 		$this->assertSame( 'forms', $ability->get_resource() );
+	}
+
+	/**
+	 * Changing one field keeps the settings the input has no property for, on that field and the others.
+	 */
+	public function test_update_keeps_settings_without_an_input() {
+		$form_id = wp_insert_post(
+			[
+				'post_type'    => SRFM_FORMS_POST_TYPE,
+				'post_status'  => 'publish',
+				'post_content' => '<!-- wp:group --><!-- wp:srfm/email {"block_id":"em000001","slug":"email","label":"Email","fieldWidth":50,"readOnly":true,"defaultValue":"a@b.co"} /--><!-- /wp:group -->'
+					. '<!-- wp:srfm/phone {"block_id":"ph000001","slug":"phone","label":"Phone","autoCountry":false} /-->'
+					. '<!-- wp:srfm/dropdown {"block_id":"dd000001","slug":"size","label":"Size","multiSelect":true,"preselectedOptions":[1],"options":[{"label":"S"},{"label":"M"}]} /-->'
+					. '<!-- wp:srfm/address {"block_id":"ad000001","slug":"home","label":"Home"} --><!-- wp:srfm/input {"block_id":"st000001","slug":"street","label":"Street","fieldWidth":100} /--><!-- /wp:srfm/address -->',
+			]
+		);
+		$update  = function ( $options, $address = [] ) use ( $form_id ) {
+			$this->ability->execute(
+				[
+					'form_id'    => $form_id,
+					'formFields' => [
+						[ 'label' => 'Work email', 'fieldType' => 'email', 'slug' => 'email', 'required' => true ],
+						[ 'label' => 'Phone', 'fieldType' => 'phone', 'slug' => 'phone' ],
+						[ 'label' => 'Size', 'fieldType' => 'dropdown', 'slug' => 'size', 'fieldOptions' => $options ],
+						[ 'label' => 'Home', 'fieldType' => 'address', 'slug' => 'home' ] + $address,
+					],
+				]
+			);
+			return array_values( array_filter( parse_blocks( get_post( $form_id )->post_content ), static fn( $block ) => null !== $block['blockName'] ) );
+		};
+
+		[ $email, $phone, $size, $home ] = $update( [ [ 'label' => 'S' ], [ 'label' => 'M' ] ] );
+
+		$this->assertSame( [ 'Work email', true, 50, true ], [ $email['attrs']['label'], $email['attrs']['required'], $email['attrs']['fieldWidth'] ?? null, $email['attrs']['readOnly'] ?? null ] );
+		// A setting the input does have is replaced, not kept.
+		$this->assertArrayNotHasKey( 'defaultValue', $email['attrs'] );
+		$this->assertFalse( $phone['attrs']['autoCountry'] );
+		$this->assertSame( [ true, [ 1 ] ], [ $size['attrs']['multiSelect'] ?? null, $size['attrs']['preselectedOptions'] ?? null ] );
+		$this->assertSame( [ 'Street' ], array_column( array_column( $home['innerBlocks'], 'attrs' ), 'label' ) );
+
+		[ , , $size, $home ] = $update( [ [ 'label' => 'L' ], [ 'label' => 'XL' ] ], [ 'required' => true ] );
+		$this->assertTrue( $size['attrs']['multiSelect'] );
+		$this->assertArrayNotHasKey( 'preselectedOptions', $size['attrs'] );
+		$this->assertTrue( $home['innerBlocks'][0]['attrs']['required'] );
+	}
+
+	/**
+	 * Fields that cannot be built leave the title as it was.
+	 */
+	public function test_fields_that_cannot_be_built_change_nothing() {
+		$form_id = wp_insert_post( [ 'post_type' => SRFM_FORMS_POST_TYPE, 'post_title' => 'Before', 'post_status' => 'publish' ] );
+
+		$result = $this->ability->execute( [ 'form_id' => $form_id, 'title' => 'After', 'formFields' => [ [] ] ] );
+
+		$this->assertInstanceOf( \WP_Error::class, $result );
+		$this->assertSame( 'Before', get_post( $form_id )->post_title );
+	}
+
+	/**
+	 * A new title keeps its backslashes.
+	 */
+	public function test_title_keeps_backslashes() {
+		$form_id = wp_insert_post( [ 'post_type' => SRFM_FORMS_POST_TYPE, 'post_title' => 'Before', 'post_status' => 'publish' ] );
+		$this->ability->execute( [ 'form_id' => $form_id, 'title' => 'C:\\forms' ] );
+
+		$this->assertSame( 'C:\\forms', get_post( $form_id )->post_title );
 	}
 }

@@ -34,7 +34,7 @@ trait Form_Field_Schema {
 	 *
 	 * @param array<string,mixed>|mixed $attributes Block attributes.
 	 * @param array<string,mixed>|mixed $field      Field from the input.
-	 * @since 2.14.7
+	 * @since x.x.x
 	 * @return array<string,mixed>|mixed
 	 */
 	public function add_text_settings( $attributes, $field ) {
@@ -47,7 +47,7 @@ trait Form_Field_Schema {
 			$attributes['isUnique'] = filter_var( $field['isUnique'], FILTER_VALIDATE_BOOLEAN );
 		}
 		if ( in_array( $type, [ 'input', 'email', 'url', 'number', 'textarea' ], true ) && is_string( $field['defaultValue'] ?? null ) && '' !== $field['defaultValue'] ) {
-			$attributes['defaultValue'] = $field['defaultValue'];
+			$attributes['defaultValue'] = sanitize_text_field( $field['defaultValue'] );
 		}
 
 		$length     = absint( $field['textLength'] ?? 0 );
@@ -61,6 +61,7 @@ trait Form_Field_Schema {
 
 		return $attributes;
 	}
+
 	/**
 	 * Get the form field items schema (field types + properties).
 	 *
@@ -334,7 +335,7 @@ trait Form_Field_Schema {
 	 * Build the block markup of the input's form fields.
 	 *
 	 * @param array<int,array<string,mixed>> $form_fields Form fields from the input.
-	 * @since 2.14.7
+	 * @since x.x.x
 	 * @return string|\WP_Error
 	 */
 	protected function fields_markup( $form_fields ) {

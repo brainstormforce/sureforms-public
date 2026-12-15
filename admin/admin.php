@@ -2272,6 +2272,7 @@ JS;
 				]
 			),
 			'can_install_plugins'          => current_user_can( 'install_plugins' ),
+			'can_activate_plugins'         => current_user_can( 'activate_plugins' ),
 			'mcp_adapter_status'           => self::get_mcp_adapter_status(),
 			'zip_ai_status'                => self::get_plugin_state( 'zip-ai/zip-ai.php' ),
 			'mcp_endpoint_url'             => esc_url_raw( rest_url( 'sureforms/v1/mcp' ) ),
