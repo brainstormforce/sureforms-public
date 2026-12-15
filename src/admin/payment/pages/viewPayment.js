@@ -26,6 +26,7 @@ import PaymentHeader from '../components/paymentHeader';
 import PaymentLoadingSkeleton from '../components/paymentLoadingSkeleton';
 import RefundDialog from '../components/RefundDialog';
 import ConfirmationDialog from '@Admin/components/ConfirmationDialog';
+import { getAdminUrl } from '@Utils/admin-url';
 
 const ViewPayment = () => {
 	const { id } = useParams();
@@ -242,7 +243,9 @@ const ViewPayment = () => {
 	const handleViewEntry = () => {
 		if ( paymentData?.entry_id ) {
 			window.open(
-				`${ window.location.origin }/wp-admin/admin.php?page=sureforms_entries#/entry/${ paymentData.entry_id }`,
+				getAdminUrl(
+					`admin.php?page=sureforms_entries#/entry/${ paymentData.entry_id }`
+				),
 				'_blank'
 			);
 		}

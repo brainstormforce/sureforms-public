@@ -21,6 +21,7 @@ import {
 	reloadAddNewForm,
 	trackStartStep,
 } from '@Utils/form-start';
+import { getAdminUrl } from '@Utils/admin-url';
 
 const AiFormBuilder = () => {
 	const [ message, setMessage ] = useState(
@@ -260,7 +261,7 @@ const AiFormBuilder = () => {
 
 		if ( response?.success ) {
 			reloadAddNewForm(
-				srfm_admin.site_url + `/wp-admin/admin.php?page=add-new-form&view=ai`
+				getAdminUrl( 'admin.php?page=add-new-form&view=ai' )
 			);
 		} else {
 			setShowAuthErrorPopup( true );
@@ -346,8 +347,7 @@ const AiFormBuilder = () => {
 					buttonText={ __( 'Try Again', 'sureforms' ) }
 					onclick={ () =>
 						reloadAddNewForm(
-							srfm_admin.site_url +
-								'/wp-admin/admin.php?page=add-new-form&view=ai'
+							getAdminUrl( 'admin.php?page=add-new-form&view=ai' )
 						)
 					}
 				/>
@@ -401,8 +401,7 @@ const AiFormBuilder = () => {
 					buttonText={ __( 'Try Again', 'sureforms' ) }
 					onclick={ () =>
 						reloadAddNewForm(
-							srfm_admin.site_url +
-								'/wp-admin/admin.php?page=add-new-form&view=ai'
+							getAdminUrl( 'admin.php?page=add-new-form&view=ai' )
 						)
 					}
 				/>
