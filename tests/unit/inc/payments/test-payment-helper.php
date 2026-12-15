@@ -25,6 +25,8 @@ class Test_Payment_Helper extends SRFM_Unit_Test_Case {
 	}
 
 	protected function tearDown(): void {
+		remove_filter( 'srfm_payment_methods_registry', [ $this, 'force_enabled_payment_method' ] );
+		remove_filter( 'srfm_payment_methods_registry', [ $this, 'force_disconnected_payment_methods' ] );
 		if ( null === $this->original_remote_addr ) {
 			unset( $_SERVER['REMOTE_ADDR'] );
 		} else {
@@ -1141,7 +1143,6 @@ class Test_Payment_Helper extends SRFM_Unit_Test_Case {
 	}
 
 	public function test_is_payment_block_unavailable() {
-		remove_all_actions( 'wp_insert_post_data' );
 		add_filter( 'srfm_payment_methods_registry', [ $this, 'force_enabled_payment_method' ] );
 
 		$form_id = wp_insert_post(

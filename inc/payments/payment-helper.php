@@ -1425,8 +1425,13 @@ class Payment_Helper {
 
 			$attrs = isset( $block['attrs'] ) && is_array( $block['attrs'] ) ? $block['attrs'] : [];
 
-			// Core renders nothing for this block or its inner blocks (WordPress 6.9+).
-			if ( false === ( $attrs['metadata']['blockVisibility'] ?? null ) && function_exists( 'wp_render_block_visibility_support' ) ) {
+			// Core renders nothing for a hidden block (WordPress 6.9+). Only the payment
+			// block's own setting counts: Pro's conversational forms still render a
+			// payment block inside a hidden wrapper, so that one stays required.
+			if ( 'srfm/payment' === ( $block['blockName'] ?? '' )
+				&& false === ( $attrs['metadata']['blockVisibility'] ?? null )
+				&& false !== has_filter( 'render_block', 'wp_render_block_visibility_support' )
+			) {
 				continue;
 			}
 

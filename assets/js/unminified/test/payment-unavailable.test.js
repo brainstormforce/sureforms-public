@@ -12,6 +12,9 @@ jest.mock( '../validation', () => ( {
 
 require( '../form-submit.js' );
 
+// jsdom has no window.scroll(); showing a form error scrolls to it.
+window.scroll = jest.fn();
+
 const NOTICE =
 	'<div class="srfm-block srfm-payment-unavailable" data-block-id="pay1"></div>';
 
@@ -19,18 +22,24 @@ const NOTICE =
 const RENDERED_NOTICE = `
 	<div data-block-id="pay1" data-payment-available="0" class="srfm-block-single srfm-block srfm-payment-unavailable">
 		<div class="srfm-payment-field-wrapper">
-			<div class="srfm-payment-notice" role="status">Unavailable</div>
+			<div id="srfm-payment-notice-pay1" class="srfm-payment-notice" role="status">Unavailable</div>
 			<input type="hidden">
 		</div>
 	</div>`;
 
-const render = ( block, buttonClass = '' ) => {
+const DEFAULT_BUTTON = '<button id="srfm-submit-btn">Submit</button>';
+
+const render = ( block, button = DEFAULT_BUTTON, captcha = '' ) => {
 	document.body.innerHTML = `
 		<div class="srfm-form-container">
 			<form class="srfm-form" form-id="1" ajaxurl="/wp-admin/admin-ajax.php">
 				<div class="srfm-loader"></div>
 				${ block }
-				<button id="srfm-submit-btn" class="${ buttonClass }">Submit</button>
+				${ captcha }
+				<div class="srfm-common-error-message srfm-footer-error" hidden>
+					<p class="srfm-error-content"></p>
+				</div>
+				${ button }
 			</form>
 		</div>`;
 	document.dispatchEvent( new Event( 'DOMContentLoaded' ) );
@@ -53,9 +62,12 @@ const toggle = ( form, block, hidden ) => {
 describe( 'payment block with no connected payment method', () => {
 	it( 'disables the default and the custom submit button', () => {
 		expect( render( NOTICE ).button.disabled ).toBe( true );
-		expect( render( NOTICE, 'srfm-custom-button' ).button.disabled ).toBe(
-			true
-		);
+		expect(
+			render(
+				NOTICE,
+				'<button class="srfm-custom-button">Submit</button>'
+			).button.disabled
+		).toBe( true );
 	} );
 
 	it( 'leaves a form with a usable payment block alone', () => {
@@ -114,5 +126,80 @@ describe( 'payment block with no connected payment method', () => {
 		await new Promise( ( resolve ) => setTimeout( resolve, 0 ) );
 		expect( started ).not.toHaveBeenCalled();
 		expect( button.disabled ).toBe( true );
+
+		const error = form.querySelector( '.srfm-footer-error' );
+		expect( error.hasAttribute( 'hidden' ) ).toBe( false );
+		expect( error.textContent ).toContain(
+			'Payment gateways are not configured.'
+		);
+	} );
+
+	it( 'does not submit from the reCAPTCHA v3 callback', () => {
+		const { form, button } = render(
+			NOTICE,
+			'<button id="srfm-submit-btn" class="g-recaptcha" recaptcha-type="v3-reCAPTCHA">Submit</button>'
+		);
+		const started = jest.fn();
+		document.addEventListener( 'srfm_form_submission_start', started );
+		button.disabled = false;
+		button.addEventListener( 'click', ( e ) => e.preventDefault() );
+		button.click();
+		window.recaptchaCallback( 'token' );
+
+		expect( started ).not.toHaveBeenCalled();
+		expect( button.disabled ).toBe( true );
+		expect(
+			form
+				.querySelector( '.srfm-loader' )
+				.classList.contains( 'srfm-active' )
+		).toBe( false );
+	} );
+
+	it( 'does not submit from the reCAPTCHA v2 invisible callback', () => {
+		const { button } = render(
+			NOTICE,
+			DEFAULT_BUTTON,
+			'<div class="g-recaptcha" recaptcha-type="v2-invisible"></div>'
+		);
+		const started = jest.fn();
+		document.addEventListener( 'srfm_form_submission_start', started );
+		window.grecaptcha = { render: jest.fn() };
+		window.recaptchaCallback();
+		window.grecaptcha.render.mock.calls[ 0 ][ 1 ].callback();
+		delete window.grecaptcha;
+
+		expect( started ).not.toHaveBeenCalled();
+		expect( button.disabled ).toBe( true );
+	} );
+
+	it( 'points the blocked button at the notice', () => {
+		const { form, block, button } = render( RENDERED_NOTICE );
+		expect( button.getAttribute( 'aria-describedby' ) ).toBe(
+			'srfm-payment-notice-pay1'
+		);
+		toggle( form, block, true );
+		expect( button.hasAttribute( 'aria-describedby' ) ).toBe( false );
+	} );
+
+	it( 'clears the blocked state when a submission ends after the block was hidden', async () => {
+		const { form, block, button } = render( NOTICE );
+		block.classList.add( 'hide-element' );
+		window.fetch = jest.fn( async () => {
+			throw new Error( 'offline' );
+		} );
+		// The marker comes back while the request runs.
+		document.addEventListener(
+			'srfm_form_submission_start',
+			() => button.setAttribute( 'data-srfm-payment-blocked', '' ),
+			{ once: true }
+		);
+		form.dispatchEvent(
+			new Event( 'submit', { bubbles: true, cancelable: true } )
+		);
+		await new Promise( ( resolve ) => setTimeout( resolve, 50 ) );
+		expect( button.disabled ).toBe( false );
+		expect( button.hasAttribute( 'data-srfm-payment-blocked' ) ).toBe(
+			false
+		);
 	} );
 } );

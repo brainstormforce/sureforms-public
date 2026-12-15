@@ -18,6 +18,14 @@ class Test_Front_End_Payments extends TestCase {
 		$this->front_end = Front_End::get_instance();
 	}
 
+	protected function tearDown(): void {
+		remove_filter( 'srfm_payment_methods_registry', [ $this, 'force_enabled_payment_method' ] );
+		remove_filter( 'srfm_payment_methods_registry', [ $this, 'force_disconnected_payment_methods' ] );
+		remove_filter( 'srfm_payment_gateway_configured', '__return_false' );
+		unregister_post_meta( SRFM_FORMS_POST_TYPE, '_srfm_conditional_logic' );
+		parent::tearDown();
+	}
+
 	// --- show_options_values ---
 
 	public function test_show_options_values_returns_true_when_value_is_true() {
@@ -523,15 +531,47 @@ class Test_Front_End_Payments extends TestCase {
 		$this->assertArrayHasKey( 'error', $this->front_end->validate_payment_fields( [ 'form-id' => $form_id ] ) );
 		wp_delete_post( $form_id, true );
 
-		remove_filter( 'srfm_payment_methods_registry', [ $this, 'force_disconnected_payment_methods' ] );
+		// Conversational forms skip only the hidden wrapper's own markup and still render
+		// the payment block in it, so that block stays required.
+		$form_id = $this->make_payment_form();
+		wp_update_post(
+			[
+				'ID'           => $form_id,
+				'post_content' => '<!-- wp:group {"metadata":{"blockVisibility":false}} -->' . get_post_field( 'post_content', $form_id ) . '<!-- /wp:group -->',
+			]
+		);
+		$this->assertArrayHasKey( 'error', $this->front_end->validate_payment_fields( [ 'form-id' => $form_id ] ) );
+		wp_delete_post( $form_id, true );
+
+		// With core's filter unhooked the hidden block renders, so it is required.
+		$form_id = $this->make_payment_form( [ 'metadata' => [ 'blockVisibility' => false ] ] );
+		remove_filter( 'render_block', 'wp_render_block_visibility_support' );
+		$result = $this->front_end->validate_payment_fields( [ 'form-id' => $form_id ] );
+		add_filter( 'render_block', 'wp_render_block_visibility_support', 10, 2 );
+		$this->assertArrayHasKey( 'error', $result );
+		wp_delete_post( $form_id, true );
 	}
 
 	/**
-	 * Conversational forms ask this filter before rendering the payment block; without
-	 * it they would drop the notice of a form the server rejects.
+	 * Conversational forms drop a payment block this filter reports as not configured,
+	 * and with it the notice of a form the server rejects. Any other caller keeps the
+	 * gateways' own answer.
 	 */
-	public function test_payment_block_is_never_dropped_for_a_missing_gateway() {
-		$this->assertTrue( apply_filters( 'srfm_payment_gateway_configured', false, [] ) );
+	public function test_keep_payment_block_in_conversational_forms() {
+		add_filter( 'srfm_payment_gateway_configured', '__return_false' );
+
+		$settings = [
+			'block_data' => [
+				'block_name'   => 'srfm/payment',
+				'parsed_block' => [ 'blockName' => 'srfm/payment' ],
+			],
+		];
+		$this->assertTrue( apply_filters( 'srfm_payment_gateway_configured', true, $settings ) );
+
+		$settings['block_data']['block_name'] = 'srfm/input';
+		foreach ( [ $settings, [], [ 'block_data' => 'srfm/payment' ], null ] as $other ) {
+			$this->assertFalse( apply_filters( 'srfm_payment_gateway_configured', true, $other ) );
+		}
 	}
 
 	/**

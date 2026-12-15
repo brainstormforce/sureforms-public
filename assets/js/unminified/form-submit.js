@@ -62,18 +62,24 @@ let srfmFormInstanceCounter = 0;
  * @return {boolean} Whether the form is blocked.
  */
 function syncSubmitWithPaymentAvailability( form ) {
-	const isBlocked = !! form.querySelector(
+	const unavailable = form.querySelector(
 		'.srfm-payment-unavailable:not(.hide-element)'
 	);
+	const isBlocked = !! unavailable;
+	const noticeId = unavailable?.querySelector( '.srfm-payment-notice' )?.id;
 
 	form.querySelectorAll( '#srfm-submit-btn, .srfm-custom-button' ).forEach(
 		( button ) => {
 			if ( isBlocked ) {
 				button.disabled = true;
 				button.setAttribute( 'data-srfm-payment-blocked', '' );
+				if ( noticeId ) {
+					button.setAttribute( 'aria-describedby', noticeId );
+				}
 			} else if ( button.hasAttribute( 'data-srfm-payment-blocked' ) ) {
 				button.disabled = false;
 				button.removeAttribute( 'data-srfm-payment-blocked' );
+				button.removeAttribute( 'aria-describedby' );
 			}
 		}
 	);
@@ -179,11 +185,6 @@ function initializeFormHandlers() {
 
 			form.addEventListener( 'submit', async ( e ) => {
 				e.preventDefault();
-
-				// No connected payment method: the server rejects this form.
-				if ( syncSubmitWithPaymentAvailability( form ) ) {
-					return;
-				}
 
 				const formTarget = e.target;
 				if ( formTarget?.tagName === 'FORM' ) {
@@ -1146,6 +1147,7 @@ function enableSubmitButton( form ) {
 		submitBtn.disabled = false;
 		submitBtn.style.pointerEvents = '';
 	}
+	syncSubmitWithPaymentAvailability( form );
 
 	// Dispatch a custom event stop form submission.
 	const stopSubmissionEvent = new CustomEvent( 'srfm_form_submission_stop', {
@@ -1173,6 +1175,20 @@ async function handleFormSubmission(
 	turnstileDiv,
 	captchaErrorElement
 ) {
+	// No connected payment method: the server rejects this form. Checked here because
+	// the reCAPTCHA callbacks do not go through the form's submit event.
+	if ( syncSubmitWithPaymentAvailability( form ) ) {
+		loader?.classList.remove( 'srfm-active' );
+		showErrorMessage( {
+			form,
+			message: __(
+				'Payment gateways are not configured. Please contact the site administrator.',
+				'sureforms'
+			),
+		} );
+		return;
+	}
+
 	try {
 		loader.classList.add( 'srfm-active' );
 

@@ -963,7 +963,7 @@ class Payment_Markup extends Base {
 		<div data-block-id="<?php echo esc_attr( $this->block_id ); ?>" data-payment-available="0" class="<?php echo esc_attr( $field_classes ); ?>">
 			<?php echo wp_kses_post( $this->label_markup ); ?>
 			<div class="srfm-payment-field-wrapper">
-				<div class="srfm-payment-notice" role="status">
+				<div id="<?php echo esc_attr( 'srfm-payment-notice-' . $this->block_id ); ?>" class="srfm-payment-notice" role="status">
 					<?php echo esc_html( $message ); ?>
 					<?php if ( $link_url ) { ?>
 						<a href="<?php echo esc_url( $link_url ); ?>" target="_blank" rel="noopener noreferrer"><?php echo esc_html( $link_text ); ?></a>
