@@ -81,12 +81,19 @@ function syncSubmitWithPaymentAvailability( form ) {
 	return isBlocked;
 }
 
-document.addEventListener( 'srfm_form_conditional_logic', ( event ) => {
-	const form = event?.detail?.form;
-	if ( form ) {
-		syncSubmitWithPaymentAvailability( form );
-	}
-} );
+// The second event fires when a multi-step form puts its submit button back: while
+// the button is out of the form, the first one cannot reach it.
+[
+	'srfm_form_conditional_logic',
+	'srfm_page_break_enable_submit_button',
+].forEach( ( eventName ) =>
+	document.addEventListener( eventName, ( event ) => {
+		const form = event?.detail?.form;
+		if ( form ) {
+			syncSubmitWithPaymentAvailability( form );
+		}
+	} )
+);
 
 /**
  * Initializes form handlers for all forms with the class `.srfm-form`.

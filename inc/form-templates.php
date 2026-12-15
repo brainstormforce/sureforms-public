@@ -2529,8 +2529,8 @@ class Form_Templates {
 	 * Show the Stripe payment field in a template preview even before Stripe is
 	 * connected.
 	 *
-	 * A form leaves out a payment field whose payment method isn't connected, so
-	 * a payment template would preview with no payment step at all. The preview
+	 * A form shows a notice in place of a payment field whose payment method isn't
+	 * connected, so a payment template would preview with no payment step at all. The preview
 	 * is a picture of the form, so it shows the field with a note where the card
 	 * fields will appear; the field takes no payment here (it has no Stripe key,
 	 * and submitting is switched off).

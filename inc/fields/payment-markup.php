@@ -941,12 +941,12 @@ class Payment_Markup extends Base {
 		$link_text = '';
 
 		if ( current_user_can( 'manage_options' ) ) {
-			$form_id   = absint( $this->form_id );
-			$edit_link = $form_id ? get_edit_post_link( $form_id ) : '';
-
-			if ( $edit_link && Payment_Helper::has_connected_payment_method() ) {
+			if ( Payment_Helper::has_connected_payment_method() ) {
+				// A block that was never saved in the editor carries form ID 0, and
+				// get_edit_post_link( 0 ) would link to the page around the form.
+				$form_id   = absint( $this->form_id );
 				$message   = __( 'The payment methods selected for this form are not connected, so it cannot be submitted.', 'sureforms' );
-				$link_url  = $edit_link;
+				$link_url  = $form_id ? get_edit_post_link( $form_id ) : '';
 				$link_text = __( 'Edit the payment methods of this form', 'sureforms' );
 			} else {
 				$message   = __( 'No payment method is connected, so this form cannot be submitted.', 'sureforms' );
@@ -966,6 +966,8 @@ class Payment_Markup extends Base {
 						<a href="<?php echo esc_url( $link_url ); ?>" target="_blank" rel="noopener noreferrer"><?php echo esc_html( $link_text ); ?></a>
 					<?php } ?>
 				</div>
+				<?php // validation.js reads the first input of every field wrapper. Without a name it is never submitted. ?>
+				<input type="hidden">
 			</div>
 		</div>
 		<?php

@@ -455,10 +455,21 @@ class Test_Front_End_Payments extends TestCase {
 	 * An unavailable payment block that conditional logic hides does not block the form.
 	 */
 	public function test_validate_payment_fields_accepts_hidden_unavailable_payment_block() {
+		// PHP turns an all-digit array key into an int; such a block keeps its rules.
+		foreach ( [ 'pay12345', '48213907' ] as $block_id ) {
+			$this->assert_hidden_unavailable_block_is_exempt( $block_id );
+		}
+	}
+
+	/**
+	 * @param string $block_id Payment block ID.
+	 * @return void
+	 */
+	private function assert_hidden_unavailable_block_is_exempt( $block_id ) {
 		add_filter( 'srfm_payment_methods_registry', [ $this, 'force_disconnected_payment_methods' ] );
 		$this->register_conditional_logic_meta();
 
-		$form_id = $this->make_payment_form();
+		$form_id = $this->make_payment_form( [ 'block_id' => $block_id ] );
 		wp_update_post(
 			[
 				'ID'           => $form_id,
@@ -470,7 +481,7 @@ class Test_Front_End_Payments extends TestCase {
 			'_srfm_conditional_logic',
 			[
 				[
-					'pay12345' => [
+					$block_id => [
 						'action' => 'show',
 						'logic'  => [ [ [ 'field' => 'email', 'operator' => '==', 'value' => 'yes' ] ] ],
 					],
@@ -492,6 +503,35 @@ class Test_Front_End_Payments extends TestCase {
 		unregister_post_meta( SRFM_FORMS_POST_TYPE, '_srfm_conditional_logic' );
 		remove_filter( 'srfm_payment_methods_registry', [ $this, 'force_disconnected_payment_methods' ] );
 		wp_delete_post( $form_id, true );
+	}
+
+	/**
+	 * A payment block the owner hid with core's block visibility renders nothing, so it
+	 * cannot block the form. Viewport visibility only adds CSS, so it still does.
+	 */
+	public function test_validate_payment_fields_accepts_block_hidden_by_block_visibility() {
+		if ( ! function_exists( 'wp_render_block_visibility_support' ) ) {
+			$this->markTestSkipped( 'Block visibility needs WordPress 6.9.' );
+		}
+		add_filter( 'srfm_payment_methods_registry', [ $this, 'force_disconnected_payment_methods' ] );
+
+		$form_id = $this->make_payment_form( [ 'metadata' => [ 'blockVisibility' => false ] ] );
+		$this->assertArrayNotHasKey( 'error', $this->front_end->validate_payment_fields( [ 'form-id' => $form_id ] ) );
+		wp_delete_post( $form_id, true );
+
+		$form_id = $this->make_payment_form( [ 'metadata' => [ 'blockVisibility' => [ 'viewport' => [ 'mobile' => false ] ] ] ] );
+		$this->assertArrayHasKey( 'error', $this->front_end->validate_payment_fields( [ 'form-id' => $form_id ] ) );
+		wp_delete_post( $form_id, true );
+
+		remove_filter( 'srfm_payment_methods_registry', [ $this, 'force_disconnected_payment_methods' ] );
+	}
+
+	/**
+	 * Conversational forms ask this filter before rendering the payment block; without
+	 * it they would drop the notice of a form the server rejects.
+	 */
+	public function test_payment_block_is_never_dropped_for_a_missing_gateway() {
+		$this->assertTrue( apply_filters( 'srfm_payment_gateway_configured', false, [] ) );
 	}
 
 	/**

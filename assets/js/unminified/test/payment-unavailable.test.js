@@ -15,6 +15,15 @@ require( '../form-submit.js' );
 const NOTICE =
 	'<div class="srfm-block srfm-payment-unavailable" data-block-id="pay1"></div>';
 
+/** Markup of Payment_Markup::render_unavailable_notice(). */
+const RENDERED_NOTICE = `
+	<div data-block-id="pay1" data-payment-available="0" class="srfm-block-single srfm-block srfm-payment-unavailable">
+		<div class="srfm-payment-field-wrapper">
+			<div class="srfm-payment-notice" role="status">Unavailable</div>
+			<input type="hidden">
+		</div>
+	</div>`;
+
 const render = ( block, buttonClass = '' ) => {
 	document.body.innerHTML = `
 		<div class="srfm-form-container">
@@ -67,6 +76,31 @@ describe( 'payment block with no connected payment method', () => {
 		expect( button.disabled ).toBe( false );
 		toggle( form, block, false );
 		expect( button.disabled ).toBe( true );
+	} );
+
+	it( 'catches up with a button that was detached on another form step', () => {
+		const { form, block, button } = render( NOTICE );
+
+		// Pro's page break takes the button out of the form on a non-final step.
+		button.remove();
+		toggle( form, block, true );
+		form.append( button );
+		expect( button.disabled ).toBe( true );
+
+		document.dispatchEvent(
+			new CustomEvent( 'srfm_page_break_enable_submit_button', {
+				detail: { form },
+			} )
+		);
+		expect( button.disabled ).toBe( false );
+	} );
+
+	it( 'lets a form step holding the notice pass validation', async () => {
+		const { fieldValidation } = jest.requireActual( '../validation' );
+		const { form } = render( RENDERED_NOTICE );
+		await expect(
+			fieldValidation( '1', '/ajax', 'token', form )
+		).resolves.toBeFalsy();
 	} );
 
 	it( 'does not submit when something else re-enables the button', async () => {

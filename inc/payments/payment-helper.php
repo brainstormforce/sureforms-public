@@ -1425,6 +1425,11 @@ class Payment_Helper {
 
 			$attrs = isset( $block['attrs'] ) && is_array( $block['attrs'] ) ? $block['attrs'] : [];
 
+			// Core renders nothing for this block or its inner blocks (WordPress 6.9+).
+			if ( false === ( $attrs['metadata']['blockVisibility'] ?? null ) && function_exists( 'wp_render_block_visibility_support' ) ) {
+				continue;
+			}
+
 			if ( 'srfm/payment' === ( $block['blockName'] ?? '' )
 				&& ! empty( $attrs['block_id'] )
 				&& is_scalar( $attrs['block_id'] )
@@ -1490,7 +1495,10 @@ class Payment_Helper {
 			}
 
 			foreach ( $item as $block_id => $rule ) {
-				if ( ! is_string( $block_id ) || '' === $block_id ) {
+				// Not an is_string() check: PHP casts an all-digit array key to int.
+				$block_id = (string) $block_id;
+
+				if ( '' === $block_id ) {
 					continue;
 				}
 
