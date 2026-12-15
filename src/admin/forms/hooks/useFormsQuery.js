@@ -114,6 +114,18 @@ export const useBulkFormsAction = () => {
 						count
 					);
 					break;
+				case 'publish':
+					message = sprintf(
+						/* translators: %d: number of forms */
+						_n(
+							'%d form published.',
+							'%d forms published.',
+							count,
+							'sureforms'
+						),
+						count
+					);
+					break;
 			}
 
 			if ( message ) {
