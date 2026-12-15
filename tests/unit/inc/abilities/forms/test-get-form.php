@@ -223,4 +223,144 @@ class Test_Get_Form extends TestCase {
 		}
 		$this->assertArrayHasKey( 'formMetaData', $this->ability->get_output_schema()['properties'] );
 	}
+
+	/**
+	 * Each field carries the settings create-form and update-form accept, so it can be sent back.
+	 */
+	public function test_fields_carry_their_settings() {
+		$blocks  = [
+			'multi-choice' => [
+				'slug'            => 'colour',
+				'label'           => 'Colour',
+				'help'            => 'Pick one',
+				'singleSelection' => true,
+				'options'         => [ [ 'optionTitle' => 'Red', 'icon' => '' ] ],
+				'block_id'        => 'abc12345',
+			],
+			'textarea'     => [
+				'slug'       => 'notes',
+				'label'      => 'Notes',
+				'textLength' => '',
+				'fieldWidth' => 50,
+				'block_id'   => 'def12345',
+			],
+		];
+		$content = '';
+		foreach ( $blocks as $type => $attrs ) {
+			$content .= '<!-- wp:srfm/' . $type . ' ' . wp_json_encode( $attrs ) . ' /-->';
+		}
+		$form_id = wp_insert_post(
+			[
+				'post_type'    => SRFM_FORMS_POST_TYPE,
+				'post_status'  => 'publish',
+				'post_title'   => 'Settings',
+				'post_content' => wp_slash( $content ),
+			]
+		);
+
+		$fields = ( new Get_Form() )->execute( [ 'form_id' => $form_id ] )['fields'];
+		wp_delete_post( $form_id, true );
+
+		$this->assertTrue( $fields[0]['singleSelection'] );
+		$this->assertSame( 'Pick one', $fields[0]['helpText'] );
+		$this->assertSame( 'Red', $fields[0]['fieldOptions'][0]['optionTitle'] );
+		$this->assertArrayNotHasKey( 'block_id', $fields[0] );
+		// A value the input would reject, and an attribute it does not know, are left out.
+		$this->assertSame( [ 'type', 'label', 'slug', 'required' ], array_keys( $fields[1] ) );
+	}
+
+	/**
+	 * Field settings that create-form accepts are saved, returned, and survive being sent back.
+	 */
+	public function test_field_settings_round_trip() {
+		$fields  = [
+			[
+				'label'        => 'Code',
+				'fieldType'    => 'input',
+				'slug'         => 'code',
+				'isUnique'     => true,
+				'textLength'   => 8,
+				'defaultValue' => 'A "b"',
+			],
+			[
+				'label'      => 'Phone',
+				'fieldType'  => 'phone',
+				'slug'       => 'phone',
+				'isUnique'   => true,
+				'textLength' => 9,
+			],
+			[
+				'label'      => 'Notes',
+				'fieldType'  => 'textarea',
+				'slug'       => 'notes',
+				'textLength' => 200,
+			],
+		];
+		$form_id = ( new \SRFM\Inc\Abilities\Forms\Create_Form() )->execute(
+			[
+				'formTitle'  => 'Round trip',
+				'formFields' => $fields,
+			]
+		)['form_id'];
+		$content = get_post( $form_id )->post_content;
+		$first   = ( new Get_Form() )->execute( [ 'form_id' => $form_id ] )['fields'];
+		( new \SRFM\Inc\Abilities\Forms\Update_Form() )->execute(
+			[
+				'form_id'    => $form_id,
+				'formFields' => array_map( static fn( $field ) => [ 'fieldType' => $field['type'] ] + $field, $first ),
+			]
+		);
+		$second = ( new Get_Form() )->execute( [ 'form_id' => $form_id ] )['fields'];
+		wp_delete_post( $form_id, true );
+
+		$this->assertSame( [ true, 8, 'A "b"' ], [ $first[0]['isUnique'] ?? null, $first[0]['textLength'] ?? null, $first[0]['defaultValue'] ?? null ] );
+		// A phone field has no length limit.
+		$this->assertSame( [ true, null ], [ $first[1]['isUnique'] ?? null, $first[1]['textLength'] ?? null ] );
+		$this->assertSame( 200, $first[2]['textLength'] ?? null );
+		$this->assertStringContainsString( '"maxLength":200', $content );
+		$this->assertSame( $first, $second );
+		$this->assertFalse( has_filter( 'srfm_ai_form_builder_modify_merged_attributes' ) );
+	}
+
+	/**
+	 * File rules and date limits come back under their input names.
+	 */
+	public function test_file_and_date_limits_use_input_names() {
+		add_filter( 'srfm_ability_form_field_properties', [ $this, 'add_limit_properties' ] );
+		$form_id = wp_insert_post(
+			[
+				'post_type'    => SRFM_FORMS_POST_TYPE,
+				'post_title'   => 'Limits',
+				'post_content' => wp_slash(
+					'<!-- wp:srfm/upload {"block_id":"up123456","label":"CV","slug":"cv","allowedFormats":[{"value":"pdf","label":"pdf"},{"value":"doc","label":"doc"}],"fileSizeLimit":5,"multiple":true,"maxFiles":3} /-->'
+					. '<!-- wp:srfm/date-picker {"block_id":"da123456","label":"Day","slug":"day","min":"2026-01-01","max":""} /-->'
+				),
+			]
+		);
+
+		$fields = ( new Get_Form() )->execute( [ 'form_id' => $form_id ] )['fields'];
+		wp_delete_post( $form_id, true );
+		remove_filter( 'srfm_ability_form_field_properties', [ $this, 'add_limit_properties' ] );
+
+		$base = [ 'required' => false ];
+		$this->assertEquals( $base + [ 'type' => 'upload', 'label' => 'CV', 'slug' => 'cv', 'allowedTypes' => 'pdf,doc', 'uploadSize' => 5, 'multiUpload' => true, 'multiFilesNumber' => 3 ], $fields[0] );
+		$this->assertEquals( $base + [ 'type' => 'date-picker', 'label' => 'Day', 'slug' => 'day', 'minDate' => '2026-01-01' ], $fields[1] );
+	}
+
+	/**
+	 * The upload and date properties SureForms Pro adds.
+	 *
+	 * @param array<string,mixed> $properties Field properties.
+	 * @return array<string,mixed>
+	 */
+	public function add_limit_properties( $properties ) {
+		return $properties + [
+			'allowedTypes'     => [ 'type' => 'string' ],
+			'uploadSize'       => [ 'type' => 'integer' ],
+			'multiUpload'      => [ 'type' => 'boolean' ],
+			'multiFilesNumber' => [ 'type' => 'integer' ],
+			'minDate'          => [ 'type' => 'string' ],
+			'maxDate'          => [ 'type' => 'string' ],
+		];
+	}
 }

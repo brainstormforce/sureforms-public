@@ -10,6 +10,9 @@
 
 namespace SRFM\Inc\Abilities\Forms;
 
+use SRFM\Inc\AI_Form_Builder\Field_Mapping;
+use SRFM\Inc\Helper;
+
 if ( ! defined( 'ABSPATH' ) ) {
 	exit; // Exit if accessed directly.
 }
@@ -23,6 +26,41 @@ if ( ! defined( 'ABSPATH' ) ) {
  * @since 2.5.2
  */
 trait Form_Field_Schema {
+	/**
+	 * Add the settings of these abilities that Field_Mapping does not read.
+	 *
+	 * Hooked only while an ability builds its fields, so other users of the field
+	 * mapper, such as the AI form builder, are unaffected.
+	 *
+	 * @param array<string,mixed>|mixed $attributes Block attributes.
+	 * @param array<string,mixed>|mixed $field      Field from the input.
+	 * @since 2.14.7
+	 * @return array<string,mixed>|mixed
+	 */
+	public function add_text_settings( $attributes, $field ) {
+		if ( ! is_array( $attributes ) || ! is_array( $field ) ) {
+			return $attributes;
+		}
+
+		$type = Helper::get_string_value( $field['fieldType'] ?? '' );
+		if ( in_array( $type, [ 'input', 'email', 'phone' ], true ) && ! empty( $field['isUnique'] ) ) {
+			$attributes['isUnique'] = filter_var( $field['isUnique'], FILTER_VALIDATE_BOOLEAN );
+		}
+		if ( in_array( $type, [ 'input', 'email', 'url', 'number', 'textarea' ], true ) && is_string( $field['defaultValue'] ?? null ) && '' !== $field['defaultValue'] ) {
+			$attributes['defaultValue'] = $field['defaultValue'];
+		}
+
+		$length     = absint( $field['textLength'] ?? 0 );
+		$length_key = [
+			'input'    => 'textLength',
+			'textarea' => 'maxLength',
+		][ $type ] ?? '';
+		if ( $length > 0 && '' !== $length_key ) {
+			$attributes[ $length_key ] = $length;
+		}
+
+		return $attributes;
+	}
 	/**
 	 * Get the form field items schema (field types + properties).
 	 *
@@ -85,8 +123,14 @@ trait Form_Field_Schema {
 				'items'       => [
 					'type'       => 'object',
 					'properties' => [
-						'optionTitle' => [ 'type' => 'string' ],
-						'label'       => [ 'type' => 'string' ],
+						'label'       => [
+							'type'        => 'string',
+							'description' => __( 'Option text.', 'sureforms' ),
+						],
+						'optionTitle' => [
+							'type'        => 'string',
+							'description' => __( 'Same as label; send either one.', 'sureforms' ),
+						],
 						'description' => [
 							'type'        => 'string',
 							'description' => __( 'Text shown under the option. Multiple Choice only; Dropdown ignores it.', 'sureforms' ),
@@ -272,11 +316,35 @@ trait Form_Field_Schema {
 					if ( isset( $option['description'] ) && is_string( $option['description'] ) ) {
 						$option['description'] = sanitize_text_field( $option['description'] );
 					}
+					// Dropdown reads an option's text from label, Multiple Choice from optionTitle.
+					$label                 = $option['label'] ?? '';
+					$title                 = $option['optionTitle'] ?? '';
+					$option['label']       = '' !== $label ? $label : $title;
+					$option['optionTitle'] = '' !== $title ? $title : $label;
+
 					$field_options[ $opt_index ] = $option;
 				}
 				$fields[ $index ]['fieldOptions'] = $field_options;
 			}
 		}
 		return $fields;
+	}
+
+	/**
+	 * Build the block markup of the input's form fields.
+	 *
+	 * @param array<int,array<string,mixed>> $form_fields Form fields from the input.
+	 * @since 2.14.7
+	 * @return string|\WP_Error
+	 */
+	protected function fields_markup( $form_fields ) {
+		$request = new \WP_REST_Request( 'POST' );
+		$request->set_param( 'form_data', [ 'form' => [ 'formFields' => $this->sanitize_form_fields( $form_fields ) ] ] );
+
+		add_filter( 'srfm_ai_form_builder_modify_merged_attributes', [ $this, 'add_text_settings' ], 10, 2 );
+		$markup = Field_Mapping::generate_gutenberg_fields_from_questions( $request );
+		remove_filter( 'srfm_ai_form_builder_modify_merged_attributes', [ $this, 'add_text_settings' ] );
+
+		return $markup;
 	}
 }

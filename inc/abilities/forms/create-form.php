@@ -9,10 +9,9 @@
 namespace SRFM\Inc\Abilities\Forms;
 
 use SRFM\Inc\Abilities\Abstract_Ability;
-use SRFM\Inc\AI_Form_Builder\Field_Mapping;
 use SRFM\Inc\Create_New_Form;
+use SRFM\Inc\Form_Templates;
 use SRFM\Inc\Helper;
-use WP_REST_Request;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit; // Exit if accessed directly.
@@ -176,21 +175,7 @@ class Create_Form extends Abstract_Ability {
 			);
 		}
 
-		// Sanitize form fields before passing to Field_Mapping.
-		$form_fields = $this->sanitize_form_fields( $form_fields );
-
-		// Build a mock WP_REST_Request to reuse Field_Mapping.
-		$request = new WP_REST_Request( 'POST' );
-		$request->set_param(
-			'form_data',
-			[
-				'form' => [
-					'formFields' => $form_fields,
-				],
-			]
-		);
-
-		$post_content = Field_Mapping::generate_gutenberg_fields_from_questions( $request );
+		$post_content = $this->fields_markup( $form_fields );
 
 		if ( is_wp_error( $post_content ) ) {
 			return $post_content;
@@ -239,13 +224,15 @@ class Create_Form extends Abstract_Ability {
 		$post_metas = $this->apply_metadata_overrides( $post_metas, $meta_data );
 
 		$post_id = wp_insert_post(
-			[
-				'post_title'   => $form_title,
-				'post_content' => $post_content,
-				'post_status'  => $form_status,
-				'post_type'    => SRFM_FORMS_POST_TYPE,
-				'meta_input'   => $post_metas,
-			],
+			wp_slash(
+				[
+					'post_title'   => $form_title,
+					'post_content' => $post_content,
+					'post_status'  => $form_status,
+					'post_type'    => SRFM_FORMS_POST_TYPE,
+					'meta_input'   => $post_metas,
+				]
+			),
 			true
 		);
 
@@ -260,6 +247,16 @@ class Create_Form extends Abstract_Ability {
 				[ 'status' => 500 ]
 			);
 		}
+
+		// The blocks are built before the form has an ID, and features look the form up from them.
+		wp_update_post(
+			wp_slash(
+				[
+					'ID'           => $post_id,
+					'post_content' => Form_Templates::set_form_id( $post_content, $post_id ),
+				]
+			)
+		);
 
 		return [
 			'form_id'          => $post_id,

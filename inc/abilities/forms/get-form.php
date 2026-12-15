@@ -24,7 +24,28 @@ if ( ! defined( 'ABSPATH' ) ) {
  * @since 2.5.2
  */
 class Get_Form extends Abstract_Ability {
+	use Form_Field_Schema;
 	use Form_Metadata;
+
+	/**
+	 * Block attributes whose name differs from the field property that sets them.
+	 */
+	private const INPUT_NAMES = [
+		'textarea'    => [ 'maxLength' => 'textLength' ],
+		'upload'      => [
+			'fileSizeLimit' => 'uploadSize',
+			'multiple'      => 'multiUpload',
+			'maxFiles'      => 'multiFilesNumber',
+		],
+		'date-picker' => [
+			'min' => 'minDate',
+			'max' => 'maxDate',
+		],
+		'time-picker' => [
+			'min' => 'minTime',
+			'max' => 'maxTime',
+		],
+	];
 
 	/**
 	 * Constructor.
@@ -100,13 +121,14 @@ class Get_Form extends Abstract_Ability {
 				'fields'       => [
 					'type'  => 'array',
 					'items' => [
-						'type'       => 'object',
-						'properties' => [
+						'type'        => 'object',
+						'properties'  => [
 							'type'     => [ 'type' => 'string' ],
 							'label'    => [ 'type' => 'string' ],
 							'slug'     => [ 'type' => 'string' ],
 							'required' => [ 'type' => 'boolean' ],
 						],
+						'description' => __( 'A field and its settings, named as in the create-form and update-form input, where `type` is `fieldType`.', 'sureforms' ),
 					],
 				],
 				'settings'     => [ 'type' => 'object' ],
@@ -139,7 +161,7 @@ class Get_Form extends Abstract_Ability {
 
 		// Parse blocks to extract field structure.
 		$blocks = parse_blocks( $post->post_content );
-		$fields = $this->extract_fields_from_blocks( $blocks );
+		$fields = $this->extract_fields_from_blocks( $blocks, $this->get_form_field_schema() );
 
 		// Gather form settings from post meta.
 		$settings = [
@@ -165,11 +187,15 @@ class Get_Form extends Abstract_Ability {
 	/**
 	 * Extract field information from parsed Gutenberg blocks.
 	 *
-	 * @param array<mixed> $blocks Parsed blocks array.
+	 * Each field also carries the settings the form abilities accept, under their input
+	 * names, when the stored value is one the input takes.
+	 *
+	 * @param array<mixed>        $blocks Parsed blocks array.
+	 * @param array<string,mixed> $schema Field properties of the form abilities.
 	 * @since 2.5.2
 	 * @return array<array<string,mixed>>
 	 */
-	private function extract_fields_from_blocks( $blocks ) {
+	private function extract_fields_from_blocks( $blocks, $schema ) {
 		$fields = [];
 
 		foreach ( $blocks as $block ) {
@@ -189,7 +215,7 @@ class Get_Form extends Abstract_Ability {
 			if ( 0 !== strpos( $block_name, 'srfm/' ) ) {
 				// Check inner blocks for nested structures.
 				if ( ! empty( $inner_blocks ) ) {
-					$fields = array_merge( $fields, $this->extract_fields_from_blocks( $inner_blocks ) );
+					$fields = array_merge( $fields, $this->extract_fields_from_blocks( $inner_blocks, $schema ) );
 				}
 				continue;
 			}
@@ -197,19 +223,34 @@ class Get_Form extends Abstract_Ability {
 			// Skip the form wrapper block itself.
 			if ( 'srfm/form' === $block_name ) {
 				if ( ! empty( $inner_blocks ) ) {
-					$fields = array_merge( $fields, $this->extract_fields_from_blocks( $inner_blocks ) );
+					$fields = array_merge( $fields, $this->extract_fields_from_blocks( $inner_blocks, $schema ) );
 				}
 				continue;
 			}
 
 			$attrs = Helper::get_array_value( $block['attrs'] ?? [] );
 
-			$fields[] = [
+			$field = [
 				'type'     => str_replace( 'srfm/', '', $block_name ),
 				'label'    => $attrs['label'] ?? '',
 				'slug'     => $attrs['slug'] ?? '',
 				'required' => ! empty( $attrs['required'] ),
 			];
+
+			$attrs['helpText']     = $attrs['help'] ?? '';
+			$attrs['fieldOptions'] = $attrs['options'] ?? [];
+			$attrs['allowedTypes'] = implode( ',', array_column( Helper::get_array_value( $attrs['allowedFormats'] ?? [] ), 'value' ) );
+			foreach ( self::INPUT_NAMES[ $field['type'] ] ?? [] as $attribute => $property ) {
+				$attrs[ $property ] = $attrs[ $attribute ] ?? '';
+				unset( $attrs[ $attribute ] );
+			}
+			foreach ( array_intersect_key( $attrs, array_diff_key( $schema, $field ) ) as $key => $value ) {
+				if ( '' !== $value && [] !== $value && true === rest_validate_value_from_schema( $value, Helper::get_array_value( $schema[ $key ] ), $key ) ) {
+					$field[ $key ] = $value;
+				}
+			}
+
+			$fields[] = $field;
 		}
 
 		return $fields;

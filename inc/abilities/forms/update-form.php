@@ -9,10 +9,9 @@
 namespace SRFM\Inc\Abilities\Forms;
 
 use SRFM\Inc\Abilities\Abstract_Ability;
-use SRFM\Inc\AI_Form_Builder\Field_Mapping;
 use SRFM\Inc\Create_New_Form;
+use SRFM\Inc\Form_Templates;
 use SRFM\Inc\Helper;
-use WP_REST_Request;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit; // Exit if accessed directly.
@@ -210,7 +209,7 @@ class Update_Form extends Abstract_Ability {
 				wp_update_post(
 					[
 						'ID'         => $form_id,
-						'post_title' => $new_title,
+						'post_title' => wp_slash( $new_title ),
 					]
 				);
 				$updated_fields[] = 'title';
@@ -250,7 +249,7 @@ class Update_Form extends Abstract_Ability {
 				if ( isset( $current_metas[ $meta_key ] ) && $current_metas[ $meta_key ] === $meta_value ) {
 					continue;
 				}
-				update_post_meta( $form_id, $meta_key, $meta_value );
+				update_post_meta( $form_id, $meta_key, wp_slash( $meta_value ) );
 			}
 
 			$updated_fields[] = 'metadata';
@@ -258,18 +257,7 @@ class Update_Form extends Abstract_Ability {
 
 		// Handle field changes.
 		if ( ! empty( $input['formFields'] ) && is_array( $input['formFields'] ) ) {
-			// Sanitize form fields before passing to Field_Mapping.
-			$form_fields = $this->sanitize_form_fields( $input['formFields'] );
-
-			$request = new WP_REST_Request( 'POST' );
-			$request->set_param(
-				'form_data',
-				[
-					'form' => [ 'formFields' => $form_fields ],
-				]
-			);
-
-			$post_content = Field_Mapping::generate_gutenberg_fields_from_questions( $request );
+			$post_content = $this->fields_markup( $input['formFields'] );
 
 			if ( is_wp_error( $post_content ) ) {
 				return $post_content;
@@ -277,10 +265,12 @@ class Update_Form extends Abstract_Ability {
 
 			if ( ! empty( $post_content ) ) {
 				wp_update_post(
-					[
-						'ID'           => $form_id,
-						'post_content' => $post_content,
-					]
+					wp_slash(
+						[
+							'ID'           => $form_id,
+							'post_content' => Form_Templates::set_form_id( $post_content, $form_id ),
+						]
+					)
 				);
 				$updated_fields[] = 'fields';
 			}

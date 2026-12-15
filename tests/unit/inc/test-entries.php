@@ -112,6 +112,35 @@ class Test_Entries extends TestCase {
 	}
 
 	/**
+	 * An entry that does not exist is reported, not counted as deleted or updated.
+	 */
+	public function test_missing_entry_is_reported() {
+		$deleted = Entries::delete_entries( [ 999999 ] );
+		$this->assertFalse( $deleted['success'] );
+		$this->assertCount( 1, $deleted['errors'] );
+
+		$updated = Entries::update_status( [ 999999 ], 'read' );
+		$this->assertFalse( $updated['success'] );
+		$this->assertCount( 1, $updated['errors'] );
+	}
+
+	/**
+	 * Setting the status an entry already has is not an error.
+	 */
+	public function test_update_status_to_the_same_status_succeeds() {
+		$entry_id = \SRFM\Inc\Database\Tables\Entries::add(
+			[
+				'form_id'   => 1,
+				'form_data' => [],
+				'status'    => 'read',
+			]
+		);
+
+		$this->assertTrue( Entries::update_status( [ $entry_id ], 'read' )['success'] );
+		$this->assertTrue( Entries::delete_entries( [ $entry_id ] )['success'] );
+	}
+
+	/**
 	 * Test export_entries with no matching entries.
 	 */
 	public function test_export_entries_no_entries() {

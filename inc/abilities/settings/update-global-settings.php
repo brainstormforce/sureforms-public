@@ -227,6 +227,16 @@ class Update_Global_Settings extends Abstract_Ability {
 		// Sanitize settings per category before saving.
 		$settings = $this->sanitize_settings( $category, $settings );
 
+		// The savers reset the keys they are not given, so start from the current values.
+		// save_security_settings() does this itself: the reader masks the secret keys.
+		if ( 'security' !== $category ) {
+			$current = ( new Get_Global_Settings() )->execute( [ 'categories' => [ $category ] ] );
+			if ( is_wp_error( $current ) ) {
+				return $current;
+			}
+			$settings = wp_parse_args( $settings, Helper::get_array_value( $current[ $category ] ?? [] ) );
+		}
+
 		$saved = false;
 
 		switch ( $category ) {
