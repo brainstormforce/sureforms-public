@@ -176,4 +176,30 @@ class Test_Form_Field_Schema extends TestCase {
 			$this->assertArrayHasKey( $key, $schema );
 		}
 	}
+
+	/**
+	 * Text settings are added to the field types that have them, as plain text.
+	 */
+	public function test_add_text_settings() {
+		$add = fn( $field ) => $this->ability->add_text_settings( [], $field );
+
+		$this->assertSame(
+			[ 'isUnique' => true, 'defaultValue' => 'Hi', 'textLength' => 8 ],
+			$add( [ 'fieldType' => 'input', 'isUnique' => true, 'defaultValue' => '<b>Hi</b>', 'textLength' => 8 ] )
+		);
+		$this->assertSame( [ 'maxLength' => 8 ], $add( [ 'fieldType' => 'textarea', 'textLength' => 8 ] ) );
+		$this->assertSame( [], $add( [ 'fieldType' => 'checkbox', 'isUnique' => true, 'defaultValue' => 'Hi', 'textLength' => 8 ] ) );
+	}
+
+	/**
+	 * The text settings reach the markup, and the hook that adds them does not outlive the call.
+	 */
+	public function test_fields_markup() {
+		$method = new \ReflectionMethod( $this->ability, 'fields_markup' );
+		$method->setAccessible( true );
+		$markup = $method->invoke( $this->ability, [ [ 'label' => 'Code', 'fieldType' => 'input', 'textLength' => 8 ] ] );
+
+		$this->assertSame( 8, parse_blocks( $markup )[0]['attrs']['textLength'] );
+		$this->assertFalse( has_filter( 'srfm_ai_form_builder_modify_merged_attributes', [ $this->ability, 'add_text_settings' ] ) );
+	}
 }

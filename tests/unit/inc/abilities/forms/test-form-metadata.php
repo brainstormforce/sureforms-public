@@ -702,7 +702,7 @@ class Test_Form_Metadata extends TestCase {
 	/**
 	 * The text "false" is off, as core reads booleans, so it neither deletes a notification nor enables one.
 	 */
-	public function test_text_false_is_false() {
+	public function test_to_bool() {
 		$metas = $this->overrides(
 			[ '_srfm_email_notification' => [ [ 'id' => 2, 'status' => true, 'name' => 'Admin' ] ] ],
 			[ 'emailNotifications' => [ [ 'id' => 2, 'delete' => 'false', 'status' => 'false' ] ] ]
