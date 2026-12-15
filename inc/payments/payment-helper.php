@@ -1168,24 +1168,56 @@ class Payment_Helper {
 	}
 
 	/**
-	 * Whether a payment block's configuration produces a usable payment field.
+	 * Whether any registered payment method is connected on this site.
 	 *
-	 * Mirrors the conditions under which Payment_Markup::markup() returns early with
-	 * no markup: no usable payment method, or the customer field mappings the gateway
-	 * needs are missing. A block that renders nothing cannot be required on submit.
+	 * @since 2.14.7
+	 * @return bool
+	 */
+	public static function has_connected_payment_method() {
+		$methods = apply_filters( 'srfm_payment_methods_registry', [] );
+		$keys    = array_merge( [ 'stripe' ], is_array( $methods ) ? array_keys( $methods ) : [] );
+
+		return ! empty( self::get_registered_payment_methods( [ 'paymentMethods' => $keys ] ) );
+	}
+
+	/**
+	 * Whether a payment block of a form offers no connected payment method.
+	 *
+	 * @param int    $form_id  Form ID.
+	 * @param string $block_id Payment block ID.
+	 *
+	 * @since 2.14.7
+	 * @return bool
+	 */
+	public static function is_payment_block_unavailable( $form_id, $block_id ) {
+		$form   = get_post( absint( $form_id ) );
+		$fields = $form instanceof \WP_Post ? self::collect_conditional_fields( parse_blocks( $form->post_content ) ) : [];
+
+		return isset( $fields[ $block_id ] ) && empty( self::get_registered_payment_methods( $fields[ $block_id ]['attrs'] ) );
+	}
+
+	/**
+	 * Whether a payment block must be satisfied before its form can be submitted.
+	 *
+	 * Mirrors Payment_Markup::markup(). A block with no connected payment method
+	 * renders a notice and blocks the form, whatever its field mappings are. A block
+	 * whose customer field mappings are missing renders nothing, so it cannot be
+	 * required on submit.
 	 *
 	 * @param array<mixed> $attrs Payment block attributes.
 	 *
 	 * @since 2.12.3
-	 * @return bool True when the block renders a payment field.
+	 * @since 2.14.7 True for a block with no connected payment method.
+	 * @return bool True when the block renders a payment field or the unavailable notice.
 	 */
 	public static function is_payment_field_active( $attrs ) {
 		if ( ! is_array( $attrs ) ) {
 			return false;
 		}
 
+		// No payment can be taken, so the form must not be accepted without one.
 		if ( empty( self::get_registered_payment_methods( $attrs ) ) ) {
-			return false;
+			return true;
 		}
 
 		// Customer field mappings, including the legacy subscriptionPlan fallbacks.
@@ -1368,7 +1400,7 @@ class Payment_Helper {
 	 * @since 2.3.0
 	 */
 	/**
-	 * Recursively collect the block IDs of payment blocks that render a payment field.
+	 * Recursively collect the block IDs of payment blocks a submission must satisfy.
 	 *
 	 * Recurses into innerBlocks and expands core/block reusable/synced patterns, so a
 	 * payment block that renders from inside a pattern is still required. The payment

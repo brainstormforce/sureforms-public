@@ -308,7 +308,7 @@ class Payment_Markup extends Base {
 
 		// Check if any payment methods are available.
 		if ( empty( $registered_methods ) ) {
-			return '';
+			return $this->render_unavailable_notice();
 		}
 
 		// Validate payment field requirements.
@@ -921,6 +921,55 @@ class Payment_Markup extends Base {
 		}
 
 		return is_numeric( $billing_cycles ) ? max( 0, (int) $billing_cycles ) : 0;
+	}
+
+	/**
+	 * Render the notice shown in place of the payment field when the block offers no
+	 * connected payment method. form-submit.js keeps the submit button disabled while
+	 * it is visible, and Front_End::validate_payment_fields() rejects the submission.
+	 *
+	 * @return string Notice markup.
+	 * @since 2.14.7
+	 */
+	private function render_unavailable_notice() {
+		// Gateway scripts, SureForms Pro's included, expect a payment input inside every
+		// `srfm-payment-block`, so this block must not carry that class.
+		$field_classes = str_replace( 'srfm-payment-block', 'srfm-payment-unavailable', $this->get_field_classes() );
+
+		$message   = Payment_Helper::get_error_message_by_key( 'payment_unavailable' );
+		$link_url  = '';
+		$link_text = '';
+
+		if ( current_user_can( 'manage_options' ) ) {
+			$form_id   = absint( $this->form_id );
+			$edit_link = $form_id ? get_edit_post_link( $form_id ) : '';
+
+			if ( $edit_link && Payment_Helper::has_connected_payment_method() ) {
+				$message   = __( 'The payment methods selected for this form are not connected, so it cannot be submitted.', 'sureforms' );
+				$link_url  = $edit_link;
+				$link_text = __( 'Edit the payment methods of this form', 'sureforms' );
+			} else {
+				$message   = __( 'No payment method is connected, so this form cannot be submitted.', 'sureforms' );
+				$link_url  = Stripe_Helper::get_stripe_settings_url();
+				$link_text = __( 'Connect a payment method', 'sureforms' );
+			}
+		}
+
+		ob_start();
+		?>
+		<div data-block-id="<?php echo esc_attr( $this->block_id ); ?>" data-payment-available="0" class="<?php echo esc_attr( $field_classes ); ?>">
+			<?php echo wp_kses_post( $this->label_markup ); ?>
+			<div class="srfm-payment-field-wrapper">
+				<div class="srfm-payment-notice" role="status">
+					<?php echo esc_html( $message ); ?>
+					<?php if ( $link_url ) { ?>
+						<a href="<?php echo esc_url( $link_url ); ?>" target="_blank" rel="noopener noreferrer"><?php echo esc_html( $link_text ); ?></a>
+					<?php } ?>
+				</div>
+			</div>
+		</div>
+		<?php
+		return Helper::get_string_value( ob_get_clean() );
 	}
 
 	/**

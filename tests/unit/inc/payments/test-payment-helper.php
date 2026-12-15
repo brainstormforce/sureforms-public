@@ -1102,6 +1102,18 @@ class Test_Payment_Helper extends SRFM_Unit_Test_Case {
 		return $methods;
 	}
 
+	/**
+	 * Force every payment method off; other tests leave a connected Stripe in the options.
+	 *
+	 * @param array<string,mixed> $methods Registered methods.
+	 * @return array<string,mixed>
+	 */
+	public function force_disconnected_payment_methods( $methods ) {
+		$methods['stripe']['enabled'] = false;
+
+		return $methods;
+	}
+
 	public function test_get_registered_payment_methods_respects_enabled_flag() {
 		// Nothing connected => no usable method.
 		$this->assertSame( [], Payment_Helper::get_registered_payment_methods( [ 'paymentMethods' => [ 'stripe' ] ] ) );
@@ -1116,6 +1128,39 @@ class Test_Payment_Helper extends SRFM_Unit_Test_Case {
 		$this->assertArrayHasKey( 'stripe', Payment_Helper::get_registered_payment_methods( [] ) );
 
 		remove_filter( 'srfm_payment_methods_registry', [ $this, 'force_enabled_payment_method' ] );
+	}
+
+	public function test_has_connected_payment_method() {
+		add_filter( 'srfm_payment_methods_registry', [ $this, 'force_disconnected_payment_methods' ] );
+		$this->assertFalse( Payment_Helper::has_connected_payment_method() );
+		remove_filter( 'srfm_payment_methods_registry', [ $this, 'force_disconnected_payment_methods' ] );
+
+		add_filter( 'srfm_payment_methods_registry', [ $this, 'force_enabled_payment_method' ] );
+		$this->assertTrue( Payment_Helper::has_connected_payment_method() );
+		remove_filter( 'srfm_payment_methods_registry', [ $this, 'force_enabled_payment_method' ] );
+	}
+
+	public function test_is_payment_block_unavailable() {
+		remove_all_actions( 'wp_insert_post_data' );
+		add_filter( 'srfm_payment_methods_registry', [ $this, 'force_enabled_payment_method' ] );
+
+		$form_id = wp_insert_post(
+			[
+				'post_title'   => 'Payment Availability Form',
+				'post_type'    => SRFM_FORMS_POST_TYPE,
+				'post_status'  => 'publish',
+				'post_content' => '<!-- wp:srfm/payment {"block_id":"usable01"} /-->'
+					. '<!-- wp:group --><!-- wp:srfm/payment {"block_id":"broken02","paymentMethods":["not-connected"]} /--><!-- /wp:group -->',
+			]
+		);
+
+		$this->assertFalse( Payment_Helper::is_payment_block_unavailable( $form_id, 'usable01' ) );
+		$this->assertTrue( Payment_Helper::is_payment_block_unavailable( $form_id, 'broken02' ) );
+		$this->assertFalse( Payment_Helper::is_payment_block_unavailable( $form_id, 'missing3' ) );
+		$this->assertFalse( Payment_Helper::is_payment_block_unavailable( 0, 'broken02' ) );
+
+		remove_filter( 'srfm_payment_methods_registry', [ $this, 'force_enabled_payment_method' ] );
+		wp_delete_post( $form_id, true );
 	}
 
 	public function test_is_payment_field_active_mirrors_render_requirements() {
@@ -1162,8 +1207,12 @@ class Test_Payment_Helper extends SRFM_Unit_Test_Case {
 
 		remove_filter( 'srfm_payment_methods_registry', [ $this, 'force_enabled_payment_method' ] );
 
-		// With no usable payment method nothing is active.
-		$this->assertFalse( Payment_Helper::is_payment_field_active( [ 'customerEmailField' => 'email' ] ) );
+		// With no connected payment method the block renders the notice and blocks the
+		// form, whatever its field mappings are.
+		add_filter( 'srfm_payment_methods_registry', [ $this, 'force_disconnected_payment_methods' ] );
+		$this->assertTrue( Payment_Helper::is_payment_field_active( [ 'customerEmailField' => 'email' ] ) );
+		$this->assertTrue( Payment_Helper::is_payment_field_active( [] ) );
+		remove_filter( 'srfm_payment_methods_registry', [ $this, 'force_disconnected_payment_methods' ] );
 		$this->assertFalse( Payment_Helper::is_payment_field_active( 'not-an-array' ) );
 	}
 

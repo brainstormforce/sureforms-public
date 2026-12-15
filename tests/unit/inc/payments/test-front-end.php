@@ -7,6 +7,7 @@
 
 use Yoast\PHPUnitPolyfills\TestCases\TestCase;
 use SRFM\Inc\Payments\Front_End;
+use SRFM\Inc\Payments\Payment_Helper;
 
 class Test_Front_End_Payments extends TestCase {
 
@@ -282,6 +283,18 @@ class Test_Front_End_Payments extends TestCase {
 	}
 
 	/**
+	 * Force every payment method off; other tests leave a connected Stripe in the options.
+	 *
+	 * @param array<string,mixed> $methods Registered methods.
+	 * @return array<string,mixed>
+	 */
+	public function force_disconnected_payment_methods( $methods ) {
+		$methods['stripe']['enabled'] = false;
+
+		return $methods;
+	}
+
+	/**
 	 * Stand in for a gateway that verified the payment.
 	 *
 	 * @return array<string,mixed>
@@ -403,6 +416,82 @@ class Test_Front_End_Payments extends TestCase {
 				'single' => true,
 			]
 		);
+	}
+
+	/**
+	 * A payment form with no connected payment method cannot be submitted, whether the
+	 * method is missing site-wide or only from this block.
+	 */
+	public function test_validate_payment_fields_rejects_when_no_payment_method_is_connected() {
+		$unavailable = Payment_Helper::get_error_message_by_key( 'payment_unavailable' );
+
+		// Nothing connected on the site, with and without the email mapping.
+		add_filter( 'srfm_payment_methods_registry', [ $this, 'force_disconnected_payment_methods' ] );
+		foreach ( [ [], [ 'customerEmailField' => '' ], [ 'paymentMethods' => [] ] ] as $attrs ) {
+			$form_id = $this->make_payment_form( $attrs );
+			$result  = $this->front_end->validate_payment_fields( [ 'form-id' => $form_id ] );
+			$this->assertSame( $unavailable, $result['error'] ?? null );
+			wp_delete_post( $form_id, true );
+		}
+
+		remove_filter( 'srfm_payment_methods_registry', [ $this, 'force_disconnected_payment_methods' ] );
+
+		// Stripe is connected, but this block only offers a method that is not.
+		add_filter( 'srfm_payment_methods_registry', [ $this, 'force_enabled_payment_method' ] );
+		$form_id = $this->make_payment_form( [ 'paymentMethods' => [ 'paypal-not-connected' ] ] );
+		$result  = $this->front_end->validate_payment_fields( [ 'form-id' => $form_id ] );
+		$this->assertSame( $unavailable, $result['error'] ?? null );
+		wp_delete_post( $form_id, true );
+
+		// With a usable method, a missing payment keeps its own message.
+		$form_id = $this->make_payment_form();
+		$result  = $this->front_end->validate_payment_fields( [ 'form-id' => $form_id ] );
+		$this->assertSame( Payment_Helper::get_error_message_by_key( 'payment_required' ), $result['error'] ?? null );
+		wp_delete_post( $form_id, true );
+		remove_filter( 'srfm_payment_methods_registry', [ $this, 'force_enabled_payment_method' ] );
+	}
+
+	/**
+	 * An unavailable payment block that conditional logic hides does not block the form.
+	 */
+	public function test_validate_payment_fields_accepts_hidden_unavailable_payment_block() {
+		add_filter( 'srfm_payment_methods_registry', [ $this, 'force_disconnected_payment_methods' ] );
+		$this->register_conditional_logic_meta();
+
+		$form_id = $this->make_payment_form();
+		wp_update_post(
+			[
+				'ID'           => $form_id,
+				'post_content' => '<!-- wp:srfm/email {"block_id":"email"} /-->' . get_post_field( 'post_content', $form_id ),
+			]
+		);
+		update_post_meta(
+			$form_id,
+			'_srfm_conditional_logic',
+			[
+				[
+					'pay12345' => [
+						'action' => 'show',
+						'logic'  => [ [ [ 'field' => 'email', 'operator' => '==', 'value' => 'yes' ] ] ],
+					],
+				],
+			]
+		);
+
+		$this->assertArrayNotHasKey( 'error', $this->front_end->validate_payment_fields( [ 'form-id' => $form_id ] ) );
+		$this->assertArrayHasKey(
+			'error',
+			$this->front_end->validate_payment_fields(
+				[
+					'form-id'                      => $form_id,
+					'srfm-email-email-lbl-x-email' => 'yes',
+				]
+			)
+		);
+
+		unregister_post_meta( SRFM_FORMS_POST_TYPE, '_srfm_conditional_logic' );
+		remove_filter( 'srfm_payment_methods_registry', [ $this, 'force_disconnected_payment_methods' ] );
+		wp_delete_post( $form_id, true );
 	}
 
 	/**

@@ -1267,7 +1267,9 @@ class Front_End {
 				continue;
 			}
 
-			$form_data['error'] = Payment_Helper::get_error_message_by_key( 'payment_required' );
+			$form_data['error'] = Payment_Helper::get_error_message_by_key(
+				Payment_Helper::is_payment_block_unavailable( $form_id, Helper::get_string_value( $block_id ) ) ? 'payment_unavailable' : 'payment_required'
+			);
 
 			break;
 		}
