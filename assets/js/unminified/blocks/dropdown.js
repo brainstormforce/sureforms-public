@@ -74,18 +74,23 @@ function initializeDropdown() {
 						tomInputInstance.hasOptions &&
 						tomInputInstance.items
 					) {
-						wp.a11y.speak( tomInputInstance.items.toString() );
+						wp.a11y.speak(
+							tomInputInstance.items
+								.map(
+									( item ) =>
+										tomInputInstance.options[ item ]
+											?.text || item
+								)
+								.toString()
+						);
 					}
 				},
 				onChange( value ) {
 					// In case of multi-select dropdown, the value will be an array.
-					if ( Array.isArray( value ) ) {
-						value.forEach( ( item ) => {
-							wp.a11y.speak( item );
-						} );
-					} else {
-						wp.a11y.speak( value );
-					}
+					// Announce the visible text: it may be a translation of the value.
+					[].concat( value ).forEach( ( item ) => {
+						wp.a11y.speak( this.options[ item ]?.text || item );
+					} );
 
 					// Update the hidden input field with the selected values.
 					const hiddenInputField = element

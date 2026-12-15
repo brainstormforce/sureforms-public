@@ -612,10 +612,10 @@ class String_Translator {
 	 * substitutes the translated value where the active multilingual provider has one,
 	 * and re-serialises the markup. Inner blocks are walked recursively.
 	 *
-	 * This is the canonical, idempotent entry point that every render path (the
-	 * standard form markup, and Pro multi-step / conversational renderers) should
-	 * call AFTER applying the `srfm_get_form_post_content` filter and AFTER any
-	 * path-specific marker injection — never before.
+	 * This is the canonical entry point for every render path (the standard form
+	 * markup, and Pro multi-step / conversational renderers). Option translations are
+	 * stored by position, so callers that let `srfm_get_form_post_content` reorder
+	 * options should translate before applying it.
 	 *
 	 * The translated markup is cached per (form, language, post-modified, content)
 	 * in the object cache: `post_modified_gmt` auto-invalidates on every form edit,
