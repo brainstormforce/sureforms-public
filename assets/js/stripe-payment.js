@@ -1461,7 +1461,8 @@ const PAYMENT_UTILITY = {
 
 		selectedOptions.forEach( ( selectedOption ) => {
 			options.forEach( ( option ) => {
-				const optionText = normalizeDashes( option.innerText?.trim() );
+				// By value: the visible text may be a translation.
+				const optionText = normalizeDashes( option.value?.trim() );
 				const selectedOptionText = normalizeDashes(
 					selectedOption?.trim()
 				);
