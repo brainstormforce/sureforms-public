@@ -1280,7 +1280,11 @@ export const getWordPressPages = async ( setPageOptions, options = {} ) => {
 
 		return result;
 	} catch ( error ) {
-		if ( 'function' === typeof setPageOptions ) {
+		// An aborted request was superseded by a newer one, which owns the options.
+		if (
+			! options?.signal?.aborted &&
+			'function' === typeof setPageOptions
+		) {
 			setPageOptions( [] );
 		}
 		return {
