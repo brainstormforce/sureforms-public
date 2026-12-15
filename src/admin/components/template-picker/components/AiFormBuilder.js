@@ -58,7 +58,7 @@ const AiFormBuilder = () => {
 		urlParams.get( 'srfm_ai_dashboard_prompt' ) || ''
 	).trim();
 	// Typed in for the visitor to send, e.g. a template library search that
-	// found nothing. Unlike the dashboard widget's prompt, it never generates
+	// found nothing. Unlike the setup wizard's prompt above, it never generates
 	// on its own: that would spend a credit.
 	const [ prefillPrompt ] = useState( () =>
 		( urlParams.get( 'srfm_ai_prompt' ) || '' ).trim()
@@ -311,7 +311,7 @@ const AiFormBuilder = () => {
 		}
 
 		setIsBuildingForm( false );
-		// Fires once for the dashboard widget prompt with the default form type. handleCreateAiForm
+		// Fires once for the setup wizard prompt with the default form type. handleCreateAiForm
 		// is intentionally omitted — adding it (a new ref each render) would risk re-triggering
 		// generation.
 		// eslint-disable-next-line react-hooks/exhaustive-deps
