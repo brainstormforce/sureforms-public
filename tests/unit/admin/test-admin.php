@@ -827,6 +827,10 @@ class Test_Admin extends TestCase {
 
 		$this->assertSame( 'warning', $notice['variant'], 'This is routine maintenance, not an error.' );
 		$this->assertSame( 'repair-entries-table', $notice['actions'][0]['action'] );
+		$this->assertFalse(
+			$notice['dismissible'],
+			'Submissions cannot be saved until the table is repaired, so the notice must not offer a close button.'
+		);
 	}
 
 	/**
@@ -1103,11 +1107,7 @@ class Test_Admin extends TestCase {
 	 * @return void
 	 */
 	private function reset_table_cache() {
-		delete_transient( Register::ENTRIES_TABLE_CHECK_TRANSIENT );
-
-		$memo = new ReflectionProperty( Register::class, 'entries_table_present' );
-		$memo->setAccessible( true );
-		$memo->setValue( null, null );
+		Register::flush_entries_table_cache();
 	}
 
 	/**
@@ -1185,8 +1185,8 @@ class Test_Admin extends TestCase {
 	}
 
 	/**
-	 * A run of faults produces a non-dismissible item, because it is a fault and
-	 * clears itself when a submission succeeds.
+	 * A run of failed submissions produces an item that can be closed. Closing
+	 * marks it seen, and a new failure brings it back.
 	 */
 	public function test_get_action_items() {
 		wp_set_current_user( $this->make_user( 'administrator' ) );
@@ -1200,7 +1200,7 @@ class Test_Admin extends TestCase {
 
 		foreach ( $items as $item ) {
 			if ( 'form_submission_error' === $item['id'] ) {
-				$this->assertFalse( $item['dismissible'] );
+				$this->assertTrue( $item['dismissible'] );
 			}
 		}
 	}
@@ -1683,9 +1683,9 @@ class Test_Admin extends TestCase {
 			'A healthy site ships none of this.'
 		);
 
-		// One fault still ships nothing: notice-response.js bails below two cards,
-		// so these rules would have no consumer.
-		Client_Logger::record_failure( 'submission', 42, 'Contact Form' );
+		// One fault that cannot be closed still ships nothing: notice-response.js
+		// bails below two cards, so these rules would have no consumer.
+		Client_Logger::record_failure( 'integration', 42, 'Contact Form' );
 		Admin::reset_action_items_cache();
 
 		Admin::get_instance()->enqueue_action_item_styles();
@@ -1712,6 +1712,21 @@ class Test_Admin extends TestCase {
 		$this->assertStringContainsString( 'padding-inline-end', $css );
 		// The dialog it used to style is gone, and so are its rules.
 		$this->assertStringNotContainsString( 'srfm-details', $css );
+
+		// One notification failure: no carousel, but its close cross needs placing.
+		wp_dequeue_style( 'srfm-action-items' );
+		wp_deregister_style( 'srfm-action-items' );
+		delete_option( Client_Logger::FAILURES_OPTION );
+		Client_Logger::record_failure( 'notification', 42, 'Contact Form' );
+		Admin::reset_action_items_cache();
+
+		Admin::get_instance()->enqueue_action_item_styles();
+
+		$this->assertTrue( wp_style_is( 'srfm-action-items', 'enqueued' ), 'A lone closable notice still needs its cross placed.' );
+		$this->assertStringContainsString(
+			'srfm-action-item-closable',
+			implode( "\n", (array) wp_styles()->get_data( 'srfm-action-items', 'after' ) )
+		);
 
 		wp_dequeue_style( 'srfm-action-items' );
 		wp_deregister_style( 'srfm-action-items' );
@@ -1942,8 +1957,8 @@ class Test_Admin extends TestCase {
 
 		// Escaped after the filter, so neither renderer has to trust what came
 		// back -- but never down to ''. Contact Support is the only action that
-		// retires these notices and they are dismissible => false, so an empty
-		// destination is an undismissable notice with nothing on it that works.
+		// retires the integration notice, which is dismissible => false, so an
+		// empty destination is an undismissable notice with nothing on it that works.
 		// The unfiltered URL is built here rather than supplied, so it always
 		// escapes.
 		foreach ( [ 'javascript:alert(1)', 'data:text/html,x', '', '   ' ] as $rejected ) {
@@ -2065,8 +2080,8 @@ class Test_Admin extends TestCase {
 	/**
 	 * Contact Support retires the failure it reports.
 	 *
-	 * These notices are dismissible => false, so this click is the only thing that
-	 * stands one down. A different button, or a different notice, must not.
+	 * A report, not just a close: it also stamps the "Previously reported" date.
+	 * A different button, or a different notice, must not retire it.
 	 */
 	public function test_handle_notice_response_contact_support_retires_the_category() {
 		delete_option( Client_Logger::FAILURES_OPTION );
@@ -2084,6 +2099,88 @@ class Test_Admin extends TestCase {
 		$this->assertArrayHasKey( 'integration', $open, 'Only the one reported.' );
 
 		delete_option( Client_Logger::FAILURES_OPTION );
+	}
+
+	/**
+	 * Closing a notification or submission failure keeps it closed until a new
+	 * one fails.
+	 *
+	 * Through either door: srfm_dismiss_action_item (the classic notice and the
+	 * dashboard panel) and srfm_notice_response (the Forms page notice). The
+	 * other faults still cannot be closed.
+	 */
+	public function test_closing_a_fault_notice_lasts_until_the_next_one() {
+		wp_set_current_user( $this->make_user( 'administrator' ) );
+		delete_option( Client_Logger::FAILURES_OPTION );
+		Client_Logger::record_failure( 'notification', 42, 'Contact Form' );
+		Client_Logger::record_failure( 'integration', 42, 'Contact Form' );
+
+		$this->assertStringContainsString( '"success":true', $this->post_dismiss( 'notification_error' ) );
+
+		$open = Client_Logger::get_open_failures();
+		$this->assertArrayNotHasKey( 'notification', $open, 'A closed notice must not come back on the next page.' );
+		$this->assertArrayHasKey( 'integration', $open, 'Only the one closed.' );
+
+		Client_Logger::record_failure( 'notification', 42, 'Contact Form' );
+		$this->assertArrayHasKey( 'notification', Client_Logger::get_open_failures(), 'A new failure shows again.' );
+
+		$this->assertTrue( $this->post_notice_response( 'notification_error', 'dismissed' ) );
+		$this->assertArrayNotHasKey( 'notification', Client_Logger::get_open_failures(), 'The Forms page cross closes it the same way.' );
+
+		// A failed submission closes the same way, and comes back with the next.
+		wp_set_current_user( $this->make_user( 'administrator' ) );
+		Client_Logger::record_failure( 'submission', 42, 'Contact Form' );
+		$this->assertStringContainsString( '"success":true', $this->post_dismiss( 'form_submission_error' ) );
+		$this->assertArrayNotHasKey( 'submission', Client_Logger::get_open_failures(), 'A closed submission notice must not come back on the next page.' );
+
+		Client_Logger::record_failure( 'submission', 42, 'Contact Form' );
+		$this->assertArrayHasKey( 'submission', Client_Logger::get_open_failures(), 'A new failed submission shows again.' );
+
+		$this->assertTrue( $this->post_notice_response( 'form_submission_error', 'dismissed' ) );
+		$this->assertArrayNotHasKey( 'submission', Client_Logger::get_open_failures() );
+
+		wp_set_current_user( $this->make_user( 'administrator' ) );
+		$this->assertStringContainsString( '"success":false', $this->post_dismiss( 'integration_error' ) );
+		$this->assertTrue( $this->post_notice_response( 'integration_error', 'dismissed' ) );
+		$this->assertArrayHasKey( 'integration', Client_Logger::get_open_failures(), 'An integration failure cannot be closed.' );
+
+		delete_option( Client_Logger::FAILURES_OPTION );
+		Admin::reset_action_items_cache();
+	}
+
+	/**
+	 * Closing a notice is not a report. The support email says "Previously
+	 * reported" only after Contact Support, never after the close cross.
+	 */
+	public function test_closing_a_fault_notice_is_not_a_report() {
+		$message = new ReflectionMethod( Admin::class, 'get_support_message' );
+		$message->setAccessible( true );
+
+		foreach ( [ 'notification_error' => 'notification', 'form_submission_error' => 'submission' ] as $item_id => $category ) {
+			wp_set_current_user( $this->make_user( 'administrator' ) );
+			delete_option( Client_Logger::FAILURES_OPTION );
+			Client_Logger::record_failure( $category, 42, 'Contact Form' );
+
+			$this->assertStringContainsString( '"success":true', $this->post_dismiss( $item_id ) );
+			$this->assertArrayNotHasKey( $category, Client_Logger::get_open_failures(), 'The close still hides it.' );
+
+			Client_Logger::record_failure( $category, 42, 'Contact Form' );
+			$this->assertStringNotContainsString(
+				'Previously reported',
+				$message->invoke( Admin::get_instance(), $category, 'Contact Form' ),
+				"Closing the {$category} notice must not read as a report to support."
+			);
+
+			// Contact Support is still a report.
+			$this->assertTrue( $this->post_notice_response( $item_id, 'contact_support' ) );
+			$this->assertStringContainsString(
+				'Previously reported',
+				$message->invoke( Admin::get_instance(), $category, 'Contact Form' )
+			);
+		}
+
+		delete_option( Client_Logger::FAILURES_OPTION );
+		Admin::reset_action_items_cache();
 	}
 
 	/**
@@ -2498,10 +2595,10 @@ class Test_Admin extends TestCase {
 		Helper::update_srfm_option( 'dismissed_action_items', [] );
 
 		$this->assertStringContainsString( '"success":true', $this->post_dismiss( 'caching_plugin' ) );
-		$this->assertStringContainsString( '"success":false', $this->post_dismiss( 'form_submission_error' ) );
+		$this->assertStringContainsString( '"success":false', $this->post_dismiss( 'integration_error' ) );
 
 		$dismissed = Helper::get_array_value( Helper::get_srfm_option( 'dismissed_action_items', [] ) );
-		$this->assertNotContains( 'form_submission_error', $dismissed );
+		$this->assertNotContains( 'integration_error', $dismissed );
 
 		Helper::update_srfm_option( 'dismissed_action_items', [] );
 	}
@@ -2566,14 +2663,14 @@ class Test_Admin extends TestCase {
 	}
 
 	/**
-	 * A fault must not be dismissible. Otherwise a crafted request could silence
-	 * the one message that matters while the form is still broken.
+	 * An integration failure must not be dismissible. Otherwise a crafted request
+	 * could silence it while the connection is still broken.
 	 */
 	public function test_dismiss_action_item_refuses_a_fault() {
 		$method = new ReflectionMethod( Admin::class, 'dismiss_action_item' );
 		$method->setAccessible( true );
 
-		$this->assertFalse( $method->invoke( Admin::get_instance(), 'form_submission_error' ) );
+		$this->assertFalse( $method->invoke( Admin::get_instance(), 'integration_error' ) );
 		$this->assertFalse( $method->invoke( Admin::get_instance(), 'anything_else' ) );
 		$this->assertTrue( $method->invoke( Admin::get_instance(), 'caching_plugin' ) );
 
@@ -2634,6 +2731,178 @@ class Test_Admin extends TestCase {
 		unset( $_GET['page'], $_REQUEST['page'] );
 
 		$this->assertSame( '', $output );
+	}
+
+	/**
+	 * A notification failure reaches the Forms listing through the React notice bar,
+	 * and only from get_action_items(): has_action_item_warnings() backs show_if
+	 * callbacks and must not register anything.
+	 */
+	public function test_notification_failure_registers_react_notice_on_forms_page_only() {
+		wp_set_current_user( $this->make_user( 'administrator' ) );
+		delete_option( Client_Logger::FAILURES_OPTION );
+		Client_Logger::record_failure( 'notification', 42, 'Contact Form' );
+		\SRFM\Admin\Notice_Manager::clear_notices();
+
+		$_GET['page']     = 'sureforms_forms';
+		$_REQUEST['page'] = 'sureforms_forms';
+
+		$this->assertTrue( Admin::get_instance()->has_action_item_warnings() );
+		$after_check = wp_list_pluck( \SRFM\Admin\Notice_Manager::get_notices(), 'id' );
+
+		Admin::reset_action_items_cache();
+		Admin::get_instance()->get_action_items();
+		$on_forms = wp_list_pluck( \SRFM\Admin\Notice_Manager::get_notices(), 'id' );
+
+		\SRFM\Admin\Notice_Manager::clear_notices();
+		$_GET['page']     = 'sureforms_menu';
+		$_REQUEST['page'] = 'sureforms_menu';
+		Admin::reset_action_items_cache();
+		Admin::get_instance()->get_action_items();
+		$on_dashboard = wp_list_pluck( \SRFM\Admin\Notice_Manager::get_notices(), 'id' );
+
+		unset( $_GET['page'], $_REQUEST['page'] );
+		\SRFM\Admin\Notice_Manager::clear_notices();
+		Admin::reset_action_items_cache();
+
+		$this->assertNotContains( 'notification_error', $after_check );
+		$this->assertContains( 'notification_error', $on_forms );
+		$this->assertNotContains( 'notification_error', $on_dashboard );
+	}
+
+	/**
+	 * The Forms page notice is built from the filtered, normalised action items.
+	 *
+	 * React assigns href and window.open() URLs verbatim, so an esc_url()'d
+	 * `&#038;` would turn every later UTM parameter into a fragment. A mailto: must
+	 * open in place, and every action names the srfm_notice_response button that
+	 * retires the fault and records the click.
+	 */
+	public function test_get_action_items_registers_normalised_forms_page_notice() {
+		wp_set_current_user( $this->make_user( 'administrator' ) );
+		delete_option( Client_Logger::FAILURES_OPTION );
+		Client_Logger::record_failure( 'notification', 42, 'Contact Form' );
+		// A second item, so the filter below returns a non-empty list.
+		// apply_filters_as_array() treats an empty one as "no answer" and keeps
+		// the default.
+		Client_Logger::record_failure( 'submission', 42, 'Contact Form' );
+		\SRFM\Admin\Notice_Manager::clear_notices();
+		Admin::reset_action_items_cache();
+
+		$_GET['page']     = 'sureforms_forms';
+		$_REQUEST['page'] = 'sureforms_forms';
+
+		Admin::get_instance()->get_action_items();
+
+		$notice = null;
+		foreach ( \SRFM\Admin\Notice_Manager::get_notices() as $candidate ) {
+			if ( 'notification_error' === $candidate['id'] ) {
+				$notice = $candidate;
+			}
+		}
+
+		// A filter that drops the item must drop the React notice with it.
+		\SRFM\Admin\Notice_Manager::clear_notices();
+		Admin::reset_action_items_cache();
+		$drop = static function ( $items ) {
+			return array_values(
+				array_filter(
+					$items,
+					static function ( $item ) {
+						return 'notification_error' !== ( $item['id'] ?? '' );
+					}
+				)
+			);
+		};
+		add_filter( 'srfm_action_items', $drop );
+		Admin::get_instance()->get_action_items();
+		$filtered = wp_list_pluck( \SRFM\Admin\Notice_Manager::get_notices(), 'id' );
+		remove_filter( 'srfm_action_items', $drop );
+
+		unset( $_GET['page'], $_REQUEST['page'] );
+		\SRFM\Admin\Notice_Manager::clear_notices();
+		Admin::reset_action_items_cache();
+
+		$this->assertNotNull( $notice, 'The notification failure must reach the Forms page.' );
+		$this->assertSame( 'error', $notice['variant'], 'The React notice must match the item status.' );
+		// Closable, and the close is recorded, so it stays closed.
+		$this->assertTrue( $notice['dismissible'] );
+		$this->assertSame( 'dismissed', $notice['dismiss_response'] ?? '' );
+		$this->assertNotContains( 'notification_error', $filtered );
+
+		$allowed = [ 'connect_surecontact', 'help_me_fix', 'view_logs', 'contact_support' ];
+
+		foreach ( $notice['actions'] as $action ) {
+			$this->assertStringNotContainsString( '&#038;', $action['url'], $action['label'] . ' URL must not carry HTML entities.' );
+			$this->assertContains( $action['response'] ?? '', $allowed, $action['label'] . ' must name a srfm_notice_response button.' );
+
+			if ( 0 === stripos( $action['url'], 'mailto:' ) ) {
+				$this->assertSame( '_self', $action['target'], 'A mailto: must not open a blank tab.' );
+			}
+		}
+
+		$responses = wp_list_pluck( $notice['actions'], 'response' );
+		$this->assertContains( 'contact_support', $responses, 'Contact Support is the action that retires the fault.' );
+	}
+
+	/**
+	 * The classic action-item notice prints its own close cross.
+	 *
+	 * Core's is-dismissible would put a close button on faults that are
+	 * dismissible => false.
+	 */
+	public function test_render_action_item_notices_does_not_use_core_dismiss() {
+		wp_set_current_user( $this->make_user( 'administrator' ) );
+		Admin::reset_action_items_cache();
+		delete_option( Client_Logger::FAILURES_OPTION );
+		Client_Logger::record_failure( 'submission', 42, 'Contact Form' );
+		Client_Logger::record_failure( 'notification', 42, 'Contact Form' );
+
+		global $pagenow;
+		$previous_pagenow = $pagenow;
+		$pagenow          = 'plugins.php';
+
+		ob_start();
+		Admin::get_instance()->render_action_item_notices();
+		$html = (string) ob_get_clean();
+
+		$pagenow = $previous_pagenow;
+		Admin::reset_action_items_cache();
+
+		$this->assertGreaterThanOrEqual( 2, substr_count( $html, 'srfm-action-item-notice' ), 'Both faults must render.' );
+		$this->assertStringNotContainsString( 'is-dismissible', $html );
+	}
+
+	/**
+	 * The close cross goes on the notification and submission failures, not on an
+	 * integration failure, and works without JavaScript.
+	 */
+	public function test_render_action_item_notices_closes_only_closable_faults() {
+		wp_set_current_user( $this->make_user( 'administrator' ) );
+		Admin::reset_action_items_cache();
+		delete_option( Client_Logger::FAILURES_OPTION );
+		Client_Logger::record_failure( 'submission', 42, 'Contact Form' );
+		Client_Logger::record_failure( 'notification', 42, 'Contact Form' );
+		Client_Logger::record_failure( 'integration', 42, 'Contact Form' );
+
+		global $pagenow;
+		$previous_pagenow = $pagenow;
+		$pagenow = 'plugins.php';
+
+		ob_start();
+		Admin::get_instance()->render_action_item_notices();
+		$html = (string) ob_get_clean();
+
+		$pagenow = $previous_pagenow;
+		delete_option( Client_Logger::FAILURES_OPTION );
+		Admin::reset_action_items_cache();
+
+		$this->assertSame( 2, substr_count( $html, 'srfm-action-item-close' ), 'A cross on each of the two faults that can be closed.' );
+		$this->assertStringContainsString( 'data-srfm-dismiss-item="notification_error"', $html );
+		$this->assertStringContainsString( 'data-srfm-dismiss-item="form_submission_error"', $html );
+		$this->assertStringContainsString( 'action=srfm_dismiss_action_item_link', $html, 'Without JavaScript the cross is the nonced dismiss link.' );
+		$this->assertStringNotContainsString( 'data-srfm-dismiss-item="integration_error"', $html, 'An integration failure cannot be closed.' );
+		$this->assertStringNotContainsString( 'is-dismissible', $html );
 	}
 
 	/**
@@ -2851,6 +3120,30 @@ class Test_Admin extends TestCase {
 		$this->assertSame( 'active', Admin::get_mcp_adapter_status() );
 	}
 
+	/**
+	 * The dashboard offers to resume the setup only after "I'll do this later",
+	 * and stops once the setup is finished.
+	 *
+	 * @return void
+	 */
+	public function test_should_offer_onboarding_resume() {
+		$backup = Helper::get_srfm_option( 'onboarding_analytics', [] );
+
+		$cases = [
+			[ [], false ],
+			[ [ 'exitedEarly' => true, 'completed' => false, 'exitReason' => 'later' ], true ],
+			[ [ 'exitedEarly' => true, 'completed' => false, 'exitReason' => 'explore' ], false ],
+			[ [ 'exitedEarly' => true, 'completed' => false ], false ],
+			[ [ 'exitedEarly' => true, 'completed' => true, 'exitReason' => 'later' ], false ],
+		];
+
+		foreach ( $cases as [ $blob, $expected ] ) {
+			Helper::update_srfm_option( 'onboarding_analytics', $blob );
+			$this->assertSame( $expected, Admin::should_offer_onboarding_resume(), wp_json_encode( $blob ) );
+		}
+
+		Helper::update_srfm_option( 'onboarding_analytics', $backup );
+	}
 }
 
 /**
@@ -4214,6 +4507,10 @@ class Test_Thankyou_Prompt_Notice extends TestCase {
 			array_merge( is_array( $logs_option ) ? $logs_option : [], [ 'srfm_enable_logs' => false ] )
 		);
 
+		// In December the festive notice is due, and the Getting Started notice
+		// waits for it. Keep it out of the precedence being tested.
+		add_filter( 'srfm_show_festive_notice', '__return_false' );
+
 		try {
 			// No qualifying form: the Getting Started notice is free to register.
 			Admin::reset_thankyou_prompt_cache();
@@ -4246,6 +4543,7 @@ class Test_Thankyou_Prompt_Notice extends TestCase {
 
 			wp_delete_post( $form_id, true );
 		} finally {
+			remove_filter( 'srfm_show_festive_notice', '__return_false' );
 			update_option( 'srfm_general_settings_options', $logs_option );
 			$rating_memo->setValue( $admin, $previous_rating_memo );
 			$prop->setValue( null, is_array( $original ) ? $original : [] );
@@ -4368,6 +4666,506 @@ class Test_Thankyou_Prompt_Notice extends TestCase {
 		$pagenow = $previous_pagenow;
 	}
 
+	/**
+	 * Email delivery and the add-ons upsell are left out of the guided setup by
+	 * default, and the filter can bring them back or hide more.
+	 *
+	 * @return void
+	 */
+	public function test_get_onboarding_hidden_steps_default_and_filter() {
+		$this->assertSame( [ 'email-delivery', 'premium-features' ], Admin::get_onboarding_hidden_steps() );
 
+		$restore = static function () {
+			return [];
+		};
+		add_filter( 'srfm_onboarding_hidden_steps', $restore );
+		$this->assertSame( [], Admin::get_onboarding_hidden_steps() );
+		remove_filter( 'srfm_onboarding_hidden_steps', $restore );
 
+		$bad = static function () {
+			return [ 'Goal', 42, '<b>x</b>', '' ];
+		};
+		add_filter( 'srfm_onboarding_hidden_steps', $bad );
+		$this->assertSame( [ 'goal', 'bxb' ], Admin::get_onboarding_hidden_steps() );
+		remove_filter( 'srfm_onboarding_hidden_steps', $bad );
+	}
+}
+
+/**
+ * Admin pieces that follow Settings → Features.
+ */
+class Test_Admin_Features extends TestCase {
+
+	protected function setUp(): void {
+		parent::setUp();
+		delete_option( \SRFM\Inc\Features::OPTION );
+		\SRFM\Inc\Features::reset();
+	}
+
+	protected function tearDown(): void {
+		delete_option( \SRFM\Inc\Features::OPTION );
+		\SRFM\Inc\Features::reset();
+		wp_set_current_user( 0 );
+		parent::tearDown();
+	}
+
+	/**
+	 * The Entries and Payments menus are not added while their features are off.
+	 */
+	public function test_add_new_form_follows_features() {
+		global $submenu;
+
+		$admin_id = wp_insert_user(
+			[
+				'user_login' => 'srfm_features_admin',
+				'user_pass'  => wp_generate_password(),
+				'role'       => 'administrator',
+			]
+		);
+		wp_set_current_user( $admin_id );
+		$slugs = static function () {
+			global $submenu;
+			$submenu = [];
+			\SRFM\Admin\Admin::get_instance()->add_new_form();
+			return wp_list_pluck( $submenu['sureforms_menu'] ?? [], 2 );
+		};
+
+		$on = $slugs();
+		$this->assertContains( SRFM_ENTRIES, $on );
+		$this->assertContains( SRFM_PAYMENTS, $on );
+
+		\SRFM\Inc\Features::save(
+			[
+				'entries'  => false,
+				'payments' => false,
+			]
+		);
+		$off = $slugs();
+		$this->assertNotContains( SRFM_ENTRIES, $off );
+		$this->assertNotContains( SRFM_PAYMENTS, $off );
+		$this->assertContains( 'sureforms_forms', $off, 'the Forms menu stays' );
+
+		$submenu = [];
+		wp_delete_user( $admin_id );
+	}
+
+	/**
+	 * Settings stays below the feature menus whichever of them are off. Items
+	 * added with a position are placed by index, so Settings must be added after
+	 * all of them for a missing Entries or Payments not to move Settings up.
+	 */
+	public function test_settings_stays_below_feature_menus_when_features_are_off() {
+		global $submenu, $menu, $_registered_pages, $_parent_pages;
+
+		$admin_id = wp_insert_user(
+			[
+				'user_login' => 'srfm_menu_order_admin',
+				'user_pass'  => wp_generate_password(),
+				'role'       => 'administrator',
+			]
+		);
+		wp_set_current_user( $admin_id );
+		$saved = [ $submenu, $menu, $_registered_pages, $_parent_pages ];
+		// Registers its admin_menu callbacks; the loader does this only in wp-admin.
+		\SRFM\Admin\Admin::get_instance();
+
+		$order = static function () {
+			global $submenu, $menu;
+			$submenu = [];
+			$menu    = [];
+			do_action( 'admin_menu', '' );
+			return wp_list_pluck( $submenu['sureforms_menu'] ?? [], 2 );
+		};
+
+		try {
+			$cases = [
+				'all on'       => [],
+				'entries off'  => [ 'entries' => false ],
+				'payments off' => [ 'payments' => false ],
+				'both off'     => [
+					'entries'  => false,
+					'payments' => false,
+				],
+			];
+			foreach ( $cases as $case => $switches ) {
+				delete_option( \SRFM\Inc\Features::OPTION );
+				\SRFM\Inc\Features::reset();
+				\SRFM\Inc\Features::save( $switches );
+
+				$slugs    = $order();
+				$settings = array_search( 'sureforms_form_settings', $slugs, true );
+				$this->assertNotFalse( $settings, $case );
+				foreach ( [ 'sureforms_forms', 'add-new-form', SRFM_ENTRIES, SRFM_PAYMENTS, 'sureforms_quiz_entries' ] as $slug ) {
+					$at = array_search( $slug, $slugs, true );
+					if ( false !== $at ) {
+						$this->assertLessThan( $settings, $at, $case . ': ' . $slug . ' sits above Settings' );
+					}
+				}
+				$this->assertSame( $settings + 1, array_search( 'sureforms_learn', $slugs, true ), $case . ': Learn follows Settings' );
+				if ( ! \SRFM\Inc\Helper::has_pro() && isset( $switches['entries'] ) ) {
+					$this->assertNotContains( 'sureforms_quiz_entries', $slugs, $case . ': no upsell for a Pro feature that needs Entries' );
+					$this->assertNotContains( 'sureforms_partial_entries', $slugs, $case );
+				}
+			}
+		} finally {
+			[ $submenu, $menu, $_registered_pages, $_parent_pages ] = $saved;
+			wp_delete_user( $admin_id );
+		}
+	}
+
+	/**
+	 * The feature and block switches are printed before wp-hooks for users who can
+	 * edit, and not at all for anyone else.
+	 */
+	public function test_localize_features() {
+		$scripts  = wp_scripts();
+		$original = $scripts->get_data( 'wp-hooks', 'before' );
+		$users    = [];
+
+		try {
+			foreach ( [ 'subscriber', 'editor' ] as $role ) {
+				$users[ $role ] = wp_insert_user(
+					[
+						'user_login' => 'srfm_localize_' . $role,
+						'user_pass'  => wp_generate_password(),
+						'role'       => $role,
+					]
+				);
+			}
+
+			$scripts->add_data( 'wp-hooks', 'before', [] );
+			wp_set_current_user( $users['subscriber'] );
+			Admin::get_instance()->localize_features();
+			$this->assertSame( [], $scripts->get_data( 'wp-hooks', 'before' ), 'nothing is printed for a user who cannot edit' );
+
+			wp_set_current_user( $users['editor'] );
+			Admin::get_instance()->localize_features();
+			$printed = implode( '', (array) $scripts->get_data( 'wp-hooks', 'before' ) );
+			$this->assertStringContainsString( 'window.srfmFeatures = ', $printed );
+			$this->assertStringNotContainsString( 'window.srfmBlocks', $printed );
+			$this->assertStringContainsString( 'window.srfmIsFeatureEnabled = function', $printed );
+		} finally {
+			$scripts->add_data( 'wp-hooks', 'before', $original );
+			if ( function_exists( 'wp_delete_user' ) ) {
+				foreach ( $users as $id ) {
+					wp_delete_user( $id );
+				}
+			}
+		}
+	}
+	/**
+	 * The festive promotion runs December 1 to 31, 2026, inclusive, and never
+	 * again: a year on, the same days are outside it.
+	 *
+	 * Holiday 2026: remove with the festive notice after the 2026 holiday season.
+	 */
+	public function test_is_festive_promo_live() {
+		$day   = '';
+		$today = static function () use ( &$day ) {
+			return $day;
+		};
+		add_filter( 'srfm_festive_promo_today', $today );
+
+		try {
+			foreach ( [ '2026-12-01', '2026-12-20', '2026-12-31' ] as $day ) {
+				$this->assertTrue( Admin::is_festive_promo_live(), "Live on {$day}." );
+			}
+			foreach ( [ '2026-11-30', '2027-01-01', '2027-12-01', '2027-12-31', '2025-12-20' ] as $day ) {
+				$this->assertFalse( Admin::is_festive_promo_live(), "Not live on {$day}." );
+			}
+		} finally {
+			remove_filter( 'srfm_festive_promo_today', $today );
+		}
+	}
+
+	/**
+	 * The festive templates notice is due only from December 1 to 31, 2026, on
+	 * the screens it belongs on, never with promotions hidden, until dismissed.
+	 *
+	 * Holiday 2026: remove with the festive notice after the 2026 holiday season.
+	 */
+	public function test_is_festive_notice_due() {
+		wp_set_current_user( $this->festive_admin() );
+		set_current_screen( 'dashboard' );
+		$admin = Admin::get_instance();
+		$day   = '2026-12-20';
+		$today = static function () use ( &$day ) {
+			return $day;
+		};
+		add_filter( 'srfm_festive_promo_today', $today );
+
+		try {
+			$this->assertTrue( $admin->is_festive_notice_due() );
+
+			$day = '2026-11-30';
+			$this->assertFalse( $admin->is_festive_notice_due(), 'Not before December 1, 2026.' );
+			$day = '2027-01-01';
+			$this->assertFalse( $admin->is_festive_notice_due(), 'Off after December 31, 2026.' );
+			$day = '2027-12-20';
+			$this->assertFalse( $admin->is_festive_notice_due(), 'Does not come back next December.' );
+			$day = '2026-12-20';
+
+			add_filter( 'srfm_hide_promotions', '__return_true' );
+			$this->assertFalse( $admin->is_festive_notice_due(), 'Never with promotions hidden.' );
+			remove_filter( 'srfm_hide_promotions', '__return_true' );
+
+			set_current_screen( 'edit-post' );
+			$this->assertFalse( $admin->is_festive_notice_due(), 'Only on the dashboard, Plugins and SureForms screens.' );
+			set_current_screen( 'dashboard' );
+
+			update_user_meta( get_current_user_id(), Admin::FESTIVE_NOTICE_ID, 'notice-dismissed' );
+			$this->assertFalse( $admin->is_festive_notice_due(), 'Dismissed for the season.' );
+		} finally {
+			remove_filter( 'srfm_hide_promotions', '__return_true' );
+			remove_filter( 'srfm_festive_promo_today', $today );
+		}
+	}
+
+	/**
+	 * The festive pop-up opens from December 1 to 31, 2026, never with
+	 * promotions hidden, never once seen, and hands the dashboard its picture and
+	 * the festive library link. It ships with testing off.
+	 *
+	 * Holiday 2026: remove with the festive pop-up after the 2026 holiday season.
+	 */
+	public function test_get_festive_popup_data() {
+		$this->assertFalse( Admin::FESTIVE_POPUP_TESTING, 'The pop-up must ship with testing off.' );
+
+		wp_set_current_user( $this->festive_admin() );
+		$admin = Admin::get_instance();
+		$day   = '2026-12-20';
+		$today = static function () use ( &$day ) {
+			return $day;
+		};
+		add_filter( 'srfm_festive_promo_today', $today );
+
+		try {
+			$popup = $admin->get_festive_popup_data();
+			$this->assertTrue( $popup['show'] );
+			$this->assertFalse( $popup['testing'] );
+			$this->assertStringContainsString( 'festive-notice-cards.webp', $popup['image'] );
+			$this->assertStringContainsString( 'srfm_festive=1', $popup['library'] );
+
+			$day = '2027-01-01';
+			$this->assertFalse( $admin->get_festive_popup_data()['show'], 'Off after December 31, 2026.' );
+			$day = '2027-12-20';
+			$this->assertFalse( $admin->get_festive_popup_data()['show'], 'Does not come back next December.' );
+			$day = '2026-12-20';
+
+			add_filter( 'srfm_hide_promotions', '__return_true' );
+			$this->assertFalse( $admin->get_festive_popup_data()['show'], 'Never with promotions hidden.' );
+			remove_filter( 'srfm_hide_promotions', '__return_true' );
+
+			Admin::mark_festive_seen();
+			$this->assertFalse( $admin->get_festive_popup_data()['show'], 'Once seen, it stays closed.' );
+		} finally {
+			remove_filter( 'srfm_hide_promotions', '__return_true' );
+			remove_filter( 'srfm_festive_promo_today', $today );
+		}
+	}
+
+	/**
+	 * Marking the festive templates seen records it on the user, which the notice
+	 * and the pop-up both read.
+	 *
+	 * Holiday 2026: remove with the festive notice after the holiday season.
+	 */
+	public function test_mark_festive_seen() {
+		wp_set_current_user( $this->festive_admin() );
+		$this->assertSame( '', get_user_meta( get_current_user_id(), Admin::FESTIVE_NOTICE_ID, true ) );
+
+		Admin::mark_festive_seen();
+
+		$this->assertSame( 'notice-dismissed', get_user_meta( get_current_user_id(), Admin::FESTIVE_NOTICE_ID, true ) );
+	}
+
+	/**
+	 * Closing the pop-up, or opening the library from it or from the notice,
+	 * retires both through the nonce-checked notice-response handler. A plain
+	 * visit to the library link changes nothing.
+	 *
+	 * Holiday 2026: remove with the festive notice after the holiday season.
+	 *
+	 * @dataProvider festive_retiring_buttons
+	 * @param string $button Button sent by the notice or the pop-up.
+	 */
+	public function test_festive_buttons_retire_the_promotion( $button ) {
+		wp_set_current_user( $this->festive_admin() );
+
+		$nonce                 = wp_create_nonce( 'srfm_notice_response' );
+		$_POST['nonce']        = $nonce;
+		$_REQUEST['nonce']     = $nonce;
+		$_POST['notice_id']    = Admin::FESTIVE_NOTICE_ID;
+		$_REQUEST['notice_id'] = Admin::FESTIVE_NOTICE_ID;
+		$_POST['button']       = $button;
+		$_REQUEST['button']    = $button;
+
+		$throw_handler = static function () {
+			return static function () {
+				throw new \WPDieException( 'srfm_test_die' );
+			};
+		};
+		add_filter( 'wp_doing_ajax', '__return_true' );
+		add_filter( 'wp_die_ajax_handler', $throw_handler );
+		add_filter( 'wp_die_handler', $throw_handler );
+
+		ob_start();
+		try {
+			Admin::get_instance()->handle_notice_response();
+		} catch ( \WPDieException $e ) {
+			// Expected: wp_send_json_success() ends the request.
+		} finally {
+			$body = (string) ob_get_clean();
+			remove_filter( 'wp_doing_ajax', '__return_true' );
+			remove_filter( 'wp_die_ajax_handler', $throw_handler );
+			remove_filter( 'wp_die_handler', $throw_handler );
+			$_POST    = [];
+			$_REQUEST = [];
+		}
+
+		$this->assertStringContainsString( '"success":true', $body );
+		$this->assertSame( 'notice-dismissed', get_user_meta( get_current_user_id(), Admin::FESTIVE_NOTICE_ID, true ) );
+	}
+
+	/**
+	 * Buttons that retire the festive notice and pop-up.
+	 *
+	 * @return array<string, array{0: string}>
+	 */
+	public function festive_retiring_buttons() {
+		return [
+			'pop-up closed'       => [ 'popup_closed' ],
+			'pop-up explore'      => [ 'popup_explore' ],
+			'notice explore link' => [ 'explore_templates' ],
+		];
+	}
+
+	/**
+	 * The festive notice registers with the notices library in its dates, and
+	 * not outside them.
+	 *
+	 * Holiday 2026: remove with the festive notice after the holiday season.
+	 */
+	public function test_render_festive_notice() {
+		wp_set_current_user( $this->festive_admin() );
+		set_current_screen( 'dashboard' );
+		$admin = Admin::get_instance();
+		$hook  = 'astra_notice_before_markup_' . Admin::FESTIVE_NOTICE_ID;
+		$day   = '2026-06-15';
+		$today = static function () use ( &$day ) {
+			return $day;
+		};
+		add_filter( 'srfm_festive_promo_today', $today );
+
+		try {
+			$admin->render_festive_notice();
+			$this->assertFalse( has_action( $hook, [ $admin, 'print_festive_notice_styles' ] ), 'Not outside its dates.' );
+
+			// Nothing else on the site may claim the notice slot for this to be a test.
+			Admin::reset_action_items_cache();
+			Admin::reset_thankyou_prompt_cache();
+			$this->assertFalse( $admin->has_action_item_warnings(), 'Precondition: no action-item warnings.' );
+			$this->assertNull( $admin->get_displayable_thankyou_prompt(), 'Precondition: no thank-you prompt.' );
+
+			$day = '2026-12-20';
+			$admin->render_festive_notice();
+			$this->assertNotFalse( has_action( $hook, [ $admin, 'print_festive_notice_styles' ] ) );
+			$this->assertNotFalse( has_action( $hook, [ $admin, 'track_festive_notice_shown' ] ) );
+		} finally {
+			remove_filter( 'srfm_festive_promo_today', $today );
+			remove_all_actions( $hook );
+		}
+	}
+
+	/**
+	 * While the festive notice is due, the rating and Getting Started notices
+	 * register switched off, so only one SureForms notice shows at a time.
+	 *
+	 * Holiday 2026: remove with the festive notice after the holiday season.
+	 */
+	public function test_engagement_notices_yield_to_festive_notice() {
+		if ( ! class_exists( '\Astra_Notices' ) ) {
+			$this->markTestSkipped( 'Astra_Notices not available.' );
+		}
+		wp_set_current_user( $this->festive_admin() );
+		set_current_screen( 'dashboard' );
+		$admin = Admin::get_instance();
+		$today = static function () {
+			return '2026-12-20';
+		};
+		add_filter( 'srfm_festive_promo_today', $today );
+
+		$prop = new \ReflectionProperty( \Astra_Notices::class, 'notices' );
+		$prop->setAccessible( true );
+		$original = $prop->getValue();
+
+		try {
+			$this->assertTrue( $admin->is_festive_notice_due(), 'Precondition: the festive notice is due.' );
+
+			$prop->setValue( null, [] );
+			$admin->display_srfm_getting_started_notice();
+			$notices = (array) $prop->getValue();
+			$this->assertNotEmpty( $notices );
+			foreach ( $notices as $notice ) {
+				$this->assertFalse( $notice['show_if'] ?? true, 'Notice "' . ( $notice['id'] ?? '' ) . '" must yield to the festive notice.' );
+			}
+		} finally {
+			$prop->setValue( null, is_array( $original ) ? $original : [] );
+			remove_filter( 'srfm_festive_promo_today', $today );
+		}
+	}
+
+	/**
+	 * A view of the festive notice is counted once a day per user.
+	 *
+	 * Holiday 2026: remove with the festive notice after the holiday season.
+	 */
+	public function test_track_festive_notice_shown() {
+		wp_set_current_user( $this->festive_admin() );
+		$admin  = Admin::get_instance();
+		$counts = Helper::get_array_value( Helper::get_srfm_option( 'action_item_events', [] ) );
+		$before = Helper::get_integer_value( $counts['festive_notice_shown'] ?? 0 );
+
+		$admin->track_festive_notice_shown();
+		$admin->track_festive_notice_shown();
+
+		$counts = Helper::get_array_value( Helper::get_srfm_option( 'action_item_events', [] ) );
+		$this->assertSame( $before + 1, Helper::get_integer_value( $counts['festive_notice_shown'] ?? 0 ) );
+
+		// Another user's first view counts too.
+		wp_set_current_user( $this->festive_admin() );
+		$admin->track_festive_notice_shown();
+		$counts = Helper::get_array_value( Helper::get_srfm_option( 'action_item_events', [] ) );
+		$this->assertSame( $before + 2, Helper::get_integer_value( $counts['festive_notice_shown'] ?? 0 ) );
+	}
+
+	/**
+	 * The festive notice prints its stylesheet where it renders, and loads no
+	 * web font: it runs on core screens, where a request to Google would be new.
+	 *
+	 * Holiday 2026: remove with the festive notice after the holiday season.
+	 */
+	public function test_print_festive_notice_styles() {
+		ob_start();
+		Admin::get_instance()->print_festive_notice_styles();
+		$output = (string) ob_get_clean();
+
+		$this->assertStringContainsString( 'admin/assets/css/festive-notice.css', $output );
+		$this->assertStringNotContainsString( 'fonts.googleapis.com', $output );
+	}
+	/**
+	 * A fresh administrator for the festive notice and pop-up tests, so no other
+	 * test's dismissal carries over.
+	 *
+	 * @return int User ID.
+	 */
+	private function festive_admin() {
+		return (int) wp_insert_user(
+			[
+				'user_login' => 'festive_' . wp_generate_password( 8, false ),
+				'user_pass'  => wp_generate_password(),
+				'role'       => 'administrator',
+			]
+		);
+	}
 }

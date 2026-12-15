@@ -20,6 +20,7 @@
 
 namespace SRFM\Inc\Migrator\Importers;
 
+use SRFM\Inc\Helper;
 use SRFM\Inc\Migrator\Base_Migrator;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -182,7 +183,7 @@ class Cf7_Importer extends Base_Migrator {
 			'confirmation_type' => 'same page',
 			'page_url'          => '',
 			'custom_url'        => '',
-			'message'           => '' !== $mail_sent_ok ? wp_kses_post( $mail_sent_ok ) : $this->default_confirmation_message(),
+			'message'           => '' !== $mail_sent_ok ? Helper::kses_post( $mail_sent_ok ) : $this->default_confirmation_message(),
 			'submission_action' => 'hide form',
 		];
 

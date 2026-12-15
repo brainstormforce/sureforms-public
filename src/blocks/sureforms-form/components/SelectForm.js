@@ -43,8 +43,17 @@ const SelectForm = ( {
 
 	useEffect( () => {
 		fetchForms();
-		document.addEventListener( 'click', toggle );
-		return () => document.removeEventListener( 'click', toggle );
+		// Listen where the block renders (the editor canvas iframe) and in the
+		// editor around it, so a click in either closes the list.
+		const docs = new Set( [
+			document,
+			inputRef.current?.ownerDocument || document,
+		] );
+		docs.forEach( ( doc ) => doc.addEventListener( 'click', toggle ) );
+		return () =>
+			docs.forEach( ( doc ) =>
+				doc.removeEventListener( 'click', toggle )
+			);
 	}, [] );
 
 	const selectOption = ( option ) => {
@@ -54,6 +63,12 @@ const SelectForm = ( {
 	};
 
 	function toggle( e ) {
+		// The editor re-dispatches canvas clicks on the parent document with the
+		// iframe as the target; the canvas listener has already handled them.
+		const frame = inputRef.current?.ownerDocument?.defaultView?.frameElement;
+		if ( frame && e?.target === frame ) {
+			return;
+		}
 		setIsOpen( e && e.target === inputRef.current );
 	}
 

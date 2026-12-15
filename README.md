@@ -2,9 +2,9 @@
 **Contributors:** [brainstormforce](https://profiles.wordpress.org/brainstormforce/)  
 **Tags:** forms, ai forms, contact form, form builder, payment form  
 **Requires at least:** 6.4  
-**Tested up to:** 7.1.4  
+**Tested up to:** 7.2  
 **Requires PHP:** 7.4  
-**Stable tag:** 2.13.1  
+**Stable tag:** 2.14.5  
 **License:** GPLv2 or later  
 **License URI:** http://www.gnu.org/licenses/gpl-2.0.html  
 
@@ -133,7 +133,15 @@ Customize colors, typography, spacing, borders, field appearance, buttons, and l
 
 #### Form Import Tools
 
-Move supported forms into SureForms instead of rebuilding everything manually. Imported forms remain editable inside the WordPress block editor.
+Move your existing forms into SureForms instead of rebuilding everything manually. SureForms can import forms from:
+
+-   Contact Form 7
+-   WPForms
+-   Gravity Forms
+-   Ninja Forms
+-   Fluent Forms
+
+Imported forms remain editable inside the WordPress block editor.
 
 #### Built-In Translations
 
@@ -146,8 +154,9 @@ SureForms includes built-in translations for:
 -   Dutch
 -   Polish
 -   Portuguese
+-   Japanese
 
-SureForms is also translation-ready and works with multilingual tools such as WPML, Polylang, and TranslatePress.
+SureForms is also translation-ready and works with multilingual tools such as WPML, Polylang, and TranslatePress. See SureForms in the [WPML compatibility directory](https://wpml.org/plugin/sureforms/).
 
 #### Developer-Friendly Customization
 
@@ -294,7 +303,7 @@ SureForms may connect to third-party services only when the related feature is e
 
 -   **ipinfo** may show visitor IP information when IP logging is enabled. [Terms](https://ipinfo.io/terms-of-service) and [Privacy Policy](https://ipinfo.io/privacy-policy)
 -   **Google Fonts** may load when a Google font is selected. [Terms](https://policies.google.com/terms) and [Privacy Policy](https://policies.google.com/privacy)
--   **ipapi** may detect a visitor's region for the phone field. [Terms](https://ipapi.co/terms/) and [Privacy Policy](https://ipapi.co/privacy/)
+-   **SureForms API** (api.sureforms.com) may detect a visitor's country from their IP address for the phone field. [Terms](https://sureforms.com/terms-and-conditions/) and [Privacy Policy](https://sureforms.com/privacy-policy/)
 -   **Google reCAPTCHA** may be used for spam prevention.
 -   **Stripe** is used to process Stripe payment forms. [Terms](https://stripe.com/legal/ssa) and [Privacy Policy](https://stripe.com/privacy)
 
@@ -426,29 +435,22 @@ Visit the [SureForms features page](https://sureforms.com/features/?utm_source=w
 You can report security issues through our [Bug Bounty Program](https://brainstormforce.com/bug-bounty-program/). We collaborate with Patchstack to validate, triage, and handle security reports.
 
 ## Changelog ##
-### 2.13.1 - 4th November 2026 ###
-* New: Added a reCAPTCHA v3 score threshold in Spam Protection settings to block low-scoring submissions.
-* New: Multiple Choice options can now show a short description under each option.
-* New: Turnstile can now run its challenge on the visitor's first interaction with the form instead of on page load.
-* Fix: After-submission actions no longer run twice for the same entry when requests overlap.
-* Fix: Apple Pay and Google Pay now show the form's real amount instead of 120.00, and stay hidden when turned off in your Stripe dashboard.
-* Fix: Custom smart tags now resolve in the To, Reply-To, Cc, Bcc and From fields of email notifications.
-* Fix: This update addressed a security bug. Props to fccsec.dev from Patchstack for reporting it responsibly to our team.
-### 2.13.0 - 26th October 2026 ###
-* New: Start from 43 ready-made form templates covering contact, booking, payments, quizzes, calculators, agreements, sign-ups and more.
-* Fix: Default field labels now appear in the WPML Translation Editor and show translated on the form.
-* Fix: This update addressed security bugs. Props to Luke Schneider and Filip Kowalski from Patchstack for reporting them responsibly to our team.
-### 2.12.9 - 13th October 2026 ###
-* New: Added the `srfm_submission_accepted` developer action, fired as soon as a submission is accepted.
-* New: Forms that do not store entries now warn you when a failed notification loses a submission.
-* New: MCP Adapter can now be installed and activated in one click.
-* Improvement: Failed notifications are no longer silently retried through PHP's mail(); the reason now shows in Entry Logs and Form Checks. Use the `srfm_allow_php_mail_fallback` filter to restore it.
-* Improvement: Smart tags such as {get_input:name} now resolve only inside SureForms form content. A tag written in ordinary page or post content is shown as written.
-* Fix: Deleting an option in a duplicated Multiple Choice block no longer removes it from the original.
-* Fix: Form fields no longer fail accessibility scans for a missing error message reference.
-* Fix: The submit button now stays disabled while a form redirects, preventing duplicate submissions.
-* Fix: Unticked Checkbox fields now appear in entries and notification emails.
-* Fix: This update addressed a security bug. Props to dzaku from Patchstack for reporting it responsibly to our team.
+### 2.14.5 - 9th December 2026 ###
+* New: Added festive form templates.
+* New: Guided setup and a Get started checklist to launch your first form faster.
+* Improvement: Added autocomplete attributes and error states to form fields for better accessibility.
+* Fix: Resolved an issue where popup forms could submit twice.
+* Fix: Resolved an issue where the phone field lost its default country.
+* Fix: Resolved an issue where a minimum or maximum value of 0 on the Number field was ignored.
+* Fix: Resolved an issue where the Phone and URL fields accepted an invalid number or URL sent directly to the server.
+* Fix: Updated outdated country names and their sort order in the country list.
+### 2.14.4 - 3rd December 2026 ###
+* New: Import your Fluent Forms into SureForms.
+* Improvement: Added compatibility with WordPress 7.2.
+* Improvement: Added Japanese language support.
+* Fix: This update addressed a security bug. Props to AndrewN from Patchstack for reporting it responsibly to our team.
+### 2.14.3 - 26th November 2026 ###
+* Fix: Security hardening improvements.
 The full changelog is available [here](https://sureforms.com/whats-new/?utm_source=wordpress.org&utm_medium=whats_new).
 
 ## Upgrade Notice ##

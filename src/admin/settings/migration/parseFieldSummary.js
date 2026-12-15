@@ -33,6 +33,17 @@ const typeLabels = () => ( {
 	'srfm/checkbox': __( 'Checkbox', 'sureforms' ),
 	'srfm/gdpr': __( 'Consent', 'sureforms' ),
 	'srfm/address': __( 'Address', 'sureforms' ),
+	'srfm/date-picker': __( 'Date', 'sureforms' ),
+	'srfm/time-picker': __( 'Time', 'sureforms' ),
+	'srfm/upload': __( 'File upload', 'sureforms' ),
+	'srfm/hidden': __( 'Hidden', 'sureforms' ),
+	'srfm/rating': __( 'Rating', 'sureforms' ),
+	'srfm/nps': __( 'Net Promoter Score', 'sureforms' ),
+	'srfm/slider': __( 'Slider', 'sureforms' ),
+	'srfm/html': __( 'HTML', 'sureforms' ),
+	'srfm/page-break': __( 'Page break', 'sureforms' ),
+	'srfm/repeater': __( 'Repeater', 'sureforms' ),
+	'srfm/advanced-heading': __( 'Heading', 'sureforms' ),
 } );
 
 /**
@@ -51,16 +62,19 @@ const prettyType = ( name ) => {
 };
 
 /**
- * Extract the `label` attribute from a block comment's attribute JSON.
+ * Extract a string attribute from a block comment's attribute JSON.
  *
- * The label is a JSON string (so it may carry \uXXXX escapes); we decode it
- * via JSON.parse on the quoted token. Returns '' when no label is present.
+ * The value is a JSON string (so it may carry \uXXXX escapes); we decode it
+ * via JSON.parse on the quoted token. Returns '' when the key is absent.
  *
  * @param {string} attrText The raw block-comment segment.
- * @return {string} Decoded label, or empty string.
+ * @param {string} key      Attribute name.
+ * @return {string} Decoded value, or empty string.
  */
-const extractLabel = ( attrText ) => {
-	const match = attrText.match( /"label":"((?:[^"\\]|\\.)*)"/ );
+const extractAttr = ( attrText, key ) => {
+	const match = attrText.match(
+		new RegExp( `"${ key }":"((?:[^"\\\\]|\\\\.)*)"` )
+	);
 	if ( ! match ) {
 		return '';
 	}
@@ -70,6 +84,16 @@ const extractLabel = ( attrText ) => {
 		return match[ 1 ];
 	}
 };
+
+/**
+ * Visible label of a block: `label`, or `headingTitle` for headings
+ * (`srfm/advanced-heading` keeps its text there).
+ *
+ * @param {string} attrText The raw block-comment segment.
+ * @return {string} Decoded label, or empty string.
+ */
+const extractLabel = ( attrText ) =>
+	extractAttr( attrText, 'label' ) || extractAttr( attrText, 'headingTitle' );
 
 /**
  * Summarise one form's dry-run block markup into a field list.

@@ -172,6 +172,9 @@ if ( [] === $srfm_options ) {
 delete_option( 'srfm_form_start_funnel' );
 delete_option( 'srfm_form_template_usage' );
 delete_option( 'srfm_form_template_demand' );
+// The removed 2026 sale bar's counts, for sites uninstalled before the upgrade
+// cleanup in Updater_Callbacks::remove_bfcm_2026_sale_bar_data() ran.
+delete_option( 'srfm_bfcm_2026_banner_stats' );
 
 /*
  * Evict the cached copies as well.

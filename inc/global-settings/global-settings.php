@@ -10,6 +10,7 @@ namespace SRFM\Inc\Global_Settings;
 
 use SRFM\Inc\Client_Logger;
 use SRFM\Inc\Events_Scheduler;
+use SRFM\Inc\Features;
 use SRFM\Inc\Helper;
 use SRFM\Inc\Payments\Payment_Helper;
 use SRFM\Inc\Traits\Get_Instance;
@@ -126,6 +127,8 @@ class Global_Settings {
 			case 'email-notification-settings':
 				self::srfm_save_email_notification_settings( $setting_options );
 				break;
+			case 'features-settings':
+				return Features::rest_save( $setting_options );
 			default:
 				return new WP_Error( 'srfm_invalid_tab', __( 'Invalid settings tab.', 'sureforms' ), [ 'status' => 400 ] );
 		}
@@ -272,7 +275,9 @@ class Global_Settings {
 
 		Events_Scheduler::unschedule_events( 'srfm_weekly_scheduled_events' );
 
-		if ( $srfm_email_summary ) {
+		// The summary reads the entries table and its handler only boots with Entries on;
+		// Features::save() schedules it when Entries is turned back on.
+		if ( $srfm_email_summary && Features::is_enabled( 'entries' ) ) {
 			Email_Summary::schedule_weekly_entries_email();
 		}
 
@@ -509,7 +514,7 @@ class Global_Settings {
 		$valid_confirmation_types = [ 'same page', 'different page', 'custom url' ];
 		$valid_submission_actions = [ 'hide form', 'reset form' ];
 
-		$message = isset( $setting_options['message'] ) ? wp_kses_post( Helper::get_string_value( $setting_options['message'] ) ) : __( 'Thank you for contacting us! We will be in touch with you shortly.', 'sureforms' );
+		$message = isset( $setting_options['message'] ) ? Helper::kses_post( $setting_options['message'] ) : __( 'Thank you for contacting us! We will be in touch with you shortly.', 'sureforms' );
 
 		// Sanitize query parameters — each item is a key-value object.
 		$query_params = [];
@@ -592,7 +597,7 @@ class Global_Settings {
 		$settings = [
 			'email_to'       => isset( $setting_options['email_to'] ) ? sanitize_text_field( Helper::get_string_value( $setting_options['email_to'] ) ) : '',
 			'subject'        => isset( $setting_options['subject'] ) ? sanitize_text_field( Helper::get_string_value( $setting_options['subject'] ) ) : '',
-			'email_body'     => isset( $setting_options['email_body'] ) ? wp_kses_post( Helper::get_string_value( $setting_options['email_body'] ) ) : '',
+			'email_body'     => isset( $setting_options['email_body'] ) ? Helper::kses_post( $setting_options['email_body'] ) : '',
 			'from_name'      => isset( $setting_options['from_name'] ) ? sanitize_text_field( Helper::get_string_value( $setting_options['from_name'] ) ) : '{site_title}',
 			'from_email'     => isset( $setting_options['from_email'] ) ? sanitize_text_field( Helper::get_string_value( $setting_options['from_email'] ) ) : '{admin_email}',
 			'email_cc'       => isset( $setting_options['email_cc'] ) ? sanitize_text_field( Helper::get_string_value( $setting_options['email_cc'] ) ) : '',
@@ -679,6 +684,7 @@ class Global_Settings {
 			'srfm_compliance_settings_options',
 			'srfm_form_confirmation_settings_options',
 			'srfm_email_notification_settings_options',
+			Features::OPTION,
 		];
 		$options_to_get  = array_values( array_intersect( array_map( 'sanitize_text_field', $options_to_get ), $allowed_options ) );
 

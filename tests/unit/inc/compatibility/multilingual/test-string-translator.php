@@ -43,8 +43,15 @@ class Srfm_String_Translator_Stub_Provider implements \SRFM\Inc\Compatibility\Mu
 	 */
 	public array $package_calls = [];
 
+	/**
+	 * Whether this stub reports an active multilingual plugin.
+	 *
+	 * @var bool
+	 */
+	public bool $active = true;
+
 	public function is_active(): bool {
-		return true;
+		return $this->active;
 	}
 
 	public function current_language(): string {
@@ -288,6 +295,50 @@ class Test_String_Translator extends TestCase {
 		$this->assertSame( 'Thanks', $this->stub->calls[0]['value'] );
 		$this->assertSame( 'sureforms', $this->stub->calls[0]['domain'] );
 		$this->assertSame( 'Thanks', $result );
+	}
+
+	/**
+	 * A translated confirmation message is held to the same wp_kses_post allowlist
+	 * as the stored message, on both the package and the flat-string path.
+	 */
+	public function test_translate_confirmation_message_applies_kses_to_translation() {
+		$this->stub->translate_returns = '<p>Merci</p><iframe srcdoc="x"></iframe><a href="javascript:void(0)">l</a><script>x</script>';
+
+		$flat = String_Translator::get_instance()->translate_confirmation_message( 42, 0, '<p>Thanks</p>' );
+
+		$this->stub->supports_packages = true;
+		$package                       = String_Translator::get_instance()->translate_confirmation_message( 42, 0, '<p>Thanks</p>' );
+
+		// What kses removes, not its exact output, which differs between WordPress versions.
+		foreach ( [ $flat, $package ] as $result ) {
+			$this->assertStringStartsWith( '<p>Merci</p>', $result );
+			$this->assertStringContainsString( '>l</a>', $result );
+			foreach ( [ '<iframe', 'srcdoc', 'javascript:', '<script' ] as $removed ) {
+				$this->assertStringNotContainsString( $removed, $result );
+			}
+		}
+	}
+
+	/**
+	 * A translation with an inline SVG keeps the text after it.
+	 */
+	public function test_translate_confirmation_message_keeps_content_after_svg() {
+		$this->stub->translate_returns = '<p>Merci</p><svg><path d="M0 0"></svg><p>A bientot</p>';
+
+		$result = String_Translator::get_instance()->translate_confirmation_message( 42, 0, '<p>Thanks</p>' );
+
+		$this->assertStringContainsString( '<p>A bientot</p>', $result );
+		$this->assertStringNotContainsString( '<svg', $result );
+	}
+
+	/**
+	 * With no translation the caller's value comes back byte-for-byte, so markup
+	 * appended upstream (e.g. by srfm_form_confirmation_data) is not re-filtered.
+	 */
+	public function test_translate_confirmation_message_untranslated_value_is_unchanged() {
+		$value = '<p>Thanks</p><svg viewBox="0 0 1 1"><circle r="1"></circle></svg>';
+
+		$this->assertSame( $value, String_Translator::get_instance()->translate_confirmation_message( 42, 0, $value ) );
 	}
 
 	public function test_translate_notification_subject_uses_correct_name() {
@@ -780,6 +831,115 @@ class Test_String_Translator extends TestCase {
 		$this->assertSame( '42', $this->stub->package_calls[0]['package']['name'] );
 	}
 
+	/**
+	 * Assert that no smart tag or shortcode in `$text` can run: every `{` and `[`
+	 * is followed by a word joiner, after the text goes through kses as content
+	 * and as an attribute value (both decode character references on some
+	 * WordPress versions).
+	 *
+	 * @param string $text Translated value.
+	 * @return void
+	 */
+	private function assert_no_live_tokens( string $text ): void {
+		foreach ( [ $text, wp_kses_post( $text ), wp_kses_post( '<span title="' . esc_attr( $text ) . '">x</span>' ) ] as $sink ) {
+			$this->assertDoesNotMatchRegularExpression( '/[{\[](?!\x{2060})/u', $sink );
+		}
+	}
+
+	/**
+	 * A package translation can only carry the smart tags and shortcodes the
+	 * original string already has; any other `{` or `[` is followed by a word
+	 * joiner, so neither the smart-tag pass nor do_shortcode() reads it.
+	 */
+	public function test_dispatch_package_neutralizes_tokens_missing_from_the_original() {
+		$this->stub->supports_packages = true;
+		$this->stub->translate_returns = 'Nom {admin_email} [srfm_show_entries id=5 public=true]';
+
+		$result = String_Translator::get_instance()->translate_block_attribute( 42, 'abc123', 'label', 'Name' );
+
+		$this->assertSame( "Nom {\u{2060}admin_email} [\u{2060}srfm_show_entries id=5 public=true]", $result );
+		$this->assert_no_live_tokens( $result );
+	}
+
+	/**
+	 * Character references to `{` and `[` in a translation are neutralized too:
+	 * kses decodes them, which would otherwise bring the token back.
+	 */
+	public function test_dispatch_package_neutralizes_tokens_written_as_references() {
+		$this->stub->supports_packages = true;
+		$this->stub->translate_returns = 'Nom &#123;admin_email&#125; &#x5B;srfm_show_entries id=5] &lbrace;site_title} &#91srfm_x] &amp;';
+
+		$result = String_Translator::get_instance()->translate_block_attribute( 42, 'abc123', 'label', 'Name' );
+
+		$this->assertStringContainsString( '&amp;', $result, 'References to other characters are left as they are.' );
+		$this->assert_no_live_tokens( $result );
+	}
+
+	/**
+	 * Tokens that appear verbatim in the original survive; added ones and stray
+	 * delimiters are neutralized.
+	 */
+	public function test_dispatch_package_keeps_tokens_present_in_the_original() {
+		$this->stub->supports_packages = true;
+		$this->stub->translate_returns = 'Merci {form:name} [b]ok[/b] {admin_email} [b x=1] { ] [y {form:name}]';
+
+		$result = String_Translator::get_instance()->translate_confirmation_message( 42, 0, 'Thanks {form:name} [b]ok[/b]' );
+
+		$this->assertSame(
+			"Merci {form:name} [b]ok[/b] {\u{2060}admin_email} [\u{2060}b x=1] {\u{2060} ] [\u{2060}y {form:name}]",
+			$result
+		);
+	}
+
+	/**
+	 * The flat-string fallback (provider without package support) applies the same rule.
+	 */
+	public function test_dispatch_package_flat_fallback_neutralizes_added_tokens() {
+		$this->stub->translate_returns = 'Envoyer {admin_email}';
+
+		$this->assertSame( "Envoyer {\u{2060}admin_email}", String_Translator::get_instance()->translate_submit_button( 42, 'Send' ) );
+	}
+
+	/**
+	 * Global validation messages render in the form markup too, so their
+	 * translations get the same rule as per-form strings.
+	 */
+	public function test_translate_validation_message_neutralizes_added_tokens() {
+		$this->stub->translate_returns = 'Ungültig {admin_email} &#91;srfm_show_entries id=5]';
+
+		$result = String_Translator::get_instance()->translate_validation_message( 'srfm_valid_email', 'Enter a valid email address.' );
+
+		$this->assertStringStartsWith( "Ungültig {\u{2060}admin_email}", $result );
+		$this->assert_no_live_tokens( $result );
+	}
+
+	/**
+	 * Translated block attributes written into the form content carry the neutralized value.
+	 */
+	public function test_translate_form_content_neutralizes_tokens_added_by_the_translation() {
+		$this->stub->supports_packages = true;
+		$this->stub->translate_returns = 'Nom {site_title} [srfm_show_entries id=5]';
+
+		[ , $blocks ] = String_Translator::get_instance()->translate_form_content_with_blocks(
+			42,
+			'<!-- wp:srfm/input {"block_id":"tok3504","label":"Name"} /-->'
+		);
+
+		$this->assertSame( "Nom {\u{2060}site_title} [\u{2060}srfm_show_entries id=5]", $blocks[0]['attrs']['label'] );
+	}
+
+	/**
+	 * Markup cached under the key of a version that did not neutralize translations is not served.
+	 */
+	public function test_translate_form_content_with_blocks_ignores_markup_cached_by_older_versions() {
+		$content = '<!-- wp:srfm/input {"block_id":"tok3504c","label":"Name"} /-->';
+		wp_cache_set( 'srfm_xl_form_42_' . md5( 'de||' . md5( $content ) ), 'stale {admin_email}', 'srfm_multilingual' );
+
+		[ $markup ] = String_Translator::get_instance()->translate_form_content_with_blocks( 42, $content );
+
+		$this->assertStringNotContainsString( 'stale', $markup );
+	}
+
 	public function test_block_type_label() {
 		// Curated label from the built-in map.
 		$this->assertSame( 'Email', String_Translator::block_type_label( 'srfm/email' ) );
@@ -825,5 +985,76 @@ class Test_String_Translator extends TestCase {
 	public function test_block_option_name() {
 		$this->assertSame( 'block_abc123_option_0_label', String_Translator::block_option_name( 'abc123', 0 ) );
 		$this->assertSame( 'block_def456_option_2_label', String_Translator::block_option_name( 'def456', 2 ) );
+	}
+
+	/**
+	 * A stored page URL is resolved to its translation in the current language.
+	 *
+	 * The third wpml_permalink argument asks WPML to resolve the object behind the
+	 * URL; without it WPML only rewrites the language part and keeps the
+	 * default-language slug, which 404s or lands on the untranslated page.
+	 */
+	public function test_translate_page_url_resolves_the_translated_object() {
+		$seen   = [];
+		$filter = static function ( $url, $lang = null, $absolute = false ) use ( &$seen ) {
+			$seen[] = [ $url, $lang, $absolute ];
+			return 'https://example.com/de/danke/';
+		};
+		add_filter( 'wpml_permalink', $filter, 10, 3 );
+
+		$result = String_Translator::get_instance()->translate_page_url( 'https://example.com/thank-you/' );
+
+		remove_filter( 'wpml_permalink', $filter, 10 );
+
+		$this->assertSame( 'https://example.com/de/danke/', $result );
+		$this->assertSame( [ [ 'https://example.com/thank-you/', 'de', true ] ], $seen );
+	}
+
+	public function test_translate_page_url_keeps_the_url_when_nothing_resolves_it() {
+		$this->assertSame( 'https://example.com/thank-you/', String_Translator::get_instance()->translate_page_url( 'https://example.com/thank-you/' ) );
+
+		foreach ( [ '', null, 42, [] ] as $unusable ) {
+			$filter = static function () use ( $unusable ) {
+				return $unusable;
+			};
+			add_filter( 'wpml_permalink', $filter );
+			$result = String_Translator::get_instance()->translate_page_url( 'https://example.com/thank-you/' );
+			remove_filter( 'wpml_permalink', $filter );
+
+			$this->assertSame( 'https://example.com/thank-you/', $result );
+		}
+	}
+
+	public function test_translate_page_url_skips_an_empty_url() {
+		$called = false;
+		$filter = static function ( $url ) use ( &$called ) {
+			$called = true;
+			return $url;
+		};
+		add_filter( 'wpml_permalink', $filter );
+
+		$result = String_Translator::get_instance()->translate_page_url( '' );
+
+		remove_filter( 'wpml_permalink', $filter );
+
+		$this->assertSame( '', $result );
+		$this->assertFalse( $called );
+	}
+
+	public function test_translate_page_url_skips_an_inactive_provider() {
+		$this->stub->active = false;
+		$called             = false;
+		$filter             = static function ( $url ) use ( &$called ) {
+			$called = true;
+			return 'https://example.com/de/danke/';
+		};
+		add_filter( 'wpml_permalink', $filter );
+
+		$result = String_Translator::get_instance()->translate_page_url( 'https://example.com/thank-you/' );
+
+		remove_filter( 'wpml_permalink', $filter );
+
+		$this->assertSame( 'https://example.com/thank-you/', $result );
+		$this->assertFalse( $called );
 	}
 }

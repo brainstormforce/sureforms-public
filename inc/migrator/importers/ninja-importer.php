@@ -21,6 +21,7 @@
 
 namespace SRFM\Inc\Migrator\Importers;
 
+use SRFM\Inc\Helper;
 use SRFM\Inc\Migrator\Base_Migrator;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -1183,7 +1184,7 @@ class Ninja_Importer extends Base_Migrator {
 			$type     = $this->str_arg( $action, 'type' );
 			$settings = isset( $action['settings'] ) && is_array( $action['settings'] ) ? $action['settings'] : [];
 			if ( 'successmessage' === $type && ! empty( $settings['success_msg'] ) ) {
-				$entry['message'] = wp_kses_post( $this->str_arg( $settings, 'success_msg' ) );
+				$entry['message'] = Helper::kses_post( $this->str_arg( $settings, 'success_msg' ) );
 				return [ $entry ];
 			}
 			if ( 'redirect' === $type && ! empty( $settings['redirect_url'] ) ) {

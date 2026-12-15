@@ -838,6 +838,10 @@ class Test_Helper extends TestCase {
                 'input'    => '',
                 'expected' => '',
             ],
+            'content after svg with unclosed child' => [
+                'input'    => '<p>Before</p><svg><path d="M0 0"></svg><p>After</p>',
+                'expected' => '<p>Before</p><p>After</p>',
+            ],
         ];
 
 
@@ -880,6 +884,23 @@ class Test_Helper extends TestCase {
             );
         }
     }
+    /**
+     * Every `{` and `[`, literal or as a character reference, gets a word joiner
+     * that kses keeps, so no smart tag or shortcode is left to run.
+     */
+    public function test_neutralize_tokens() {
+        $wj = "\u{2060}";
+
+        $this->assertSame( "{{$wj}admin_email} [{$wj}x] }]", Helper::neutralize_tokens( '{admin_email} [x] }]' ) );
+        $this->assertSame( "{{$wj}a} [{$wj}b] [{$wj}c] {{$wj}d}", Helper::neutralize_tokens( '&#123;a} &#x5B;b] &#91c] &lbrace;d}' ) );
+        $this->assertSame( '&#913; &amp; &lt; &#125;', Helper::neutralize_tokens( '&#913; &amp; &lt; &#125;' ), 'References to other characters are left as they are.' );
+        $this->assertSame( "{{$wj}a}", Helper::neutralize_tokens( Helper::neutralize_tokens( '{a}' ) ), 'Running it twice changes nothing.' );
+        $this->assertSame( "\xFF{{$wj}a}", Helper::neutralize_tokens( "\xFF{a}" ), 'Invalid UTF-8 is not emptied.' );
+
+        $out = wp_kses_post( '<p title="' . esc_attr( Helper::neutralize_tokens( '&#123;admin_email&#125;' ) ) . '">' . Helper::neutralize_tokens( '&#123;admin_email&#125; &#91;srfm_show_entries]' ) . '</p>' );
+        $this->assertDoesNotMatchRegularExpression( '/[{\[](?!\x{2060})/u', $out, 'kses brings no token back.' );
+    }
+
     /**
      * Test the strip_js_attributes method with various inputs.
      */
@@ -2690,7 +2711,7 @@ class Test_Helper extends TestCase {
 
     /**
      * Test the srfm_cdn_country filter can short-circuit detection before the
-     * ipapi.co fallback.
+     * geo API fallback.
      */
     public function test_get_geo_country_uses_cdn_country_filter() {
         $this->clear_geo_server_vars();
@@ -2716,32 +2737,40 @@ class Test_Helper extends TestCase {
         delete_transient( 'srfm_geo_v2_' . md5( '203.0.113.77' ) );
 
         $requests = 0;
-        $stub     = static function () use ( &$requests ) {
+        $url      = '';
+        $stub     = static function ( $pre, $args, $request_url ) use ( &$requests, &$url ) {
             $requests++;
+            $url = $request_url;
             return [
                 'headers'  => [],
-                'body'     => (string) wp_json_encode( [ 'country_code' => 'IN' ] ),
+                'body'     => (string) wp_json_encode(
+                    [
+                        'ip'      => '203.0.113.77',
+                        'country' => 'IN',
+                    ]
+                ),
                 'response' => [
                     'code'    => 200,
                     'message' => 'OK',
                 ],
             ];
         };
-        add_filter( 'pre_http_request', $stub );
+        add_filter( 'pre_http_request', $stub, 10, 3 );
 
         $this->assertSame( 'in', Helper::get_geo_country() );
         $this->assertSame( 'in', Helper::get_geo_country(), 'Second lookup must be served from the transient cache.' );
         $this->assertSame( 1, $requests, 'Only the first lookup may hit the API.' );
+        $this->assertSame( 'https://api.sureforms.com/geo/?ip=203.0.113.77', $url, 'Lookup must go to the SureForms geo API with the visitor IP.' );
 
-        remove_filter( 'pre_http_request', $stub );
+        remove_filter( 'pre_http_request', $stub, 10 );
         delete_transient( 'srfm_geo_v2_' . md5( '203.0.113.77' ) );
         $this->clear_geo_server_vars();
     }
 
     /**
-     * Test get_geo_country returns the fallback when ipapi.co answers HTTP 200
-     * with an error body (free-tier rate limiting), and caches the failure so
-     * the next call does not retry immediately.
+     * Test get_geo_country returns the fallback when the geo API answers with a
+     * JSON error body, and caches the failure so the next call does not retry
+     * immediately.
      */
     public function test_get_geo_country_falls_back_on_api_error_body() {
         $this->clear_geo_server_vars();
@@ -2755,13 +2784,13 @@ class Test_Helper extends TestCase {
                 'headers'  => [],
                 'body'     => (string) wp_json_encode(
                     [
-                        'error'  => true,
-                        'reason' => 'RateLimited',
+                        'error'   => 'invalid_ip',
+                        'message' => 'Pass a public IPv4 or IPv6 address as ?ip=.',
                     ]
                 ),
                 'response' => [
-                    'code'    => 200,
-                    'message' => 'OK',
+                    'code'    => 400,
+                    'message' => 'Bad Request',
                 ],
             ];
         };
@@ -3363,6 +3392,24 @@ class Test_Helper extends TestCase {
         remove_filter( 'srfm_pro_tier', $unknown );
     }
 
+    /**
+     * Reading a counter reports its running total and never writes one.
+     */
+    public function test_peek_rate_counter() {
+        $key       = 'srfm_peek_' . wp_rand();
+        $transient = 'srfm_view_' . md5( $key );
+
+        $this->assertSame( 0, Helper::peek_rate_counter( 'srfm_view_', $key ), 'An unopened window reads as zero.' );
+        $this->assertFalse( get_transient( $transient ), 'Reading must not open a window.' );
+
+        Helper::hit_rate_counter( 'srfm_view_', $key );
+        Helper::hit_rate_counter( 'srfm_view_', $key );
+        $this->assertSame( 2, Helper::peek_rate_counter( 'srfm_view_', $key ), 'Reads the running total.' );
+        $this->assertSame( 2, Helper::peek_rate_counter( 'srfm_view_', $key ), 'Reading does not increment.' );
+
+        delete_transient( $transient );
+    }
+
     public function test_tier_from_product_maps_each_build_name() {
         $this->assertSame( 'business', Helper::tier_from_product( 'SureForms Business' ), 'The single 2.13.1 build is Business.' );
         $this->assertSame( 'pro', Helper::tier_from_product( 'SureForms Pro' ) );
@@ -3391,6 +3438,156 @@ class Test_Helper extends TestCase {
         $this->assertFalse( Helper::has_tier( 'business' ) );
 
         remove_filter( 'srfm_pro_tier', $tier );
+    }
+
+
+    /**
+     * Another request saved a key after this one loaded the options: writing
+     * a different key must not put back the stale copy (the #3371 race).
+     */
+    public function test_update_srfm_option_keeps_a_key_saved_by_another_request() {
+        update_option( 'srfm_options', [ 'onboarding_completed' => 'no' ] );
+        // This request's cached copy.
+        $this->assertSame( 'no', Helper::get_srfm_option( 'onboarding_completed' ) );
+
+        // Another request finishes setup, straight in the database, past this request's cache.
+        global $wpdb;
+        $wpdb->update(
+            $wpdb->options,
+            [ 'option_value' => maybe_serialize( [ 'onboarding_completed' => 'yes' ] ) ],
+            [ 'option_name' => 'srfm_options' ]
+        );
+
+        Helper::update_srfm_option( 'pointer_popup_accepted', true );
+
+        $saved = maybe_unserialize( $wpdb->get_var( "SELECT option_value FROM {$wpdb->options} WHERE option_name = 'srfm_options'" ) );
+        $this->assertSame( 'yes', $saved['onboarding_completed'], 'The other request\'s save survives.' );
+        $this->assertTrue( $saved['pointer_popup_accepted'] );
+    }
+
+    /**
+     * Each hit increments its own bucket; buckets never share a count.
+     */
+    public function test_hit_rate_counter() {
+        $key = 'srfm_test_' . wp_rand();
+
+        $this->assertSame( 1, Helper::hit_rate_counter( 'srfm_t1_', $key ), 'First hit opens the window at 1.' );
+        $this->assertSame( 2, Helper::hit_rate_counter( 'srfm_t1_', $key ) );
+        $this->assertSame( 3, Helper::hit_rate_counter( 'srfm_t1_', $key ) );
+
+        $this->assertSame( 1, Helper::hit_rate_counter( 'srfm_t1_', $key . '_other' ), 'A different key starts its own count.' );
+        $this->assertSame( 1, Helper::hit_rate_counter( 'srfm_t2_', $key ), 'A different prefix starts its own count.' );
+    }
+
+    /**
+     * The window is fixed from the first hit: later hits never push its expiry out.
+     */
+    public function test_hit_rate_counter_keeps_a_fixed_window() {
+        $key       = 'srfm_test_' . wp_rand();
+        $transient = 'srfm_t3_' . md5( $key );
+
+        Helper::hit_rate_counter( 'srfm_t3_', $key );
+
+        // Pull the open window's expiry 30s closer; a sliding window would reset it.
+        $expires = time() + 30;
+        update_option( '_transient_timeout_' . $transient, $expires );
+
+        Helper::hit_rate_counter( 'srfm_t3_', $key );
+
+        $this->assertLessThanOrEqual( $expires, (int) get_option( '_transient_timeout_' . $transient ), 'A later hit must not extend the window.' );
+    }
+
+    /**
+     * With a persistent object cache the counter is wp_cache_add() + wp_cache_incr().
+     */
+    public function test_hit_rate_counter_with_object_cache() {
+        wp_using_ext_object_cache( true );
+
+        try {
+            $key = 'srfm_test_' . wp_rand();
+
+            $this->assertSame( 1, Helper::hit_rate_counter( 'srfm_t4_', $key ) );
+            $this->assertSame( 2, Helper::hit_rate_counter( 'srfm_t4_', $key ) );
+            $this->assertFalse( get_transient( 'srfm_t4_' . md5( $key ) ), 'The cache path must not fall back to a transient.' );
+        } finally {
+            wp_using_ext_object_cache( false );
+        }
+    }
+
+    /**
+     * A concurrent holder of the bucket's lock means the hit is denied, never admitted
+     * on a stale read.
+     */
+    public function test_hit_rate_counter_denies_while_bucket_is_locked() {
+        $key  = 'srfm_test_' . wp_rand();
+        $lock = substr( 'srfm_t5_' . md5( $key ), 0, 64 );
+
+        // A second connection, so its lock is held by "another request" for the test's $wpdb.
+        $other = new \wpdb( DB_USER, DB_PASSWORD, DB_NAME, DB_HOST );
+        $other->suppress_errors( true );
+
+        $this->assertSame( '1', (string) $other->get_var( $other->prepare( 'SELECT GET_LOCK(%s, 0)', $lock ) ), 'Fixture: the second connection must hold the lock.' );
+
+        try {
+            $this->assertSame( PHP_INT_MAX, Helper::hit_rate_counter( 'srfm_t5_', $key ) );
+        } finally {
+            $other->query( $other->prepare( 'SELECT RELEASE_LOCK(%s)', $lock ) );
+            $other->close();
+        }
+
+        $this->assertSame( 1, Helper::hit_rate_counter( 'srfm_t5_', $key ), 'Once released, the bucket counts normally and the denied hit was not stored.' );
+    }
+
+    /**
+     * Helper::kses_post() keeps the content after a disallowed SVG and still sanitizes.
+     * Edge cases and the save paths that use it are in test-kses-post.php.
+     */
+    public function test_kses_post() {
+        $out = Helper::kses_post( '<p>Before</p><svg><path d="M0 0"></svg><p>After</p><script>x</script>' );
+
+        $this->assertStringContainsString( '<p>After</p>', $out );
+        $this->assertStringNotContainsString( '<svg', $out );
+        $this->assertStringNotContainsString( '<script', $out );
+        $this->assertSame( '', Helper::kses_post( null ) );
+    }
+
+    /**
+     * Helper::admin_bar_icon() gives core's icon when it is registered and the
+     * Dashicon span otherwise. The nodes that use it are in test-admin-bar-icons.php.
+     */
+    public function test_admin_bar_icon() {
+        $fallback = Helper::admin_bar_icon( 'srfm-test/not-registered', 'dashicons-edit' );
+        $this->assertFalse( $fallback['icon'] );
+        $this->assertStringContainsString( 'ab-icon dashicons dashicons-edit', $fallback['prefix'] );
+
+        if ( class_exists( '\WP_Icons_Registry' ) && \WP_Icons_Registry::get_instance()->is_registered( 'core-admin/pencil' ) ) {
+            $this->assertSame(
+                [
+                    'icon'   => 'core-admin/pencil',
+                    'prefix' => '',
+                ],
+                Helper::admin_bar_icon( 'core-admin/pencil', 'dashicons-edit' )
+            );
+        }
+    }
+
+    /**
+     * A texturized title comes back as plain text, entities decoded.
+     */
+    public function test_plain_title() {
+        $post = wp_insert_post(
+            [
+                'post_type'   => 'post',
+                'post_status' => 'draft',
+                'post_title'  => "Bob's Q&A",
+            ]
+        );
+
+        $this->assertStringContainsString( '&#', get_the_title( $post ), 'WordPress encodes it.' );
+        $this->assertSame( "Bob\u{2019}s Q&A", Helper::plain_title( $post ) );
+        $this->assertSame( '', Helper::plain_title( 0 ), 'No post, no title.' );
+
+        wp_delete_post( $post, true );
     }
 
 }

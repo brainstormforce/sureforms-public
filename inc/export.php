@@ -243,7 +243,7 @@ class Export {
 		foreach ( $data as $form_data ) {
 			// sanitize the data before saving.
 			$old_id       = intval( $form_data['post']['ID'] );
-			$post_content = wp_kses_post( $form_data['post']['post_content'] );
+			$post_content = Helper::kses_post( $form_data['post']['post_content'] );
 			$post_title   = sanitize_text_field( $form_data['post']['post_title'] );
 			$post_meta    = $form_data['post_meta'];
 			$post_type    = sanitize_text_field( $form_data['post']['post_type'] );

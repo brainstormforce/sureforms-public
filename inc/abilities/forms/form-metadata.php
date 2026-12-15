@@ -283,7 +283,7 @@ trait Form_Metadata {
 			$previous_type = $item['confirmation_type'] ?? 'same page';
 
 			if ( isset( $form_confirmation['confirmationMessage'] ) ) {
-				$item['message'] = wp_kses_post( Helper::get_string_value( $form_confirmation['confirmationMessage'] ) );
+				$item['message'] = Helper::kses_post( $form_confirmation['confirmationMessage'] );
 			}
 			if ( in_array( $form_confirmation['confirmationType'] ?? '', [ 'same page', 'different page', 'custom url' ], true ) ) {
 				$item['confirmation_type'] = $form_confirmation['confirmationType'];
@@ -525,7 +525,7 @@ trait Form_Metadata {
 
 		// Form custom CSS.
 		if ( isset( $meta_data['formCustomCss'] ) ) {
-			$post_metas['_srfm_form_custom_css'] = wp_kses_post( Helper::get_string_value( $meta_data['formCustomCss'] ) );
+			$post_metas['_srfm_form_custom_css'] = wp_strip_all_tags( Helper::get_string_value( $meta_data['formCustomCss'] ) );
 		}
 
 		return $post_metas;
@@ -632,7 +632,7 @@ trait Form_Metadata {
 			if ( 'status' === $input_key ) {
 				$item[ $meta_key ] = (bool) $input[ $input_key ];
 			} elseif ( 'emailBody' === $input_key ) {
-				$item[ $meta_key ] = wp_kses_post( Helper::get_string_value( $input[ $input_key ] ) );
+				$item[ $meta_key ] = Helper::kses_post( $input[ $input_key ] );
 			} else {
 				$item[ $meta_key ] = sanitize_text_field( Helper::get_string_value( $input[ $input_key ] ) );
 			}

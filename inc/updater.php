@@ -110,6 +110,9 @@ class Updater {
 			}
 		}
 
+		// The Get started list is for new sites: note one that already had forms.
+		Get_Started::note_existing_site();
+
 		// Finally update cache and DB with current version.
 		$this->old_version = SRFM_VER;
 		update_option( 'srfm-version', $this->old_version );
@@ -189,6 +192,9 @@ class Updater {
 			],
 			'2.12.3' => [
 				'SRFM\Inc\Updater_Callbacks::clear_elementor_page_assets_cache',
+			],
+			'2.14.5' => [
+				'SRFM\Inc\Updater_Callbacks::remove_bfcm_2026_sale_bar_data',
 			],
 		];
 	}

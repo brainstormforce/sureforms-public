@@ -1216,6 +1216,7 @@ function addEmailBlurListener( areaInput, blockClass ) {
 					inputBlock,
 					true
 				);
+				emailField.setAttribute( 'aria-invalid', 'true' );
 			} else {
 				errorContainer.style.display = 'none';
 				inputBlock.parentElement.classList.remove(
@@ -1226,6 +1227,8 @@ function addEmailBlurListener( areaInput, blockClass ) {
 					inputBlock,
 					false
 				);
+				// Keeps the field invalid if a submit-time error still shows.
+				window?.srfm?.syncInvalidState( inputBlock );
 			}
 		} );
 	} );

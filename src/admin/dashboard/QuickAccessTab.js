@@ -1,6 +1,8 @@
 import { __ } from '@wordpress/i18n';
+import apiFetch from '@wordpress/api-fetch';
 import { Container, Label } from '@bsf/force-ui';
 import {
+	ListChecks,
 	Ticket,
 	CircleHelp,
 	MessagesSquare,
@@ -8,8 +10,28 @@ import {
 	Settings,
 } from 'lucide-react';
 
+// Bring back a Get started list the owner hid, then show it.
+const showChecklist = ( event ) => {
+	event.preventDefault();
+	apiFetch( { path: '/sureforms/v1/get-started/show', method: 'POST' } )
+		.catch( () => {} )
+		.then( () => window.location.reload() );
+};
+
 export default () => {
 	const quickAccessOptions = [
+		// Only while a hidden list still has steps left.
+		...( srfm_admin?.get_started?.can_restore
+			? [
+				{
+					key: 'get-started',
+					label: __( 'Show setup checklist', 'sureforms' ),
+					icon: <ListChecks size={ 16 } />,
+					link: '#',
+					onClick: showChecklist,
+				},
+			  ]
+			: [] ),
 		{
 			key: 'onboarding',
 			label: __( 'Guided Setup', 'sureforms' ),
@@ -43,7 +65,7 @@ export default () => {
 	];
 
 	const QuickAccessButtons = () => {
-		return quickAccessOptions.map( ( { key, label, icon, link } ) => (
+		return quickAccessOptions.map( ( { key, label, icon, link, onClick } ) => (
 			<Container
 				key={ key }
 				align="center"
@@ -55,7 +77,12 @@ export default () => {
 						<a
 							className="no-underline hover:underline"
 							href={ link }
-							target={ key !== 'onboarding' ? '_blank' : '_self' }
+							onClick={ onClick }
+							target={
+								[ 'onboarding', 'get-started' ].includes( key )
+									? '_self'
+									: '_blank'
+							}
 							rel="noreferrer"
 							aria-label={ label }
 						>

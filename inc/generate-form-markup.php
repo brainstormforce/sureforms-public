@@ -181,6 +181,11 @@ class Generate_Form_Markup {
 			return;
 		}
 
+		// The Entries page this links to is not registered while Entries is off.
+		if ( ! Features::is_enabled( 'entries' ) ) {
+			return;
+		}
+
 		$form_ids = array_map( 'absint', array_keys( self::$rendered_form_ids ) );
 
 		// Fallback for a form's own singular page if nothing was recorded.
@@ -221,14 +226,15 @@ class Generate_Form_Markup {
 
 		$entries_base = admin_url( 'admin.php?page=' . SRFM_ENTRIES );
 		$node_id      = 'srfm-entries';
-		$icon         = '<span class="ab-icon dashicons dashicons-list-view" style="line-height:1.2;margin-right:4px;"></span>';
+		$icon         = Helper::admin_bar_icon( 'core-admin/table', 'dashicons-list-view' );
 
 		// Single form — link straight to its filtered entries.
 		if ( 1 === count( $form_ids ) ) {
 			$wp_admin_bar->add_node(
 				[
 					'id'    => $node_id,
-					'title' => $icon . '<span class="ab-label">' . esc_html__( 'Entries', 'sureforms' ) . '</span>',
+					'title' => $icon['prefix'] . '<span class="ab-label">' . esc_html__( 'Entries', 'sureforms' ) . '</span>',
+					'icon'  => $icon['icon'],
 					'href'  => esc_url( $entries_base . '#/?form=' . $form_ids[0] ),
 					// Core esc_attr()s meta['title'], so pass it unescaped here.
 					'meta'  => [ 'title' => __( 'View entries for this form', 'sureforms' ) ],
@@ -241,7 +247,8 @@ class Generate_Form_Markup {
 		$wp_admin_bar->add_node(
 			[
 				'id'    => $node_id,
-				'title' => $icon . '<span class="ab-label">' . esc_html__( 'Entries', 'sureforms' ) . '</span>',
+				'title' => $icon['prefix'] . '<span class="ab-label">' . esc_html__( 'Entries', 'sureforms' ) . '</span>',
+				'icon'  => $icon['icon'],
 				'href'  => esc_url( $entries_base ),
 				'meta'  => [ 'title' => __( 'View form entries', 'sureforms' ) ],
 			]
@@ -857,7 +864,7 @@ class Generate_Form_Markup {
 							]
 						);
 					} // End if default styling is not disabled.
-					echo wp_kses_post( $embed_custom_css );
+					echo wp_strip_all_tags( $embed_custom_css ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- CSS inside <style>: with every tag removed it cannot close the element.
 					?>
 				}
 			</style>
@@ -1365,7 +1372,8 @@ class Generate_Form_Markup {
 		$confirmation_type = $confirmation_data['confirmation_type'] ?? '';
 
 		if ( 'different page' === $confirmation_type ) {
-			$redirect_url = esc_url_raw( $page_url );
+			// The page is stored once, in the default language; send the visitor to its translation.
+			$redirect_url = esc_url_raw( String_Translator::get_instance()->translate_page_url( Helper::get_string_value( $page_url ) ) );
 		} elseif ( 'custom url' === $confirmation_type ) {
 			$redirect_url = esc_url_raw( $custom_url );
 		}

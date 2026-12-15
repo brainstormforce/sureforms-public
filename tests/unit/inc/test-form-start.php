@@ -157,6 +157,34 @@ class Test_Form_Start extends TestCase {
 		$this->assertSame( 'template', $event['properties']['first_choice'] );
 	}
 
+	public function test_forms_started_from_the_setup_are_counted_apart() {
+		$this->login_admin();
+
+		$this->assertSame( 'setup', Form_Start::sanitize_choice( 'setup' ) );
+
+		$this->track( 'template_preview', 'template' );
+		$this->track( 'template_preview', 'setup' );
+		$this->track( 'template_open', 'setup' );
+
+		$post_id = $this->insert_form();
+		Form_Start::record_created( $post_id, 'setup', 'template' );
+
+		$funnel = get_option( Analytics::FORM_START_FUNNEL_OPTION, [] );
+		$this->assertSame( 1, $funnel['step_template_preview'], 'Setup steps do not add to the start screen steps.' );
+		$this->assertSame( 1, $funnel['step_setup_template_preview'] );
+		$this->assertSame( 1, $funnel['step_setup_template_open'] );
+		$this->assertSame( 1, $funnel['created_setup'] );
+		$this->assertSame( 1, $funnel['switch_setup_to_template'] );
+		$this->assertArrayNotHasKey( 'first_choice', $funnel, 'Setup is never a start screen choice.' );
+		$this->assertSame( 'setup', get_post_meta( $post_id, Form_Start::START_CHOICE_META, true ) );
+
+		$event = $this->funnel_event();
+		$this->assertSame( '1', $event['properties']['created_setup'] );
+		$this->assertArrayHasKey( 'draft_setup', $event['properties'] );
+
+		$this->assertFalse( $this->track( 'choose', 'setup', '1' )->get_data()['recorded'], 'Setup is never a start screen choice.' );
+	}
+
 	public function test_nothing_is_counted_without_usage_sharing() {
 		$this->login_admin();
 		remove_filter( 'sureforms_tracking_enabled', '__return_true' );
