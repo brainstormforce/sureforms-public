@@ -128,7 +128,7 @@ class Test_Payment_Markup extends TestCase {
 		$this->assertStringContainsString( 'data-payment-available="0"', $markup );
 		$this->assertStringContainsString( 'data-block-id="pay003"', $markup );
 		$this->assertStringContainsString( 'srfm-payment-unavailable', $markup );
-		$this->assertStringContainsString( 'Please contact the site administrator', $markup );
+		$this->assertStringContainsString( 'Payment gateways are not configured. Please contact the site administrator.', $markup );
 
 		// Gateway scripts look up `srfm-payment-block` and read its input.
 		$this->assertDoesNotMatchRegularExpression( '/[" ]srfm-payment-block[" ]/', $markup );
@@ -177,7 +177,8 @@ class Test_Payment_Markup extends TestCase {
 		add_filter( 'srfm_payment_methods_registry', $disconnect );
 		$markup = ( new Payment_Markup( $attributes ) )->markup();
 		remove_filter( 'srfm_payment_methods_registry', $disconnect );
-		$this->assertStringContainsString( 'No payment method is connected', $markup );
+		$this->assertStringContainsString( 'Configure payment gateway', $markup );
+		$this->assertStringNotContainsString( 'Please contact the site administrator', $markup );
 		$this->assertStringContainsString( 'tab=payments-settings', $markup );
 
 		$connect_stripe = static function ( $methods ) {
@@ -190,7 +191,8 @@ class Test_Payment_Markup extends TestCase {
 		$unsaved = ( new Payment_Markup( array_merge( $attributes, [ 'formId' => '0' ] ) ) )->markup();
 		remove_filter( 'srfm_payment_methods_registry', $connect_stripe );
 
-		$this->assertStringContainsString( 'selected for this form are not connected', $unsaved );
+		$this->assertStringContainsString( 'tab=payments-settings', $unsaved );
+		$this->assertStringNotContainsString( 'post.php', $unsaved );
 
 		$this->assertStringContainsString( 'post.php?post=' . $form_id, $markup );
 		$this->assertStringNotContainsString( 'tab=payments-settings', $markup );

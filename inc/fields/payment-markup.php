@@ -936,22 +936,25 @@ class Payment_Markup extends Base {
 		// `srfm-payment-block`, so this block must not carry that class.
 		$field_classes = str_replace( 'srfm-payment-block', 'srfm-payment-unavailable', $this->get_field_classes() );
 
-		$message   = Payment_Helper::get_error_message_by_key( 'payment_unavailable' );
+		// Same wording as SureDonation. An admin is the person a visitor is told to contact.
+		$message   = __( 'Payment gateways are not configured. Please contact the site administrator.', 'sureforms' );
 		$link_url  = '';
 		$link_text = '';
 
 		if ( current_user_can( 'manage_options' ) ) {
-			if ( Payment_Helper::has_connected_payment_method() ) {
-				// A block that was never saved in the editor carries form ID 0, and
-				// get_edit_post_link( 0 ) would link to the page around the form.
-				$form_id   = absint( $this->form_id );
-				$message   = __( 'The payment methods selected for this form are not connected, so it cannot be submitted.', 'sureforms' );
-				$link_url  = $form_id ? get_edit_post_link( $form_id ) : '';
-				$link_text = __( 'Edit the payment methods of this form', 'sureforms' );
+			$message = __( 'Payment gateways are not configured.', 'sureforms' );
+
+			// A block that was never saved in the editor carries form ID 0, and
+			// get_edit_post_link( 0 ) would link to the page around the form.
+			$form_id   = absint( $this->form_id );
+			$edit_link = $form_id ? get_edit_post_link( $form_id ) : '';
+
+			if ( $edit_link && Payment_Helper::has_connected_payment_method() ) {
+				$link_url  = $edit_link;
+				$link_text = __( 'Edit this form’s payment settings', 'sureforms' );
 			} else {
-				$message   = __( 'No payment method is connected, so this form cannot be submitted.', 'sureforms' );
 				$link_url  = Stripe_Helper::get_stripe_settings_url();
-				$link_text = __( 'Connect a payment method', 'sureforms' );
+				$link_text = __( 'Configure payment gateway', 'sureforms' );
 			}
 		}
 
