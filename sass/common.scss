@@ -340,3 +340,11 @@ body.post-type-sureforms_form .is-root-container,
 		}
 	}
 }
+
+// A stacked flex container with left, center or right justification shrinks its children to
+// their content. Fill the stack instead, as the form does in normal block flow. Row layouts are
+// left alone, where a full-width form would squeeze the blocks beside it.
+.is-layout-flex.is-vertical > .srfm-form-container {
+	box-sizing: border-box;
+	width: 100%;
+}
