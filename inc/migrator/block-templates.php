@@ -303,7 +303,7 @@ class Block_Templates {
 	 *    empty). When omitted, the native six-field template is used, with
 	 *    child slugs derived as `<parent slug>-<key>` so they stay unique.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.4
 	 *
 	 * @param array<string,mixed> $args Field args.
 	 * @return string Block markup with innerBlocks.
@@ -377,7 +377,7 @@ class Block_Templates {
 	 * Both strings are run through `wp_kses_post()` because the heading block
 	 * prints `headingTitle` / `headingDesc` without escaping.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.4
 	 *
 	 * @param array<string,mixed> $args Args: `label` (title), `description`, `align`, `tag`, `block_id`.
 	 * @return string
@@ -413,7 +413,7 @@ class Block_Templates {
 	 * is touched — inner blocks of a container are left as-is. Markup without
 	 * a parseable opener is returned unchanged.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.4
 	 *
 	 * @param string              $markup Serialized block markup.
 	 * @param array<string,mixed> $attrs  Attributes to merge (override existing keys).
@@ -457,7 +457,7 @@ class Block_Templates {
 	/**
 	 * ISO-2 (upper-case) → country name map from `inc/fields/countries.json`.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.4
 	 *
 	 * @return array<string,string>
 	 */
@@ -676,7 +676,7 @@ class Block_Templates {
 	/**
 	 * Country dropdown options read from the bundled `inc/fields/countries.json`.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.4
 	 *
 	 * @return array<int,array<string,string>>
 	 */

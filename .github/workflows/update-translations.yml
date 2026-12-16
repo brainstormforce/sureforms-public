@@ -66,7 +66,7 @@ jobs:
           gh pr comment "${{ github.event.issue.number }}" \
             --repo "${{ github.repository }}" \
             --body "**Translations update started** :hourglass_flowing_sand:
-          Building and generating translations for 7 languages (nl, fr, de, es, it, pt, pl)...
+          Building and generating translations for 8 languages (nl, fr, de, es, it, pt, pl, ja)...
           [View workflow run](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})"
 
       # Checkout the actual PR branch (not default branch)
@@ -100,6 +100,11 @@ jobs:
       # Build first so makepot picks up all the latest strings
       - name: Build
         run: npm run build
+
+      # bin/i18n.sh creates .po files for new locales with msginit (gettext),
+      # which the runner image does not ship.
+      - name: Install gettext
+        run: sudo apt-get update && sudo apt-get install -y gettext
 
       # Run the full i18n pipeline (makepot -> po -> gpt-translate -> mo -> json)
       - name: Run i18n script
@@ -163,7 +168,7 @@ jobs:
         run: |
           PR_URL=$(gh pr create \
             --title "chore: update i18n translations" \
-            --body "This PR updates translation files for 7 languages (nl, fr, de, es, it, pt, pl).
+            --body "This PR updates translation files for 8 languages (nl, fr, de, es, it, pt, pl, ja).
 
           Triggered by \`/i18n\` command on #${{ github.event.issue.number }}." \
             --base "$HEAD_REF" \
@@ -180,7 +185,7 @@ jobs:
           gh pr comment "${{ github.event.issue.number }}" \
             --repo "${{ github.repository }}" \
             --body "**Translations PR created** :white_check_mark:
-          ${{ steps.changes.outputs.file_count }} files changed across 7 languages.
+          ${{ steps.changes.outputs.file_count }} files changed across 8 languages.
           Review and merge: ${{ steps.create_pr.outputs.pr_url }}"
 
       - name: Comment no changes

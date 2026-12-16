@@ -13,6 +13,9 @@ const FormsHeader = ( {
 	onBulkRestore,
 	onBulkDelete,
 	onBulkDraft,
+	onBulkPublish,
+	canBulkDraft,
+	canBulkPublish,
 	onImportSuccess,
 	statusFilter,
 	onStatusFilterChange,
@@ -65,6 +68,9 @@ const FormsHeader = ( {
 					onBulkRestore={ onBulkRestore }
 					onBulkDelete={ onBulkDelete }
 					onBulkDraft={ onBulkDraft }
+					onBulkPublish={ onBulkPublish }
+					canBulkDraft={ canBulkDraft }
+					canBulkPublish={ canBulkPublish }
 					onImportSuccess={ onImportSuccess }
 					statusFilter={ statusFilter }
 					onStatusFilterChange={ onStatusFilterChange }

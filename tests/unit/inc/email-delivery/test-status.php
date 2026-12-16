@@ -397,4 +397,78 @@ class Test_Status extends TestCase {
 		Status::reset();
 		$this->assertSame( 'attention', Status::get_status()['state'] );
 	}
+
+	/**
+	 * Found on a ZipWP review site: PHP mail() is blocked, the PHP Mail
+	 * connection failed a notification, the owner then added SureContact and the
+	 * next notification went out through it. The failure belonged to a form that
+	 * had not sent again, so the status stayed at "attention" for two weeks.
+	 * Adding a connection is the fix, like making the first one.
+	 */
+	public function test_adding_a_connection_clears_failures_from_the_setup_before() {
+		$this->activate_plugins( [ Mailer::SUREMAIL_FILE ] );
+		$php_mail = [
+			'p1' => [
+				'type'     => 'PHPMAIL',
+				'priority' => 10,
+			],
+		];
+		$this->set_suremail_connections( $php_mail, 'p1' );
+		Status::reset();
+		Status::get_status();
+
+		// Whole seconds: each step must land in a later second than the last.
+		sleep( 1 );
+		Status::record_outcome( false, 20, 'suremail_rejected' );
+		Status::reset();
+		$this->assertSame( 'attention', Status::get_status()['state'], 'The PHP Mail failure is reported.' );
+
+		sleep( 1 );
+		$this->set_suremail_connections(
+			$php_mail + [
+				's1' => [
+					'type'     => 'SURECONTACT',
+					'priority' => 20,
+				],
+			],
+			'p1'
+		);
+		Status::reset();
+
+		$this->assertNotSame( 'attention', Status::get_status()['state'], 'The new connection clears the old setup\'s failure.' );
+		$this->assertSame( 2, Status::get_outcomes()['suremail_connections'] );
+	}
+
+	/**
+	 * A site updating to the connection count has none stored: its existing
+	 * connections must not count as newly added, or a current failure would be
+	 * cleared by the update itself.
+	 */
+	public function test_an_unknown_connection_count_does_not_clear_a_current_failure() {
+		$this->activate_plugins( [ Mailer::SUREMAIL_FILE ] );
+		$now = time();
+		update_option(
+			Status::OUTCOMES_OPTION,
+			[
+				'last_result'           => 'failure',
+				'last_failure_at'       => $now - 30,
+				'last_failure_form_id'  => 6,
+				'open_forms'            => [ 6 => $now - 30 ],
+				'suremail_connected_at' => $now - 3600,
+			]
+		);
+		$this->set_suremail_connections(
+			[
+				'p1' => [
+					'type'     => 'PHPMAIL',
+					'priority' => 10,
+				],
+			],
+			'p1'
+		);
+		Status::reset();
+
+		$this->assertSame( 'attention', Status::get_status()['state'] );
+		$this->assertSame( 1, Status::get_outcomes()['suremail_connections'], 'The count is recorded for next time.' );
+	}
 }

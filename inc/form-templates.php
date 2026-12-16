@@ -379,12 +379,25 @@ class Form_Templates {
 		 *
 		 * Each template is an array with `id`, `title`, `description`, `category`,
 		 * `icon`, `fields` (the AI builder field schema), and optional
-		 * `confirmation` ([ 'heading', 'text' ]), `submit_text`, `email_subject`,
+		 * `confirmation` ([ 'heading', 'text', 'steps' ]), `submit_text`, `email_subject`,
 		 * `email_intro`, `autoresponder` ([ 'subject', 'lines', 'greeting', 'signoff' ]),
 		 * `form_title` (the created form's name, when it differs from the library
 		 * card's `title`, e.g. a generic card for an example topic), `steps`
 		 * (step titles for multi-step forms), `features` (extra "Included"
 		 * feature ids, such as `calculation`) and the Pro keys in PRO_FEATURE_KEYS.
+		 *
+		 * A template with a look of its own may set `colors` (hex overrides for
+		 * its theme's `page`, `background`, `primary`, `text` and `on_primary`),
+		 * `styling` (values of the `_srfm_forms_styling` meta, such as the form's
+		 * padding and corners), `instant_form` (values for the form's own page,
+		 * keys of the `_srfm_instant_form_settings` meta) and `custom_css` (saved
+		 * as the new form's custom CSS). `looks` offers themed versions to choose
+		 * from in the preview: by id, each a `label` plus any of those four keys.
+		 *
+		 * `season` features a template in the library's festive section for part
+		 * of every year: `from` and `to` as `mm-dd` (the window may wrap past New
+		 * Year), and optionally `look` (the theme it opens in meanwhile) and
+		 * `picture` (its card picture meanwhile, in `images/templates/`).
 		 *
 		 * `email_all_data => false` leaves the answers out of the site owner's
 		 * email, so it only sends `email_intro` (a template without an intro
@@ -475,6 +488,16 @@ class Form_Templates {
 				'category'        => Helper::get_string_value( $template['category'] ?? 'other' ),
 				'icon'            => Helper::get_string_value( $template['icon'] ?? '' ),
 				'theme'           => isset( self::get_themes()[ $template['theme'] ?? '' ] ) ? Helper::get_string_value( $template['theme'] ) : 'ocean',
+				// Page color of a template with a look of its own (`colors`), '' otherwise.
+				'page_color'      => self::get_template_colors( self::with_look( $template ) )['page'] ?? '',
+				// Themed versions the preview offers to choose from.
+				'looks'           => self::get_look_choices( $template ),
+				// In its season: also shown in the library's festive section, with a
+				// badge, where it opens in its seasonal theme with that theme's picture.
+				// Everywhere else it keeps its regular look and picture.
+				'featured'        => self::is_in_season( $template ),
+				'season_look'     => self::get_season_look( $template ),
+				'season_image'    => self::get_season_thumbnail_url( $template ),
 				// Built from the same version as the messages: what this site gets, or the Premium version while locked.
 				'form_type'       => self::get_form_type( $template, $message_fields ),
 				'fields'          => $fields,
@@ -1251,8 +1274,76 @@ class Form_Templates {
 				$style[ $key ] = strtoupper( $color );
 			}
 		}
+		// A look of the template's own (`looks`), checked against it in with_look().
+		$look = isset( $raw['look'] ) && is_string( $raw['look'] ) ? sanitize_key( $raw['look'] ) : '';
+		if ( '' !== $look ) {
+			$style['look'] = $look;
+		}
 
 		return $style;
+	}
+
+	/**
+	 * The looks a template offers (`looks`), by id: themed versions of the same
+	 * form, such as Christmas and New Year, each with a `label` and any of
+	 * `colors`, `styling`, `instant_form` and `custom_css`. The first is the
+	 * template's own.
+	 *
+	 * @param array<string, mixed> $template Template.
+	 * @since 2.14.5
+	 * @return array<string, array<string, mixed>>
+	 */
+	public static function get_template_looks( $template ) {
+		$looks = [];
+		foreach ( Helper::get_array_value( $template['looks'] ?? [] ) as $id => $look ) {
+			$id = sanitize_key( Helper::get_string_value( $id ) );
+			if ( '' !== $id && is_array( $look ) ) {
+				$looks[ $id ] = $look;
+			}
+		}
+		return $looks;
+	}
+
+	/**
+	 * A template with the chosen look's values in place: the look in
+	 * `$style['look']`, else its first. A template without looks is returned as it is.
+	 *
+	 * @param array<string, mixed> $template Template.
+	 * @param array<string, mixed> $style    Style from sanitize_style().
+	 * @since 2.14.5
+	 * @return array<string, mixed>
+	 */
+	public static function with_look( $template, $style = [] ) {
+		$looks = self::get_template_looks( $template );
+		if ( empty( $looks ) ) {
+			return $template;
+		}
+		$chosen = Helper::get_string_value( $style['look'] ?? '' );
+		$look   = $looks[ $chosen ] ?? reset( $looks );
+
+		return array_merge( $template, array_intersect_key( $look, array_flip( [ 'colors', 'styling', 'instant_form', 'custom_css' ] ) ) );
+	}
+
+	/**
+	 * The id a form is counted under in usage data: the template's id, with the
+	 * chosen theme in front when the form uses one of the template's festive
+	 * looks (`christmas-rsvp`, `new-year-rsvp`). Themed forms can then be told
+	 * apart in the existing counts, without a new event or property. The
+	 * template's own (first) look keeps the plain id.
+	 *
+	 * @param array<string, mixed> $template Template.
+	 * @param array<string, mixed> $style    Style from sanitize_style().
+	 * @since 2.14.5
+	 * @return string
+	 */
+	public static function get_usage_id( $template, $style = [] ) {
+		$id     = Helper::get_string_value( $template['id'] ?? '' );
+		$looks  = array_keys( self::get_template_looks( $template ) );
+		$chosen = Helper::get_string_value( $style['look'] ?? '' );
+		if ( '' === $chosen || ! in_array( $chosen, $looks, true ) || $chosen === $looks[0] ) {
+			return $id;
+		}
+		return $chosen . '-' . $id;
 	}
 
 	/**
@@ -1313,6 +1404,28 @@ class Form_Templates {
 				static fn( $category ) => isset( $used[ $category['id'] ] )
 			)
 		);
+	}
+
+	/**
+	 * How many templates this site can use right now, per category.
+	 *
+	 * The guided setup offers a goal only when its category has at least one
+	 * usable template, so a free site is never sent to a page of locked ones.
+	 *
+	 * @since 2.14.5
+	 * @return array<string, int> Category id => usable templates. Categories with none are left out.
+	 */
+	public static function get_usable_counts() {
+		$counts = [];
+		foreach ( self::get_templates() as $template ) {
+			if ( '' !== self::lock_reason( $template ) ) {
+				continue;
+			}
+			$category            = Helper::get_string_value( $template['category'] ?? 'other' );
+			$counts[ $category ] = ( $counts[ $category ] ?? 0 ) + 1;
+		}
+
+		return $counts;
 	}
 
 	/**
@@ -1600,15 +1713,26 @@ class Form_Templates {
 	 * @return array<string, mixed>
 	 */
 	public static function build_metas( $template, $style = [], $content = '', $context = 'create' ) {
+		$usage_id   = self::get_usage_id( $template, $style );
+		$template   = self::with_look( $template, $style );
 		$metas      = Create_New_Form::get_default_meta_keys();
 		$registered = get_registered_meta_keys( 'post', SRFM_FORMS_POST_TYPE );
 
 		$metas['_srfm_form_confirmation'] = self::confirmation_meta( $template );
 		$metas                            = array_merge( $metas, self::settings_metas( $template ), self::build_style_metas( $template, $style ) );
 
+		// A template's own stylesheet becomes the form's custom CSS. Only here,
+		// for a new form and its preview: applying a template to an open form
+		// keeps the CSS that form already has.
+		$custom_css = self::get_template_custom_css( $template );
+		if ( '' !== $custom_css ) {
+			$metas['_srfm_form_custom_css'] = $custom_css;
+		}
+
 		$metas['_srfm_compliance']       = $registered['_srfm_compliance']['default'] ?? [];
 		$metas[ self::CREATED_VIA_META ] = 'template';
-		$metas[ self::TEMPLATE_ID_META ] = $template['id'];
+		// With the theme in front for a festive look, so usage data can tell them apart.
+		$metas[ self::TEMPLATE_ID_META ] = $usage_id;
 
 		return self::filter_metas( $metas, $template, $content, $context );
 	}
@@ -1667,11 +1791,17 @@ class Form_Templates {
 			$styling[ 'instant_form_border_radius_' . $side ] = $theme['radius'];
 		}
 
+		// A template may set its own styling values (`styling`), known keys only.
+		$styling = array_merge( $styling, array_intersect_key( Helper::get_array_value( $template['styling'] ?? [] ), $styling ) );
+
 		// The form's own page (Instant Form) shows the form title above the
 		// form, on the template's page color.
-		$instant_form = array_merge(
-			Helper::get_array_value( $registered['_srfm_instant_form_settings']['default'] ?? [] ),
-			self::instant_form_style( $theme )
+		$instant_defaults = Helper::get_array_value( $registered['_srfm_instant_form_settings']['default'] ?? [] );
+		$instant_form     = array_merge(
+			$instant_defaults,
+			self::instant_form_style( $theme ),
+			// A template may set its own page (`instant_form`), known keys only.
+			array_intersect_key( Helper::get_array_value( $template['instant_form'] ?? [] ), $instant_defaults )
 		);
 
 		return [
@@ -1703,7 +1833,8 @@ class Form_Templates {
 		}
 
 		$template = self::apply_messages( $template, self::sanitize_messages( $messages ) );
-		$built    = self::build( $template, self::sanitize_style( $style ), 'create' );
+		$style    = self::sanitize_style( $style );
+		$built    = self::build( $template, $style, 'create' );
 		if ( is_wp_error( $built ) ) {
 			return $built;
 		}
@@ -1745,7 +1876,7 @@ class Form_Templates {
 			);
 		}
 
-		Analytics::track_form_template_usage( $template['id'], 'create' );
+		Analytics::track_form_template_usage( self::get_usage_id( $template, $style ), 'create' );
 
 		return $post_id;
 	}
@@ -1932,14 +2063,18 @@ class Form_Templates {
 			return $locked;
 		}
 
-		$style   = self::sanitize_style( $request->get_param( 'style' ) );
-		$form_id = Helper::get_integer_value( $request->get_param( 'form_id' ) );
-		$built   = self::build( $template, $style, 'swap', $form_id );
+		$style    = self::sanitize_style( $request->get_param( 'style' ) );
+		$template = self::with_look( $template, $style );
+		$form_id  = Helper::get_integer_value( $request->get_param( 'form_id' ) );
+		$built    = self::build( $template, $style, 'swap', $form_id );
 		if ( is_wp_error( $built ) ) {
 			return $built;
 		}
 
-		$style_metas = self::build_style_metas( $template, $style );
+		// A template's own box (`styling`) goes with its stylesheet (`custom_css`),
+		// which is only saved on a new form: an open form keeps its custom CSS,
+		// so it gets the theme's usual padding and corners.
+		$style_metas = self::build_style_metas( array_diff_key( $template, [ 'styling' => true ] ), $style );
 		$has_entries = $form_id > 0 && Entries::get_total_entries_by_status( 'all', $form_id ) > 0;
 		$has_mapping = $form_id > 0 && self::has_field_mappings( $form_id );
 
@@ -2261,7 +2396,7 @@ class Form_Templates {
 		$markup = Helper::get_string_value( Generate_Form_Markup::get_form_markup( self::get_preview_post_id(), false ) );
 		$width  = Helper::get_integer_value( Create_New_Form::get_default_meta_keys()['_srfm_form_container_width'] ?? 650 );
 
-		self::render_preview_document( $markup, $width );
+		self::render_preview_document( $markup, $width, Helper::get_string_value( $built['metas']['_srfm_form_custom_css'] ?? '' ) );
 		exit;
 	}
 
@@ -2451,22 +2586,46 @@ class Form_Templates {
 	 * Thank-you message in the same layout as the default confirmation. Catalog
 	 * files use it through Catalog::thank_you() for conditional messages.
 	 *
-	 * A blank line in the text starts a new paragraph.
+	 * A blank line in the text starts a new paragraph. Steps, when given, follow
+	 * the first paragraph in a "What happens next" box, and the other paragraphs
+	 * come after it as notes. A step that starts with a short "Label:" shows the
+	 * label in bold; any other step is numbered.
 	 *
-	 * @param string $heading Heading.
-	 * @param string $text    Body text.
+	 * @param string             $heading Heading.
+	 * @param string             $text    Body text.
+	 * @param array<int, string> $steps   Optional next steps.
 	 * @since 2.13.0
 	 * @return string
 	 */
-	public static function confirmation_message( $heading, $text ) {
+	public static function confirmation_message( $heading, $text, $steps = [] ) {
 		// A file URL, not a data: URI: the saved message goes through wp_kses_post(),
 		// which strips the data: scheme and would leave a broken image.
 		$check_icon = SRFM_URL . 'images/check-icon.svg';
 
-		$message    = '<p style="text-align: center;"><img src="' . esc_url( $check_icon ) . '" alt="" aria-hidden="true" /></p><h2 style="text-align: center;">' . esc_html( $heading ) . '</h2>';
+		$message    = '<p class="srfm-confirmation-icon" style="text-align: center;"><img src="' . esc_url( $check_icon ) . '" alt="" aria-hidden="true" /></p><h2 style="text-align: center;">' . esc_html( $heading ) . '</h2>';
 		$paragraphs = preg_split( '/\n\s*\n/', $text );
-		foreach ( false === $paragraphs ? [ $text ] : $paragraphs as $paragraph ) {
-			$message .= '<p style="text-align: center;">' . esc_html( trim( $paragraph ) ) . '</p>';
+		$paragraphs = array_map( 'trim', false === $paragraphs ? [ $text ] : $paragraphs );
+		if ( empty( $steps ) ) {
+			foreach ( $paragraphs as $paragraph ) {
+				$message .= '<p style="text-align: center;">' . esc_html( $paragraph ) . '</p>';
+			}
+			return $message;
+		}
+
+		$message .= '<p style="text-align: center;">' . esc_html( (string) array_shift( $paragraphs ) ) . '</p>';
+		// Inline styles only: the saved message goes through wp_kses_post(), and its
+		// CSS filter drops values with brackets, so the border is an 8-digit hex.
+		$message .= '<div class="srfm-confirmation-steps" style="max-width: 440px; margin: 18px auto; padding: 16px 20px; border: 1px dashed #0000002E; border-radius: 12px; text-align: left;">';
+		$message .= '<p class="srfm-confirmation-steps__title" style="margin: 0 0 10px;"><strong>' . esc_html__( 'What happens next', 'sureforms' ) . '</strong></p>';
+		foreach ( array_values( $steps ) as $index => $step ) {
+			$parts    = explode( ': ', $step, 2 );
+			$labeled  = 2 === count( $parts ) && mb_strlen( $parts[0] ) <= 40;
+			$lead     = $labeled ? esc_html( $parts[0] ) . ':' : ( $index + 1 ) . '.';
+			$message .= '<p style="margin: 0 0 10px;"><strong>' . $lead . '</strong> ' . esc_html( $labeled ? $parts[1] : $step ) . '</p>';
+		}
+		$message .= '</div>';
+		foreach ( $paragraphs as $paragraph ) {
+			$message .= '<p class="srfm-confirmation-note" style="text-align: center;">' . esc_html( $paragraph ) . '</p>';
 		}
 		return $message;
 	}
@@ -2519,6 +2678,63 @@ class Form_Templates {
 	public static function is_conversational( $metas ) {
 		$form = Helper::get_array_value( $metas['_srfm_conversational_form'] ?? [] );
 		return ! empty( $form['is_cf_enabled'] ) && filter_var( $form['is_cf_enabled'], FILTER_VALIDATE_BOOLEAN );
+	}
+
+	/**
+	 * Whether today, in the site's time zone, falls in a template's `season`
+	 * (`from` and `to` as `mm-dd`, both included; the window may wrap past New
+	 * Year, e.g. 12-01 to 01-01).
+	 *
+	 * @param array<string, mixed> $template Template.
+	 * @since 2.14.5
+	 * @return bool
+	 */
+	public static function is_in_season( $template ) {
+		$season = Helper::get_array_value( $template['season'] ?? [] );
+		$from   = Helper::get_string_value( $season['from'] ?? '' );
+		$to     = Helper::get_string_value( $season['to'] ?? '' );
+		$valid  = '/^(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$/';
+		if ( ! preg_match( $valid, $from ) || ! preg_match( $valid, $to ) ) {
+			return false;
+		}
+
+		/**
+		 * Filters the day, as `mm-dd`, that seasonal templates are checked against.
+		 *
+		 * @since 2.14.5
+		 * @param string $today Today in the site's time zone.
+		 */
+		$today = Helper::get_string_value( apply_filters( 'srfm_form_templates_today', (string) wp_date( 'm-d' ) ) );
+
+		return $from <= $to ? ( $today >= $from && $today <= $to ) : ( $today >= $from || $today <= $to );
+	}
+
+	/**
+	 * The look a template's festive card opens in: its `season.look`, while in
+	 * season and offered by the template.
+	 *
+	 * @param array<string, mixed> $template Template.
+	 * @since 2.14.5
+	 * @return string Look id, '' when none.
+	 */
+	public static function get_season_look( $template ) {
+		$look = sanitize_key( Helper::get_string_value( Helper::get_array_value( $template['season'] ?? [] )['look'] ?? '' ) );
+
+		return '' !== $look && self::is_in_season( $template ) && isset( self::get_template_looks( $template )[ $look ] ) ? $look : '';
+	}
+
+	/**
+	 * The picture on a template's festive card: its `season.picture`, while in
+	 * season.
+	 *
+	 * @param array<string, mixed> $template Template.
+	 * @since 2.14.5
+	 * @return string Unescaped URL, '' when none.
+	 */
+	public static function get_season_thumbnail_url( $template ) {
+		$picture = Helper::get_string_value( Helper::get_array_value( $template['season'] ?? [] )['picture'] ?? '' );
+
+		return '' !== $picture && self::is_in_season( $template ) ? self::get_preview_image_url( [ 'preview_image' => $picture ] ) : '';
 	}
 
 	/**
@@ -2881,7 +3097,8 @@ class Form_Templates {
 	 * @return array{content: string, metas: array<string, mixed>}|WP_Error
 	 */
 	private static function build( $template, $style, $context, $form_id = 0 ) {
-		$content = self::build_content( $template );
+		$template = self::with_look( $template, $style );
+		$content  = self::build_content( $template );
 		if ( is_wp_error( $content ) ) {
 			return $content;
 		}
@@ -2958,7 +3175,8 @@ class Form_Templates {
 		if ( ! empty( $template['confirmation'] ) && is_array( $template['confirmation'] ) && is_array( $confirmation ) && isset( $confirmation[0] ) && is_array( $confirmation[0] ) ) {
 			$confirmation[0]['message'] = self::confirmation_message(
 				Helper::get_string_value( $template['confirmation']['heading'] ?? '' ),
-				Helper::get_string_value( $template['confirmation']['text'] ?? '' )
+				Helper::get_string_value( $template['confirmation']['text'] ?? '' ),
+				array_map( [ Helper::class, 'get_string_value' ], array_values( Helper::get_array_value( $template['confirmation']['steps'] ?? [] ) ) )
 			);
 		}
 		return $confirmation;
@@ -3143,7 +3361,74 @@ class Form_Templates {
 	private static function get_template_theme( $template ) {
 		$themes = self::get_themes();
 		$key    = Helper::get_string_value( $template['theme'] ?? '' );
-		return $themes[ $key ] ?? $themes['ocean'];
+		$theme  = $themes[ $key ] ?? $themes['ocean'];
+
+		// A template with a look of its own names its colors (`colors`), which
+		// replace its theme's, dark `default` included.
+		$colors = self::get_template_colors( $template );
+		if ( ! empty( $colors ) ) {
+			unset( $theme['default'] );
+			$theme = array_merge( $theme, $colors );
+		}
+
+		return $theme;
+	}
+
+	/**
+	 * The colors a template sets for itself in `colors`: any of `page`,
+	 * `background`, `primary`, `text` and `on_primary`, as hex.
+	 *
+	 * @param array<string, mixed> $template Template.
+	 * @since 2.14.5
+	 * @return array<string, string>
+	 */
+	private static function get_template_colors( $template ) {
+		$colors = [];
+		foreach ( Helper::get_array_value( $template['colors'] ?? [] ) as $key => $value ) {
+			$color = sanitize_hex_color( Helper::get_string_value( $value ) );
+			if ( in_array( $key, [ 'page', 'background', 'primary', 'text', 'on_primary' ], true ) && ! empty( $color ) ) {
+				$colors[ $key ] = strtoupper( $color );
+			}
+		}
+		return $colors;
+	}
+
+	/**
+	 * A template's looks for the library: id, label and the two colors its
+	 * swatch is drawn with.
+	 *
+	 * @param array<string, mixed> $template Template.
+	 * @since 2.14.5
+	 * @return array<int, array<string, string|bool>>
+	 */
+	private static function get_look_choices( $template ) {
+		$choices = [];
+		foreach ( self::get_template_looks( $template ) as $id => $look ) {
+			$own       = ! empty( self::get_template_colors( $look ) );
+			$theme     = self::resolve_theme( self::with_look( $template, [ 'look' => Helper::get_string_value( $id ) ] ) );
+			$choices[] = [
+				'id'     => Helper::get_string_value( $id ),
+				'label'  => Helper::get_string_value( $look['label'] ?? $id ),
+				'page'   => Helper::get_string_value( $theme['page'] ?? '' ),
+				'accent' => Helper::get_string_value( $look['swatch'] ?? ( $theme['primary'] ?? '' ) ),
+				// A look with colors of its own (Christmas) paints its page
+				// behind the preview; one without (Classic) uses the presets'.
+				'own'    => $own,
+			];
+		}
+		return $choices;
+	}
+
+	/**
+	 * The custom CSS a template ships with (`custom_css`), cleaned up like the
+	 * `_srfm_form_custom_css` meta is when it is saved.
+	 *
+	 * @param array<string, mixed> $template Template.
+	 * @since 2.14.5
+	 * @return string
+	 */
+	private static function get_template_custom_css( $template ) {
+		return trim( wp_strip_all_tags( Helper::get_string_value( $template['custom_css'] ?? '' ) ) );
 	}
 
 	/**
@@ -3420,12 +3705,14 @@ class Form_Templates {
 	 * Submitting is switched off: this is a picture of the form, and the
 	 * in-memory form it renders cannot take entries.
 	 *
-	 * @param string $markup Rendered form markup.
-	 * @param int    $width  Form container width in px.
+	 * @param string $markup     Rendered form markup.
+	 * @param int    $width      Form container width in px.
+	 * @param string $custom_css The template's own CSS (`custom_css`), printed like the
+	 *                           form's page prints a form's custom CSS.
 	 * @since 2.13.0
 	 * @return void
 	 */
-	private static function render_preview_document( $markup, $width ) {
+	private static function render_preview_document( $markup, $width, $custom_css = '' ) {
 		?>
 <!DOCTYPE html>
 <html <?php language_attributes(); ?>>
@@ -3440,12 +3727,22 @@ class Form_Templates {
 	<style>
 		html { margin-top: 0 !important; }
 		/* See-through, so the form card sits on the page color the library paints behind the frame. */
-		html, body.srfm-template-preview { background: transparent !important; }
-		body.srfm-template-preview { margin: 0; }
+		html { background: transparent !important; }
+		/* A template with a look of its own paints the page itself, so the body is only forced see-through without one. */
+		body.srfm-template-preview { margin: 0; background: transparent<?php echo '' === $custom_css ? ' !important' : ''; ?>; }
+		<?php if ( '' !== $custom_css ) { ?>
+		/* A look's page background is on the body, which the browser sizes to one screen and repeats: pinned to the viewport, it shows no seam when the preview scrolls. */
+		html body.srfm-template-preview { background-attachment: fixed !important; }
+		<?php } ?>
 		.srfm-template-preview .srfm-edit-form-btn-wrap { display: none !important; }
 		.srfm-template-preview__payment-note { margin: 0; font-size: 14px; line-height: 20px; color: var(--srfm-color-input-description, #6b7280); }
 		.srfm-template-preview__wrap { box-sizing: border-box; max-width: <?php echo esc_attr( (string) $width ); ?>px; margin: 0 auto; padding: 40px 24px; }
 	</style>
+		<?php if ( '' !== $custom_css ) { ?>
+	<style id="srfm-template-preview-custom-css">
+			<?php echo wp_strip_all_tags( $custom_css ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- CSS inside <style>: with every tag removed it cannot close the element. ?>
+	</style>
+		<?php } ?>
 </head>
 <body <?php body_class( 'srfm-template-preview' ); ?>>
 	<div class="srfm-template-preview__wrap">

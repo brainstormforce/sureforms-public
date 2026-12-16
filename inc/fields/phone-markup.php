@@ -117,6 +117,7 @@ class Phone_Markup extends Base {
 		$this->set_field_name( $this->unique_slug );
 		$this->set_markup_properties( $this->input_label, true );
 		$this->set_aria_described_by();
+		$this->set_autocomplete( $attributes, 'tel' );
 		$this->set_label_as_placeholder( $this->input_label );
 	}
 
@@ -139,6 +140,7 @@ class Phone_Markup extends Base {
 					<?php echo ! empty( $this->aria_described_by ) ? "aria-describedby='" . esc_attr( trim( $this->aria_described_by ) ) . "'" : ''; ?> data-srfm-error-target
 					data-required="<?php echo esc_attr( $this->data_require_attr ); ?>"
 					aria-required="<?php echo esc_attr( $this->data_require_attr ); ?>"
+					data-default-country="<?php echo esc_attr( $this->default_country ); ?>"
 					default-country="<?php echo esc_attr( $this->default_country ); ?>"
 					<?php if ( $this->auto_country ) { ?>
 						data-auto-country="true"
@@ -154,6 +156,7 @@ class Phone_Markup extends Base {
 					<?php } ?>
 					value="<?php echo esc_attr( $this->default ); ?>"
 					<?php echo $this->placeholder_attr; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Attribute fragment built with esc_attr() in Base::set_properties() / set_label_as_placeholder(). ?>
+					<?php echo $this->autocomplete_attr; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Allowlisted token escaped in Base::set_autocomplete(). ?>
 					data-unique="<?php echo esc_attr( $this->aria_unique ); ?>">
 			</div>
 			<div class="srfm-error-wrap">

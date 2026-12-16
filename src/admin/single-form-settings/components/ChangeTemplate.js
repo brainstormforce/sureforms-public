@@ -502,6 +502,7 @@ const ChangeTemplate = () => {
 				presets={ library.themes }
 				onSelect={ openPreview }
 				requests={ library.requests }
+				showFestive={ false }
 			>
 				<p className="m-0 text-sm text-text-secondary">
 					{ __(

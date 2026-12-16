@@ -7,6 +7,7 @@
 
 namespace SRFM\Inc;
 
+use SRFM\Admin\Analytics;
 use SRFM\Inc\AI_Form_Builder\AI_Auth;
 use SRFM\Inc\AI_Form_Builder\AI_Form_Builder;
 use SRFM\Inc\AI_Form_Builder\Field_Mapping;
@@ -375,6 +376,18 @@ class Rest_Api {
 
 		// Save analytics data if provided.
 		if ( $analytics_data ) {
+			$analytics_data = is_array( $analytics_data ) ? $analytics_data : [];
+			$previous       = Helper::get_srfm_option( 'onboarding_analytics', [] );
+
+			// Setup finished after an earlier Exit or Skip: onboarding_completed
+			// was already sent with completed=no, so it goes again with this
+			// outcome. Without this the owner reads as "left setup" for good.
+			if ( is_array( $previous ) && ! empty( $previous )
+				&& empty( $previous['completed'] ) && ! empty( $analytics_data['completed'] ) ) {
+				$analytics_data['resumed'] = true;
+				Analytics::retrack( 'onboarding_completed' );
+			}
+
 			// Use Helper::update_srfm_option instead of update_option.
 			Helper::update_srfm_option( 'onboarding_analytics', $analytics_data );
 		}
@@ -1121,7 +1134,7 @@ class Rest_Api {
 		);
 	}
 	/**
-	 * Manage form lifecycle operations (trash, restore, delete).
+	 * Manage form lifecycle operations (trash, restore, delete, draft, publish).
 	 *
 	 * @param \WP_REST_Request $request Full details about the request.
 	 * @since 2.0.0
@@ -1213,6 +1226,27 @@ class Rest_Api {
 							[
 								'ID'          => $form_id,
 								'post_status' => 'draft',
+							]
+						);
+					}
+					break;
+
+				case 'publish':
+					if ( 'trash' === $post->post_status ) {
+						$errors[] = [
+							'form_id' => $form_id,
+							'error'   => __( 'Use the restore action to recover a trashed form before publishing it.', 'sureforms' ),
+						];
+					} elseif ( 'publish' === $post->post_status ) {
+						$errors[] = [
+							'form_id' => $form_id,
+							'error'   => __( 'This form is already published.', 'sureforms' ),
+						];
+					} else {
+						$result = wp_update_post(
+							[
+								'ID'          => $form_id,
+								'post_status' => 'publish',
 							]
 						);
 					}
@@ -1989,7 +2023,7 @@ class Rest_Api {
 						'action'   => [
 							'required'          => true,
 							'type'              => 'string',
-							'enum'              => [ 'trash', 'restore', 'delete', 'draft' ],
+							'enum'              => [ 'trash', 'restore', 'delete', 'draft', 'publish' ],
 							'sanitize_callback' => 'sanitize_text_field',
 						],
 					],

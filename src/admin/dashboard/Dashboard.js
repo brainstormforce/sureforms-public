@@ -1,4 +1,7 @@
 import GetStarted from './GetStarted';
+import GetStartedList from './GetStartedList';
+import FirstEntryQuestion from './FirstEntryQuestion';
+import ResumeSetup from './ResumeSetup';
 
 import { Container } from '@bsf/force-ui';
 import ExtendTab from './ExtendTab';
@@ -11,6 +14,8 @@ import FormsOverview from './FormsOverview';
 import AdminNotice from '../components/AdminNotice';
 import { cn } from '@Utils/Helpers';
 import { isFeatureEnabled } from '@Utils/features';
+// Holiday 2026: remove after the holiday season (see FestivePopup.js).
+import FestivePopup from './FestivePopup';
 
 export default () => {
 	const nav = <Header />;
@@ -22,9 +27,15 @@ export default () => {
 	// they stay, above everything else.
 	const hidePromotions = srfm_admin?.hide_promotions || false;
 
+	// Until the first form is built, published, tested and has a real entry,
+	// the Get started list takes the welcome card's place.
+	const showGetStartedList = Boolean( srfm_admin?.get_started?.show );
+
 	const leftSidebar = (
 		<>
-			<GetStarted />
+			<ResumeSetup />
+			<FirstEntryQuestion />
+			{ showGetStartedList ? <GetStartedList /> : <GetStarted /> }
 			{ /* The chart reads stored entries, through a route that is gone while Entries is off. */ }
 			{ isFeatureEnabled( 'entries' ) && <FormsOverview /> }
 			{ ! isProActive && isFirstFormCreated && <ExtendTab /> }
@@ -43,6 +54,8 @@ export default () => {
 
 	return (
 		<Container className="h-full" direction="column" gap={ 0 }>
+			{ /* Festive templates pop-up, December 1 to January 1. Holiday 2026: remove after the holiday season. */ }
+			<FestivePopup />
 			{ /* top banner */ }
 			{ /* nav */ }
 			{ nav }

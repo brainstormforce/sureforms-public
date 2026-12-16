@@ -335,6 +335,11 @@
 		"code": "EE"
 	},
 	{
+		"name": "Eswatini",
+		"dial_code": "+268",
+		"code": "SZ"
+	},
+	{
 		"name": "Ethiopia",
 		"dial_code": "+251",
 		"code": "ET"
@@ -495,7 +500,7 @@
 		"code": "ID"
 	},
 	{
-		"name": "Iran, Islamic Republic of Persian Gulf",
+		"name": "Iran, Islamic Republic of",
 		"dial_code": "+98",
 		"code": "IR"
 	},
@@ -560,12 +565,12 @@
 		"code": "KI"
 	},
 	{
-		"name": "Korea, Democratic People's Republic of Korea",
+		"name": "Korea, Democratic People's Republic of",
 		"dial_code": "+850",
 		"code": "KP"
 	},
 	{
-		"name": "Korea, Republic of South Korea",
+		"name": "Korea, Republic of",
 		"dial_code": "+82",
 		"code": "KR"
 	},
@@ -628,11 +633,6 @@
 		"name": "Macao",
 		"dial_code": "+853",
 		"code": "MO"
-	},
-	{
-		"name": "Macedonia",
-		"dial_code": "+389",
-		"code": "MK"
 	},
 	{
 		"name": "Madagascar",
@@ -800,6 +800,11 @@
 		"code": "NF"
 	},
 	{
+		"name": "North Macedonia",
+		"dial_code": "+389",
+		"code": "MK"
+	},
+	{
 		"name": "Northern Mariana Islands",
 		"dial_code": "+1670",
 		"code": "MP"
@@ -880,6 +885,11 @@
 		"code": "QA"
 	},
 	{
+		"name": "Reunion",
+		"dial_code": "+262",
+		"code": "RE"
+	},
+	{
 		"name": "Romania",
 		"dial_code": "+40",
 		"code": "RO"
@@ -893,11 +903,6 @@
 		"name": "Rwanda",
 		"dial_code": "+250",
 		"code": "RW"
-	},
-	{
-		"name": "Reunion",
-		"dial_code": "+262",
-		"code": "RE"
 	},
 	{
 		"name": "Saint Barthelemy",
@@ -1005,14 +1010,14 @@
 		"code": "ZA"
 	},
 	{
-		"name": "South Sudan",
-		"dial_code": "+211",
-		"code": "SS"
-	},
-	{
 		"name": "South Georgia and the South Sandwich Islands",
 		"dial_code": "+500",
 		"code": "GS"
+	},
+	{
+		"name": "South Sudan",
+		"dial_code": "+211",
+		"code": "SS"
 	},
 	{
 		"name": "Spain",
@@ -1038,11 +1043,6 @@
 		"name": "Svalbard and Jan Mayen",
 		"dial_code": "+47",
 		"code": "SJ"
-	},
-	{
-		"name": "Swaziland",
-		"dial_code": "+268",
-		"code": "SZ"
 	},
 	{
 		"name": "Sweden",
@@ -1110,7 +1110,7 @@
 		"code": "TN"
 	},
 	{
-		"name": "Turkey",
+		"name": "Türkiye",
 		"dial_code": "+90",
 		"code": "TR"
 	},
