@@ -50,6 +50,12 @@ trait Form_Field_Schema {
 			$attributes['defaultValue'] = sanitize_text_field( $field['defaultValue'] );
 		}
 
+		$width = $field['fieldWidth'] ?? null;
+		if ( is_numeric( $width ) && in_array( (float) $width, $this->field_widths(), true ) ) {
+			// Whole numbers are stored without decimals, as the editor does.
+			$attributes['fieldWidth'] = $width + 0;
+		}
+
 		$length     = absint( $field['textLength'] ?? 0 );
 		$length_key = [
 			'input'    => 'textLength',
@@ -60,6 +66,16 @@ trait Form_Field_Schema {
 		}
 
 		return $attributes;
+	}
+
+	/**
+	 * Field widths the editor offers and the form has styles for, in percent.
+	 *
+	 * @since x.x.x
+	 * @return array<int,float>
+	 */
+	protected function field_widths() {
+		return [ 25.0, 33.33, 50.0, 66.66, 75.0, 100.0 ];
 	}
 
 	/**
@@ -159,6 +175,11 @@ trait Form_Field_Schema {
 			'className'       => [
 				'type'        => 'string',
 				'description' => __( 'Additional CSS class(es) for the field wrapper. Space-separate multiple classes, e.g. "vk-0 highlight".', 'sureforms' ),
+			],
+			'fieldWidth'      => [
+				'type'        => 'number',
+				'description' => __( 'Width of the field in percent. Fields share a row while their widths add up to 100 or less, e.g. two fields of 50.', 'sureforms' ),
+				'enum'        => $this->field_widths(),
 			],
 			'slug'            => [
 				'type'        => 'string',

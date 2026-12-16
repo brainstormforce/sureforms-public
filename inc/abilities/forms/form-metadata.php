@@ -42,6 +42,14 @@ trait Form_Metadata {
 	protected $auto_delete_needs_days = false;
 
 	/**
+	 * The spam protection the last apply_metadata_overrides() call did not turn on because its keys are not set, or ''.
+	 *
+	 * @since x.x.x
+	 * @var string
+	 */
+	protected $spam_protection_needs_keys = '';
+
+	/**
 	 * Get the `formMetaData` properties shared by the create-form and update-form input schemas.
 	 *
 	 * @since x.x.x
@@ -250,6 +258,27 @@ trait Form_Metadata {
 				'type'        => 'string',
 				'description' => __( 'Custom CSS for the form.', 'sureforms' ),
 			],
+			'spamProtection'     => [
+				'type'        => 'string',
+				'description' => __( 'CAPTCHA shown on the form. All but "none" need their site key and secret key saved in the "security" global settings first.', 'sureforms' ),
+				'enum'        => array_merge( [ 'none' ], array_keys( $this->spam_protection_types() ) ),
+			],
+		];
+	}
+
+	/**
+	 * Spam protection choices, each with its stored type, reCAPTCHA version and the prefix of its keys in the security settings.
+	 *
+	 * @since x.x.x
+	 * @return array<string,array{0: string, 1: string, 2: string}>
+	 */
+	protected function spam_protection_types() {
+		return [
+			'recaptcha-v2-checkbox'  => [ 'g-recaptcha', 'v2-checkbox', 'srfm_v2_checkbox_' ],
+			'recaptcha-v2-invisible' => [ 'g-recaptcha', 'v2-invisible', 'srfm_v2_invisible_' ],
+			'recaptcha-v3'           => [ 'g-recaptcha', 'v3-reCAPTCHA', 'srfm_v3_' ],
+			'turnstile'              => [ 'cf-turnstile', 'none', 'srfm_cf_turnstile_' ],
+			'hcaptcha'               => [ 'hcaptcha', 'none', 'srfm_hcaptcha_' ],
 		];
 	}
 
@@ -264,6 +293,8 @@ trait Form_Metadata {
 	protected function apply_metadata_overrides( $post_metas, $meta_data ) {
 		$this->notifications_not_added = 0;
 		$this->auto_delete_needs_days  = false;
+
+		$this->spam_protection_needs_keys = '';
 
 		if ( empty( $meta_data ) ) {
 			return $post_metas;
@@ -556,6 +587,24 @@ trait Form_Metadata {
 			$post_metas['_srfm_form_custom_css'] = wp_strip_all_tags( Helper::get_string_value( $meta_data['formCustomCss'] ) );
 		}
 
+		// Spam protection. A CAPTCHA without its keys can refuse every submission, so it is not turned on.
+		$protection = Helper::get_string_value( $meta_data['spamProtection'] ?? '' );
+		$types      = $this->spam_protection_types();
+		if ( 'none' === $protection ) {
+			$post_metas['_srfm_captcha_security_type'] = 'none';
+			$post_metas['_srfm_form_recaptcha']        = 'none';
+		} elseif ( isset( $types[ $protection ] ) ) {
+			[ $type, $version, $prefix ] = $types[ $protection ];
+
+			$keys = Helper::get_array_value( get_option( 'srfm_security_settings_options', [] ) );
+			if ( '' === trim( Helper::get_string_value( $keys[ $prefix . 'site_key' ] ?? '' ) ) || '' === trim( Helper::get_string_value( $keys[ $prefix . 'secret_key' ] ?? '' ) ) ) {
+				$this->spam_protection_needs_keys = $protection;
+			} else {
+				$post_metas['_srfm_captcha_security_type'] = $type;
+				$post_metas['_srfm_form_recaptcha']        = $version;
+			}
+		}
+
 		return $post_metas;
 	}
 
@@ -658,6 +707,11 @@ trait Form_Metadata {
 
 		if ( $this->auto_delete_needs_days ) {
 			$settings['autoDeleteNotEnabled'] = __( 'Auto-delete needs autoDeleteEntriesDays of 1 or more.', 'sureforms' );
+		}
+
+		if ( '' !== $this->spam_protection_needs_keys ) {
+			/* translators: %s: spam protection type, such as "turnstile" */
+			$settings['spamProtectionNotChanged'] = sprintf( __( 'The site key and secret key of "%s" are not both saved, so the spam protection of this form was not changed. They are added under SureForms > Settings > Spam Protection.', 'sureforms' ), $this->spam_protection_needs_keys );
 		}
 
 		return $settings;
@@ -789,6 +843,18 @@ trait Form_Metadata {
 			}
 		}
 
+		$stored_protection = [
+			Helper::get_string_value( get_post_meta( $form_id, '_srfm_captcha_security_type', true ) ),
+			Helper::get_string_value( get_post_meta( $form_id, '_srfm_form_recaptcha', true ) ),
+		];
+
+		$spam_protection = 'none';
+		foreach ( $this->spam_protection_types() as $name => [ $type, $version ] ) {
+			if ( $type === $stored_protection[0] && ( 'g-recaptcha' !== $type || $version === $stored_protection[1] ) ) {
+				$spam_protection = $name;
+			}
+		}
+
 		return [
 			'general'            => [
 				'submitText'            => Helper::get_string_value( get_post_meta( $form_id, '_srfm_submit_button_text', true ) ),
@@ -820,6 +886,7 @@ trait Form_Metadata {
 			'emailNotifications' => $notifications,
 			'formRestriction'    => $restriction,
 			'formCustomCss'      => Helper::get_string_value( get_post_meta( $form_id, '_srfm_form_custom_css', true ) ),
+			'spamProtection'     => $spam_protection,
 		];
 	}
 }

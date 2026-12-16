@@ -222,6 +222,12 @@ const SetupInstructions = ( { mcpEndpointUrl } ) => {
 			</div>
 			<p className="text-xs text-text-tertiary m-0">
 				{ __(
+					"SureForms has its own MCP server, at the WP_API_URL above. Its tools are not listed on the MCP Adapter's default server.",
+					'sureforms'
+				) }
+			</p>
+			<p className="text-xs text-text-tertiary m-0">
+				{ __(
 					"WP_API_URL — your site's MCP endpoint. WP_API_USERNAME — your WordPress username. WP_API_PASSWORD — the application password you generated.",
 					'sureforms'
 				) }{ ' ' }

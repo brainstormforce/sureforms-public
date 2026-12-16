@@ -346,4 +346,142 @@ class Test_Update_Form extends TestCase {
 
 		$this->assertSame( 'C:\\forms', get_post( $form_id )->post_title );
 	}
+
+	/**
+	 * A form with a heading, a column holding a field, a dropdown and an address.
+	 *
+	 * @return int
+	 */
+	private function form_to_change() {
+		global $wpdb;
+
+		$form_id = wp_insert_post(
+			[
+				'post_type'    => SRFM_FORMS_POST_TYPE,
+				'post_status'  => 'publish',
+				'post_title'   => 'Change me',
+				'post_content' => '<!-- wp:heading --><h2>Details</h2><!-- /wp:heading -->'
+					. '<!-- wp:columns --><div class="wp-block-columns"><!-- wp:column --><div class="wp-block-column"><!-- wp:srfm/email {"block_id":"em000001","slug":"email","label":"Email","readOnly":true,"isConditionalLogic":true} /--></div><!-- /wp:column --></div><!-- /wp:columns -->'
+					. '<!-- wp:srfm/dropdown {"block_id":"dd000001","slug":"size","label":"Size","preselectedOptions":[1],"options":[{"label":"S"},{"label":"M"}]} /-->'
+					. '<!-- wp:srfm/address {"block_id":"ad000001","slug":"home","label":"Home"} --><!-- wp:srfm/input {"block_id":"st000001","slug":"street","label":"Street","fieldWidth":100} /--><!-- /wp:srfm/address -->'
+					. '<!-- wp:srfm/input {"block_id":"tw000001","slug":"twin","label":"One"} /--><!-- wp:srfm/input {"block_id":"tw000002","slug":"other","label":"Two"} /-->',
+			]
+		);
+
+		// Saving a form renames a repeated slug, so it is written past the save.
+		$content = str_replace( '"slug":"other"', '"slug":"twin"', get_post( $form_id )->post_content );
+		$wpdb->update( $wpdb->posts, [ 'post_content' => $content ], [ 'ID' => $form_id ] );
+		clean_post_cache( $form_id );
+
+		return $form_id;
+	}
+
+	/**
+	 * Changing a field touches only what was sent, and leaves the rest of the form alone.
+	 */
+	public function test_change_fields() {
+		$form_id = $this->form_to_change();
+		$before  = get_post( $form_id )->post_content;
+		$result  = $this->ability->execute(
+			[
+				'form_id'      => $form_id,
+				'updateFields' => [
+					[ 'slug' => 'email', 'required' => true, 'fieldWidth' => 50 ],
+					// Read as get-form gives it, so the spaces do not rename the field.
+					[ 'slug' => ' size ', 'label' => 'Shirt size' ],
+				],
+			]
+		);
+
+		$this->assertIsArray( $result );
+		$after = get_post( $form_id )->post_content;
+		$email = parse_blocks( $after )[1]['innerBlocks'][0]['innerBlocks'][0]['attrs'];
+		unset( $email['formId'] );
+		ksort( $email );
+		$this->assertSame(
+			[ 'block_id' => 'em000001', 'fieldWidth' => 50, 'isConditionalLogic' => true, 'label' => 'Email', 'readOnly' => true, 'required' => true, 'slug' => 'email' ],
+			$email
+		);
+		$size = parse_blocks( $after )[2]['attrs'];
+		$this->assertSame( [ 'dd000001', 'size', 'Shirt size', [ 1 ] ], [ $size['block_id'], $size['slug'], $size['label'], $size['preselectedOptions'] ?? null ] );
+		// The address, and everything before the email field, is as it was.
+		$address = static fn( $content ) => serialize_block( parse_blocks( preg_replace( '/,?"formId":\d+/', '', $content ) )[3] );
+		$this->assertSame( $address( $before ), $address( $after ) );
+		$this->assertSame( strstr( $before, '<!-- wp:srfm/email', true ), strstr( $after, '<!-- wp:srfm/email', true ) );
+	}
+
+	/**
+	 * Changing the options drops preselected positions; changing an address keeps its sub-fields and their ids.
+	 */
+	public function test_change_block() {
+		$form_id = $this->form_to_change();
+		$this->ability->execute(
+			[
+				'form_id'      => $form_id,
+				'updateFields' => [
+					[ 'slug' => 'size', 'fieldOptions' => [ [ 'label' => 'L' ], [ 'label' => 'XL' ] ] ],
+					[ 'slug' => 'home', 'required' => true ],
+				],
+			]
+		);
+
+		$blocks = parse_blocks( get_post( $form_id )->post_content );
+		$this->assertSame( [ 'L', 'XL' ], array_column( $blocks[2]['attrs']['options'], 'label' ) );
+		$this->assertArrayNotHasKey( 'preselectedOptions', $blocks[2]['attrs'] );
+		$this->assertCount( 1, $blocks[3]['innerBlocks'] );
+		$street = $blocks[3]['innerBlocks'][0]['attrs'];
+		$this->assertSame( [ 'st000001', 'Street', true ], [ $street['block_id'], $street['label'], $street['required'] ?? false ] );
+	}
+
+	/**
+	 * A change that cannot be made is refused, and nothing of the request is saved.
+	 *
+	 * @dataProvider refused_changes
+	 *
+	 * @param array<string,mixed> $input Input besides the form and title.
+	 * @param string              $says  Part of the message.
+	 */
+	public function test_refused_field_changes_save_nothing( $input, $says ) {
+		$form_id = $this->form_to_change();
+		$before  = get_post( $form_id )->post_content;
+		$result  = $this->ability->execute( [ 'form_id' => $form_id, 'title' => 'New title' ] + $input );
+
+		$this->assertInstanceOf( \WP_Error::class, $result );
+		$this->assertStringContainsString( $says, $result->get_error_message() );
+		$this->assertSame( [ 'Change me', $before ], [ get_post( $form_id )->post_title, get_post( $form_id )->post_content ] );
+	}
+
+	/**
+	 * Changes update-form refuses.
+	 *
+	 * @return array<string,array<int,mixed>>
+	 */
+	public static function refused_changes() {
+		$ok = [ 'slug' => 'email', 'required' => true ];
+		return [
+			'unknown slug'     => [ [ 'updateFields' => [ $ok, [ 'slug' => 'nope', 'required' => true ] ] ], 'email, size, home' ],
+			'no slug'          => [ [ 'updateFields' => [ [ 'required' => true ] ] ], 'no field with the slug' ],
+			'shared slug'      => [ [ 'updateFields' => [ [ 'slug' => 'twin', 'required' => true ] ] ], 'More than one field' ],
+			'other type'       => [ [ 'updateFields' => [ [ 'slug' => 'email', 'fieldType' => 'input' ] ] ], 'type of "email"' ],
+			'unknown property' => [ [ 'updateFields' => [ [ 'slug' => 'email', 'colour' => 'red' ] ] ], 'colour' ],
+			'wrong value'      => [ [ 'updateFields' => [ [ 'slug' => 'email', 'fieldWidth' => 40 ] ] ], 'fieldWidth' ],
+			'not an object'    => [ [ 'updateFields' => [ 'email' ] ], 'no field with the slug' ],
+			'with formFields'  => [ [ 'updateFields' => [ $ok ], 'formFields' => [ [ 'label' => 'A', 'fieldType' => 'input' ] ] ], 'not both' ],
+		];
+	}
+
+	/**
+	 * A width set through formFields is stored and read back; one left out stays.
+	 */
+	public function test_field_width_is_set_kept_and_read() {
+		$form_id = $this->form_to_change();
+		$width   = function ( $field ) use ( $form_id ) {
+			$this->ability->execute( [ 'form_id' => $form_id, 'formFields' => [ [ 'label' => 'Email', 'fieldType' => 'email', 'slug' => 'email' ] + $field ] ] );
+			return ( new \SRFM\Inc\Abilities\Forms\Get_Form() )->execute( [ 'form_id' => $form_id ] )['fields'][0]['fieldWidth'] ?? null;
+		};
+
+		$this->assertSame( 33.33, $width( [ 'fieldWidth' => 33.33 ] ) );
+		$this->assertSame( 33.33, $width( [] ) );
+		$this->assertSame( 50, $width( [ 'fieldWidth' => 50 ] ) );
+	}
 }

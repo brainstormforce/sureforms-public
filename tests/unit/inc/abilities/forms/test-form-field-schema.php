@@ -202,4 +202,20 @@ class Test_Form_Field_Schema extends TestCase {
 		$this->assertSame( 8, parse_blocks( $markup )[0]['attrs']['textLength'] );
 		$this->assertFalse( has_filter( 'srfm_ai_form_builder_modify_merged_attributes', [ $this->ability, 'add_text_settings' ] ) );
 	}
+
+	/**
+	 * Field widths are the ones the editor offers.
+	 */
+	public function test_field_widths() {
+		$ability = new \SRFM\Inc\Abilities\Forms\Create_Form();
+		$schema  = $ability->get_input_schema()['properties']['formFields']['items']['properties']['fieldWidth'];
+
+		$this->assertTrue( rest_validate_value_from_schema( 50, $schema ) );
+		$this->assertTrue( rest_validate_value_from_schema( 33.33, $schema ) );
+		$this->assertInstanceOf( \WP_Error::class, rest_validate_value_from_schema( 40, $schema ) );
+
+		$editor = file_get_contents( SRFM_DIR . 'src/blocks/blocks.js' );
+		preg_match( '/\[ ([\d., ]+) \]\.map\(\s*\( width \)/', $editor, $match );
+		$this->assertEqualsCanonicalizing( array_map( 'floatval', explode( ',', $match[1] ) ), $schema['enum'] );
+	}
 }

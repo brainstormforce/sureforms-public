@@ -43,6 +43,12 @@ Every ability registers this meta, read by AI agents such as ZIP AI to pick and 
 | `required_plugin` / `required_plugin_version` | `sureforms` / `SRFM_VER`. |
 | `mcp.public` | Always `false`: abilities are served by the SureForms MCP server, not the adapter's default server. |
 
+## MCP Server
+
+SureForms registers its own MCP server with the MCP Adapter at `https://example.com/wp-json/sureforms/v1/mcp`. Point the client at that URL. The abilities are intentionally not listed on the adapter's default server (`/wp-json/mcp/mcp-adapter-default-server`), so a client connected only there does not see them.
+
+The server exists while the MCP Adapter (or ZIP AI, which includes it) is active and the MCP server is switched on in SureForms > Settings > MCP, which also shows the ready-made client configuration.
+
 ---
 
 ## Forms Module
@@ -105,6 +111,7 @@ Every ability registers this meta, read by AI agents such as ZIP AI to pick and 
 - `isUnique` (boolean) — Unique value constraint
 - `textLength` (integer) — Max character length
 - `placeholder` (string), `className` (string)
+- `fieldWidth` (number) — Width in percent: `25`, `33.33`, `50`, `66.66`, `75` or `100`
 - `slug` (string) — Unique field slug; other fields refer to the field by it
 - Payment field only: `paymentType` (`one-time`, `subscription`, `both`), `amountType` (`fixed`, `variable`), `fixedAmount`, `minimumAmount` (floor for `variable`), `variableAmountField` (slug of a number field), `customerNameField` / `customerEmailField` (field slugs), `subscriptionPlan` `{name, interval, billingCycles}`, and for `both`: `oneTimeLabel`, `subscriptionLabel`, `defaultPaymentChoice`, `oneTime*` / `subscription*` amount settings. Amounts are in major currency units (e.g. `49.99`).
 
@@ -115,6 +122,7 @@ Every ability registers this meta, read by AI agents such as ZIP AI to pick and 
 - `emailNotifications` — array of the same objects plus `id` and `delete`. An item whose `id` matches a notification (from get-form) edits it, or deletes it with `delete: true`; an item without a known `id` adds a new notification, up to 20 per form. Adds past that are not made, and update-form's `deliverySettings.notificationsNotAdded` says how many
 - `formRestriction` — `{status, maxEntries, date, hours, minutes, meridiem, message, schedulingStatus, startDate, startHours, startMinutes, startMeridiem, schedulingNotStartedMessage, schedulingEndedMessage}`
 - `formCustomCss` — string
+- `spamProtection` — `none`, `recaptcha-v2-checkbox`, `recaptcha-v2-invisible`, `recaptcha-v3`, `turnstile` or `hcaptcha`. Without its site key and secret key in the security settings the form keeps what it had, and `deliverySettings.spamProtectionNotChanged` says so
 - `compliance` — `{enableCompliance, neverStoreEntries, autoDeleteEntries, autoDeleteEntriesDays}`
 - `instantForm` — `{instantForm, showTitle, bannerColor, useBannerColorAsBackground, formBackgroundColor, formWidth, formSlug}`
 - `styling` — `{submitAlignment}`
@@ -178,7 +186,8 @@ Every ability registers this meta, read by AI agents such as ZIP AI to pick and 
       { "id": 1, "status": true, "name": "Admin Notification", "emailTo": "{admin_email}", "emailReplyTo": "{admin_email}", "fromName": "{site_title}", "fromEmail": "{admin_email}", "emailCc": "", "emailBcc": "", "subject": "New Form Submission", "emailBody": "{all_data}" }
     ],
     "formRestriction": { "status": false, "maxEntries": 0, "schedulingStatus": false },
-    "formCustomCss": ""
+    "formCustomCss": "",
+    "spamProtection": "none"
   },
   "shortcode": "[sureforms id=\"123\"]"
 }
@@ -198,7 +207,8 @@ Every ability registers this meta, read by AI agents such as ZIP AI to pick and 
 | `form_id` | integer | **Yes** | Form ID |
 | `title` | string | No | New form title |
 | `status` | string | No | Enum: `publish`, `draft`, `private`, `trash` |
-| `formFields` | array | No | Replaces all fields; same field definitions as create-form |
+| `updateFields` | array | No | Changes to existing fields: `[{"slug": "email", "required": true, "fieldWidth": 50}]`. Each item has the field's `slug` from get-form and only the properties to change. The fields keep their place and block ids, and the rest of the form is untouched. If any item is invalid, nothing is saved. Not together with `formFields` |
+| `formFields` | array | No | Replaces all fields, to add, remove or reorder them; same field definitions as create-form |
 | `formMetaData` | object | No | Same schema as create-form; only the keys sent change |
 
 **Output:**

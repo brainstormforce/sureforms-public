@@ -760,4 +760,34 @@ class Test_Form_Metadata extends TestCase {
 		$this->assertFalse( $auto_delete( [ 'autoDeleteEntriesDays' => '0' ] ) );
 		$this->assertTrue( $auto_delete( [ 'autoDeleteEntriesDays' => '30' ] ) );
 	}
+
+	/**
+	 * Spam protection is turned on only with both of its keys, and can always be turned off.
+	 */
+	public function test_spam_protection_types() {
+		foreach ( $this->call( 'spam_protection_types' ) as $name => [ $type, $version, $prefix ] ) {
+			$form_id = wp_insert_post( [ 'post_type' => SRFM_FORMS_POST_TYPE, 'post_status' => 'publish' ] );
+			$keys    = [ $prefix . 'site_key' => 'site', $prefix . 'secret_key' => 'secret' ];
+			foreach ( [ [], [ $prefix . 'site_key' => 'site' ], [ $prefix . 'secret_key' => 'secret' ], [ $prefix . 'secret_key' => ' ' ] + $keys ] as $missing ) {
+				update_option( 'srfm_security_settings_options', $missing );
+				$this->assertSame( [], $this->overrides( [], [ 'spamProtection' => $name ] ), $name );
+				$this->assertStringContainsString( $name, $this->call( 'delivery_settings', $form_id )['spamProtectionNotChanged'] );
+			}
+
+			update_option( 'srfm_security_settings_options', $keys );
+			$metas = $this->overrides( [], [ 'spamProtection' => $name ] );
+			$this->assertSame( [ $type, $version ], [ $metas['_srfm_captcha_security_type'], $metas['_srfm_form_recaptcha'] ] );
+			$this->assertArrayNotHasKey( 'spamProtectionNotChanged', $this->call( 'delivery_settings', $form_id ) );
+
+			foreach ( $metas as $key => $value ) {
+				update_post_meta( $form_id, $key, $value );
+			}
+			$this->assertSame( $name, $this->call( 'read_form_metadata', $form_id )['spamProtection'] );
+		}
+
+		delete_option( 'srfm_security_settings_options' );
+		$this->assertSame( 'none', $this->overrides( [], [ 'spamProtection' => 'none' ] )['_srfm_captcha_security_type'] );
+		$this->assertSame( [], $this->overrides( [], [ 'spamProtection' => 'unknown' ] ) );
+		$this->assertSame( 'none', $this->call( 'read_form_metadata', wp_insert_post( [ 'post_type' => SRFM_FORMS_POST_TYPE ] ) )['spamProtection'] );
+	}
 }

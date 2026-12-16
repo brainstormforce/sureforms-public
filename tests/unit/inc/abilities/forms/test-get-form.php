@@ -266,7 +266,7 @@ class Test_Get_Form extends TestCase {
 		$this->assertSame( 'Red', $fields[0]['fieldOptions'][0]['optionTitle'] );
 		$this->assertArrayNotHasKey( 'block_id', $fields[0] );
 		// A value the input would reject, and an attribute it does not know, are left out.
-		$this->assertSame( [ 'type', 'label', 'slug', 'required' ], array_keys( $fields[1] ) );
+		$this->assertSame( [ 'type', 'label', 'slug', 'required', 'fieldWidth' ], array_keys( $fields[1] ) );
 	}
 
 	/**
@@ -318,7 +318,8 @@ class Test_Get_Form extends TestCase {
 		$this->assertSame( [ true, null ], [ $first[1]['isUnique'] ?? null, $first[1]['textLength'] ?? null ] );
 		$this->assertSame( 200, $first[2]['textLength'] ?? null );
 		$this->assertStringContainsString( '"maxLength":200', $content );
-		$this->assertSame( $first, $second );
+		// The order of a field's properties carries no meaning.
+		$this->assertEquals( $first, $second );
 		$this->assertFalse( has_filter( 'srfm_ai_form_builder_modify_merged_attributes' ) );
 	}
 
