@@ -401,7 +401,7 @@ export default ( props ) => {
 		}
 	}, [ showGenerateTip ] );
 
-	// Prefill prompt when coming from WordPress dashboard widget.
+	// Prefill the prompt passed in from the URL.
 	useEffect( () => {
 		if ( ! prefilledPrompt ) {
 			return;

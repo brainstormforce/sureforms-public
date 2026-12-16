@@ -347,41 +347,67 @@ class Test_Admin extends TestCase {
 	}
 
 	/**
-	 * Test maybe_register_dashboard_widget wires the AI quick draft widget onto wp_dashboard_setup.
-	 *
-	 * For a capable user it always hooks register_ai_dashboard_widget; with no logged-in user the
-	 * capability check short-circuits and nothing is wired (the early-return path).
+	 * With a recent entry on the site, the recent-entries widget is wired onto
+	 * wp_dashboard_setup, except without the capability or while promotions are hidden.
 	 *
 	 * @since 2.12.1
 	 */
 	public function test_maybe_register_dashboard_widget() {
 		$admin = Admin::get_instance();
 
-		// Capable user: the AI widget hook is wired onto wp_dashboard_setup.
-		$user_id = wp_insert_user(
+		$form_id  = (int) wp_insert_post(
+			[
+				'post_type'   => SRFM_FORMS_POST_TYPE,
+				'post_status' => 'publish',
+				'post_title'  => 'Widget Form',
+			]
+		);
+		$entry_id = (int) \SRFM\Inc\Database\Tables\Entries::add(
+			[
+				'form_id'   => $form_id,
+				'form_data' => [ 'srfm-text-lbl-abc' => 'value' ],
+			]
+		);
+		$user_id  = wp_insert_user(
 			[
 				'user_login' => 'srfm_admin_' . uniqid(),
 				'user_pass'  => 'password',
 				'role'       => 'administrator',
 			]
 		);
-		wp_set_current_user( $user_id );
 
-		remove_action( 'wp_dashboard_setup', [ $admin, 'register_ai_dashboard_widget' ] );
-		$this->assertNull( $admin->maybe_register_dashboard_widget() );
-		$this->assertNotFalse(
-			has_action( 'wp_dashboard_setup', [ $admin, 'register_ai_dashboard_widget' ] ),
-			'AI quick draft widget should hook onto wp_dashboard_setup for capable users.'
-		);
+		try {
+			$this->assertGreaterThan( 0, $entry_id, 'The widget needs a recent entry.' );
+			remove_action( 'wp_dashboard_setup', [ $admin, 'register_dashboard_widget' ] );
 
-		// No user: the capability gate short-circuits and nothing is wired.
-		wp_set_current_user( 0 );
-		remove_action( 'wp_dashboard_setup', [ $admin, 'register_ai_dashboard_widget' ] );
-		$this->assertNull( $admin->maybe_register_dashboard_widget() );
-		$this->assertFalse(
-			has_action( 'wp_dashboard_setup', [ $admin, 'register_ai_dashboard_widget' ] ),
-			'No widget should be wired when the capability check fails.'
-		);
+			wp_set_current_user( 0 );
+			$admin->maybe_register_dashboard_widget();
+			$this->assertFalse(
+				has_action( 'wp_dashboard_setup', [ $admin, 'register_dashboard_widget' ] ),
+				'No widget should be wired when the capability check fails.'
+			);
+
+			wp_set_current_user( $user_id );
+			add_filter( 'srfm_hide_promotions', '__return_true' );
+			$admin->maybe_register_dashboard_widget();
+			remove_filter( 'srfm_hide_promotions', '__return_true' );
+			$this->assertFalse(
+				has_action( 'wp_dashboard_setup', [ $admin, 'register_dashboard_widget' ] ),
+				'No widget should be wired while promotions are hidden.'
+			);
+
+			$admin->maybe_register_dashboard_widget();
+			$this->assertNotFalse(
+				has_action( 'wp_dashboard_setup', [ $admin, 'register_dashboard_widget' ] ),
+				'Recent entries widget should hook onto wp_dashboard_setup for capable users.'
+			);
+		} finally {
+			remove_filter( 'srfm_hide_promotions', '__return_true' );
+			remove_action( 'wp_dashboard_setup', [ $admin, 'register_dashboard_widget' ] );
+			\SRFM\Inc\Database\Tables\Entries::delete( $entry_id );
+			wp_delete_post( $form_id, true );
+			wp_set_current_user( 0 );
+		}
 	}
 
 	/**
@@ -404,140 +430,6 @@ class Test_Admin extends TestCase {
 			$wp_meta_boxes['dashboard']['normal']['high'],
 			'Recent entries widget should be registered with the sureforms_recent_entries id.'
 		);
-	}
-
-	/**
-	 * Test register_ai_dashboard_widget registers the AI quick draft widget into $wp_meta_boxes.
-	 *
-	 * @since 2.12.1
-	 */
-	public function test_register_ai_dashboard_widget() {
-		require_once ABSPATH . 'wp-admin/includes/template.php';
-		require_once ABSPATH . 'wp-admin/includes/dashboard.php';
-
-		$admin = Admin::get_instance();
-		set_current_screen( 'dashboard' );
-
-		$admin->register_ai_dashboard_widget();
-
-		global $wp_meta_boxes;
-		$this->assertArrayHasKey(
-			'sureforms_ai_quick_draft',
-			$wp_meta_boxes['dashboard']['normal']['high'],
-			'AI dashboard widget should be registered with the sureforms_ai_quick_draft id.'
-		);
-	}
-
-	/**
-	 * Test render_ai_dashboard_widget outputs the AI quick draft widget markup.
-	 *
-	 * @since 2.12.1
-	 */
-	public function test_render_ai_dashboard_widget() {
-		$admin = Admin::get_instance();
-
-		ob_start();
-		$admin->render_ai_dashboard_widget();
-		$output = ob_get_clean();
-
-		$this->assertStringContainsString( 'srfm-ai-dashboard-widget', $output, 'Widget should render its wrapper.' );
-		$this->assertStringContainsString( 'srfm-ai-dashboard-prompt', $output, 'Widget should render the prompt field.' );
-		$this->assertStringContainsString( 'srfm-ai-dashboard-generate', $output, 'Widget should render the generate button.' );
-	}
-
-	/**
-	 * Test enqueue_ai_dashboard_widget_assets enqueues the widget script only on the dashboard.
-	 *
-	 * Asserts the gate (no enqueue outside index.php) and that, on the dashboard for a capable user,
-	 * the script is enqueued with its localized config — instead of grepping the method source.
-	 *
-	 * @since 2.12.1
-	 */
-	public function test_enqueue_ai_dashboard_widget_assets() {
-		$admin = Admin::get_instance();
-
-		$user_id = wp_insert_user(
-			[
-				'user_login' => 'srfm_admin_' . uniqid(),
-				'user_pass'  => 'password',
-				'role'       => 'administrator',
-			]
-		);
-		wp_set_current_user( $user_id );
-
-		// Not the dashboard: nothing should be enqueued.
-		wp_dequeue_script( 'srfm-ai-dashboard-widget' );
-		wp_deregister_script( 'srfm-ai-dashboard-widget' );
-		$admin->enqueue_ai_dashboard_widget_assets( 'edit.php' );
-		$this->assertFalse(
-			wp_script_is( 'srfm-ai-dashboard-widget', 'enqueued' ),
-			'Widget script should not load outside the dashboard.'
-		);
-
-		// Dashboard + capable user: the script is enqueued with its localized config.
-		$admin->enqueue_ai_dashboard_widget_assets( 'index.php' );
-		$this->assertTrue(
-			wp_script_is( 'srfm-ai-dashboard-widget', 'enqueued' ),
-			'Widget script should be enqueued on the dashboard for capable users.'
-		);
-		$data = wp_scripts()->get_data( 'srfm-ai-dashboard-widget', 'data' );
-		$this->assertStringContainsString(
-			'srfmAiDashboardWidget',
-			(string) $data,
-			'Localized config object should be attached to the widget script.'
-		);
-	}
-
-	/**
-	 * Test track_ai_widget_usage increments the usage counter for a valid, capable request.
-	 *
-	 * The handler ends in wp_send_json_success() (which calls wp_die), so the wp_die handlers are
-	 * filtered to throw WPDieException — letting the runner survive while we assert the side effect
-	 * (the incremented counter) rather than grepping the method source.
-	 *
-	 * @since 2.12.1
-	 */
-	public function test_track_ai_widget_usage() {
-		$admin = Admin::get_instance();
-
-		$user_id = wp_insert_user(
-			[
-				'user_login' => 'srfm_admin_' . uniqid(),
-				'user_pass'  => 'password',
-				'role'       => 'administrator',
-			]
-		);
-		wp_set_current_user( $user_id );
-
-		$_POST['nonce']    = wp_create_nonce( 'srfm_ai_widget_usage' );
-		$_REQUEST['nonce'] = $_POST['nonce'];
-
-		$before = (int) Helper::get_srfm_option( 'ai_dashboard_widget_uses', 0 );
-
-		// wp_send_json_success() terminates via wp_die(); make the handlers throw so the test runner
-		// survives and we can assert behavior after the call.
-		$throw_handler = static function () {
-			return static function () {
-				throw new \WPDieException( 'srfm_test_die' );
-			};
-		};
-		add_filter( 'wp_die_ajax_handler', $throw_handler );
-		add_filter( 'wp_die_handler', $throw_handler );
-
-		ob_start();
-		try {
-			$admin->track_ai_widget_usage();
-		} catch ( \WPDieException $e ) {
-			// Expected — the handler exits via wp_send_json_success().
-		} finally {
-			ob_end_clean();
-			remove_filter( 'wp_die_ajax_handler', $throw_handler );
-			remove_filter( 'wp_die_handler', $throw_handler );
-			unset( $_POST['nonce'], $_REQUEST['nonce'] );
-		}
-
-		$after = (int) Helper::get_srfm_option( 'ai_dashboard_widget_uses', 0 );
-		$this->assertSame( $before + 1, $after, 'Usage tracking must increment the ai_dashboard_widget_uses counter.' );
 	}
 
 	/**
@@ -3884,74 +3776,6 @@ class Test_Getting_Started_Notice extends TestCase {
 			if ( ! is_wp_error( $admin_user ) ) {
 				wp_delete_user( (int) $admin_user );
 			}
-		}
-	}
-
-	/**
-	 * While promotions are hidden, neither the AI Quick Draft nor the recent-entries
-	 * widget is wired onto wp_dashboard_setup. The control run shows the AI widget
-	 * is wired otherwise.
-	 */
-	public function test_maybe_register_dashboard_widget_skipped_when_promotions_hidden() {
-		$admin   = Admin::get_instance();
-		$user_id = wp_insert_user(
-			[
-				'user_login' => 'srfm_df_widget_' . uniqid(),
-				'user_pass'  => 'password',
-				'role'       => 'administrator',
-			]
-		);
-		wp_set_current_user( $user_id );
-
-		try {
-			remove_action( 'wp_dashboard_setup', [ $admin, 'register_ai_dashboard_widget' ] );
-			remove_action( 'wp_dashboard_setup', [ $admin, 'register_dashboard_widget' ] );
-
-			add_filter( 'srfm_hide_promotions', '__return_true' );
-			$admin->maybe_register_dashboard_widget();
-			remove_filter( 'srfm_hide_promotions', '__return_true' );
-
-			$this->assertFalse( has_action( 'wp_dashboard_setup', [ $admin, 'register_ai_dashboard_widget' ] ), 'AI Quick Draft must not be wired.' );
-			$this->assertFalse( has_action( 'wp_dashboard_setup', [ $admin, 'register_dashboard_widget' ] ), 'Recent entries must not be wired.' );
-
-			$admin->maybe_register_dashboard_widget();
-			$this->assertNotFalse( has_action( 'wp_dashboard_setup', [ $admin, 'register_ai_dashboard_widget' ] ), 'Control: wired by default.' );
-		} finally {
-			remove_action( 'wp_dashboard_setup', [ $admin, 'register_ai_dashboard_widget' ] );
-			remove_action( 'wp_dashboard_setup', [ $admin, 'register_dashboard_widget' ] );
-			wp_set_current_user( 0 );
-		}
-	}
-
-	/**
-	 * While promotions are hidden, the AI Quick Draft script is not enqueued.
-	 */
-	public function test_enqueue_ai_dashboard_widget_assets_skipped_when_promotions_hidden() {
-		$admin   = Admin::get_instance();
-		$user_id = wp_insert_user(
-			[
-				'user_login' => 'srfm_df_ai_' . uniqid(),
-				'user_pass'  => 'password',
-				'role'       => 'administrator',
-			]
-		);
-		wp_set_current_user( $user_id );
-
-		try {
-			wp_dequeue_script( 'srfm-ai-dashboard-widget' );
-			wp_deregister_script( 'srfm-ai-dashboard-widget' );
-
-			add_filter( 'srfm_hide_promotions', '__return_true' );
-			$admin->enqueue_ai_dashboard_widget_assets( 'index.php' );
-			remove_filter( 'srfm_hide_promotions', '__return_true' );
-			$this->assertFalse( wp_script_is( 'srfm-ai-dashboard-widget', 'enqueued' ) );
-
-			$admin->enqueue_ai_dashboard_widget_assets( 'index.php' );
-			$this->assertTrue( wp_script_is( 'srfm-ai-dashboard-widget', 'enqueued' ), 'Control: enqueued by default.' );
-		} finally {
-			wp_dequeue_script( 'srfm-ai-dashboard-widget' );
-			wp_deregister_script( 'srfm-ai-dashboard-widget' );
-			wp_set_current_user( 0 );
 		}
 	}
 
