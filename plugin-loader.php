@@ -185,7 +185,7 @@ class Plugin_Loader {
 	 * Suggest privacy policy text for the phone field's country lookup.
 	 *
 	 * @return void
-	 * @since 2.14.7
+	 * @since 2.14.6
 	 */
 	public function add_privacy_policy_content() {
 		if ( ! function_exists( 'wp_add_privacy_policy_content' ) ) {

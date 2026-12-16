@@ -1249,7 +1249,7 @@ class Front_End {
 	 *
 	 * @param bool  $is_configured Whether a payment gateway is configured.
 	 * @param mixed $settings      Settings; `block_data.block_name` names the block being rendered.
-	 * @since 2.14.7
+	 * @since 2.14.6
 	 * @return bool
 	 */
 	public function keep_payment_block_in_conversational_forms( $is_configured, $settings ) {

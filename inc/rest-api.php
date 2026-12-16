@@ -95,7 +95,7 @@ class Rest_Api {
 	 * the hourly cap inside Helper::get_geo_country().
 	 *
 	 * @since 2.11.1
-	 * @since 2.14.7 Returns `remember`, false when the visitor has not consented to 'preferences'.
+	 * @since 2.14.6 Returns `remember`, false when the visitor has not consented to 'preferences'.
 	 * @return \WP_REST_Response
 	 */
 	public function get_geo_country() {

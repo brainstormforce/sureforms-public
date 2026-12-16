@@ -56,7 +56,7 @@ let srfmFormInstanceCounter = 0;
  * payment method. Conditional logic can hide the block, which releases the button.
  * Only a button disabled here is released, never one a submission is holding.
  *
- * @since 2.14.7
+ * @since 2.14.6
  *
  * @param {HTMLFormElement} form - The form element.
  * @return {boolean} Whether the form is blocked.

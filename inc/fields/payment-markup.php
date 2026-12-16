@@ -929,7 +929,7 @@ class Payment_Markup extends Base {
 	 * it is visible, and Front_End::validate_payment_fields() rejects the submission.
 	 *
 	 * @return string Notice markup.
-	 * @since 2.14.7
+	 * @since 2.14.6
 	 */
 	private function render_unavailable_notice() {
 		// Gateway scripts, SureForms Pro's included, expect a payment input inside every
