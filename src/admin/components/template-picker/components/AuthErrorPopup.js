@@ -2,6 +2,7 @@ import { __ } from '@wordpress/i18n';
 import ICONS from './icons';
 import Header from './Header.js';
 import { Button, Container, Label } from '@bsf/force-ui';
+import { getAdminUrl } from '@Utils/admin-url';
 
 export const AuthErrorPopup = ( { initiateAuth } ) => {
 	return (
@@ -64,7 +65,7 @@ export const AuthErrorPopup = ( { initiateAuth } ) => {
 							className="text-sm font-semibold"
 							onClick={ () => {
 								window.location.href =
-									'/wp-admin/admin.php?page=sureforms_menu';
+									getAdminUrl( 'admin.php?page=sureforms_menu' );
 							} }
 						>
 							{ __( 'Exit to Dashboard', 'sureforms' ) }
