@@ -2,8 +2,7 @@
  * Festive templates pop-up on the SureForms dashboard, December 1 to 31, 2026.
  *
  * Opens on each dashboard visit until the user acts on it: closing it, or
- * opening the template library from it, retires it and the festive admin
- * notice for good. While
+ * opening the template library from it, retires it for good. While
  * Admin::FESTIVE_POPUP_TESTING is on in PHP it opens on every visit instead.
  *
  * Holiday 2026: remove after the holiday season (see Admin::FESTIVE_NOTICE_ID in
@@ -18,7 +17,7 @@ import { ArrowRight, Sparkles } from 'lucide-react';
 
 const NOTICE_ID = 'srfm-festive-notice-2026';
 
-// The festive notice's snow and string of lights, drawn behind the cards.
+// Snow and a string of lights, drawn behind the cards.
 const SNOW =
 	"url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 530 530' fill='none' stroke='%23fff' stroke-width='1.15' stroke-linecap='round'%3E%3Cdefs%3E%3Cpath id='a' d='M0 0V-10M0-5.6l-2.9-2.9M0-5.6l2.9-2.9M0-2.6l-1.6-1.6M0-2.6l1.6-1.6'/%3E%3Cg id='f'%3E%3Cuse href='%23a'/%3E%3Cuse href='%23a' transform='rotate(60)'/%3E%3Cuse href='%23a' transform='rotate(120)'/%3E%3Cuse href='%23a' transform='rotate(180)'/%3E%3Cuse href='%23a' transform='rotate(240)'/%3E%3Cuse href='%23a' transform='rotate(300)'/%3E%3C/g%3E%3C/defs%3E%3Cuse href='%23f' transform='translate(64 88) rotate(12) scale(1.3)' opacity='0.6'/%3E%3Cuse href='%23f' transform='translate(338 52) rotate(34) scale(0.95)' opacity='0.42'/%3E%3Cuse href='%23f' transform='translate(452 246) rotate(5) scale(1.15)' opacity='0.5'/%3E%3Cuse href='%23f' transform='translate(188 318) rotate(48) scale(1.0)' opacity='0.44'/%3E%3Cuse href='%23f' transform='translate(96 470) rotate(22) scale(0.9)' opacity='0.38'/%3E%3Cuse href='%23f' transform='translate(372 438) rotate(15) scale(1.25)' opacity='0.55'/%3E%3C/svg%3E\") 0 0/530px 530px";
 const LIGHTS =
@@ -28,7 +27,7 @@ const LIGHTS =
  * Tell the server what happened, through the shared notice-response endpoint.
  * Closing also retires the pop-up there, unless it is being tested.
  *
- * @param {string} button Button name, as listed for the festive notice in PHP.
+ * @param {string} button Button name, as listed for the festive pop-up in PHP.
  */
 const record = ( button ) => {
 	const ajaxUrl = window.srfm_admin?.ajax_url;
