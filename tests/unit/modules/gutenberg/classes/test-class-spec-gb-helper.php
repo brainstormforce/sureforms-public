@@ -127,6 +127,37 @@ class Test_Class_Spec_Gb_Helper extends TestCase {
 	}
 
 	/**
+	 * The `init` callback loads defaults for every block the CSS builders read.
+	 */
+	public function test_init_block_attributes_loads_every_css_block(): void {
+		Spec_Gb_Helper::$block_list = null;
+
+		Spec_Gb_Helper::init_block_attributes();
+
+		foreach ( array_keys( self::COLOUR_ATTR ) as $block ) {
+			$this->assertNotEmpty( Spec_Gb_Helper::$block_list[ $block ]['attributes'], $block );
+		}
+	}
+
+	/**
+	 * Before the `init` callback, the accessor loads the list itself.
+	 */
+	public function test_get_block_defaults_loads_list_before_init_callback(): void {
+		$expected = Spec_Gb_Helper::$block_list['srfm/image']['attributes'];
+
+		Spec_Gb_Helper::$block_list = null;
+
+		$this->assertSame( $expected, Spec_Gb_Helper::get_block_defaults( 'srfm/image' ) );
+	}
+
+	/**
+	 * A block with no registered defaults gets an empty array, never null.
+	 */
+	public function test_get_block_defaults_unknown_block_is_empty_array(): void {
+		$this->assertSame( [], Spec_Gb_Helper::get_block_defaults( 'srfm/not-a-block' ) );
+	}
+
+	/**
 	 * An object where a colour string is expected emits neither its keys nor its values.
 	 *
 	 * @dataProvider colour_attr_provider

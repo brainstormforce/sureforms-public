@@ -11,6 +11,43 @@ use SRFM\Inc\Fields\Payment_Markup;
 class Test_Payment_Markup extends TestCase {
 
 	/**
+	 * Form ID and user ID to delete after the test.
+	 *
+	 * @var array<int,int>
+	 */
+	private $fixtures = [];
+
+	protected function tear_down() {
+		remove_filter( 'srfm_payment_methods_registry', [ $this, 'disconnect_stripe' ] );
+		remove_filter( 'srfm_payment_methods_registry', [ $this, 'connect_stripe' ] );
+		wp_set_current_user( 0 );
+		if ( $this->fixtures ) {
+			wp_delete_post( $this->fixtures[0], true );
+			wp_delete_user( $this->fixtures[1] );
+			$this->fixtures = [];
+		}
+		parent::tear_down();
+	}
+
+	/**
+	 * @param array<string,mixed> $methods Registered methods.
+	 * @return array<string,mixed>
+	 */
+	public function disconnect_stripe( $methods ) {
+		$methods['stripe']['enabled'] = false;
+		return $methods;
+	}
+
+	/**
+	 * @param array<string,mixed> $methods Registered methods.
+	 * @return array<string,mixed>
+	 */
+	public function connect_stripe( $methods ) {
+		$methods['stripe']['enabled'] = true;
+		return $methods;
+	}
+
+	/**
 	 * Test validate_payment_requirements returns false when customer email field is empty.
 	 */
 	public function test_validate_payment_requirements_fails_without_email() {
@@ -87,7 +124,7 @@ class Test_Payment_Markup extends TestCase {
 	}
 
 	/**
-	 * Test markup returns empty string when no payment methods are registered (Stripe not connected).
+	 * With no connected payment method the block renders a notice, not a payment field.
 	 */
 	public function test_markup() {
 		$attributes = [
@@ -117,12 +154,73 @@ class Test_Payment_Markup extends TestCase {
 			'errorMsg'            => '',
 		];
 
-		$payment = new Payment_Markup( $attributes );
-		$markup  = $payment->markup();
+		add_filter( 'srfm_payment_methods_registry', [ $this, 'disconnect_stripe' ] );
+		$markup = ( new Payment_Markup( $attributes ) )->markup();
 
-		// Stripe is not connected in unit test environment, so no payment methods
-		// are registered and markup() returns an empty string early.
-		$this->assertSame( '', $markup );
+		$this->assertStringContainsString( 'data-payment-available="0"', $markup );
+		$this->assertStringContainsString( 'data-block-id="pay003"', $markup );
+		$this->assertStringContainsString( 'srfm-payment-unavailable', $markup );
+		$this->assertStringContainsString( 'id="srfm-payment-notice-pay003"', $markup );
+		$this->assertStringContainsString( 'Payment gateways are not configured. Please contact the site administrator.', $markup );
+
+		// Gateway scripts look up `srfm-payment-block` and read its input.
+		$this->assertDoesNotMatchRegularExpression( '/[" ]srfm-payment-block[" ]/', $markup );
+		$this->assertStringNotContainsString( 'srfm-payment-input', $markup );
+
+		// validation.js reads the first input of every `srfm-block-single`.
+		$this->assertStringContainsString( '<input type="hidden">', $markup );
+
+		// Visitors are never sent to wp-admin.
+		$this->assertStringNotContainsString( '<a ', $markup );
+	}
+
+	/**
+	 * Admins get a link to whichever place fixes the form: payment settings when the
+	 * site has no connected method, the form editor when this block just lacks one.
+	 */
+	public function test_markup_unavailable_notice_links_admin_to_the_fix() {
+		$form_id = wp_insert_post(
+			[
+				'post_title'  => 'Payment Form',
+				'post_type'   => SRFM_FORMS_POST_TYPE,
+				'post_status' => 'publish',
+			]
+		);
+		$admin   = wp_insert_user(
+			[
+				'user_login' => 'srfm_pay_admin',
+				'user_pass'  => wp_generate_password(),
+				'role'       => 'administrator',
+			]
+		);
+		$this->fixtures = [ $form_id, $admin ];
+		wp_set_current_user( $admin );
+
+		$attributes = [
+			'block_id'           => 'pay004',
+			'formId'             => (string) $form_id,
+			'customerEmailField' => 'email-field',
+			'paymentMethods'     => [ 'not-connected' ],
+		];
+
+		add_filter( 'srfm_payment_methods_registry', [ $this, 'disconnect_stripe' ] );
+		$markup = ( new Payment_Markup( $attributes ) )->markup();
+		remove_filter( 'srfm_payment_methods_registry', [ $this, 'disconnect_stripe' ] );
+		$this->assertStringContainsString( 'Configure payment gateway', $markup );
+		$this->assertStringNotContainsString( 'Please contact the site administrator', $markup );
+		$this->assertStringContainsString( 'tab=payments-settings', $markup );
+
+		add_filter( 'srfm_payment_methods_registry', [ $this, 'connect_stripe' ] );
+		$markup = ( new Payment_Markup( $attributes ) )->markup();
+		// A block that was never saved in the editor carries form ID 0.
+		$unsaved = ( new Payment_Markup( array_merge( $attributes, [ 'formId' => '0' ] ) ) )->markup();
+
+		$this->assertStringContainsString( 'tab=payments-settings', $unsaved );
+		$this->assertStringNotContainsString( 'post.php', $unsaved );
+
+		$this->assertStringContainsString( 'post.php?post=' . $form_id, $markup );
+		$this->assertStringNotContainsString( 'tab=payments-settings', $markup );
+
 	}
 
 	/**

@@ -328,7 +328,7 @@ class AI_Helper {
 	/**
 	 * Get the account_ref of the connected SureForms account.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.6
 	 * @return string The account_ref (UUID v4), or an empty string when the site
 	 *                is not connected or was connected before account_ref existed.
 	 */
@@ -349,7 +349,7 @@ class AI_Helper {
 	 * Only a stored, well-formed account_ref counts: the account tier accepts
 	 * nothing else.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.6
 	 * @return bool
 	 */
 	public static function is_account_connected() {
@@ -360,7 +360,7 @@ class AI_Helper {
 	 * Check whether a value is a well-formed account_ref (UUID v4).
 	 *
 	 * @param mixed $value Value to check.
-	 * @since x.x.x
+	 * @since 2.14.6
 	 * @return bool
 	 */
 	public static function is_valid_account_ref( $value ) {
@@ -376,7 +376,7 @@ class AI_Helper {
 	 * credits service rejected. Such a site has to reconnect. An active Pro license
 	 * supplies the token instead, so a licensed site never has to.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.6
 	 * @return bool
 	 */
 	public static function needs_reconnect() {
@@ -389,7 +389,7 @@ class AI_Helper {
 	 * Check whether the site holds a connection that works as it is, so the UI has
 	 * no reason to offer connecting.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.6
 	 * @return bool
 	 */
 	public static function has_working_connection() {
@@ -515,7 +515,7 @@ class AI_Helper {
 	 *
 	 * @param array<mixed>|\WP_Error $response HTTP response.
 	 * @param string                 $token    The token the request sent.
-	 * @since x.x.x
+	 * @since 2.14.6
 	 * @return array<string, mixed>
 	 */
 	private static function get_request_error( $response, $token ) {
@@ -532,7 +532,7 @@ class AI_Helper {
 	/**
 	 * Get the error that asks the user to reconnect.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.6
 	 * @return array<string, mixed>
 	 */
 	private static function get_reconnect_error() {
@@ -550,7 +550,7 @@ class AI_Helper {
 	 * @param array<mixed>|\WP_Error $response HTTP response.
 	 * @param array<string, mixed>   $error    get_error_message() result for it.
 	 * @param string                 $token    The token the request sent.
-	 * @since x.x.x
+	 * @since 2.14.6
 	 * @return void
 	 */
 	private static function maybe_forget_account_ref( $response, $error, $token ) {

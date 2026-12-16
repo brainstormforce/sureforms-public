@@ -428,6 +428,12 @@ class Generate_Form_Markup {
 		}
 
 		if ( Form_Restriction::is_form_restricted( $form_id ) ) {
+			// The message is styled by the common stylesheet and its container by the form
+			// one. Page-builder renders have no post_content for the head-time enqueue to detect.
+			if ( ! Form_Styling::is_default_styling_disabled( $form_id ) ) {
+				wp_enqueue_style( SRFM_SLUG . '-common' );
+				wp_enqueue_style( SRFM_SLUG . '-form' );
+			}
 			return Form_Restriction::display_form_restriction_message( $form_id );
 		}
 
@@ -976,6 +982,17 @@ class Generate_Form_Markup {
 				?>
 
 				<input type="hidden" value="<?php echo esc_attr( Helper::get_string_value( $id ) ); ?>" name="form-id">
+				<?php
+				/*
+				 * Compatibility marker for third-party anti-spam plugins. CleanTalk
+				 * Anti-Spam's SureForms integration checks a submission only when the
+				 * request carries a non-empty sureforms_form_submit param. It is not a
+				 * security token (the HMAC token above is) and, having no -lbl- in its
+				 * name, it is never stored as entry data. Keep the name and keep the
+				 * value non-empty.
+				 */
+				?>
+				<input type="hidden" value="1" name="sureforms_form_submit">
 				<?php
 				/*
 				 * Submission language. Captured client-side because the REST submit endpoint

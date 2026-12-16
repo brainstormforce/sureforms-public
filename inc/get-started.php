@@ -2002,9 +2002,7 @@ class Get_Started {
 	 */
 	private function can_take_payments( $form_id ) {
 		if ( ! $this->form_has_payment( $form_id ) ) {
-			$methods = apply_filters( 'srfm_payment_methods_registry', [] );
-			$keys    = array_merge( [ 'stripe' ], is_array( $methods ) ? array_keys( $methods ) : [] );
-			return ! empty( Payment_Helper::get_registered_payment_methods( [ 'paymentMethods' => $keys ] ) );
+			return Payment_Helper::has_connected_payment_method();
 		}
 
 		$blocks = parse_blocks( Helper::get_string_value( get_post_field( 'post_content', $form_id ) ) );
