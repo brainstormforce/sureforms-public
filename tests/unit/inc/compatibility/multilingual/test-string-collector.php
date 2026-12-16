@@ -924,4 +924,111 @@ class Test_String_Collector extends TestCase {
 
 		$this->assertSame( [], $stub->registered, 'No strings should be registered during an autosave.' );
 	}
+
+	/**
+	 * An add-on string cannot take a name SureForms registers itself.
+	 */
+	public function test_collect_skips_add_on_names_sureforms_uses() {
+		$stub     = $this->install_stub_provider();
+		$form_id  = $this->make_form();
+		$reserved = [
+			String_Translator::title_name(),
+			String_Translator::submit_button_name(),
+			String_Translator::restriction_name(),
+			String_Translator::confirmation_name( 0 ),
+			String_Translator::notification_name( 0, 'subject' ),
+			String_Translator::block_attribute_name( 'abc', 'label' ),
+			'validation_srfm_required_field',
+			'Addon Name',
+			"addon_newline\n",
+		];
+		$allowed  = [ 'page_break_next_button_text', 'screen_start_btn_text', 'confirmation_page_note', 'form_title_note' ];
+		$filter   = static function () use ( $reserved, $allowed ) {
+			return array_fill_keys( array_merge( $reserved, $allowed ), [ 'value' => 'From the add-on' ] );
+		};
+		add_filter( 'srfm_multilingual_form_strings', $filter );
+		$stub->package_strings = [];
+
+		String_Collector::get_instance()->collect( $form_id );
+		remove_filter( 'srfm_multilingual_form_strings', $filter );
+
+		$names = [];
+		foreach ( $stub->package_strings as $string ) {
+			if ( 'From the add-on' === $string['value'] ) {
+				$names[] = $string['name'];
+			}
+		}
+		$this->assertSame( $allowed, $names );
+	}
+
+	/**
+	 * Finishing a package deletes the strings not registered since it started, so a pass
+	 * that stops half way must not finish it, nor leave it open for the next one.
+	 */
+	public function test_collect_does_not_prune_when_an_add_on_throws() {
+		$stub    = $this->install_stub_provider();
+		$form_id = $this->make_form(
+			[
+				'post_content' => '<!-- wp:srfm/input {"block_id":"abc","label":"Name"} /-->',
+			]
+		);
+		$throw   = static function () {
+			throw new \RuntimeException( 'add-on failed' );
+		};
+		add_filter( 'srfm_multilingual_form_strings', $throw );
+		$stub->sequence = [];
+		$thrown         = null;
+
+		try {
+			String_Collector::get_instance()->collect( $form_id );
+		} catch ( \RuntimeException $e ) {
+			$thrown = $e;
+		}
+		remove_filter( 'srfm_multilingual_form_strings', $throw );
+
+		$this->assertInstanceOf( \RuntimeException::class, $thrown );
+		$this->assertContains( 'start', $stub->sequence );
+		$this->assertNotContains( 'finish', $stub->sequence );
+
+		// The next pass opens and finishes its own package.
+		$stub->sequence = [];
+		String_Collector::get_instance()->collect_block_strings( $form_id );
+		$this->assertSame( 'start', $stub->sequence[0] );
+		$this->assertSame( 'finish', end( $stub->sequence ) );
+	}
+
+	/**
+	 * Add-ons can name their block attributes, and a translation can reorder the item number.
+	 */
+	public function test_attribute_label() {
+		$stub    = $this->install_stub_provider();
+		$map     = static function ( $blocks ) {
+			$blocks['srfm/test-list'] = [ 'tips' ];
+			return $blocks;
+		};
+		$labels  = static function ( $list ) {
+			$list['tips'] = 'Tooltip';
+			return $list;
+		};
+		$reorder = static function ( $translation, $text ) {
+			return '%1$s %2$d' === $text ? '%2$d. %1$s' : $translation;
+		};
+		add_filter( 'srfm_translatable_block_attributes', $map );
+		add_filter( 'srfm_multilingual_attribute_labels', $labels );
+		add_filter( 'gettext_sureforms', $reorder, 10, 2 );
+		$form_id               = $this->make_form(
+			[
+				'post_content' => '<!-- wp:srfm/test-list {"block_id":"lst1","tips":["Bad","Good"]} /-->',
+			]
+		);
+		$stub->package_strings = [];
+
+		String_Collector::get_instance()->collect( $form_id );
+		remove_filter( 'srfm_translatable_block_attributes', $map );
+		remove_filter( 'srfm_multilingual_attribute_labels', $labels );
+		remove_filter( 'gettext_sureforms', $reorder, 10 );
+
+		$titles = array_column( $stub->package_strings, 'title', 'name' );
+		$this->assertStringEndsWith( ': 2. Tooltip', $titles['block_lst1_tips_1'] );
+	}
 }

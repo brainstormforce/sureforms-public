@@ -34,5 +34,23 @@ describe( 'dropdown announcements', () => {
 		expect(
 			document.querySelector( '.srfm-input-dropdown-hidden' ).value
 		).toBe( 'Basic | Gone' );
+
+		// On focus: the selected options' text, and the select's error state on the search input.
+		speak.mockClear();
+		const search = document.createElement( 'input' );
+		search.setAttribute( 'aria-describedby', 'old-error' );
+		document
+			.querySelector( 'select' )
+			.setAttribute( 'aria-invalid', 'true' );
+		config.onFocus.call( {
+			...instance,
+			items: [ 'Basic', 'Gone' ],
+			hasOptions: true,
+			control_input: search,
+		} );
+
+		expect( speak ).toHaveBeenCalledWith( 'Einfach,Gone' );
+		expect( search.getAttribute( 'aria-invalid' ) ).toBe( 'true' );
+		expect( search.hasAttribute( 'aria-describedby' ) ).toBe( false );
 	} );
 } );

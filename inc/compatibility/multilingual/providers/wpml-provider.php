@@ -11,6 +11,9 @@
 
 namespace SRFM\Inc\Compatibility\Multilingual\Providers;
 
+use SRFM\Inc\Compatibility\Multilingual\Multilingual_Manager;
+use SRFM\Inc\Helper;
+
 if ( ! defined( 'ABSPATH' ) ) {
 	exit; // Exit if accessed directly.
 }
@@ -41,20 +44,13 @@ class WPML_Provider implements Provider {
 	private $is_active_cache = null;
 
 	/**
-	 * Stack of languages pushed by {@see switch_language()}, used to restore previous context.
-	 *
-	 * @since 2.11.0
-	 * @var array<int, string>
-	 */
-	private $previous_language = [];
-
-	/**
-	 * Whether each {@see switch_language()} call also switched the WordPress locale.
+	 * One frame per {@see switch_language()} call: the language to return to and whether
+	 * the WordPress locale was switched too, or null when the call switched nothing.
 	 *
 	 * @since x.x.x
-	 * @var array<int, bool>
+	 * @var array<int, array{language: string, locale: bool}|null>
 	 */
-	private $switched_locale = [];
+	private $switches = [];
 
 	/**
 	 * Whether WPML is active and at the minimum supported version.
@@ -153,8 +149,12 @@ class WPML_Provider implements Provider {
 	/**
 	 * Push the current language onto an internal stack and switch WPML to $language.
 	 *
+	 * A language the site does not have switches nothing. Every call still needs its own
+	 * {@see restore_language()}.
+	 *
 	 * @param string $language Target language code to switch to.
 	 * @since 2.11.0
+	 * @since x.x.x A language the site does not have is ignored.
 	 * @return void
 	 */
 	public function switch_language( string $language ): void {
@@ -162,18 +162,28 @@ class WPML_Provider implements Provider {
 			return;
 		}
 
-		$locale_before = determine_locale();
+		if ( ! Multilingual_Manager::is_known_language( $this, $language ) ) {
+			$this->switches[] = null;
+			return;
+		}
 
-		$this->previous_language[] = $this->current_language();
+		global $l10n;
+
+		$locale_before = determine_locale();
+		$l10n_before   = is_array( $l10n ) ? $l10n : [];
+		$previous      = $this->current_language();
 		do_action( 'wpml_switch_language', $language );
 
 		// WPML's switch changes what get_locale() reports, but determine_locale() prefers the
 		// user's profile language on admin screens and `_locale=user` REST requests. When the
 		// switch left determine_locale() where it was, switch WordPress to the language's locale.
-		$locale                  = determine_locale() === $locale_before ? $this->locale_for( $language ) : '';
-		$this->switched_locale[] = '' !== $locale && determine_locale() !== $locale && switch_to_locale( $locale );
+		$locale           = determine_locale() === $locale_before ? $this->locale_for( $language ) : '';
+		$this->switches[] = [
+			'language' => $previous,
+			'locale'   => '' !== $locale && determine_locale() !== $locale && switch_to_locale( $locale ),
+		];
 
-		$this->reload_text_domains( $locale_before );
+		$this->reload_text_domains( $locale_before, $l10n_before );
 	}
 
 	/**
@@ -187,20 +197,26 @@ class WPML_Provider implements Provider {
 			return;
 		}
 
-		if ( empty( $this->previous_language ) ) {
+		$switch = array_pop( $this->switches );
+
+		if ( null === $switch ) {
 			return;
 		}
 
+		global $l10n;
+
 		$locale_before = determine_locale();
+		$l10n_before   = is_array( $l10n ) ? $l10n : [];
 
-		$previous = array_pop( $this->previous_language );
-		do_action( 'wpml_switch_language', $previous );
-
-		if ( array_pop( $this->switched_locale ) ) {
+		// The reverse of switch_language(), so a callback on the locale change cannot
+		// override the language restored after it.
+		if ( $switch['locale'] ) {
 			restore_previous_locale();
 		}
 
-		$this->reload_text_domains( $locale_before );
+		do_action( 'wpml_switch_language', $switch['language'] );
+
+		$this->reload_text_domains( $locale_before, $l10n_before );
 	}
 
 	/**
@@ -431,35 +447,57 @@ class WPML_Provider implements Provider {
 	}
 
 	/**
-	 * Reload SureForms' translations when the locale differs from `$locale_before`.
+	 * Reload the text domains still holding the previous locale's translations, when the
+	 * locale differs from `$locale_before`.
 	 *
-	 * A text domain loaded before a language switch keeps serving the old language:
-	 * WPML's switch changes the reported locale without reloading text domains.
-	 * Unloading them and registering their folder again makes the next gettext call
-	 * load the current locale's file.
+	 * Translations are looked up in one locale for all domains, so WordPress' own and other
+	 * plugins' are reloaded with SureForms', as WP_Locale_Switcher::load_translations() does.
+	 * An unloaded domain loads the current locale's file on its next gettext call.
 	 *
-	 * @param string $locale_before Locale before the switch.
+	 * A domain whose object changed during the switch is kept: WPML String Translation puts
+	 * its own loaders in place, which know files WordPress does not look for, and
+	 * switch_to_locale() has already loaded the new locale.
+	 *
+	 * @param string               $locale_before Locale before the switch.
+	 * @param array<string, mixed> $l10n_before   Loaded text domains before the switch.
 	 * @since x.x.x
 	 * @return void
 	 */
-	private function reload_text_domains( string $locale_before ): void {
-		if ( determine_locale() === $locale_before ) {
+	private function reload_text_domains( string $locale_before, array $l10n_before ): void {
+		global $l10n;
+
+		$locale = determine_locale();
+		if ( $locale === $locale_before ) {
 			return;
 		}
 
-		// Translations are looked up for the controller's locale. load_textdomain() sets it,
-		// but load_plugin_textdomain() may only record the path, so set it to match here.
+		$loaded = is_array( $l10n ) ? $l10n : [];
+
+		if ( ( $loaded['default'] ?? null ) === ( $l10n_before['default'] ?? null ) ) {
+			load_default_textdomain( $locale );
+		}
+
+		foreach ( $loaded as $domain => $translations ) {
+			if ( 'default' !== $domain && ( $l10n_before[ $domain ] ?? null ) === $translations ) {
+				unload_textdomain( (string) $domain, true );
+			}
+		}
+
+		// The load above can be skipped or short-circuited by a plugin, leaving the old locale set.
 		if ( class_exists( 'WP_Translation_Controller' ) ) {
-			\WP_Translation_Controller::get_instance()->set_locale( determine_locale() );
+			\WP_Translation_Controller::get_instance()->set_locale( $locale );
 		}
 
 		/**
-		 * Filters the text domains reloaded when SureForms switches language.
+		 * Filters the folders translations are reloaded from when SureForms switches language.
+		 *
+		 * Other loaded text domains are reloaded without being listed. List one when its files are
+		 * outside wp-content/languages and it does not call load_plugin_textdomain() itself.
 		 *
 		 * @since x.x.x
 		 * @param array<string, string> $domains Text domain => languages folder, relative to the plugins folder.
 		 */
-		$domains = apply_filters( 'srfm_multilingual_text_domains', [ 'sureforms' => dirname( plugin_basename( SRFM_FILE ) ) . '/languages' ] );
+		$domains = apply_filters( 'srfm_multilingual_text_domains', [ 'sureforms' => $this->languages_folder() ] );
 
 		if ( ! is_array( $domains ) ) {
 			return;
@@ -471,6 +509,32 @@ class WPML_Provider implements Provider {
 				load_plugin_textdomain( $domain, false, $path );
 			}
 		}
+	}
+
+	/**
+	 * SureForms' languages folder, relative to the plugins folder.
+	 *
+	 * Follows `srfm_languages_directory`, as Plugin_Loader::load_textdomain() does, for a
+	 * folder inside wp-content. Any other folder falls back to the plugin's own.
+	 *
+	 * @since x.x.x
+	 * @return string
+	 */
+	private function languages_folder(): string {
+		/** This filter is documented in plugin-loader.php */
+		$directory = wp_normalize_path( Helper::get_string_value( apply_filters( 'srfm_languages_directory', SRFM_DIR . 'languages/' ) ) );
+		$plugins   = trailingslashit( wp_normalize_path( WP_PLUGIN_DIR ) );
+		$parent    = trailingslashit( dirname( $plugins ) );
+
+		if ( 0 === strpos( $directory, $plugins ) ) {
+			return untrailingslashit( substr( $directory, strlen( $plugins ) ) );
+		}
+
+		if ( 0 === strpos( $directory, $parent ) ) {
+			return '../' . untrailingslashit( substr( $directory, strlen( $parent ) ) );
+		}
+
+		return dirname( plugin_basename( SRFM_FILE ) ) . '/languages';
 	}
 
 	/**

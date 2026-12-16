@@ -35,7 +35,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  *  - Block string attribute:   `block_{block_id}_{attribute}`
  *  - Block option label:       `block_{block_id}_option_{N}_label`
  *  - Block list-attribute item: `block_{block_id}_{attribute}_{N}`
- *  - Add-on string:            any name from `srfm_multilingual_form_strings`
+ *  - Add-on string:            a name from `srfm_multilingual_form_strings`, except the ones above
  *
  * Built-in validation messages stay flat global strings (domain `sureforms`,
  * `validation_{key}`) since they are not per-form. When the provider can't do

@@ -60,26 +60,17 @@ function initializeDropdown() {
 					[ 'aria-describedby', 'aria-invalid' ].forEach( ( attr ) => {
 						const value = element.getAttribute( attr );
 						if ( value ) {
-							tomInputInstance.control_input.setAttribute(
-								attr,
-								value
-							);
+							this.control_input.setAttribute( attr, value );
 						} else {
-							tomInputInstance.control_input.removeAttribute(
-								attr
-							);
+							this.control_input.removeAttribute( attr );
 						}
 					} );
-					if (
-						tomInputInstance.hasOptions &&
-						tomInputInstance.items
-					) {
+					if ( this.hasOptions && this.items ) {
 						wp.a11y.speak(
-							tomInputInstance.items
+							this.items
 								.map(
 									( item ) =>
-										tomInputInstance.options[ item ]
-											?.text || item
+										this.options[ item ]?.text || item
 								)
 								.toString()
 						);
