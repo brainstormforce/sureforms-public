@@ -3,7 +3,8 @@ import { useEffect, useRef, useId } from '@wordpress/element';
 import ICONS from './icons.js';
 import { Button, Container, Label } from '@bsf/force-ui';
 
-const ErrorPopup = ( { errorMessage = '', onRetry } ) => {
+// onReconnect: set when the account has to be reconnected first; replaces Try Again.
+const ErrorPopup = ( { errorMessage = '', onRetry, onReconnect } ) => {
 	const dialogRef = useRef( null );
 	const titleId = useId();
 	const descId = useId();
@@ -34,8 +35,8 @@ const ErrorPopup = ( { errorMessage = '', onRetry } ) => {
 		}
 	}, [] );
 
-	// Escape closes the dialog by invoking the retry/close handler — there's
-	// only one action, so Esc and Try Again converge to the same behavior.
+	// Escape closes the dialog by invoking the retry/close handler, as Try Again
+	// does. It never starts a reconnect.
 	useEffect( () => {
 		const onKeyDown = ( event ) => {
 			if ( event.key === 'Escape' ) {
@@ -89,9 +90,11 @@ const ErrorPopup = ( { errorMessage = '', onRetry } ) => {
 						<Button
 							size="md"
 							variant="primary"
-							onClick={ handleRetry }
+							onClick={ onReconnect || handleRetry }
 						>
-							{ __( 'Try Again', 'sureforms' ) }
+							{ onReconnect
+								? __( 'Reconnect', 'sureforms' )
+								: __( 'Try Again', 'sureforms' ) }
 						</Button>
 					</Container.Item>
 				</Container>

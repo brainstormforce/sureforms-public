@@ -826,7 +826,9 @@ export default ( props ) => {
 					</Container.Item>
 
 					{ page === 'add-new-form' &&
-						! srfm_admin?.is_pro_active && (
+						( ! srfm_admin?.is_pro_active ||
+							srfm_admin?.srfm_ai_usage_details
+								?.needs_reconnect ) && (
 						<CreditDetailsPopup
 							finalFormCreationCountRemaining={
 								finalFormCreationCountRemaining
