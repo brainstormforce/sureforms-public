@@ -27,6 +27,7 @@ import PaymentHeader from '../components/paymentHeader';
 import PaymentLoadingSkeleton from '../components/paymentLoadingSkeleton';
 import RefundDialog from '../components/RefundDialog';
 import ConfirmationDialog from '@Admin/components/ConfirmationDialog';
+import { getAdminUrl } from '@Utils/admin-url';
 
 // Module-level sentinel so `billingData || EMPTY_BILLING` returns a stable
 // reference across renders. Without it, `useMemo` below would recompute every
@@ -358,7 +359,9 @@ const ViewSubscription = () => {
 	const handleViewEntry = () => {
 		if ( subscriptionData?.entry_id ) {
 			window.open(
-				`${ window.location.origin }/wp-admin/admin.php?page=sureforms_entries#/entry/${ subscriptionData.entry_id }`,
+				getAdminUrl(
+					`admin.php?page=sureforms_entries#/entry/${ subscriptionData.entry_id }`
+				),
 				'_blank'
 			);
 		}

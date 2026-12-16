@@ -66,7 +66,7 @@ const StripeSettings = ( props ) => {
 				{},
 				'',
 				window.location.pathname +
-					'?page=sureforms_form_settingstab=payments-settings&subpage=payment-methods&gateway=stripe'
+					'?page=sureforms_form_settings&tab=payments-settings&subpage=payment-methods&gateway=stripe'
 			);
 		}
 	}, [] );
@@ -240,8 +240,7 @@ const StripeSettings = ( props ) => {
 						updatedStripeSettings.webhook_live_secret =
 							webhookDetails.webhook_secret;
 						updatedStripeSettings.webhook_live_url =
-							webhookDetails.webhook_url ||
-							`${ window.location.origin }/wp-json/sureforms/webhook`;
+							webhookDetails.webhook_url || '';
 						updatedStripeSettings.webhook_live_id =
 							webhookDetails.webhook_id;
 						setWebhookLiveConnected( true ); // Update live state
@@ -249,8 +248,7 @@ const StripeSettings = ( props ) => {
 						updatedStripeSettings.webhook_test_secret =
 							webhookDetails.webhook_secret;
 						updatedStripeSettings.webhook_test_url =
-							webhookDetails.webhook_url ||
-							`${ window.location.origin }/wp-json/sureforms/webhook`;
+							webhookDetails.webhook_url || '';
 						updatedStripeSettings.webhook_test_id =
 							webhookDetails.webhook_id;
 						setWebhookTestConnected( true ); // Update test state

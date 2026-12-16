@@ -533,6 +533,22 @@ class Test_Get_Started extends WP_UnitTestCase {
 		$this->assertSame( 'Contact', Get_Started::get_instance()->get_editor_data( $form_id )['embedded_on']['title'] );
 	}
 
+	/**
+	 * AI counts as connected only while the stored connection still works.
+	 */
+	public function test_ai_connected_needs_a_working_connection() {
+		$started = Get_Started::get_instance();
+
+		update_option( 'srfm_ai_auth_user_email', [ 'user_email' => 'owner@example.com' ] );
+		$legacy = $started->get_editor_data()['ai_connected'];
+		update_option( 'srfm_ai_auth_user_email', [ 'account_ref' => '3f2a9c1e-5b7d-4e8a-9c21-7d4e5f6a8b90' ] );
+		$current = $started->get_editor_data()['ai_connected'];
+		delete_option( 'srfm_ai_auth_user_email' );
+
+		$this->assertFalse( $legacy );
+		$this->assertTrue( $current );
+	}
+
 	public function test_get_editor_data_page_load_copy_leaves_out_the_queried_parts() {
 		$form    = $this->make_form( 'publish', 'template' );
 		$started = Get_Started::get_instance();

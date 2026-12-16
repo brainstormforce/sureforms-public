@@ -101,6 +101,16 @@ class AI_Form_Builder {
 			wp_send_json_error( [ 'message' => $message ] );
 		}
 
+		// The credits service rejected the account token: ask the user to reconnect.
+		if ( isset( $response['code'] ) && 'reconnect_required' === $response['code'] ) {
+			wp_send_json_error(
+				[
+					'code'    => 'reconnect_required',
+					'message' => __( 'Please reconnect your SureForms account to keep using AI. Your remaining AI credits carry over.', 'sureforms' ),
+				]
+			);
+		}
+
 		// Validate the expected form structure piece by piece so we can return specific errors.
 		if ( empty( $response['form'] ) || ! is_array( $response['form'] ) ) {
 			wp_send_json_error(
