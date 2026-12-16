@@ -294,6 +294,11 @@ function errorMessageForCode( code ) {
 				'SureForms could not derive any fields from this form.',
 				'sureforms'
 			);
+		case 'srfm_html_convert_reconnect':
+			return __(
+				'Please reconnect your SureForms account from the AI form builder, then try again.',
+				'sureforms'
+			);
 		case 'srfm_html_convert_ai_failed':
 		case 'srfm_html_convert_ai_empty':
 			return __(

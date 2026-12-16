@@ -1137,7 +1137,7 @@ class Rest_Api {
 		);
 	}
 	/**
-	 * Manage form lifecycle operations (trash, restore, delete).
+	 * Manage form lifecycle operations (trash, restore, delete, draft, publish).
 	 *
 	 * @param \WP_REST_Request $request Full details about the request.
 	 * @since 2.0.0
@@ -1229,6 +1229,27 @@ class Rest_Api {
 							[
 								'ID'          => $form_id,
 								'post_status' => 'draft',
+							]
+						);
+					}
+					break;
+
+				case 'publish':
+					if ( 'trash' === $post->post_status ) {
+						$errors[] = [
+							'form_id' => $form_id,
+							'error'   => __( 'Use the restore action to recover a trashed form before publishing it.', 'sureforms' ),
+						];
+					} elseif ( 'publish' === $post->post_status ) {
+						$errors[] = [
+							'form_id' => $form_id,
+							'error'   => __( 'This form is already published.', 'sureforms' ),
+						];
+					} else {
+						$result = wp_update_post(
+							[
+								'ID'          => $form_id,
+								'post_status' => 'publish',
 							]
 						);
 					}
@@ -2005,7 +2026,7 @@ class Rest_Api {
 						'action'   => [
 							'required'          => true,
 							'type'              => 'string',
-							'enum'              => [ 'trash', 'restore', 'delete', 'draft' ],
+							'enum'              => [ 'trash', 'restore', 'delete', 'draft', 'publish' ],
 							'sanitize_callback' => 'sanitize_text_field',
 						],
 					],

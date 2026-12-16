@@ -77,6 +77,25 @@ class Test_Html_Form_Detector extends SRFM_Unit_Test_Case {
 	}
 
 	/**
+	 * A rejected connection is reported as such, so the user knows to reconnect.
+	 */
+	public function test_extract_fields_via_ai_reports_reconnect_required() {
+		$filter = static function () {
+			return [
+				'response' => [ 'code' => 401 ],
+				'body'     => '{"code":"reconnect_required"}',
+				'headers'  => [],
+			];
+		};
+		add_filter( 'pre_http_request', $filter );
+		$result = $this->call_protected( 'extract_fields_via_ai', [ '<form><input type="text"/></form>' ] );
+		remove_filter( 'pre_http_request', $filter );
+
+		$this->assertInstanceOf( \WP_Error::class, $result );
+		$this->assertSame( 'srfm_html_convert_reconnect', $result->get_error_code() );
+	}
+
+	/**
 	 * Force a block-editor screen so allow_load() can clear its
 	 * screen-related guard.
 	 */
