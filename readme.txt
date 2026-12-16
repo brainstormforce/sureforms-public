@@ -439,7 +439,6 @@ You can report security issues through our [Bug Bounty Program](https://brainsto
 * Improvement: Phone field country detection now waits for visitor consent when your consent plugin supports the WP Consent API.
 * Improvement: Reduced the scripts and styles the Bricks element loads on the frontend.
 * Fix: Resolved an issue where CleanTalk Anti-Spam skipped form submissions.
-* Fix: Resolved an issue where payment forms accepted submissions when no payment method was connected.
 * Fix: Resolved an issue where the confirmation redirect dropdown only listed the first 20 pages.
 = 2.14.5 - 9th December 2026 =
 * New: Added festive form templates.
