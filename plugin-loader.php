@@ -194,7 +194,7 @@ class Plugin_Loader {
 
 		$content = sprintf(
 			/* translators: %s: geolocation service host name. */
-			__( 'When a form has a phone field set to detect the visitor\'s country, this site may send the visitor\'s IP address to the SureForms geolocation service (%s) to pick a default country code. The result is cached on this site for up to 24 hours. If the hosting provider or CDN already reports the visitor\'s country, no IP address is sent. When a consent plugin that supports the WP Consent API is active, the lookup runs only after the visitor allows preferences cookies.', 'sureforms' ),
+			__( 'When a form has a phone field set to detect the visitor\'s country, this site may send the visitor\'s IP address to the SureForms geolocation service (%s) to pick a default country code. The result is cached on this site for up to 24 hours. If the hosting provider or CDN already reports the visitor\'s country, no IP address is sent. When the WP Consent API plugin is active, the lookup runs only if your consent plugin reports consent for the preferences category. In opt-out regions, this can be before the visitor makes a choice.', 'sureforms' ),
 			'api.sureforms.com'
 		);
 

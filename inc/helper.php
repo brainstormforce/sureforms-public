@@ -2810,6 +2810,20 @@ class Helper {
 	}
 
 	/**
+	 * Whether the visitor's country may be looked up off-site and remembered in the browser.
+	 *
+	 * Follows the WP Consent API's answer for the 'preferences' category. That answer is
+	 * also true in opt-out regions before a choice is made, and when no consent banner
+	 * plugin is active. Without the WP Consent API there is nothing to ask, so it is true.
+	 *
+	 * @since 2.14.7
+	 * @return bool
+	 */
+	public static function has_geo_consent() {
+		return ! function_exists( 'wp_has_consent' ) || wp_has_consent( 'preferences', SRFM_BASENAME );
+	}
+
+	/**
 	 * Detect the visitor's 2-letter country code via server-side IP geolocation.
 	 *
 	 * Prefers a CDN/server-provided country header (Cloudflare, CloudFront, mod_geoip)
@@ -2865,10 +2879,8 @@ class Helper {
 			return $cached;
 		}
 
-		// The lookup sends the visitor's IP off-site, so with the WP Consent API
-		// active it only runs once the visitor has allowed 'preferences'. Without
-		// a consent banner plugin the API itself reports consent, so nothing changes.
-		if ( function_exists( 'wp_has_consent' ) && ! wp_has_consent( 'preferences', SRFM_BASENAME ) ) {
+		// The lookup sends the visitor's IP off-site, so it needs consent.
+		if ( ! self::has_geo_consent() ) {
 			return $fallback;
 		}
 

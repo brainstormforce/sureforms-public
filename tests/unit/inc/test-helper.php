@@ -2883,6 +2883,49 @@ class Test_Helper extends TestCase {
     }
 
     /**
+     * Test has_geo_consent follows the WP Consent API answer for 'preferences'.
+     */
+    public function test_has_geo_consent() {
+        require_once dirname( __DIR__ ) . '/mock/wp-consent-api.php';
+
+        $this->assertTrue( Helper::has_geo_consent() );
+
+        add_filter( 'wp_has_consent', '__return_false' );
+        $denied = Helper::has_geo_consent();
+        remove_filter( 'wp_has_consent', '__return_false' );
+
+        $this->assertFalse( $denied );
+    }
+
+    /**
+     * Test the suggested privacy policy text is registered on admin_init and
+     * names the geolocation service.
+     */
+    public function test_add_privacy_policy_content() {
+        require_once ABSPATH . 'wp-admin/includes/plugin.php';
+        require_once ABSPATH . 'wp-admin/includes/class-wp-privacy-policy-content.php';
+
+        $loader = \SRFM\Plugin_Loader::get_instance();
+        $this->assertNotFalse( has_action( 'admin_init', [ $loader, 'add_privacy_policy_content' ] ) );
+
+        // Core accepts the text only in wp-admin, once admin_init has run.
+        global $wp_actions;
+        $fired                    = $wp_actions['admin_init'] ?? 0;
+        $wp_actions['admin_init'] = 1;
+        set_current_screen( 'dashboard' );
+        $loader->add_privacy_policy_content();
+        unset( $GLOBALS['current_screen'] );
+        $wp_actions['admin_init'] = $fired;
+
+        $property = new \ReflectionProperty( 'WP_Privacy_Policy_Content', 'policy_content' );
+        $property->setAccessible( true );
+        $texts = wp_list_pluck( $property->getValue(), 'policy_text', 'plugin_name' );
+
+        $this->assertArrayHasKey( 'SureForms', $texts );
+        $this->assertStringContainsString( 'api.sureforms.com', $texts['SureForms'] );
+    }
+
+    /**
      * Test SureForms declares WP Consent API support, so consent plugins do not
      * flag it as non-compliant.
      */
