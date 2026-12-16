@@ -983,6 +983,17 @@ class Generate_Form_Markup {
 				<input type="hidden" value="<?php echo esc_attr( Helper::get_string_value( $id ) ); ?>" name="form-id">
 				<?php
 				/*
+				 * Compatibility marker for third-party anti-spam plugins. CleanTalk
+				 * Anti-Spam's SureForms integration checks a submission only when the
+				 * request carries a non-empty sureforms_form_submit param. It is not a
+				 * security token (the HMAC token above is) and, having no -lbl- in its
+				 * name, it is never stored as entry data. Keep the name and keep the
+				 * value non-empty.
+				 */
+				?>
+				<input type="hidden" value="1" name="sureforms_form_submit">
+				<?php
+				/*
 				 * Submission language. Captured client-side because the REST submit endpoint
 				 * loses WPML's URL-based language context. The value is baked into the markup
 				 * at render time, so accurate entry-language tagging requires the page cache to

@@ -83,6 +83,21 @@ class Test_Rest_Api extends TestCase {
 			[
 				'country'  => 'de',
 				'detected' => true,
+				'remember' => true,
+			],
+			$response->get_data()
+		);
+
+		// Without consent the CDN country is still reported, but must not be stored.
+		require_once dirname( __DIR__ ) . '/mock/wp-consent-api.php';
+		add_filter( 'wp_has_consent', '__return_false' );
+		$response = $this->rest_api->get_geo_country();
+		remove_filter( 'wp_has_consent', '__return_false' );
+		$this->assertSame(
+			[
+				'country'  => 'de',
+				'detected' => true,
+				'remember' => false,
 			],
 			$response->get_data()
 		);
@@ -96,6 +111,7 @@ class Test_Rest_Api extends TestCase {
 			[
 				'country'  => '',
 				'detected' => false,
+				'remember' => true,
 			],
 			$response->get_data()
 		);

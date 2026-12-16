@@ -7,7 +7,8 @@ import Sidebar from './components/Sidebar';
 // Toggles the sidebar based on the url parameters.
 export const toggleSidebar = ( url ) => {
 	const currentUrl = new URL( url );
-	if ( '/wp-admin/site-editor.php' === currentUrl.pathname ) {
+	// endsWith: wp-admin may sit under a core subdirectory (`/wp/wp-admin/`).
+	if ( currentUrl.pathname.endsWith( '/site-editor.php' ) ) {
 		if ( 'edit' === currentUrl.searchParams.get( 'canvas' ) ) {
 			attachSidebarAfterLoading();
 		} else {

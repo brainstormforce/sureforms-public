@@ -79,7 +79,8 @@ if ( ! is_array( $srfm_options ) || true !== ( $srfm_options['remove_analytics_d
  *                               (events queued for the next send, never sent)
  *  - action_item_events         admin/admin.php
  *  - action_item_impressions    admin/admin.php
- *  - ai_dashboard_widget_uses   admin/admin.php
+ *  - ai_dashboard_widget_uses   nothing any more. Its widget was removed, but sites
+ *                               that used it still hold the counter.
  *  - edit_form_button_clicks    admin/admin.php
  *  - ai_starter_usage           admin/analytics.php
  *  - onboarding_analytics       inc/rest-api.php

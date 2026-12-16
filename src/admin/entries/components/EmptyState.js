@@ -7,6 +7,7 @@
 import { __ } from '@wordpress/i18n';
 import { Button, Text } from '@bsf/force-ui';
 import EmptyStateImage from '@Image/empty-state-header.svg';
+import { getAdminUrl } from '@Utils/admin-url';
 
 const FEATURES = [
 	__( 'Track submission for all your forms', 'sureforms' ),
@@ -17,7 +18,7 @@ const FEATURES = [
 
 const handleClickViewAllForms = () => {
 	window.open(
-		srfm_admin.site_url + '/wp-admin/edit.php?post_type=sureforms_form',
+		getAdminUrl( 'edit.php?post_type=sureforms_form' ),
 		'_self'
 	);
 };

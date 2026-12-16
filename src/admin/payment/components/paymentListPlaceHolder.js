@@ -4,6 +4,7 @@ import { applyFilters } from '@wordpress/hooks';
 import { ArrowRight } from 'lucide-react';
 import paymentPlaceHolder from '@Image/payment-list-placeholder.svg';
 import { cn } from '@Utils/Helpers';
+import { getAdminUrl } from '@Utils/admin-url';
 
 /**
  * PaymentListPlaceHolder Component
@@ -144,7 +145,9 @@ const PaymentListPlaceHolder = () => {
 							) : (
 								<Button
 									onClick={ () => {
-										const createFormUrl = `${ window.location.origin }/wp-admin/admin.php?page=add-new-form&form_type=payment`;
+										const createFormUrl = getAdminUrl(
+											'admin.php?page=add-new-form&form_type=payment'
+										);
 										window.location.href = createFormUrl;
 									} }
 									variant="primary"
