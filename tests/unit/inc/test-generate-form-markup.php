@@ -1188,5 +1188,79 @@ class Test_Generate_Form_Markup extends TestCase {
 
 		wp_delete_post( $form_id, true );
 	}
+
+	/**
+	 * Create a published form whose schedule has already ended, so it renders the
+	 * restriction message instead of the form.
+	 *
+	 * @return int Form ID.
+	 */
+	private function create_restricted_form() {
+		$form_id = wp_insert_post(
+			[
+				'post_type'    => SRFM_FORMS_POST_TYPE,
+				'post_title'   => 'Restricted Form',
+				'post_status'  => 'publish',
+				'post_content' => '<!-- wp:srfm/input {"block_id":"r1","formId":0} /-->',
+			]
+		);
+		update_post_meta(
+			$form_id,
+			'_srfm_form_restriction',
+			wp_json_encode(
+				[
+					'status'           => true,
+					'schedulingStatus' => true,
+					'maxEntries'       => 9999,
+					'date'             => '2020-01-01',
+					'hours'            => '12',
+					'minutes'          => '00',
+					'meridiem'         => 'AM',
+					'message'          => 'Closed.',
+				]
+			)
+		);
+		foreach ( [ 'srfm-common', 'srfm-form' ] as $handle ) {
+			wp_register_style( $handle, 'https://example.org/' . $handle . '.css', [], '1' );
+			wp_dequeue_style( $handle );
+		}
+		return $form_id;
+	}
+
+	/**
+	 * The restriction message is styled by srfm-common and its container by srfm-form. Page builders (Bricks,
+	 * Elementor) have no post_content for the head-time enqueue to detect, so the
+	 * render itself must queue it.
+	 */
+	public function test_restricted_form_enqueues_form_stylesheets() {
+		$form_id = $this->create_restricted_form();
+
+		$markup = Generate_Form_Markup::get_form_markup( $form_id, false, '', 'post', true );
+
+		$this->assertStringContainsString( 'srfm-form-restriction-wrapper', $markup );
+		$this->assertContains( 'srfm-common', wp_styles()->queue );
+		$this->assertContains( 'srfm-form', wp_styles()->queue );
+
+		wp_dequeue_style( 'srfm-common' );
+		wp_dequeue_style( 'srfm-form' );
+		wp_deregister_style( 'srfm-common' );
+		wp_deregister_style( 'srfm-form' );
+		wp_delete_post( $form_id, true );
+	}
+
+	public function test_restricted_form_skips_form_stylesheets_when_default_styling_disabled() {
+		$form_id = $this->create_restricted_form();
+		update_post_meta( $form_id, '_srfm_forms_styling', [ 'disable_default_styles' => true ] );
+
+		$markup = Generate_Form_Markup::get_form_markup( $form_id, false, '', 'post', true );
+
+		$this->assertStringContainsString( 'srfm-form-restriction-wrapper', $markup );
+		$this->assertNotContains( 'srfm-common', wp_styles()->queue );
+		$this->assertNotContains( 'srfm-form', wp_styles()->queue );
+
+		wp_deregister_style( 'srfm-common' );
+		wp_deregister_style( 'srfm-form' );
+		wp_delete_post( $form_id, true );
+	}
 }
 

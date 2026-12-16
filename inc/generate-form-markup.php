@@ -428,6 +428,12 @@ class Generate_Form_Markup {
 		}
 
 		if ( Form_Restriction::is_form_restricted( $form_id ) ) {
+			// The message is styled by the common stylesheet and its container by the form
+			// one. Page-builder renders have no post_content for the head-time enqueue to detect.
+			if ( ! Form_Styling::is_default_styling_disabled( $form_id ) ) {
+				wp_enqueue_style( SRFM_SLUG . '-common' );
+				wp_enqueue_style( SRFM_SLUG . '-form' );
+			}
 			return Form_Restriction::display_form_restriction_message( $form_id );
 		}
 

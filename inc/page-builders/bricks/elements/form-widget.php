@@ -483,11 +483,18 @@ class Form_Widget extends \Bricks\Element {
 	/**
 	 * Enqueue scripts for phone and dropdown field in the Bricks editor.
 	 *
+	 * Bricks also calls this on frontend page loads. There the form is rendered
+	 * through do_blocks(), so each field block enqueues only its own assets.
+	 *
 	 * @since 0.0.10
 	 * @return void
 	 */
 	public function enqueue_scripts() {
-		// enqueue common fields assets for the dropdown and phone fields.
+		if ( ! bricks_is_builder() && ! bricks_is_builder_call() ) {
+			return;
+		}
+
+		// The builder canvas can add any field, so load every common field asset.
 		Page_Builders::enqueue_common_fields_assets();
 	}
 
