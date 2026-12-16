@@ -704,6 +704,14 @@ class Html_Form_Detector {
 
 		$response = AI_Helper::get_chat_completions_response( [ 'query' => $query ] );
 
+		if ( is_array( $response ) && 'reconnect_required' === ( $response['code'] ?? '' ) ) {
+			return new WP_Error(
+				'srfm_html_convert_reconnect',
+				Helper::get_string_value( $response['message'] ?? '' ),
+				[ 'status' => 502 ]
+			);
+		}
+
 		if ( ! is_array( $response ) || ! empty( $response['error'] ) ) {
 			return new WP_Error(
 				'srfm_html_convert_ai_failed',

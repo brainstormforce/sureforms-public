@@ -28,6 +28,7 @@ const AiFormBuilder = () => {
 	);
 	const [ percentBuild, setPercentBuild ] = useState( 0 );
 	const [ formCreationErr, setFormCreationErr ] = useState( '' );
+	const [ errNeedsReconnect, setErrNeedsReconnect ] = useState( false );
 	const [ showAuthErrorPopup, setShowAuthErrorPopup ] = useState( false );
 
 	const handleFormCreationError = ( errorMessage ) => {
@@ -112,6 +113,7 @@ const AiFormBuilder = () => {
 		};
 
 		trackStartStep( 'ai_generate' );
+		setErrNeedsReconnect( false );
 		setIsBuildingForm( true );
 		setPercentBuild( 50 );
 		setMessage( __( 'Generating fields', 'sureforms' ) );
@@ -149,6 +151,9 @@ const AiFormBuilder = () => {
 		setPercentBuild( 75 );
 
 		if ( response?.success === false ) {
+			setErrNeedsReconnect(
+				'reconnect_required' === response?.data?.code
+			);
 			handleFormCreationError(
 				response?.data?.message ||
 					response?.message ||
@@ -544,6 +549,9 @@ const AiFormBuilder = () => {
 				<ErrorPopup
 					errorMessage={ formCreationErr }
 					onRetry={ resetFormCreationError }
+					onReconnect={
+						errNeedsReconnect ? () => initiateAuth() : undefined
+					}
 				/>
 			) }
 		</div>

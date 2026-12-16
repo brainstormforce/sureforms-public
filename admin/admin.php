@@ -2256,13 +2256,13 @@ JS;
 		$is_post_type_sureforms_form           = SRFM_FORMS_POST_TYPE === $current_screen->post_type;
 
 		/**
-		 * Check if the current screen is the SureForms Menu and AI Auth Email is present then we will add user type as registered.
+		 * Check if the current screen is the SureForms Menu and the AI connection works then we will add user type as registered.
 		 * Compatibility with existing UI code that checks for this condition.
 		 */
 		if ( $is_screen_sureforms_menu ) {
-			// If email is stored send the user type as registered else non-registered.
+			// If the stored AI connection works send the user type as registered else non-registered.
 			$localization_data['srfm_ai_details'] = [
-				'type' => AI_Helper::is_account_connected() ? 'registered' : 'non-registered',
+				'type' => AI_Helper::has_working_connection() ? 'registered' : 'non-registered',
 			];
 
 			// The dashboard's Get started list and first-entry question.

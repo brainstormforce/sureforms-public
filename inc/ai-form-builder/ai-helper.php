@@ -63,9 +63,7 @@ class AI_Helper {
 
 		// If the response was an error, or not a 200 status code, then abandon ship.
 		if ( is_wp_error( $response ) || empty( $response['response'] ) || 200 !== wp_remote_retrieve_response_code( $response ) ) {
-			$error = self::get_error_message( $response );
-			self::maybe_forget_account_ref( $response, $error, $token );
-			return $error;
+			return self::get_request_error( $response, $token );
 		}
 
 		// Get the response body.
@@ -111,6 +109,11 @@ class AI_Helper {
 		// Read after the request: a reconnect_required answer drops the ref above.
 		$current_usage_details['needs_reconnect'] = self::needs_reconnect();
 
+		// The site tier has nothing left, but the account may: ask to reconnect.
+		if ( $current_usage_details['needs_reconnect'] && 0 === ( $current_usage_details['remaining'] ?? null ) ) {
+			$current_usage_details = array_merge( $current_usage_details, self::get_reconnect_error() );
+		}
+
 		return $current_usage_details;
 	}
 
@@ -141,9 +144,7 @@ class AI_Helper {
 
 		// If the response was an error, or not a 200 status code, then abandon ship.
 		if ( is_wp_error( $response ) || empty( $response['response'] ) || 200 !== wp_remote_retrieve_response_code( $response ) ) {
-			$error = self::get_error_message( $response );
-			self::maybe_forget_account_ref( $response, $error, $token );
-			return $error;
+			return self::get_request_error( $response, $token );
 		}
 
 		// Get the response body.
@@ -372,7 +373,8 @@ class AI_Helper {
 	/**
 	 * Check whether the site holds a connection that can no longer reach the
 	 * account tier: one saved before account_ref existed, or one whose ref the
-	 * credits service rejected. Such a site has to reconnect.
+	 * credits service rejected. Such a site has to reconnect. An active Pro license
+	 * supplies the token instead, so a licensed site never has to.
 	 *
 	 * @since x.x.x
 	 * @return bool
@@ -380,7 +382,18 @@ class AI_Helper {
 	public static function needs_reconnect() {
 		$auth_data = get_option( 'srfm_ai_auth_user_email' );
 
-		return is_array( $auth_data ) && ! empty( $auth_data ) && ! self::is_account_connected();
+		return ! empty( $auth_data ) && ! self::is_account_connected() && site_url() === self::get_user_token();
+	}
+
+	/**
+	 * Check whether the site holds a connection that works as it is, so the UI has
+	 * no reason to offer connecting.
+	 *
+	 * @since x.x.x
+	 * @return bool
+	 */
+	public static function has_working_connection() {
+		return ! empty( get_option( 'srfm_ai_auth_user_email' ) ) && ! self::needs_reconnect();
 	}
 
 	/**
@@ -488,18 +501,51 @@ class AI_Helper {
 		}
 
 		// Not connected, or connected before account_ref existed: fall back to the
-		// anonymous site tier. The UI treats such a site as not connected, so the
-		// user sees the connect prompt and reconnecting restores the account tier.
+		// anonymous site tier. needs_reconnect() is true for the latter, and
+		// reconnecting restores the account tier.
 		return site_url();
+	}
+
+	/**
+	 * Get the error for a failed request, after handling a rejected connection.
+	 *
+	 * The site tier depends on the site's address and the account tier does not, so
+	 * when a site that has to reconnect is refused for its address, reconnecting is
+	 * what restores access.
+	 *
+	 * @param array<mixed>|\WP_Error $response HTTP response.
+	 * @param string                 $token    The token the request sent.
+	 * @since x.x.x
+	 * @return array<string, mixed>
+	 */
+	private static function get_request_error( $response, $token ) {
+		$error = self::get_error_message( $response );
+		self::maybe_forget_account_ref( $response, $error, $token );
+
+		if ( in_array( $error['code'] ?? '', [ 'domain_verification_failed', 'invalid_token' ], true ) && self::needs_reconnect() ) {
+			return self::get_reconnect_error();
+		}
+
+		return $error;
+	}
+
+	/**
+	 * Get the error that asks the user to reconnect.
+	 *
+	 * @since x.x.x
+	 * @return array<string, mixed>
+	 */
+	private static function get_reconnect_error() {
+		return self::get_error_message( new \WP_Error( 'reconnect_required', 'reconnect_required' ) );
 	}
 
 	/**
 	 * Drop the stored account_ref when the credits service rejects it.
 	 *
-	 * Only a 401 reconnect_required answer to the "ref:" token counts. Network
-	 * failures, other errors and other tokens leave the connection alone. The
-	 * rest of the stored connection is kept, so needs_reconnect() stays true and
-	 * the user is asked to reconnect.
+	 * Only a 401 reconnect_required answer to the ref that is still stored counts.
+	 * Network failures, other errors and other tokens leave the connection alone.
+	 * The ref is emptied, not removed, so the option stays non-empty and
+	 * needs_reconnect() stays true until the user reconnects.
 	 *
 	 * @param array<mixed>|\WP_Error $response HTTP response.
 	 * @param array<string, mixed>   $error    get_error_message() result for it.
@@ -516,10 +562,14 @@ class AI_Helper {
 			return;
 		}
 
+		// The request can run for long: read what is stored now, not the copy cached
+		// before it, so a connection saved in the meantime is kept.
+		wp_cache_delete( 'alloptions', 'options' );
+		wp_cache_delete( 'srfm_ai_auth_user_email', 'options' );
 		$auth_data = get_option( 'srfm_ai_auth_user_email' );
 
-		if ( is_array( $auth_data ) ) {
-			unset( $auth_data['account_ref'] );
+		if ( is_array( $auth_data ) && 'ref:' . self::get_account_ref() === $token ) {
+			$auth_data['account_ref'] = '';
 			update_option( 'srfm_ai_auth_user_email', $auth_data );
 		}
 	}

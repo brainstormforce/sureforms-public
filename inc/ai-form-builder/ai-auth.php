@@ -213,7 +213,7 @@ class AI_Auth {
 		// Clean up the auth key transient.
 		delete_transient( 'srfm_ai_auth_key_' . get_current_user_id() );
 
-		// save the user email to the options.
+		// Save the connection to the options.
 		update_option( 'srfm_ai_auth_user_email', $decrypted_data_array );
 
 		wp_send_json_success();

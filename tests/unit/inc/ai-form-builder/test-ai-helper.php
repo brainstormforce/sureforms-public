@@ -495,6 +495,7 @@ class Test_AI_Helper extends TestCase {
 	 * needs_reconnect() is true for a stored connection that holds no valid ref.
 	 */
 	public function test_needs_reconnect() {
+		$this->skip_if_pro_licensed();
 		delete_option( 'srfm_ai_auth_user_email' );
 		$this->assertFalse( AI_Helper::needs_reconnect() );
 
@@ -593,6 +594,169 @@ class Test_AI_Helper extends TestCase {
 	}
 
 	/**
+	 * A site that has to reconnect is asked to, also when the credits service
+	 * refuses its address: the account tier does not depend on the address.
+	 */
+	public function test_get_current_usage_details_asks_to_reconnect_when_site_address_is_refused() {
+		$this->skip_if_pro_licensed();
+
+		foreach ( [ 'domain_verification_failed', 'invalid_token' ] as $code ) {
+			update_option( 'srfm_ai_auth_user_email', [ 'user_email' => 'owner@example.com' ] );
+			$details = $this->with_http_response( 400, [ 'code' => $code ], [ AI_Helper::class, 'get_current_usage_details' ] );
+
+			$this->assertSame( 'reconnect_required', $details['code'], $code );
+			$this->assertSame( 'Reconnect Your Account', $details['title'], $code );
+			$this->assertStringContainsString( 'Please reconnect your SureForms account', $details['message'], $code );
+			$this->assertTrue( $details['needs_reconnect'], $code );
+		}
+	}
+
+	/**
+	 * Reconnecting is offered only where it helps: other failures, and sites that
+	 * never connected, keep their own error.
+	 */
+	public function test_get_current_usage_details_keeps_errors_reconnecting_cannot_fix() {
+		$this->skip_if_pro_licensed();
+
+		update_option( 'srfm_ai_auth_user_email', [ 'user_email' => 'owner@example.com' ] );
+		$details = $this->with_http_response( 500, [ 'code' => 'server_error' ], [ AI_Helper::class, 'get_current_usage_details' ] );
+		$this->assertSame( 'server_error', $details['code'] );
+
+		delete_option( 'srfm_ai_auth_user_email' );
+		$details = $this->with_http_response( 400, [ 'code' => 'domain_verification_failed' ], [ AI_Helper::class, 'get_current_usage_details' ] );
+		$this->assertSame( 'domain_verification_failed', $details['code'] );
+		$this->assertFalse( $details['needs_reconnect'] );
+	}
+
+	/**
+	 * An active Pro license supplies the token, so an old free connection left on
+	 * the site never asks to reconnect.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	public function test_needs_reconnect_is_false_with_active_pro_license() {
+		if ( class_exists( 'SRFM_Pro\\Admin\\Licensing' ) ) {
+			$this->markTestSkipped( 'SureForms Pro is loaded; its licensing class cannot be replaced.' );
+		}
+
+		require_once dirname( __DIR__, 2 ) . '/mock/sureforms-pro/admin/licensing.php';
+		if ( ! defined( 'SRFM_PRO_VER' ) ) {
+			define( 'SRFM_PRO_VER', '1.0.0' );
+		}
+
+		update_option( 'srfm_ai_auth_user_email', [ 'user_email' => 'owner@example.com' ] );
+
+		$this->assertSame( 'mock-license-key', $this->get_user_token() );
+		$this->assertFalse( AI_Helper::needs_reconnect() );
+		$this->assertTrue( AI_Helper::has_working_connection() );
+
+		// A rejected license says nothing about the stored ref.
+		$this->connect();
+		$this->with_http_response( 401, [ 'code' => 'reconnect_required' ], [ AI_Helper::class, 'get_usage_response' ] );
+		$this->assertSame( self::REF, AI_Helper::get_account_ref() );
+	}
+
+	/**
+	 * A connection stored without an email still asks to reconnect after its ref
+	 * is rejected, on every later load.
+	 */
+	public function test_needs_reconnect_after_rejection_without_email() {
+		$this->skip_if_pro_licensed();
+		update_option( 'srfm_ai_auth_user_email', [ 'account_ref' => self::REF ] );
+
+		$this->with_http_response( 401, [ 'code' => 'reconnect_required' ], [ AI_Helper::class, 'get_usage_response' ] );
+
+		$this->assertFalse( AI_Helper::is_account_connected() );
+		$this->assertTrue( AI_Helper::needs_reconnect() );
+	}
+
+	/**
+	 * A rejection drops only the ref that was sent, not one another request
+	 * stored while it was running.
+	 */
+	public function test_rejection_keeps_a_ref_stored_during_the_request() {
+		$this->skip_if_pro_licensed();
+		$this->connect();
+		$new_ref = '9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d';
+
+		// Write past this request's option cache, as another process would.
+		$filter = static function () use ( $new_ref ) {
+			global $wpdb;
+			$wpdb->update(
+				$wpdb->options,
+				[ 'option_value' => maybe_serialize( [ 'account_ref' => $new_ref ] ) ],
+				[ 'option_name' => 'srfm_ai_auth_user_email' ]
+			);
+			return [
+				'response' => [ 'code' => 401 ],
+				'body'     => '{"code":"reconnect_required"}',
+				'headers'  => [],
+			];
+		};
+		add_filter( 'pre_http_request', $filter );
+		AI_Helper::get_usage_response();
+		remove_filter( 'pre_http_request', $filter );
+
+		wp_cache_delete( 'alloptions', 'options' );
+		wp_cache_delete( 'srfm_ai_auth_user_email', 'options' );
+		$this->assertSame( $new_ref, AI_Helper::get_account_ref() );
+	}
+
+	/**
+	 * With no generations left, a site that has to reconnect is asked to, rather
+	 * than told it reached its limit.
+	 */
+	public function test_get_current_usage_details_asks_to_reconnect_at_zero_remaining() {
+		$this->skip_if_pro_licensed();
+		$usage = [
+			'remaining' => 0,
+			'type'      => 'non-registered',
+		];
+
+		update_option( 'srfm_ai_auth_user_email', [ 'user_email' => 'owner@example.com' ] );
+		$details = $this->with_http_response( 200, $usage, [ AI_Helper::class, 'get_current_usage_details' ] );
+		$this->assertSame( 'reconnect_required', $details['code'] );
+
+		foreach ( [ 'connected', 'never connected' ] as $state ) {
+			delete_option( 'srfm_ai_auth_user_email' );
+			if ( 'connected' === $state ) {
+				$this->connect();
+			}
+			$details = $this->with_http_response( 200, $usage, [ AI_Helper::class, 'get_current_usage_details' ] );
+			$this->assertArrayNotHasKey( 'code', $details, $state );
+		}
+	}
+
+	/**
+	 * Form generation asks to reconnect too when the site address is refused.
+	 */
+	public function test_get_chat_completions_response_asks_to_reconnect_when_site_address_is_refused() {
+		$this->skip_if_pro_licensed();
+		update_option( 'srfm_ai_auth_user_email', [ 'user_email' => 'owner@example.com' ] );
+
+		$result = $this->with_http_response( 400, [ 'code' => 'domain_verification_failed' ], [ AI_Helper::class, 'get_chat_completions_response' ] );
+
+		$this->assertSame( 'reconnect_required', $result['code'] );
+	}
+
+	/**
+	 * has_working_connection() is true only for a connection that needs no renewal.
+	 */
+	public function test_has_working_connection() {
+		$this->skip_if_pro_licensed();
+
+		delete_option( 'srfm_ai_auth_user_email' );
+		$this->assertFalse( AI_Helper::has_working_connection() );
+
+		update_option( 'srfm_ai_auth_user_email', [ 'user_email' => 'owner@example.com' ] );
+		$this->assertFalse( AI_Helper::has_working_connection() );
+
+		$this->connect();
+		$this->assertTrue( AI_Helper::has_working_connection() );
+	}
+
+	/**
 	 * Store a valid connection.
 	 */
 	private function connect() {
@@ -622,9 +786,10 @@ class Test_AI_Helper extends TestCase {
 			];
 		};
 		add_filter( 'pre_http_request', $filter );
-		$result = call_user_func( $callback );
-		remove_filter( 'pre_http_request', $filter );
-
-		return $result;
+		try {
+			return call_user_func( $callback );
+		} finally {
+			remove_filter( 'pre_http_request', $filter );
+		}
 	}
 }

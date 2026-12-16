@@ -5,7 +5,11 @@ jest.mock(
 		const Container = ( { children } ) => <div>{ children }</div>;
 		Container.Item = ( { children } ) => <div>{ children }</div>;
 		return {
-			Button: ( { children } ) => <button type="button">{ children }</button>,
+			Button: ( { children, onClick } ) => (
+				<button type="button" onClick={ onClick }>
+					{ children }
+				</button>
+			),
 			Container,
 			Label: ( { children } ) => <span>{ children }</span>,
 		};
@@ -16,7 +20,7 @@ jest.mock(
 jest.mock( 'lucide-react', () => new Proxy( {}, { get: () => () => null } ) );
 jest.mock(
 	'@Utils/Helpers',
-	() => ( { addQueryParam: () => '', initiateAuth: () => {} } ),
+	() => ( { addQueryParam: () => '', initiateAuth: jest.fn() } ),
 	{ virtual: true }
 );
 
@@ -24,6 +28,7 @@ import { createElement, createRoot, Fragment } from '@wordpress/element';
 // React's own act(): react-dom/test-utils' is deprecated in React 18.3.
 // eslint-disable-next-line import/no-extraneous-dependencies
 import { act } from 'react';
+import { initiateAuth } from '@Utils/Helpers';
 import CreditDetailsPopup from '../CreditDetailsPopup';
 
 global.IS_REACT_ACT_ENVIRONMENT = true;
@@ -59,9 +64,10 @@ describe( 'CreditDetailsPopup', () => {
 		expect( container.textContent ).toContain(
 			'Reconnect your SureForms account'
 		);
-		expect( container.querySelector( 'button' ).textContent ).toBe(
-			'Reconnect'
-		);
+		const button = container.querySelector( 'button' );
+		expect( button.textContent ).toBe( 'Reconnect' );
+		act( () => button.click() );
+		expect( initiateAuth ).toHaveBeenCalledTimes( 1 );
 	} );
 
 	it( 'shows nothing for a site with credits left and no stale connection', () => {
