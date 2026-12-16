@@ -1220,30 +1220,35 @@ class Test_Generate_Form_Markup extends TestCase {
 				]
 			)
 		);
-		wp_register_style( 'srfm-common', 'https://example.org/common.css', [], '1' );
-		wp_dequeue_style( 'srfm-common' );
+		foreach ( [ 'srfm-common', 'srfm-form' ] as $handle ) {
+			wp_register_style( $handle, 'https://example.org/' . $handle . '.css', [], '1' );
+			wp_dequeue_style( $handle );
+		}
 		return $form_id;
 	}
 
 	/**
-	 * The restriction message is styled by srfm-common. Page builders (Bricks,
+	 * The restriction message is styled by srfm-common and its container by srfm-form. Page builders (Bricks,
 	 * Elementor) have no post_content for the head-time enqueue to detect, so the
 	 * render itself must queue it.
 	 */
-	public function test_restricted_form_enqueues_common_stylesheet() {
+	public function test_restricted_form_enqueues_form_stylesheets() {
 		$form_id = $this->create_restricted_form();
 
 		$markup = Generate_Form_Markup::get_form_markup( $form_id, false, '', 'post', true );
 
 		$this->assertStringContainsString( 'srfm-form-restriction-wrapper', $markup );
 		$this->assertContains( 'srfm-common', wp_styles()->queue );
+		$this->assertContains( 'srfm-form', wp_styles()->queue );
 
 		wp_dequeue_style( 'srfm-common' );
+		wp_dequeue_style( 'srfm-form' );
 		wp_deregister_style( 'srfm-common' );
+		wp_deregister_style( 'srfm-form' );
 		wp_delete_post( $form_id, true );
 	}
 
-	public function test_restricted_form_skips_common_stylesheet_when_default_styling_disabled() {
+	public function test_restricted_form_skips_form_stylesheets_when_default_styling_disabled() {
 		$form_id = $this->create_restricted_form();
 		update_post_meta( $form_id, '_srfm_forms_styling', [ 'disable_default_styles' => true ] );
 
@@ -1251,8 +1256,10 @@ class Test_Generate_Form_Markup extends TestCase {
 
 		$this->assertStringContainsString( 'srfm-form-restriction-wrapper', $markup );
 		$this->assertNotContains( 'srfm-common', wp_styles()->queue );
+		$this->assertNotContains( 'srfm-form', wp_styles()->queue );
 
 		wp_deregister_style( 'srfm-common' );
+		wp_deregister_style( 'srfm-form' );
 		wp_delete_post( $form_id, true );
 	}
 }
