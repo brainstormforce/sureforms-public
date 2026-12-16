@@ -45,6 +45,7 @@ class Get_Form extends Abstract_Ability {
 			'min' => 'minTime',
 			'max' => 'maxTime',
 		],
+		'rating'      => [ 'showText' => 'showTooltip' ],
 	];
 
 	/**

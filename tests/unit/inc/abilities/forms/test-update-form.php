@@ -387,8 +387,7 @@ class Test_Update_Form extends TestCase {
 				'form_id'      => $form_id,
 				'updateFields' => [
 					[ 'slug' => 'email', 'required' => true, 'fieldWidth' => 50 ],
-					// Read as get-form gives it, so the spaces do not rename the field.
-					[ 'slug' => ' size ', 'label' => 'Shirt size' ],
+					[ 'slug' => 'size', 'label' => 'Shirt size' ],
 				],
 			]
 		);
@@ -462,6 +461,10 @@ class Test_Update_Form extends TestCase {
 			'unknown slug'     => [ [ 'updateFields' => [ $ok, [ 'slug' => 'nope', 'required' => true ] ] ], 'email, size, home' ],
 			'no slug'          => [ [ 'updateFields' => [ [ 'required' => true ] ] ], 'no field with the slug' ],
 			'shared slug'      => [ [ 'updateFields' => [ [ 'slug' => 'twin', 'required' => true ] ] ], 'More than one field' ],
+			'listed twice'     => [ [ 'updateFields' => [ $ok, [ 'slug' => 'email', 'required' => false ] ] ], 'more than once' ],
+			'no options'       => [ [ 'updateFields' => [ [ 'slug' => 'size', 'fieldOptions' => [] ] ] ], 'needs options' ],
+			'unnamed option'   => [ [ 'updateFields' => [ [ 'slug' => 'size', 'fieldOptions' => [ [ 'description' => 'x' ] ] ] ] ], 'needs options' ],
+			'slug with spaces' => [ [ 'updateFields' => [ [ 'slug' => ' email ', 'required' => true ] ] ], 'no field with the slug' ],
 			'other type'       => [ [ 'updateFields' => [ [ 'slug' => 'email', 'fieldType' => 'input' ] ] ], 'type of "email"' ],
 			'unknown property' => [ [ 'updateFields' => [ [ 'slug' => 'email', 'colour' => 'red' ] ] ], 'colour' ],
 			'wrong value'      => [ [ 'updateFields' => [ [ 'slug' => 'email', 'fieldWidth' => 40 ] ] ], 'fieldWidth' ],
@@ -483,5 +486,43 @@ class Test_Update_Form extends TestCase {
 		$this->assertSame( 33.33, $width( [ 'fieldWidth' => 33.33 ] ) );
 		$this->assertSame( 33.33, $width( [] ) );
 		$this->assertSame( 50, $width( [ 'fieldWidth' => 50 ] ) );
+	}
+
+	/**
+	 * Options that keep their text keep their picture and stay preselected.
+	 */
+	public function test_keep_option_images() {
+		$form_id = wp_insert_post(
+			[
+				'post_type'    => SRFM_FORMS_POST_TYPE,
+				'post_status'  => 'publish',
+				'post_content' => '<!-- wp:srfm/multi-choice {"block_id":"mc000001","slug":"pet","label":"Pet","preselectedOptions":[1],"options":[{"optionTitle":"Cat","image":"https://example.com/cat.png"},{"optionTitle":"Dog","icon":"dog"}]} /-->',
+			]
+		);
+		$change  = function ( $options ) use ( $form_id ) {
+			$result = $this->ability->execute( [ 'form_id' => $form_id, 'updateFields' => [ [ 'slug' => 'pet', 'fieldOptions' => $options ] ] ] );
+			$this->assertIsArray( $result );
+			return parse_blocks( get_post( $form_id )->post_content )[0]['attrs'];
+		};
+
+		$attrs = $change( [ [ 'optionTitle' => 'Cat', 'description' => 'Purrs' ], [ 'optionTitle' => 'Dog' ] ] );
+		$this->assertSame( [ [ 1 ], 'Purrs' ], [ $attrs['preselectedOptions'], $attrs['options'][0]['description'] ] );
+
+		$attrs = $change( [ [ 'optionTitle' => 'Bird' ], [ 'optionTitle' => 'Dog' ], [ 'optionTitle' => 'Cat' ] ] );
+		$this->assertArrayNotHasKey( 'preselectedOptions', $attrs );
+		$this->assertSame( [ 'dog', 'https://example.com/cat.png' ], [ $attrs['options'][1]['icon'] ?? null, $attrs['options'][2]['image'] ?? null ] );
+		$this->assertEmpty( $attrs['options'][0]['icon'] ?? '' );
+	}
+
+	/**
+	 * An inner field keeps the stored settings whose properties were not sent.
+	 */
+	public function test_keep_unsent_settings() {
+		$method = new \ReflectionMethod( $this->ability, 'keep_unsent_settings' );
+		$method->setAccessible( true );
+		$stored = [ 'block_id' => 'in000001', 'label' => 'Old', 'help' => 'Hint', 'defaultValue' => 'A', 'isUnique' => true, 'required' => true ];
+		$attrs  = $method->invoke( $this->ability, 'srfm/input', [ 'label' => 'New', 'help' => '', 'required' => false ], $stored, [ 'label' => 'New', 'required' => false ] );
+
+		$this->assertEquals( [ 'label' => 'New', 'help' => 'Hint', 'defaultValue' => 'A', 'isUnique' => true, 'required' => false ], $attrs );
 	}
 }

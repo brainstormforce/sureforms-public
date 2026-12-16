@@ -783,6 +783,7 @@ class Test_Form_Metadata extends TestCase {
 				update_post_meta( $form_id, $key, $value );
 			}
 			$this->assertSame( $name, $this->call( 'read_form_metadata', $form_id )['spamProtection'] );
+			$this->assertSame( $name, $this->call( 'delivery_settings', $form_id )['spamProtection'] );
 		}
 
 		delete_option( 'srfm_security_settings_options' );

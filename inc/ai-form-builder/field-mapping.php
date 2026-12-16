@@ -473,7 +473,7 @@ class Field_Mapping {
 					$merged_attributes['defaultRating'] = ! empty( $question['defaultRating'] ) ? filter_var( $question['defaultRating'], FILTER_VALIDATE_INT ) : 0;
 
 					if ( ! empty( $merged_attributes['showText'] ) ) {
-						foreach ( $question['tooltipValues'] as $tooltips ) {
+						foreach ( Helper::get_array_value( $question['tooltipValues'] ?? [] ) as $tooltips ) {
 							$i = 0;
 							foreach ( $tooltips as $value ) {
 								$merged_attributes['ratingText'][ $i ] = ! empty( $value ) ? sanitize_text_field( $value ) : '';

@@ -356,11 +356,17 @@ class Update_Form extends Abstract_Ability {
 			$fields[ Helper::get_string_value( $field['slug'] ?? '' ) ][] = $field;
 		}
 
-		$schema = $this->get_form_field_schema();
-		$blocks = parse_blocks( $content );
+		// The field properties formFields accepts. This filter is documented in inc/abilities/abstract-ability.php.
+		$schema = Helper::get_array_value( apply_filters( 'srfm_ability_input_schema', $this->get_input_schema(), $this->id ) );
+		foreach ( [ 'properties', 'formFields', 'items', 'properties' ] as $key ) {
+			$schema = Helper::get_array_value( $schema[ $key ] ?? [] );
+		}
+
+		$changed = [];
+		$blocks  = parse_blocks( $content );
 		foreach ( $changes as $change ) {
 			$change = Helper::get_array_value( $change );
-			$slug   = sanitize_text_field( Helper::get_string_value( $change['slug'] ?? '' ) );
+			$slug   = Helper::get_string_value( $change['slug'] ?? '' );
 			if ( '' === $slug || empty( $fields[ $slug ] ) ) {
 				/* translators: 1: field slug, 2: list of field slugs */
 				return $error( sprintf( __( 'The form has no field with the slug "%1$s". Its fields are: %2$s.', 'sureforms' ), $slug, implode( ', ', array_filter( array_map( 'strval', array_keys( $fields ) ) ) ) ) );
@@ -369,6 +375,11 @@ class Update_Form extends Abstract_Ability {
 				/* translators: %s: field slug */
 				return $error( sprintf( __( 'More than one field has the slug "%s", so it does not say which to change.', 'sureforms' ), $slug ) );
 			}
+			if ( isset( $changed[ $slug ] ) ) {
+				/* translators: %s: field slug */
+				return $error( sprintf( __( 'The field "%s" is listed more than once. Send all of its changes in one item.', 'sureforms' ), $slug ) );
+			}
+			$changed[ $slug ] = true;
 
 			$field              = $fields[ $slug ][0];
 			$field['fieldType'] = Helper::get_string_value( $field['type'] );
@@ -379,7 +390,6 @@ class Update_Form extends Abstract_Ability {
 				return $error( sprintf( __( 'The type of "%s" cannot be changed. Replace the field through formFields instead.', 'sureforms' ), $slug ) );
 			}
 			unset( $change['fieldType'] );
-			$change['slug'] = $slug;
 
 			foreach ( $change as $key => $value ) {
 				if ( ! isset( $schema[ $key ] ) ) {
@@ -405,6 +415,11 @@ class Update_Form extends Abstract_Ability {
 					return $error( sprintf( __( 'The field "%s" can only be changed in the form editor.', 'sureforms' ), $slug ) );
 				}
 				$built[] = $block;
+			}
+
+			if ( isset( $change['fieldOptions'] ) && empty( Helper::get_array_value( $built[1]['attrs'] )['options'] ) ) {
+				/* translators: %s: field slug */
+				return $error( sprintf( __( 'The fieldOptions of "%s" cannot be used: a dropdown or multi-choice field needs options, each with a label.', 'sureforms' ), $slug ) );
 			}
 
 			$blocks = $this->change_block( $blocks, $slug, $built[0], $built[1], $change );
@@ -447,20 +462,28 @@ class Update_Form extends Abstract_Ability {
 				if ( ( $old[ $key ] ?? null ) === ( $new[ $key ] ?? null ) ) {
 					continue;
 				}
+				if ( 'options' === $key ) {
+					// Preselected options are positions in the list.
+					if ( $this->option_titles( $new[ $key ] ?? [] ) !== $this->option_titles( $attrs[ $key ] ?? [] ) ) {
+						unset( $attrs['preselectedOptions'] );
+					}
+					$new[ $key ] = $this->keep_option_images( $new[ $key ] ?? [], $attrs[ $key ] ?? [], $change['fieldOptions'] ?? [] );
+				}
 				if ( isset( $new[ $key ] ) ) {
 					$attrs[ $key ] = $new[ $key ];
 				} else {
 					unset( $attrs[ $key ] );
 				}
-				// These are positions in the list of options.
-				if ( 'options' === $key ) {
-					unset( $attrs['preselectedOptions'] );
-				}
 			}
 
 			if ( ! empty( $inner ) || ! empty( $change['innerFields'] ) ) {
-				$merged  = Helper::get_array_value( $this->merge_stored_fields( [ $after ], [ $block ], [ $change ] )[0] );
-				$known   = $this->fields_by_slug( $inner );
+				$merged = Helper::get_array_value( $this->merge_stored_fields( [ $after ], [ $block ], [ $change ] )[0] );
+				$known  = $this->fields_by_slug( $inner );
+				$sent   = [];
+				foreach ( Helper::get_array_value( $change['innerFields'] ?? [] ) as $inner_field ) {
+					$inner_field = Helper::get_array_value( $inner_field );
+					$sent[ sanitize_text_field( Helper::get_string_value( $inner_field['slug'] ?? '' ) ) ] = $inner_field;
+				}
 				$updated = [];
 				foreach ( Helper::get_array_value( $merged['innerBlocks'] ) as $inner_block ) {
 					$inner_block = Helper::get_array_value( $inner_block );
@@ -468,6 +491,10 @@ class Update_Form extends Abstract_Ability {
 					$match       = Helper::get_array_value( $known[ Helper::get_string_value( $inner_block['blockName'] ?? '' ) . '|' . Helper::get_string_value( $inner_attrs['slug'] ?? '' ) ] ?? [] );
 					$match_attrs = Helper::get_array_value( $match['attrs'] ?? [] );
 					if ( isset( $match_attrs['block_id'] ) ) {
+						$inner_input = $sent[ Helper::get_string_value( $inner_attrs['slug'] ?? '' ) ] ?? [];
+						if ( ! empty( $inner_input ) ) {
+							$inner_attrs = $this->keep_unsent_settings( Helper::get_string_value( $inner_block['blockName'] ), $inner_attrs, $match_attrs, $inner_input );
+						}
 						$inner_attrs['block_id'] = $match_attrs['block_id'];
 						$inner_block['attrs']    = $inner_attrs;
 					}
@@ -482,6 +509,86 @@ class Update_Form extends Abstract_Ability {
 		}
 
 		return $blocks;
+	}
+
+	/**
+	 * An inner field's attributes, with the stored ones for every property that was not sent.
+	 *
+	 * @param string              $name   Block name.
+	 * @param array<string,mixed> $attrs  New attributes.
+	 * @param array<string,mixed> $stored Stored attributes.
+	 * @param array<string,mixed> $input  Inner field from the input.
+	 * @since x.x.x
+	 * @return array<string,mixed>
+	 */
+	private function keep_unsent_settings( $name, $attrs, $stored, $input ) {
+		$schema = $this->get_form_field_schema();
+		$names  = [
+			'help'               => 'helpText',
+			'options'            => 'fieldOptions',
+			'enableCalculation'  => 'calculationFormula',
+			'isConditionalLogic' => 'conditionalLogic',
+		] + ( Get_Form::INPUT_NAMES[ str_replace( 'srfm/', '', $name ) ] ?? [] );
+
+		foreach ( $stored as $key => $value ) {
+			$property = $names[ $key ] ?? $key;
+			if ( isset( $schema[ $property ] ) && ! isset( $input[ $property ] ) ) {
+				$attrs[ $key ] = $value;
+			}
+		}
+
+		if ( isset( $input['fieldOptions'], $attrs['options'] ) ) {
+			$attrs['options'] = $this->keep_option_images( $attrs['options'], $stored['options'] ?? [], $input['fieldOptions'] );
+		}
+
+		return $attrs;
+	}
+
+	/**
+	 * Options with the icon and image of the stored option that has the same text.
+	 *
+	 * Get-form does not return these, so they are only replaced when they are sent.
+	 *
+	 * @param mixed $options New options.
+	 * @param mixed $stored  Stored options.
+	 * @param mixed $input   Options from the input, in the order of the new ones.
+	 * @since x.x.x
+	 * @return array<mixed>
+	 */
+	private function keep_option_images( $options, $stored, $input ) {
+		$by_title = array_combine( $this->option_titles( $stored ), Helper::get_array_value( $stored ) );
+		$titles   = $this->option_titles( $options );
+		$options  = Helper::get_array_value( $options );
+		$input    = Helper::get_array_value( $input );
+		foreach ( $options as $index => $option ) {
+			$option = Helper::get_array_value( $option );
+			$match  = Helper::get_array_value( $by_title[ $titles[ $index ] ] ?? [] );
+			foreach ( [ 'icon', 'image' ] as $key ) {
+				if ( ! empty( $match[ $key ] ) && ! isset( Helper::get_array_value( $input[ $index ] ?? [] )[ $key ] ) ) {
+					$option[ $key ] = $match[ $key ];
+				}
+			}
+			$options[ $index ] = $option;
+		}
+
+		return $options;
+	}
+
+	/**
+	 * The text of each option of a choice field.
+	 *
+	 * @param mixed $options Options.
+	 * @since x.x.x
+	 * @return array<string>
+	 */
+	private function option_titles( $options ) {
+		return array_map(
+			static function ( $option ) {
+				$option = Helper::get_array_value( $option );
+				return Helper::get_string_value( $option['optionTitle'] ?? $option['label'] ?? '' );
+			},
+			Helper::get_array_value( $options )
+		);
 	}
 
 	/**
@@ -577,11 +684,7 @@ class Update_Form extends Abstract_Ability {
 		$skip = [ 'block_id', 'formId', 'help', 'isConditionalLogic', 'enableCalculation' ];
 
 		// Settings that follow from others only hold while those are the same.
-		$titles = static fn( $options ) => array_map(
-			static fn( $option ) => is_array( $option ) ? ( $option['optionTitle'] ?? $option['label'] ?? '' ) : '',
-			Helper::get_array_value( $options )
-		);
-		if ( isset( $attrs['options'] ) && $titles( $attrs['options'] ) !== $titles( $stored['options'] ?? [] ) ) {
+		if ( isset( $attrs['options'] ) && $this->option_titles( $attrs['options'] ) !== $this->option_titles( $stored['options'] ?? [] ) ) {
 			array_push( $skip, 'preselectedOptions', 'verticalLayout', 'choiceWidth', 'showDescriptions' );
 		}
 		if ( isset( $attrs['options'] ) ) {
@@ -595,8 +698,8 @@ class Update_Form extends Abstract_Ability {
 		if ( $range !== $was_range ) {
 			$skip[] = 'numberDefaultValue';
 		}
-		if ( isset( $input['showTooltip'] ) || isset( $input['tooltipValues'] ) ) {
-			array_push( $skip, 'showText', 'ratingText' );
+		if ( isset( $input['tooltipValues'] ) ) {
+			$skip[] = 'ratingText';
 		}
 
 		// Defaults are not in the stored markup, but count where the new field sets something else.

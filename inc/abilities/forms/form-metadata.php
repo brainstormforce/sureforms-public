@@ -696,6 +696,7 @@ trait Form_Metadata {
 		$settings = [
 			'emailNotifications' => $notifications,
 			'confirmation'       => array_intersect_key( $confirmation, array_flip( [ 'confirmationType', 'pageUrl', 'customUrl' ] ) ),
+			'spamProtection'     => $metadata['spamProtection'],
 		];
 		$stored   = Helper::get_array_value( Helper::get_array_value( get_post_meta( $form_id, '_srfm_form_confirmation', true ) )[0] ?? [] );
 		if ( ! empty( $stored['enable_query_params'] ) ) {
