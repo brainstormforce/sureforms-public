@@ -1239,6 +1239,7 @@ class Test_Generate_Form_Markup extends TestCase {
 		$this->assertContains( 'srfm-common', wp_styles()->queue );
 
 		wp_dequeue_style( 'srfm-common' );
+		wp_deregister_style( 'srfm-common' );
 		wp_delete_post( $form_id, true );
 	}
 
@@ -1246,10 +1247,12 @@ class Test_Generate_Form_Markup extends TestCase {
 		$form_id = $this->create_restricted_form();
 		update_post_meta( $form_id, '_srfm_forms_styling', [ 'disable_default_styles' => true ] );
 
-		Generate_Form_Markup::get_form_markup( $form_id, false, '', 'post', true );
+		$markup = Generate_Form_Markup::get_form_markup( $form_id, false, '', 'post', true );
 
+		$this->assertStringContainsString( 'srfm-form-restriction-wrapper', $markup );
 		$this->assertNotContains( 'srfm-common', wp_styles()->queue );
 
+		wp_deregister_style( 'srfm-common' );
 		wp_delete_post( $form_id, true );
 	}
 }

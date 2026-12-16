@@ -50,6 +50,13 @@ namespace SRFM\Inc\Page_Builders\Bricks\Elements {
 		public function test_get_block_attrs( $settings ) {
 			return $this->get_block_attrs( $settings );
 		}
+
+		/**
+		 * Bricks' own Element provides this; the stub does not.
+		 */
+		public function render_attributes( $key ) { // phpcs:ignore
+			return '';
+		}
 	}
 
 	/**
@@ -82,8 +89,9 @@ namespace SRFM\Inc\Page_Builders\Bricks\Elements {
 		 */
 		private function reset_enqueue_state() {
 			unset( $GLOBALS['srfm_test_bricks_is_builder'], $GLOBALS['srfm_test_bricks_is_builder_call'] );
-			wp_dequeue_script( 'srfm-phone' );
-			wp_dequeue_script( 'srfm-dropdown' );
+			foreach ( [ wp_scripts(), wp_styles() ] as $deps ) {
+				$deps->dequeue( preg_grep( '/^srfm-/', $deps->queue ) );
+			}
 		}
 
 		/**
@@ -98,6 +106,36 @@ namespace SRFM\Inc\Page_Builders\Bricks\Elements {
 			$this->assertNotContains( 'srfm-phone', wp_scripts()->queue );
 			$this->assertNotContains( 'srfm-dropdown', wp_scripts()->queue );
 			$this->assertSame( $before, did_action( 'srfm_enqueue_common_field_assets' ) );
+		}
+
+		/**
+		 * The frontend skip relies on the render itself queueing what each field
+		 * needs: a dropdown form gets the dropdown script and no phone script.
+		 */
+		public function test_frontend_render_enqueues_only_the_fields_in_the_form() {
+			$form_id = wp_insert_post(
+				[
+					'post_type'    => SRFM_FORMS_POST_TYPE,
+					'post_title'   => 'Dropdown Form',
+					'post_status'  => 'publish',
+					'post_content' => '<!-- wp:srfm/dropdown {"block_id":"d1","options":[{"label":"A"}]} /-->',
+				]
+			);
+
+			$widget           = new Testable_Form_Widget();
+			$widget->settings = [ 'form-id' => $form_id ];
+
+			ob_start();
+			$widget->enqueue_scripts();
+			$widget->render();
+			$markup = ob_get_clean();
+			wp_delete_post( $form_id, true );
+
+			$this->assertStringContainsString( '<form', $markup );
+			$this->assertContains( 'srfm-dropdown', wp_scripts()->queue );
+			$this->assertContains( 'srfm-tom-select', wp_scripts()->queue );
+			$this->assertContains( 'srfm-form-submit', wp_scripts()->queue );
+			$this->assertNotContains( 'srfm-phone', wp_scripts()->queue );
 		}
 
 		/**
