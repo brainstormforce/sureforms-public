@@ -963,7 +963,7 @@ class Smart_Tags {
 	 * so the host can only come from the home URL.
 	 *
 	 * @param string $path Request path from the host root.
-	 * @since x.x.x
+	 * @since 2.14.6
 	 * @return string Escaped URL.
 	 */
 	private static function get_front_end_url( $path ) {

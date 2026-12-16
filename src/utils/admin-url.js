@@ -7,7 +7,7 @@
  * document-relative: every SureForms admin screen lives in wp-admin, so the
  * browser resolves it against the current admin URL. Never root-relative.
  *
- * @since x.x.x
+ * @since 2.14.6
  *
  * @param {string} path Path relative to wp-admin, e.g. `admin.php?page=x`.
  * @return {string} The admin URL.

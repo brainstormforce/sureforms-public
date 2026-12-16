@@ -2816,7 +2816,7 @@ class Helper {
 	 * also true in opt-out regions before a choice is made, and when no consent banner
 	 * plugin is active. Without the WP Consent API there is nothing to ask, so it is true.
 	 *
-	 * @since 2.14.7
+	 * @since 2.14.6
 	 * @return bool
 	 */
 	public static function has_geo_consent() {
@@ -2846,7 +2846,7 @@ class Helper {
 	 *
 	 * @param string $fallback Country code returned when detection is unavailable.
 	 * @since 2.11.1
-	 * @since 2.14.7 Skips the geo API call without WP Consent API 'preferences' consent.
+	 * @since 2.14.6 Skips the geo API call without WP Consent API 'preferences' consent.
 	 * @return string Lowercase 2-letter country code.
 	 */
 	public static function get_geo_country( $fallback = 'us' ) {

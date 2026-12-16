@@ -1170,7 +1170,7 @@ class Payment_Helper {
 	/**
 	 * Whether any registered payment method is connected on this site.
 	 *
-	 * @since 2.14.7
+	 * @since 2.14.6
 	 * @return bool
 	 */
 	public static function has_connected_payment_method() {
@@ -1186,7 +1186,7 @@ class Payment_Helper {
 	 * @param int    $form_id  Form ID.
 	 * @param string $block_id Payment block ID.
 	 *
-	 * @since 2.14.7
+	 * @since 2.14.6
 	 * @return bool
 	 */
 	public static function is_payment_block_unavailable( $form_id, $block_id ) {
@@ -1207,7 +1207,7 @@ class Payment_Helper {
 	 * @param array<mixed> $attrs Payment block attributes.
 	 *
 	 * @since 2.12.3
-	 * @since 2.14.7 True for a block with no connected payment method.
+	 * @since 2.14.6 True for a block with no connected payment method.
 	 * @return bool True when the block renders a payment field or the unavailable notice.
 	 */
 	public static function is_payment_field_active( $attrs ) {
