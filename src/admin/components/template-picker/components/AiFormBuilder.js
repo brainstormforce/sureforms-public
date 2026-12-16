@@ -29,6 +29,7 @@ const AiFormBuilder = () => {
 	);
 	const [ percentBuild, setPercentBuild ] = useState( 0 );
 	const [ formCreationErr, setFormCreationErr ] = useState( '' );
+	const [ errNeedsReconnect, setErrNeedsReconnect ] = useState( false );
 	const [ showAuthErrorPopup, setShowAuthErrorPopup ] = useState( false );
 
 	const handleFormCreationError = ( errorMessage ) => {
@@ -113,6 +114,7 @@ const AiFormBuilder = () => {
 		};
 
 		trackStartStep( 'ai_generate' );
+		setErrNeedsReconnect( false );
 		setIsBuildingForm( true );
 		setPercentBuild( 50 );
 		setMessage( __( 'Generating fields', 'sureforms' ) );
@@ -150,6 +152,9 @@ const AiFormBuilder = () => {
 		setPercentBuild( 75 );
 
 		if ( response?.success === false ) {
+			setErrNeedsReconnect(
+				'reconnect_required' === response?.data?.code
+			);
 			handleFormCreationError(
 				response?.data?.message ||
 					response?.message ||
@@ -339,16 +344,27 @@ const AiFormBuilder = () => {
 	const getLimitReachedPopup = () => {
 		// shows when the user has encountered an error.
 		if ( errorCode ) {
+			// The credits service rejected the stored account: reconnecting is the fix.
+			const needsReconnect = 'reconnect_required' === errorCode;
 			return (
 				<LimitReachedPopup
 					onUseTemplate={ openTemplatesInstead }
 					title={ srfm_admin?.srfm_ai_usage_details?.title }
 					paraOne={ srfm_admin?.srfm_ai_usage_details?.message }
-					buttonText={ __( 'Try Again', 'sureforms' ) }
-					onclick={ () =>
-						reloadAddNewForm(
-							getAdminUrl( 'admin.php?page=add-new-form&view=ai' )
-						)
+					buttonText={
+						needsReconnect
+							? __( 'Reconnect', 'sureforms' )
+							: __( 'Try Again', 'sureforms' )
+					}
+					onclick={
+						needsReconnect
+							? initiateAuth
+							: () =>
+								reloadAddNewForm(
+									getAdminUrl(
+										'admin.php?page=add-new-form&view=ai'
+									)
+								)
 					}
 				/>
 			);
@@ -534,6 +550,9 @@ const AiFormBuilder = () => {
 				<ErrorPopup
 					errorMessage={ formCreationErr }
 					onRetry={ resetFormCreationError }
+					onReconnect={
+						errNeedsReconnect ? () => initiateAuth() : undefined
+					}
 				/>
 			) }
 		</div>

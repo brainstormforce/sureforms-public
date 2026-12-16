@@ -8,6 +8,7 @@ import {
 	X,
 	RotateCcw,
 	FilePen,
+	Send,
 } from 'lucide-react';
 import { Input, Button, Container, Select } from '@bsf/force-ui';
 import DatePicker from '@Admin/components/DatePicker';
@@ -24,6 +25,9 @@ const FormsFilters = ( {
 	onBulkRestore,
 	onBulkDelete,
 	onBulkDraft,
+	onBulkPublish,
+	canBulkDraft,
+	canBulkPublish = false,
 	statusFilter,
 	onStatusFilterChange,
 	selectedDates = { from: null, to: null },
@@ -41,6 +45,13 @@ const FormsFilters = ( {
 		() => selectedForms.length > 0,
 		[ selectedForms ]
 	);
+
+	// Offer each status change only when it applies to a selected form: Switch
+	// to Draft for published ones, Publish for drafts.
+	const showBulkDraft =
+		statusFilter !== 'trash' && ( canBulkDraft ?? statusFilter !== 'draft' );
+	const showBulkPublish =
+		statusFilter !== 'trash' && canBulkPublish && Boolean( onBulkPublish );
 
 	useEffect( () => {
 		setLocalSearchValue( searchQuery );
@@ -130,7 +141,20 @@ const FormsFilters = ( {
 						</Button>
 					</Container.Item>
 				) }
-				{ statusFilter !== 'trash' && statusFilter !== 'draft' && (
+				{ showBulkPublish && (
+					<Container.Item>
+						<Button
+							variant="outline"
+							size="sm"
+							icon={ <Send className="w-4 h-4" /> }
+							iconPosition="left"
+							onClick={ onBulkPublish }
+						>
+							{ __( 'Publish', 'sureforms' ) }
+						</Button>
+					</Container.Item>
+				) }
+				{ showBulkDraft && (
 					<Container.Item>
 						<Button
 							variant="outline"
