@@ -141,6 +141,52 @@ class Test_Smart_Tags extends TestCase {
 		$this->assertEquals( '127.0.0.1', $result );
 	}
 
+	/**
+	 * {ip} resolves through Helper::get_visitor_ip(): forwarded headers are
+	 * ignored unless listed in srfm_trusted_proxy_headers.
+	 */
+	public function test_get_the_user_ip_ignores_forwarded_headers_without_opt_in() {
+		$saved                           = $_SERVER['REMOTE_ADDR'] ?? null;
+		$_SERVER['REMOTE_ADDR']          = '203.0.113.45';
+		$_SERVER['HTTP_CLIENT_IP']       = '198.51.100.10';
+		$_SERVER['HTTP_X_FORWARDED_FOR'] = '198.51.100.11';
+
+		try {
+			$this->assertSame( '203.0.113.45', Smart_Tags::get_the_user_ip() );
+			$this->assertSame( '203.0.113.45', Smart_Tags::smart_tags_callback( '{ip}' ) );
+
+			$trust = static function () {
+				return [ 'HTTP_X_FORWARDED_FOR' ];
+			};
+			add_filter( 'srfm_trusted_proxy_headers', $trust );
+			$this->assertSame( '198.51.100.11', Smart_Tags::get_the_user_ip() );
+		} finally {
+			remove_all_filters( 'srfm_trusted_proxy_headers' );
+			unset( $_SERVER['HTTP_CLIENT_IP'], $_SERVER['HTTP_X_FORWARDED_FOR'] );
+			if ( null === $saved ) {
+				unset( $_SERVER['REMOTE_ADDR'] );
+			} else {
+				$_SERVER['REMOTE_ADDR'] = $saved;
+			}
+		}
+	}
+
+	/**
+	 * With no resolvable IP the {ip} tag keeps its 'UNKNOWN' placeholder.
+	 */
+	public function test_get_the_user_ip_unknown_when_unavailable() {
+		$saved = $_SERVER['REMOTE_ADDR'] ?? null;
+		unset( $_SERVER['REMOTE_ADDR'] );
+
+		try {
+			$this->assertSame( 'UNKNOWN', Smart_Tags::get_the_user_ip() );
+		} finally {
+			if ( null !== $saved ) {
+				$_SERVER['REMOTE_ADDR'] = $saved;
+			}
+		}
+	}
+
 	public function test_check_form_by_id_invalid() {
 		$result = $this->smart_tags->check_form_by_id( 0 );
 		$this->assertFalse( $result );

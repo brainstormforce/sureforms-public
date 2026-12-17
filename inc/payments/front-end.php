@@ -1683,27 +1683,16 @@ class Front_End {
 	/**
 	 * Get user IP address
 	 *
+	 * Resolved by Helper::get_visitor_ip(); '127.0.0.1' when that is not a public
+	 * address.
+	 *
 	 * @since 2.0.0
 	 * @return string User IP address.
 	 */
 	private function get_user_ip() {
-		// Check for various IP address headers.
-		$ip_keys = [ 'HTTP_X_FORWARDED_FOR', 'HTTP_X_REAL_IP', 'HTTP_CLIENT_IP', 'REMOTE_ADDR' ];
+		$ip = Helper::get_visitor_ip();
 
-		foreach ( $ip_keys as $key ) {
-			if ( ! empty( $_SERVER[ $key ] ) ) {
-				$ip = sanitize_text_field( wp_unslash( $_SERVER[ $key ] ) );
-				// Handle comma-separated IPs (from proxies).
-				if ( strpos( $ip, ',' ) !== false ) {
-					$ip = trim( explode( ',', $ip )[0] );
-				}
-				if ( filter_var( $ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE ) ) {
-					return $ip;
-				}
-			}
-		}
-
-		return '127.0.0.1'; // Fallback.
+		return false !== filter_var( $ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE ) ? $ip : '127.0.0.1';
 	}
 
 	/**

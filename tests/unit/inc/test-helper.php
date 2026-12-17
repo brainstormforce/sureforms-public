@@ -2665,28 +2665,339 @@ class Test_Helper extends TestCase {
     }
 
     /**
-     * Test get_visitor_ip prefers HTTP_CLIENT_IP over REMOTE_ADDR.
+     * Without an opt-in, forwarded headers are never read: REMOTE_ADDR wins.
      */
-    public function test_get_visitor_ip_prefers_client_ip() {
+    public function test_get_visitor_ip_ignores_forwarded_headers_by_default() {
+        $this->clear_ip_server_vars();
+        $_SERVER['HTTP_CLIENT_IP']        = '198.51.100.10';
+        $_SERVER['HTTP_X_FORWARDED_FOR']  = '198.51.100.11, 70.41.3.18';
+        $_SERVER['HTTP_X_REAL_IP']        = '198.51.100.12';
+        $_SERVER['HTTP_X_FORWARDED']      = '198.51.100.13';
+        $_SERVER['HTTP_FORWARDED_FOR']    = '198.51.100.14';
+        $_SERVER['HTTP_FORWARDED']        = '198.51.100.15';
+        $_SERVER['HTTP_CF_CONNECTING_IP'] = '198.51.100.16';
+        $_SERVER['REMOTE_ADDR']           = '203.0.113.45';
+
+        try {
+            $this->assertSame( '203.0.113.45', Helper::get_visitor_ip() );
+        } finally {
+            $this->clear_ip_server_vars();
+        }
+    }
+
+    /**
+     * With no opt-in and no REMOTE_ADDR, a forwarded header alone yields ''.
+     */
+    public function test_get_visitor_ip_forwarded_only_without_opt_in_returns_empty() {
+        $this->clear_ip_server_vars();
+        $_SERVER['HTTP_X_FORWARDED_FOR'] = '198.51.100.10';
+
+        try {
+            $this->assertSame( '', Helper::get_visitor_ip() );
+        } finally {
+            $this->clear_ip_server_vars();
+        }
+    }
+
+    /**
+     * An opted-in header resolves to its right-most visitor address, trimmed:
+     * entries to its left were sent by the client.
+     */
+    public function test_get_visitor_ip_reads_trusted_header_right_most_value() {
+        $this->clear_ip_server_vars();
+        $_SERVER['HTTP_X_FORWARDED_FOR'] = '  198.51.100.10 , 70.41.3.18, 150.172.238.178';
+        $_SERVER['REMOTE_ADDR']          = '203.0.113.45';
+        $trust                           = $this->trust_proxy_headers( [ 'HTTP_X_FORWARDED_FOR' ] );
+
+        try {
+            $this->assertSame( '150.172.238.178', Helper::get_visitor_ip() );
+        } finally {
+            remove_filter( 'srfm_trusted_proxy_headers', $trust );
+            $this->clear_ip_server_vars();
+        }
+    }
+
+    /**
+     * Trusted headers are tried in the order listed; the first valid value wins.
+     */
+    public function test_get_visitor_ip_trusted_headers_in_listed_order() {
+        $this->clear_ip_server_vars();
+        $_SERVER['HTTP_CF_CONNECTING_IP'] = '198.51.100.16';
+        $_SERVER['HTTP_X_FORWARDED_FOR']  = '198.51.100.11';
+        $_SERVER['REMOTE_ADDR']           = '203.0.113.45';
+        $trust                            = $this->trust_proxy_headers( [ 'HTTP_CF_CONNECTING_IP', 'HTTP_X_FORWARDED_FOR' ] );
+
+        try {
+            $this->assertSame( '198.51.100.16', Helper::get_visitor_ip() );
+
+            $_SERVER['HTTP_CF_CONNECTING_IP'] = 'not-an-ip';
+            $this->assertSame( '198.51.100.11', Helper::get_visitor_ip(), 'An invalid first header falls through to the next listed one.' );
+        } finally {
+            remove_filter( 'srfm_trusted_proxy_headers', $trust );
+            $this->clear_ip_server_vars();
+        }
+    }
+
+    /**
+     * Only listed headers are read; an unlisted spoofable header stays ignored.
+     */
+    public function test_get_visitor_ip_does_not_read_unlisted_headers() {
         $this->clear_ip_server_vars();
         $_SERVER['HTTP_CLIENT_IP'] = '198.51.100.10';
         $_SERVER['REMOTE_ADDR']    = '203.0.113.45';
+        $trust                     = $this->trust_proxy_headers( [ 'HTTP_CF_CONNECTING_IP' ] );
 
-        $this->assertEquals( '198.51.100.10', Helper::get_visitor_ip() );
+        try {
+            $this->assertSame( '203.0.113.45', Helper::get_visitor_ip() );
+        } finally {
+            remove_filter( 'srfm_trusted_proxy_headers', $trust );
+            $this->clear_ip_server_vars();
+        }
     }
 
     /**
-     * Test get_visitor_ip handles comma-separated IPs from proxies.
+     * Invalid, empty or non-string trusted header values fall back to REMOTE_ADDR.
+     *
+     * @dataProvider provide_invalid_forwarded_values
+     *
+     * @param mixed $value Header value.
      */
-    public function test_get_visitor_ip_comma_separated() {
+    public function test_get_visitor_ip_invalid_trusted_value_falls_back_to_remote_addr( $value ) {
         $this->clear_ip_server_vars();
-        $_SERVER['HTTP_X_FORWARDED_FOR'] = '198.51.100.10, 70.41.3.18, 150.172.238.178';
+        $_SERVER['HTTP_X_FORWARDED_FOR'] = $value;
+        $_SERVER['REMOTE_ADDR']          = '203.0.113.45';
+        $trust                           = $this->trust_proxy_headers( [ 'HTTP_X_FORWARDED_FOR' ] );
 
-        $this->assertEquals( '198.51.100.10', Helper::get_visitor_ip() );
+        try {
+            $this->assertSame( '203.0.113.45', Helper::get_visitor_ip() );
+        } finally {
+            remove_filter( 'srfm_trusted_proxy_headers', $trust );
+            $this->clear_ip_server_vars();
+        }
     }
 
     /**
-     * Test get_visitor_ip returns empty string when no IP headers are available.
+     * @return array<string, array<int, mixed>>
+     */
+    public function provide_invalid_forwarded_values() {
+        return [
+            'not an ip'           => [ 'not-an-ip' ],
+            'empty string'        => [ '' ],
+            'only commas'         => [ ',,' ],
+            'invalid last value'  => [ '198.51.100.10, not-an-ip' ],
+            'array'               => [ [ '198.51.100.10' ] ],
+            'integer'             => [ 3325256704 ],
+            'null'                => [ null ],
+        ];
+    }
+
+    /**
+     * A filter result that is not an array, or holds non-string entries, trusts nothing.
+     *
+     * @dataProvider provide_malformed_trusted_header_lists
+     *
+     * @param mixed $headers Filter return value.
+     */
+    public function test_get_visitor_ip_malformed_trusted_list_trusts_nothing( $headers ) {
+        $this->clear_ip_server_vars();
+        $_SERVER['HTTP_X_FORWARDED_FOR'] = '198.51.100.10';
+        $_SERVER['REMOTE_ADDR']          = '203.0.113.45';
+        $trust                           = $this->trust_proxy_headers( $headers );
+
+        try {
+            $this->assertSame( '203.0.113.45', Helper::get_visitor_ip() );
+        } finally {
+            remove_filter( 'srfm_trusted_proxy_headers', $trust );
+            $this->clear_ip_server_vars();
+        }
+    }
+
+    /**
+     * @return array<string, array<int, mixed>>
+     */
+    public function provide_malformed_trusted_header_lists() {
+        return [
+            'string'               => [ 'HTTP_X_FORWARDED_FOR' ],
+            'true'                 => [ true ],
+            'null'                 => [ null ],
+            'non-string entries'   => [ [ 123, null, true, [ 'HTTP_X_FORWARDED_FOR' ] ] ],
+            'empty array'          => [ [] ],
+        ];
+    }
+
+    /**
+     * Non-string entries are skipped individually; valid string entries beside them still apply.
+     */
+    public function test_get_visitor_ip_skips_non_string_entries_but_reads_valid_siblings() {
+        $this->clear_ip_server_vars();
+        $_SERVER['HTTP_X_FORWARDED_FOR'] = '198.51.100.10';
+        $_SERVER['REMOTE_ADDR']          = '203.0.113.45';
+        $trust                           = $this->trust_proxy_headers( [ 123, null, 'HTTP_X_FORWARDED_FOR' ] );
+
+        try {
+            $this->assertSame( '198.51.100.10', Helper::get_visitor_ip() );
+        } finally {
+            remove_filter( 'srfm_trusted_proxy_headers', $trust );
+            $this->clear_ip_server_vars();
+        }
+    }
+
+    /**
+     * The filter is shared with Pro, which also lists CDN country headers in it. A
+     * listed header holding a country code is not an IP and is skipped.
+     */
+    public function test_get_visitor_ip_skips_listed_country_header() {
+        $this->clear_ip_server_vars();
+        $_SERVER['HTTP_CF_IPCOUNTRY']     = 'PL';
+        $_SERVER['HTTP_CF_CONNECTING_IP'] = '198.51.100.16';
+        $_SERVER['REMOTE_ADDR']           = '203.0.113.45';
+        $trust                            = $this->trust_proxy_headers( [ 'HTTP_CF_IPCOUNTRY', 'HTTP_CF_CONNECTING_IP' ] );
+
+        try {
+            $this->assertSame( '198.51.100.16', Helper::get_visitor_ip() );
+        } finally {
+            remove_filter( 'srfm_trusted_proxy_headers', $trust );
+            unset( $_SERVER['HTTP_CF_IPCOUNTRY'] );
+            $this->clear_ip_server_vars();
+        }
+    }
+
+    /**
+     * Without any opt-in, a connection from a Cloudflare edge or a private/loopback
+     * proxy resolves to the client its headers name; any other connection keeps
+     * REMOTE_ADDR, whatever headers it sends.
+     *
+     * @dataProvider provide_proxy_connections
+     *
+     * @param string               $remote_addr REMOTE_ADDR.
+     * @param array<string,string> $headers     $_SERVER header values.
+     * @param string               $expected    Resolved IP.
+     */
+    public function test_get_visitor_ip_reads_proxy_headers_only_from_proxy_connections( $remote_addr, $headers, $expected ) {
+        $this->clear_ip_server_vars();
+        $_SERVER['REMOTE_ADDR'] = $remote_addr;
+        foreach ( $headers as $key => $value ) {
+            $_SERVER[ $key ] = $value;
+        }
+
+        try {
+            $this->assertSame( $expected, Helper::get_visitor_ip() );
+        } finally {
+            $this->clear_ip_server_vars();
+        }
+    }
+
+    /**
+     * @return array<string, array<int, mixed>>
+     */
+    public function provide_proxy_connections() {
+        $spoof = [
+            'HTTP_CF_CONNECTING_IP' => '198.51.100.16',
+            'HTTP_X_FORWARDED_FOR'  => '198.51.100.11',
+            'HTTP_X_REAL_IP'        => '198.51.100.12',
+        ];
+
+        return [
+            'cloudflare ipv4 edge'                  => [ '104.16.0.1', [ 'HTTP_CF_CONNECTING_IP' => '198.51.100.16' ], '198.51.100.16' ],
+            'cloudflare ipv6 edge'                  => [ '2606:4700::1', [ 'HTTP_CF_CONNECTING_IP' => '2001:db8::7' ], '2001:db8::7' ],
+            'cloudflare edge as ipv4-mapped ipv6'   => [ '::ffff:104.16.0.1', [ 'HTTP_CF_CONNECTING_IP' => '198.51.100.16' ], '198.51.100.16' ],
+            'cloudflare edge naming a cf address'   => [ '104.16.0.1', [ 'HTTP_CF_CONNECTING_IP' => '104.16.0.9', 'HTTP_X_FORWARDED_FOR' => '198.51.100.11, 104.16.0.9' ], '104.16.0.9' ],
+            'cloudflare edge, worker client'        => [ '172.68.1.1', [ 'HTTP_CF_CONNECTING_IP' => '2a06:98c0:3600::103', 'HTTP_X_FORWARDED_FOR' => '9.9.9.9, 2a06:98c0:3600::103' ], '2a06:98c0:3600::103' ],
+            'cloudflare edge, xff without cf header'=> [ '104.16.0.1', [ 'HTTP_X_FORWARDED_FOR' => '9.9.9.9' ], '104.16.0.1' ],
+            'cloudflare edge, invalid cf header'    => [ '104.16.0.1', [ 'HTTP_CF_CONNECTING_IP' => 'bogus', 'HTTP_X_FORWARDED_FOR' => '9.9.9.9' ], '104.16.0.1' ],
+            'cloudflare edge, header missing'       => [ '104.16.0.1', [], '104.16.0.1' ],
+            'address just outside cloudflare range' => [ '104.28.0.1', $spoof, '104.28.0.1' ],
+            'public peer'                           => [ '203.0.113.45', $spoof, '203.0.113.45' ],
+            'public peer as ipv4-mapped ipv6'       => [ '::ffff:203.0.113.45', $spoof, '203.0.113.45' ],
+            'private peer, client-prepended entry'  => [ '10.0.0.2', [ 'HTTP_X_FORWARDED_FOR' => '1.1.1.1, 198.51.100.20' ], '198.51.100.20' ],
+            'private peer, internal hop appended'   => [ '10.0.0.2', [ 'HTTP_X_FORWARDED_FOR' => '198.51.100.20, 10.0.0.5' ], '198.51.100.20' ],
+            'private peer behind cloudflare'        => [ '10.0.0.2', [ 'HTTP_CF_CONNECTING_IP' => '198.51.100.20', 'HTTP_X_FORWARDED_FOR' => '9.9.9.9, 198.51.100.20, 162.158.1.1' ], '198.51.100.20' ],
+            'private peer, cf hop without header'   => [ '10.0.0.2', [ 'HTTP_X_FORWARDED_FOR' => '9.9.9.9, 162.158.1.1' ], '162.158.1.1' ],
+            'private peer, worker hop in xff'       => [ '10.0.0.2', [ 'HTTP_X_FORWARDED_FOR' => '9.9.9.9, 2a06:98c0:3600::103' ], '2a06:98c0:3600::103' ],
+            'private peer, only internal entries'   => [ '10.0.0.2', [ 'HTTP_X_FORWARDED_FOR' => '192.168.1.50, 10.0.0.5' ], '192.168.1.50' ],
+            'private peer ignores cf header'        => [ '10.0.0.2', [ 'HTTP_CF_CONNECTING_IP' => '198.51.100.16' ], '10.0.0.2' ],
+            'private peer, invalid last entry'      => [ '10.0.0.2', [ 'HTTP_X_FORWARDED_FOR' => '198.51.100.20, bogus' ], '10.0.0.2' ],
+            'loopback peer, x-real-ip only'         => [ '127.0.0.1', [ 'HTTP_X_REAL_IP' => '198.51.100.12' ], '198.51.100.12' ],
+            'ipv6 loopback peer'                    => [ '::1', [ 'HTTP_X_FORWARDED_FOR' => '2001:db8::9' ], '2001:db8::9' ],
+            'private peer, no headers'              => [ '10.0.0.2', [], '10.0.0.2' ],
+        ];
+    }
+
+    /**
+     * A proxy that sets only X-Real-IP passes a client's X-Forwarded-For through; once
+     * the site lists HTTP_X_REAL_IP in srfm_trusted_proxy_headers, X-Real-IP decides.
+     */
+    public function test_get_visitor_ip_x_real_ip_only_proxy_with_opt_in() {
+        $this->clear_ip_server_vars();
+        $_SERVER['REMOTE_ADDR']          = '10.0.0.2';
+        $_SERVER['HTTP_X_FORWARDED_FOR'] = '9.9.9.9';
+        $_SERVER['HTTP_X_REAL_IP']       = '198.51.100.7';
+        $trust                           = $this->trust_proxy_headers( [ 'HTTP_X_REAL_IP' ] );
+
+        try {
+            $this->assertSame( '198.51.100.7', Helper::get_visitor_ip() );
+        } finally {
+            remove_filter( 'srfm_trusted_proxy_headers', $trust );
+            $this->clear_ip_server_vars();
+        }
+    }
+
+    /**
+     * Addresses listed by srfm_trusted_proxies are proxy hops: a peer in a listed range
+     * has its X-Forwarded-For read, and a listed address in X-Forwarded-For is skipped,
+     * so a CDN in front of a load balancer resolves to the visitor. Unlisted, the CDN's
+     * public address is the client.
+     *
+     * @dataProvider provide_trusted_proxy_ranges
+     *
+     * @param mixed                $ranges      srfm_trusted_proxies value; null adds no filter.
+     * @param string               $remote_addr REMOTE_ADDR.
+     * @param array<string,string> $headers     $_SERVER header values.
+     * @param string               $expected    Resolved IP.
+     */
+    public function test_get_visitor_ip_skips_trusted_proxy_ranges( $ranges, $remote_addr, $headers, $expected ) {
+        $this->clear_ip_server_vars();
+        $_SERVER['REMOTE_ADDR'] = $remote_addr;
+        foreach ( $headers as $key => $value ) {
+            $_SERVER[ $key ] = $value;
+        }
+        $filter = static function () use ( $ranges ) {
+            return $ranges;
+        };
+        if ( null !== $ranges ) {
+            add_filter( 'srfm_trusted_proxies', $filter );
+        }
+
+        try {
+            $this->assertSame( $expected, Helper::get_visitor_ip() );
+        } finally {
+            remove_filter( 'srfm_trusted_proxies', $filter );
+            $this->clear_ip_server_vars();
+        }
+    }
+
+    /**
+     * @return array<string, array<int, mixed>>
+     */
+    public function provide_trusted_proxy_ranges() {
+        $alb_xff = [ 'HTTP_X_FORWARDED_FOR' => '9.9.9.9, 198.51.100.7, 54.239.1.1' ];
+
+        return [
+            'cdn behind load balancer, unlisted'   => [ null, '10.0.0.2', $alb_xff, '54.239.1.1' ],
+            'cdn behind load balancer, cidr'       => [ [ '54.239.0.0/16' ], '10.0.0.2', $alb_xff, '198.51.100.7' ],
+            'cdn behind load balancer, single ip'  => [ [ '54.239.1.1' ], '10.0.0.2', $alb_xff, '198.51.100.7' ],
+            'cdn as peer, unlisted'                => [ null, '54.239.1.1', [ 'HTTP_X_FORWARDED_FOR' => '9.9.9.9, 198.51.100.7' ], '54.239.1.1' ],
+            'cdn as peer, listed'                  => [ [ '54.239.0.0/16' ], '54.239.1.1', [ 'HTTP_X_FORWARDED_FOR' => '9.9.9.9, 198.51.100.7' ], '198.51.100.7' ],
+            'ipv6 cdn as peer, listed'             => [ [ '2600:9000::/28' ], '2600:9000::1', [ 'HTTP_X_FORWARDED_FOR' => '2001:db8::7' ], '2001:db8::7' ],
+            'only listed hops in xff'              => [ [ '54.239.0.0/16' ], '10.0.0.2', [ 'HTTP_X_FORWARDED_FOR' => '54.239.1.1' ], '10.0.0.2' ],
+            'malformed entries ignored'            => [ [ 'bogus', '54.239.0.0/99', 42, '', '54.239.0.0/16' ], '10.0.0.2', $alb_xff, '198.51.100.7' ],
+            'not an array'                         => [ '54.239.0.0/16', '10.0.0.2', $alb_xff, '54.239.1.1' ],
+            'public peer outside listed range'     => [ [ '54.239.0.0/16' ], '203.0.113.45', [ 'HTTP_X_FORWARDED_FOR' => '9.9.9.9' ], '203.0.113.45' ],
+        ];
+    }
+
+    /**
+     * Test get_visitor_ip returns empty string when no IP is available.
      */
     public function test_get_visitor_ip_returns_empty_when_unavailable() {
         $this->clear_ip_server_vars();
@@ -2695,24 +3006,39 @@ class Test_Helper extends TestCase {
     }
 
     /**
-     * Test get_visitor_ip skips invalid IP and falls through to next header.
+     * An invalid REMOTE_ADDR yields '' rather than an unvalidated value.
      */
-    public function test_get_visitor_ip_skips_invalid_ip() {
+    public function test_get_visitor_ip_invalid_remote_addr_returns_empty() {
         $this->clear_ip_server_vars();
-        $_SERVER['HTTP_CLIENT_IP'] = 'not-an-ip';
-        $_SERVER['REMOTE_ADDR']    = '203.0.113.45';
+        $_SERVER['REMOTE_ADDR'] = 'not-an-ip';
 
-        $this->assertEquals( '203.0.113.45', Helper::get_visitor_ip() );
+        try {
+            $this->assertSame( '', Helper::get_visitor_ip() );
+        } finally {
+            $this->clear_ip_server_vars();
+        }
     }
 
     /**
-     * Test get_visitor_ip reads HTTP_X_REAL_IP (Nginx proxy header).
+     * The srfm_visitor_ip filter still runs on the resolved address.
      */
-    public function test_get_visitor_ip_reads_x_real_ip() {
+    public function test_get_visitor_ip_applies_visitor_ip_filter_after_resolution() {
         $this->clear_ip_server_vars();
-        $_SERVER['HTTP_X_REAL_IP'] = '198.51.100.25';
+        $_SERVER['REMOTE_ADDR'] = '203.0.113.45';
+        $seen                   = null;
+        $filter                 = static function ( $ip ) use ( &$seen ) {
+            $seen = $ip;
+            return '8.8.8.8';
+        };
+        add_filter( 'srfm_visitor_ip', $filter );
 
-        $this->assertEquals( '198.51.100.25', Helper::get_visitor_ip() );
+        try {
+            $this->assertSame( '8.8.8.8', Helper::get_visitor_ip() );
+            $this->assertSame( '203.0.113.45', $seen );
+        } finally {
+            remove_filter( 'srfm_visitor_ip', $filter );
+            $this->clear_ip_server_vars();
+        }
     }
 
     // --- get_geo_country ---
@@ -3113,10 +3439,25 @@ class Test_Helper extends TestCase {
     }
 
     /**
+     * Register a srfm_trusted_proxy_headers callback returning $headers.
+     *
+     * @param mixed $headers Filter return value.
+     * @return callable The registered callback, for removal.
+     */
+    private function trust_proxy_headers( $headers ) {
+        $callback = static function () use ( $headers ) {
+            return $headers;
+        };
+        add_filter( 'srfm_trusted_proxy_headers', $callback );
+        return $callback;
+    }
+
+    /**
      * Clear all IP-related $_SERVER variables for a clean test state.
      */
     private function clear_ip_server_vars() {
         unset(
+            $_SERVER['HTTP_CF_CONNECTING_IP'],
             $_SERVER['HTTP_CLIENT_IP'],
             $_SERVER['HTTP_X_FORWARDED_FOR'],
             $_SERVER['HTTP_X_REAL_IP'],
