@@ -776,6 +776,7 @@ const Component = ( { path, subpage } ) => {
 						loading={ loading }
 						mcpTabOptions={ mcpTabOptions }
 						updateGlobalSettings={ updateGlobalSettings }
+						hasUnsavedChanges={ isAnyTabDirty }
 					/>
 				) }
 				{ 'ottokit-settings' === path && (

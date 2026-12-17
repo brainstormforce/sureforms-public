@@ -235,4 +235,17 @@ class Test_Update_Entry_Status extends TestCase {
 			wp_delete_post( $form_id, true );
 		}
 	}
+
+	/**
+	 * The ability describes itself for AI tool search.
+	 */
+	public function test_get_examples() {
+		$ability  = new \SRFM\Inc\Abilities\Entries\Update_Entry_Status();
+		$examples = $ability->get_examples();
+
+		$this->assertGreaterThanOrEqual( 3, count( $examples ) );
+		$this->assertContainsOnly( 'string', $examples );
+		$this->assertSame( 'write', $ability->get_tool_type() );
+		$this->assertSame( 'entries', $ability->get_resource() );
+	}
 }

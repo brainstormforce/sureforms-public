@@ -125,4 +125,17 @@ class Test_Get_Global_Settings extends TestCase {
 
 
 
+
+	/**
+	 * The ability describes itself for AI tool search.
+	 */
+	public function test_get_examples() {
+		$ability  = new \SRFM\Inc\Abilities\Settings\Get_Global_Settings();
+		$examples = $ability->get_examples();
+
+		$this->assertGreaterThanOrEqual( 3, count( $examples ) );
+		$this->assertContainsOnly( 'string', $examples );
+		$this->assertSame( 'read', $ability->get_tool_type() );
+		$this->assertSame( 'settings', $ability->get_resource() );
+	}
 }

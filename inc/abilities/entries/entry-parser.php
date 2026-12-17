@@ -57,6 +57,7 @@ trait Entry_Parser {
 				$field_block_name = Helper::get_block_name_from_field( $field_name );
 
 				$form_data[] = [
+					'key'        => $field_name,
 					'label'      => $label,
 					'value'      => $value,
 					'block_name' => $field_block_name,
