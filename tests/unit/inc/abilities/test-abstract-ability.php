@@ -265,4 +265,38 @@ class Test_Abstract_Ability extends TestCase {
 
 		array_pop( $wp_current_filter );
 	}
+
+	/**
+	 * get_id() returns the identifier the ability is registered under.
+	 */
+	public function test_get_id() {
+		$this->assertSame( 'sureforms/create-form', $this->gated_ability->get_id() );
+		$this->assertSame( 'sureforms/list-forms', $this->ungated_ability->get_id() );
+	}
+
+	/**
+	 * Removal is allowed only when the Delete Abilities option is stored truthy.
+	 */
+	public function test_get_removal_gate_error() {
+		$method = new \ReflectionMethod( $this->gated_ability, 'get_removal_gate_error' );
+		$method->setAccessible( true );
+
+		try {
+			delete_option( 'srfm_abilities_api_delete' );
+			$error = $method->invoke( $this->gated_ability );
+			$this->assertInstanceOf( WP_Error::class, $error, 'An unsaved Delete switch denies removal.' );
+			$this->assertSame( 'srfm_delete_abilities_disabled', $error->get_error_code() );
+			$this->assertSame( 403, $error->get_error_data()['status'] );
+
+			foreach ( [ false, '0', '' ] as $stored ) {
+				update_option( 'srfm_abilities_api_delete', $stored );
+				$this->assertInstanceOf( WP_Error::class, $method->invoke( $this->gated_ability ) );
+			}
+
+			update_option( 'srfm_abilities_api_delete', true );
+			$this->assertNull( $method->invoke( $this->gated_ability ) );
+		} finally {
+			delete_option( 'srfm_abilities_api_delete' );
+		}
+	}
 }

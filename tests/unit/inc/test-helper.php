@@ -2134,6 +2134,22 @@ class Test_Helper extends TestCase {
     }
 
     /**
+     * Test that the result never contains a CSS comment marker.
+     */
+    public function test_sanitize_css_value_neutralizes_comment_markers() {
+        foreach ( [ 'red/*', 'red/;*', 'red//**', 'red*//*/', 'red*;/' ] as $value ) {
+            $sanitized = Helper::sanitize_css_value( $value );
+            $this->assertStringNotContainsString( '/*', $sanitized, $value );
+            $this->assertStringNotContainsString( '*/', $sanitized, $value );
+        }
+        $this->assertSame(
+            'calc( var( --srfm-dropdown-padding-right ) + 20px )',
+            Helper::sanitize_css_value( 'calc( var( --srfm-dropdown-padding-right ) + 20px )' )
+        );
+        $this->assertSame( 'hsl( from #fff h s l / 0.05 )', Helper::sanitize_css_value( 'hsl( from #fff h s l / 0.05 )' ) );
+    }
+
+    /**
      * Test that non-string values are handled gracefully.
      */
     public function test_sanitize_css_value_handles_non_string_values() {
@@ -2148,6 +2164,35 @@ class Test_Helper extends TestCase {
     public function test_sanitize_css_value_prevents_css_injection() {
         // Attempt to break out of a property value and inject a new rule.
         $this->assertSame( 'red  body  background: black ', Helper::sanitize_css_value( 'red; } body { background: black }' ) );
+    }
+
+    /**
+     * get_css_url_value() returns one url() token, or 'none'.
+     *
+     * @dataProvider css_url_value_cases
+     *
+     * @param mixed  $url      Input URL.
+     * @param string $expected Expected CSS value.
+     */
+    public function test_get_css_url_value( $url, $expected ) {
+        $this->assertSame( $expected, Helper::get_css_url_value( $url ) );
+    }
+
+    /**
+     * Cases for test_get_css_url_value().
+     *
+     * @return array<string, array{0: mixed, 1: string}>
+     */
+    public function css_url_value_cases() {
+        return [
+            'plain url'           => [ 'https://example.test/a.png', 'url(https://example.test/a.png)' ],
+            'token terminators'   => [ "https://example.test/a.png);inset:0;--x:('", 'url(https://example.test/a.png%29%3Binset:0%3B--x:%28%27)' ],
+            'quotes, backslash, whitespace' => [ "https://example.test/a b\"\\\n.png", 'url(https://example.test/a%20b.png)' ],
+            'rejected scheme'     => [ 'javascript:alert(1)', 'none' ],
+            'empty'               => [ '', 'none' ],
+            'null'                => [ null, 'none' ],
+            'array'               => [ [ 'https://example.test/a.png' ], 'none' ],
+        ];
     }
 
     public function test_get_integer_value_numeric() {

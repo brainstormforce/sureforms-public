@@ -312,8 +312,32 @@ class Helper {
 		$value = self::get_string_value( $value );
 		// Strip characters that can break out of a CSS property value context.
 		$value = preg_replace( '/[{}<>;\\\\"\'`]/', '', $value ) ?? '';
+		// Leave no CSS comment marker, so the value cannot comment out the declarations after it.
+		while ( preg_match( '#/\*|\*/#', $value ) ) {
+			$value = preg_replace( '#(/)(\*)|(\*)(/)#', '$1$3 $2$4', $value ) ?? '';
+		}
 		// Remove dangerous CSS functions (url, expression, import, etc.) while preserving safe ones (rgb, hsl, linear-gradient, etc.).
 		return preg_replace( '/\b(url|expression|import|javascript)\s*\(/i', '(', $value ) ?? '';
+	}
+
+	/**
+	 * Build a CSS url() value from a URL.
+	 *
+	 * The result is always a single unquoted url() token: esc_url_raw() drops
+	 * characters a URL cannot hold, and the characters it keeps that would end the
+	 * token or the declaration — ( ) ' ; — are percent-encoded. An empty or
+	 * rejected URL gives 'none'.
+	 *
+	 * @param mixed $url Image URL.
+	 * @return string CSS value, e.g. url(https://example.com/a.png).
+	 * @since x.x.x
+	 */
+	public static function get_css_url_value( $url ) {
+		$url = esc_url_raw( self::get_string_value( $url ) );
+		if ( '' === $url ) {
+			return 'none';
+		}
+		return 'url(' . str_replace( [ '(', ')', "'", ';' ], [ '%28', '%29', '%27', '%3B' ], $url ) . ')';
 	}
 
 	/**

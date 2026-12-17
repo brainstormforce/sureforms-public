@@ -11,18 +11,22 @@ jobs:
     name: Push to main
     runs-on: ubuntu-22.04
     environment: production
+    permissions:
+      contents: read
     steps:
-    - uses: actions/checkout@master
+    - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
     - name: Setup Node.js
-      uses: actions/setup-node@v6
+      uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
       with:
         node-version: '24.16.0'
+        # No dependency cache for the WordPress.org build.
+        package-manager-cache: false
     - name: Build
       run: |
         npm ci
         npm run build
     - name: WordPress.org plugin asset/readme update
-      uses: 10up/action-wordpress-plugin-asset-update@stable
+      uses: 10up/action-wordpress-plugin-asset-update@2480306f6f693672726d08b5917ea114cb2825f7 # 2.2.0
       env:
         SVN_PASSWORD: ${{ secrets.SVN_PASSWORD }}
         SVN_USERNAME: ${{ secrets.SVN_USERNAME }}

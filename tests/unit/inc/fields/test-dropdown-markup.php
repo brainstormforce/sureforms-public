@@ -106,6 +106,30 @@ class Test_Dropdown_Markup extends TestCase {
 		unset( $_SERVER['QUERY_STRING'] );
 	}
 
+	/**
+	 * Preselected entries that cannot be an option index are dropped; valid indices still preselect.
+	 */
+	public function test_markup_skips_non_index_preselected_options() {
+		$dd = new Dropdown_Markup(
+			[
+				'label'              => 'Pick',
+				'block_id'           => 'dd003',
+				'options'            => [
+					[ 'label' => 'USA', 'icon' => '' ],
+					[ 'label' => 'Canada', 'icon' => '' ],
+				],
+				'multiSelect'        => true,
+				'preselectedOptions' => [ [ 0 ], 1, null, 2.5 ],
+			]
+		);
+
+		$markup = $dd->markup();
+
+		$this->assertStringContainsString( 'data-preselected="[&quot;Canada&quot;]"', $markup );
+		$this->assertMatchesRegularExpression( '/<option[^>]*value="Canada"[^>]*selected/', $markup );
+		$this->assertDoesNotMatchRegularExpression( '/<option[^>]*value="USA"[^>]*selected/', $markup );
+	}
+
 	private function call_private_method( $object, $method_name, $parameters = [] ) {
 		$reflection = new \ReflectionClass( get_class( $object ) );
 		$method     = $reflection->getMethod( $method_name );
