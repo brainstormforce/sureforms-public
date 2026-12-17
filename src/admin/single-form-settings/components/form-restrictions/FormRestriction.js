@@ -31,6 +31,7 @@ import { srfmEditFormMeta } from '@Components/tab-content-wrapper/edit-form-meta
 import { STORE_NAME as SRFM_STORE_NAME } from '@Store/constants';
 import { notify } from '@Utils/notify';
 import { isFeatureEnabled } from '@Utils/features';
+import { getAdminUrl } from '@Utils/admin-url';
 
 const FormRestriction = ( { setHasValidationErrors } ) => {
 	const { updateMeta, preserveMetaData, rawMeta, editMeta, setPreserveMetaData } =
@@ -550,7 +551,9 @@ const FormRestriction = ( { setHasValidationErrors } ) => {
 																		<a
 																			href={
 																				srfm_admin?.general_settings_url ||
-																				'/wp-admin/options-general.php'
+																				getAdminUrl(
+																					'options-general.php'
+																				)
 																			}
 																			target="_blank"
 																			rel="noopener noreferrer"
@@ -654,7 +657,9 @@ const FormRestriction = ( { setHasValidationErrors } ) => {
 																		<a
 																			href={
 																				srfm_admin?.general_settings_url ||
-																				'/wp-admin/options-general.php'
+																				getAdminUrl(
+																					'options-general.php'
+																				)
 																			}
 																			target="_blank"
 																			rel="noopener noreferrer"

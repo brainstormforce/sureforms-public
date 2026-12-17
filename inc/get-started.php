@@ -15,6 +15,7 @@
 namespace SRFM\Inc;
 
 use SRFM\Admin\Analytics;
+use SRFM\Inc\AI_Form_Builder\AI_Helper;
 use SRFM\Inc\Email_Delivery\Status as Email_Delivery_Status;
 use SRFM\Inc\Migrator\Bootstrap as Migrator_Bootstrap;
 use SRFM\Inc\Payments\Payment_Helper;
@@ -1016,7 +1017,7 @@ class Get_Started {
 		$mail_ok   = in_array( $mail['state'] ?? '', self::MAIL_OK_STATES, true );
 		$test_done = ! empty( $saved['test_entry_at'] );
 		$real_done = ! empty( $saved['real_entry_at'] );
-		$ai_done   = ! empty( get_option( 'srfm_ai_auth_user_email' ) );
+		$ai_done   = AI_Helper::has_working_connection();
 
 		// Shown on the done rows: "<title> created".
 		$first_title = $first ? Helper::plain_title( $first ) : '';
@@ -1195,7 +1196,7 @@ class Get_Started {
 
 		return $queried + [
 			'mail_setup'          => self::email_setup_url(),
-			'ai_connected'        => ! empty( get_option( 'srfm_ai_auth_user_email' ) ),
+			'ai_connected'        => AI_Helper::has_working_connection(),
 			// Connecting adds 10 AI generations on the free plan.
 			'ai_bonus'            => ! Helper::has_pro(),
 			'dashboard_url'       => admin_url( 'admin.php?page=sureforms_menu' ),
@@ -2001,9 +2002,7 @@ class Get_Started {
 	 */
 	private function can_take_payments( $form_id ) {
 		if ( ! $this->form_has_payment( $form_id ) ) {
-			$methods = apply_filters( 'srfm_payment_methods_registry', [] );
-			$keys    = array_merge( [ 'stripe' ], is_array( $methods ) ? array_keys( $methods ) : [] );
-			return ! empty( Payment_Helper::get_registered_payment_methods( [ 'paymentMethods' => $keys ] ) );
+			return Payment_Helper::has_connected_payment_method();
 		}
 
 		$blocks = parse_blocks( Helper::get_string_value( get_post_field( 'post_content', $form_id ) ) );

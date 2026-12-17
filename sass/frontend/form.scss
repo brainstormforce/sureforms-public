@@ -413,14 +413,20 @@
 			}
 		}
 
-		.srfm-test-mode-notice {
+		.srfm-test-mode-notice,
+		.srfm-payment-notice {
 			background-color: #fcf3d5;
 			border-radius: 8px;
 			padding: 12px;
-			color: #8a7946;
+			color: #856404;
 			font-size: var( --srfm-description-font-size );
 			font-weight: var( --srfm-description-font-weight );
 			line-height: var( --srfm-description-line-height );
+
+			a {
+				color: inherit;
+				text-decoration: underline;
+			}
 		}
 
 		.srfm-payment-methods-accordion {
