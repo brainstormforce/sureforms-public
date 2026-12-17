@@ -185,6 +185,23 @@ class Catalog {
 	}
 
 	/**
+	 * A template's own stylesheet, from `catalog/css/<name>.css`. It is saved as
+	 * the form's custom CSS (see the `custom_css` template key).
+	 *
+	 * @param string $name File name without the extension.
+	 * @since 2.14.5
+	 * @return string CSS, '' when the file is missing.
+	 */
+	public static function css( $name ) {
+		$file = __DIR__ . '/catalog/css/' . sanitize_key( $name ) . '.css';
+		if ( ! is_readable( $file ) ) {
+			return '';
+		}
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- A file that ships with the plugin.
+		return Helper::get_string_value( file_get_contents( $file ) );
+	}
+
+	/**
 	 * A thank-you message in the layout of a template's own one (check icon,
 	 * heading, text), for the messages in a template's `confirmations`.
 	 *

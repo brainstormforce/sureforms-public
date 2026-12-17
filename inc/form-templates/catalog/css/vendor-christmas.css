@@ -1,0 +1,72 @@
+/*
+ * Vendor Application template: its "Christmas" theme, a market stall under a striped awning.
+ *
+ * Saved as the form's custom CSS. SureForms prints custom CSS on its own on the
+ * form's page (Instant Form) and in the template library's preview, and nested
+ * inside `.srfm-form-container-{id}` when the form is embedded, so every rule
+ * is written to work in all three: no nesting selector, and the card is drawn
+ * on `form.srfm-form`, not on the container. The drawings are inline SVG,
+ * URL-encoded so no tag reaches wp_strip_all_tags().
+ *
+ * Nothing here is forced. Where a rule has to beat the plugin's own styles it wins on
+ * specificity, through `:not(#srfm-theme)` (an id no element has) and the Instant Form
+ * page's own id. Rules for fields, labels and the button carry
+ * `:where(:not(.srfm-custom-stylings *))`, so they step aside when a custom or
+ * preset style is chosen in the Pro style settings, and the button, labels and focus ring
+ * take their colours from the form's colour settings.
+ */
+
+/* ---------- Page (Instant Form, and the template library's preview) ---------- */
+body.single-sureforms_form{background:#08252A;}
+.srfm-single-page-container{min-height:100vh;padding-bottom:72px;}
+#srfm-single-page-container,html body.srfm-template-preview{background:radial-gradient(circle at 18% 22%,rgba(255,241,208,.8) 0 1.6px,transparent 2.4px) 0 0/233px 233px,radial-gradient(circle at 71% 64%,rgba(255,241,208,.55) 0 1.3px,transparent 2.1px) 0 0/233px 233px,radial-gradient(circle at 37% 81%,rgba(255,255,255,.45) 0 1.1px,transparent 1.9px) 0 0/157px 157px,radial-gradient(circle at 83% 13%,rgba(255,255,255,.3) 0 2.4px,transparent 3.4px) 0 0/311px 311px,radial-gradient(ellipse at 50% -10%,#1D5A63 0%,#0F3A40 46%,#08252A 100%);}
+.srfm-single-page-container .srfm-page-banner{min-height:0;padding:88px 20px 96px;display:block;text-align:center;}
+#srfm-single-page-container .srfm-page-banner{background:transparent;height:auto;}
+.srfm-single-page-container .srfm-single-banner-title{font-family:Georgia,'Iowan Old Style','Times New Roman',serif;font-weight:700;font-size:clamp(34px,5.6vw,58px);line-height:1.05;letter-spacing:-.01em;margin:0;text-shadow:0 2px 24px rgba(0,0,0,.4);}
+#srfm-single-page-container .srfm-single-banner-title{color:#FFF1D0;}
+.srfm-single-page-container .srfm-single-banner-title::before{content:'\1F514';display:flex;align-items:center;justify-content:center;width:76px;height:76px;margin:0 auto 22px;font-size:36px;border-radius:50%;background:rgba(255,244,220,.1);border:1.5px solid rgba(226,180,92,.75);box-shadow:0 0 0 8px rgba(226,180,92,.12);}
+.srfm-single-page-container .srfm-single-banner-title::after{content:'';display:block;width:120px;height:3px;margin:22px auto 0;border-radius:3px;background:linear-gradient(90deg,transparent,#E2B45C,transparent);}
+.srfm-single-page-container .srfm-form-wrapper{display:flex;flex-direction:column;align-items:center;margin-top:-56px;padding:0 16px;}
+#srfm-single-page-container .srfm-form-wrapper{height:auto;min-height:0;}
+.srfm-single-page-container .srfm-form-container{width:100%;flex:0 0 auto;margin:0 auto;}
+#srfm-single-page-container .srfm-form-container{position:relative;top:auto;left:auto;transform:none;height:auto;background:transparent;border:0;box-shadow:none;padding:0;overflow:visible;}
+.srfm-single-page-container .srfm-branding{margin-top:28px;}
+#srfm-single-page-container .srfm-branding{position:static;background:transparent;box-shadow:none;color:rgba(255,244,220,.65);}
+
+/* ---------- Form card (Instant Form page, library preview and embedded on any page) ---------- */
+form.srfm-form{position:relative;box-sizing:border-box;border:1px solid rgba(226,180,92,.6);border-radius:28px;box-shadow:0 18px 50px rgba(20,20,40,.16);}
+/* ---------- Form card (Instant Form page, library preview and embedded on any page) ---------- */
+form.srfm-form:not(#srfm-theme){background:repeating-linear-gradient(135deg,#B3262B 0 16px,#FFFFFF 16px 32px) top left/100% 12px no-repeat,#FFFAF0;padding:56px 48px 44px;}
+.srfm-single-page-container form.srfm-form,.srfm-template-preview form.srfm-form{box-shadow:0 30px 80px rgba(0,0,0,.5);}
+form.srfm-form:where(:not(.srfm-custom-stylings *)) .srfm-block-label,form.srfm-form:where(:not(.srfm-custom-stylings *)) .srfm-block-legend{font-weight:700;font-size:16px;color:var(--srfm-color-input-label,#2B1A14);letter-spacing:-.005em;}
+form.srfm-form:where(:not(.srfm-custom-stylings *)) .srfm-required{color:#B3122B;}
+form.srfm-form:where(:not(.srfm-custom-stylings *)) .srfm-description{color:#6F625A;font-size:14px;}
+form.srfm-form:where(:not(.srfm-custom-stylings *)) .srfm-input-common,form.srfm-form:where(:not(.srfm-custom-stylings *)) textarea,form.srfm-form:where(:not(.srfm-custom-stylings *)) .ts-control{transition:border-color .15s,box-shadow .15s;}
+form.srfm-form:not(#srfm-theme):where(:not(.srfm-custom-stylings *)) .srfm-input-common,form.srfm-form:not(#srfm-theme):where(:not(.srfm-custom-stylings *)) textarea,form.srfm-form:not(#srfm-theme):where(:not(.srfm-custom-stylings *)) .ts-control{background:#FFFFFF;border:1.5px solid #E6DAC2;border-radius:14px;box-shadow:0 1px 2px rgba(20,20,40,.05);}
+form.srfm-form:where(:not(.srfm-custom-stylings *)) .srfm-input-common:focus,form.srfm-form:where(:not(.srfm-custom-stylings *)) textarea:focus,form.srfm-form:where(:not(.srfm-custom-stylings *)) .ts-wrapper.focus .ts-control{outline:none;}
+form.srfm-form:not(#srfm-theme):where(:not(.srfm-custom-stylings *)) .srfm-input-common:focus,form.srfm-form:not(#srfm-theme):where(:not(.srfm-custom-stylings *)) textarea:focus,form.srfm-form:not(#srfm-theme):where(:not(.srfm-custom-stylings *)) .ts-wrapper.focus .ts-control{border-color:var(--srfm-color-scheme-primary,#B3262B);box-shadow:0 0 0 4px var(--srfm-color-input-border-focus-glow,rgba(0,0,0,.12));}
+form.srfm-form:not(#srfm-theme):where(:not(.srfm-custom-stylings *)) .srfm-number-block .srfm-input-content{border:0;background:transparent;box-shadow:none;}
+form.srfm-form:where(:not(.srfm-custom-stylings *)) .srfm-multi-choice-single .srfm-block-content-wrap{background:#FFFFFF;border:1.5px solid #E6DAC2;border-radius:14px;transition:transform .15s,border-color .15s,box-shadow .15s,background .15s;}
+form.srfm-form:where(:not(.srfm-custom-stylings *)) .srfm-multi-choice-single:hover .srfm-block-content-wrap{transform:translateY(-2px);border-color:#E2B45C;box-shadow:0 8px 18px rgba(20,20,40,.1);}
+form.srfm-form:where(:not(.srfm-custom-stylings *)) .srfm-multi-choice-single input:checked + .srfm-block-content-wrap{background:#FDEDEC;border-color:#B3262B;box-shadow:0 0 0 3px rgba(179,38,43,.16);}
+form.srfm-form:where(:not(.srfm-custom-stylings *)) .srfm-submit-container{margin-top:8px;width:100%;}
+form.srfm-form:where(:not(.srfm-custom-stylings *)) .srfm-submit-container .srfm-button,form.srfm-form:where(:not(.srfm-custom-stylings *)) .srfm-submit-container button{width:100%;justify-content:center;letter-spacing:.01em;transition:transform .15s,box-shadow .15s;}
+form.srfm-form:not(#srfm-theme):where(:not(.srfm-custom-stylings *)) .srfm-submit-container .srfm-button,form.srfm-form:not(#srfm-theme):where(:not(.srfm-custom-stylings *)) .srfm-submit-container button{padding:17px 24px;border:0;border-radius:999px;font-size:17px;font-weight:700;color:var(--srfm-color-scheme-text-on-primary,#FFFFFF);background:linear-gradient(180deg,rgba(255,255,255,.08),rgba(0,0,0,.25)),var(--srfm-color-scheme-primary,#B3262B);box-shadow:0 12px 26px rgba(179,38,43,.38),0 1px 0 rgba(255,255,255,.4) inset;}
+form.srfm-form:where(:not(.srfm-custom-stylings *)) .srfm-submit-container button:hover{transform:translateY(-2px);}
+form.srfm-form:not(#srfm-theme):where(:not(.srfm-custom-stylings *)) .srfm-submit-container button:hover{box-shadow:0 16px 32px rgba(179,38,43,.38),0 1px 0 rgba(255,255,255,.4) inset;}
+.srfm-success-box{box-sizing:border-box;text-align:center;border:1px solid rgba(226,180,92,.6);border-radius:28px;}
+.srfm-success-box:not(#srfm-theme){background:#FFFAF0;padding:48px 32px;}
+.srfm-success-box h2{font-family:Georgia,'Iowan Old Style','Times New Roman',serif;color:#2B1A14;}
+@media (max-width:600px){form.srfm-form{border-radius:22px;}
+form.srfm-form:not(#srfm-theme){padding:44px 20px 28px;}.srfm-single-page-container .srfm-page-banner{padding:64px 16px 84px;}}
+
+/* ---------- Decorations (Instant Form page and library preview) ---------- */
+.srfm-single-page-container .srfm-page-banner,.srfm-single-page-container .srfm-form-wrapper,.srfm-template-preview__wrap{position:relative;z-index:1;}
+/* A striped market awning with warm bulbs along the top, and falling snowflakes. */
+.srfm-single-page-container::before,body.srfm-template-preview::before{content:'';position:fixed;top:0;left:0;right:0;height:64px;z-index:0;pointer-events:none;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 64'%3E%3Cdefs%3E%3ClinearGradient id='s' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23000' stop-opacity='.3'/%3E%3Cstop offset='.4' stop-color='%23000' stop-opacity='0'/%3E%3Cstop offset='1' stop-color='%23000' stop-opacity='.14'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath fill='%23B3262B' d='M0 0h30v40a15 15 0 0 1-30 0z'/%3E%3Cpath fill='%23FFF4DC' d='M30 0h30v40a15 15 0 0 1-30 0z'/%3E%3Cpath fill='%23B3262B' d='M60 0h30v40a15 15 0 0 1-30 0z'/%3E%3Cpath fill='%23FFF4DC' d='M90 0h30v40a15 15 0 0 1-30 0z'/%3E%3Cpath fill='url(%23s)' d='M0 0h30v40a15 15 0 0 1-30 0z'/%3E%3Cpath fill='url(%23s)' d='M30 0h30v40a15 15 0 0 1-30 0z'/%3E%3Cpath fill='url(%23s)' d='M60 0h30v40a15 15 0 0 1-30 0z'/%3E%3Cpath fill='url(%23s)' d='M90 0h30v40a15 15 0 0 1-30 0z'/%3E%3Crect width='120' height='5' fill='%236E1418'/%3E%3Crect y='5' width='120' height='1.500' fill='%23E2B45C'/%3E%3Ccircle cx='0' cy='43' r='7' fill='%23FFD98A' opacity='.22'/%3E%3Ccircle cx='0' cy='43' r='3' fill='%23FFE2A6'/%3E%3Ccircle cx='30' cy='43' r='7' fill='%23FFD98A' opacity='.22'/%3E%3Ccircle cx='30' cy='43' r='3' fill='%23FFE2A6'/%3E%3Ccircle cx='60' cy='43' r='7' fill='%23FFD98A' opacity='.22'/%3E%3Ccircle cx='60' cy='43' r='3' fill='%23FFE2A6'/%3E%3Ccircle cx='90' cy='43' r='7' fill='%23FFD98A' opacity='.22'/%3E%3Ccircle cx='90' cy='43' r='3' fill='%23FFE2A6'/%3E%3Ccircle cx='120' cy='43' r='7' fill='%23FFD98A' opacity='.22'/%3E%3Ccircle cx='120' cy='43' r='3' fill='%23FFE2A6'/%3E%3C/svg%3E") top center/120px 64px repeat-x;filter:drop-shadow(0 8px 12px rgba(0,0,0,.35));}
+.admin-bar .srfm-single-page-container::before{top:32px;}
+.srfm-template-preview .srfm-template-preview__wrap{padding-top:92px;}
+.srfm-single-page-container::after,body.srfm-template-preview::after{content:'';position:fixed;top:0;right:0;bottom:0;left:0;z-index:0;pointer-events:none;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 530 530' fill='none' stroke='%23fff' stroke-width='1.15' stroke-linecap='round'%3E%3Cdefs%3E%3Cpath id='a' d='M0 0V-10M0-5.6l-2.9-2.9M0-5.6l2.9-2.9M0-2.6l-1.6-1.6M0-2.6l1.6-1.6'/%3E%3Cg id='f'%3E%3Cuse href='%23a'/%3E%3Cuse href='%23a' transform='rotate(60)'/%3E%3Cuse href='%23a' transform='rotate(120)'/%3E%3Cuse href='%23a' transform='rotate(180)'/%3E%3Cuse href='%23a' transform='rotate(240)'/%3E%3Cuse href='%23a' transform='rotate(300)'/%3E%3C/g%3E%3C/defs%3E%3Cuse href='%23f' transform='translate(64 88) rotate(12) scale(1.3)' opacity='0.6'/%3E%3Cuse href='%23f' transform='translate(338 52) rotate(34) scale(0.95)' opacity='0.42'/%3E%3Cuse href='%23f' transform='translate(452 246) rotate(5) scale(1.15)' opacity='0.5'/%3E%3Cuse href='%23f' transform='translate(188 318) rotate(48) scale(1.0)' opacity='0.44'/%3E%3Cuse href='%23f' transform='translate(96 470) rotate(22) scale(0.9)' opacity='0.38'/%3E%3Cuse href='%23f' transform='translate(372 438) rotate(15) scale(1.25)' opacity='0.55'/%3E%3C/svg%3E") 0 0/530px 530px,url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 370 370' fill='none' stroke='%23fff' stroke-width='1.9' stroke-linecap='round'%3E%3Cdefs%3E%3Cpath id='a' d='M0 0V-10M0-5.6l-2.9-2.9M0-5.6l2.9-2.9M0-2.6l-1.6-1.6M0-2.6l1.6-1.6'/%3E%3Cg id='f'%3E%3Cuse href='%23a'/%3E%3Cuse href='%23a' transform='rotate(60)'/%3E%3Cuse href='%23a' transform='rotate(120)'/%3E%3Cuse href='%23a' transform='rotate(180)'/%3E%3Cuse href='%23a' transform='rotate(240)'/%3E%3Cuse href='%23a' transform='rotate(300)'/%3E%3C/g%3E%3C/defs%3E%3Cuse href='%23f' transform='translate(42 58) rotate(8) scale(0.56)' opacity='0.5'/%3E%3Cuse href='%23f' transform='translate(214 24) rotate(40) scale(0.42)' opacity='0.38'/%3E%3Cuse href='%23f' transform='translate(318 132) rotate(22) scale(0.5)' opacity='0.44'/%3E%3Cuse href='%23f' transform='translate(128 172) rotate(52) scale(0.36)' opacity='0.32'/%3E%3Cuse href='%23f' transform='translate(262 258) rotate(14) scale(0.58)' opacity='0.48'/%3E%3Cuse href='%23f' transform='translate(58 292) rotate(30) scale(0.44)' opacity='0.36'/%3E%3Cuse href='%23f' transform='translate(176 338) rotate(4) scale(0.38)' opacity='0.34'/%3E%3Cuse href='%23f' transform='translate(340 330) rotate(46) scale(0.34)' opacity='0.3'/%3E%3C/svg%3E") 90px 40px/370px 370px;animation:srfm-hp-xmas-snow 64s linear infinite;}
+@keyframes srfm-hp-xmas-snow{to{background-position:265px 1060px,-95px 780px;}}
+@media (prefers-reduced-motion:reduce){.srfm-single-page-container::after,body.srfm-template-preview::after{animation:none;}}
+

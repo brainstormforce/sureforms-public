@@ -8,7 +8,6 @@
 namespace SRFM\Admin;
 
 use Astra_Notices;
-use SRFM\Inc\Admin\Promotion;
 use SRFM\Inc\AI_Form_Builder\AI_Helper;
 use SRFM\Inc\Client_Logger;
 use SRFM\Inc\Database\Register;
@@ -21,6 +20,7 @@ use SRFM\Inc\Features;
 use SRFM\Inc\Form_Start;
 use SRFM\Inc\Form_Templates;
 use SRFM\Inc\Generate_Form_Markup;
+use SRFM\Inc\Get_Started;
 use SRFM\Inc\Global_Settings\Global_Settings;
 use SRFM\Inc\Helper;
 use SRFM\Inc\Onboarding;
@@ -263,15 +263,11 @@ class Admin {
 		add_action( 'wp_ajax_srfm_notice_response', [ $this, 'handle_notice_response' ] );
 		add_action( 'wp_ajax_srfm_dismiss_action_item', [ $this, 'handle_dismiss_action_item' ] );
 		add_action( 'admin_post_srfm_dismiss_action_item_link', [ $this, 'handle_dismiss_action_item_link' ] );
-		add_action( 'wp_ajax_srfm_ai_widget_usage', [ $this, 'track_ai_widget_usage' ] );
 		add_action( 'load-post.php', [ $this, 'maybe_track_edit_form_button_click' ] );
 		add_filter( 'removable_query_args', [ $this, 'add_removable_query_args' ] );
 
 		// Register dashboard widget only if there are recent entries.
 		add_action( 'admin_init', [ $this, 'maybe_register_dashboard_widget' ] );
-
-		// Enqueue the AI quick draft widget script on the dashboard screen.
-		add_action( 'admin_enqueue_scripts', [ $this, 'enqueue_ai_dashboard_widget_assets' ] );
 
 		// "Finish setting up" checklist widget on the main WP dashboard (#3031).
 		add_action( 'wp_dashboard_setup', [ $this, 'register_form_setup_widget' ] );
@@ -1160,6 +1156,46 @@ JS;
 	}
 
 	/**
+	 * Whether the dashboard offers to resume the guided setup: the owner left
+	 * it with "I'll do this later" and has not finished it since.
+	 *
+	 * @since 2.14.5
+	 * @return bool
+	 */
+	public static function should_offer_onboarding_resume() {
+		$analytics = Helper::get_srfm_option( 'onboarding_analytics', [] );
+
+		return is_array( $analytics )
+			&& ! empty( $analytics['exitedEarly'] )
+			&& empty( $analytics['completed'] )
+			&& isset( $analytics['exitReason'] )
+			&& 'later' === $analytics['exitReason'];
+	}
+
+	/**
+	 * Guided setup steps to leave out.
+	 *
+	 * Email delivery and the add-ons upsell no longer run before the first form:
+	 * the dashboard and the editor offer email delivery once there is a form to
+	 * send from, and upgrades are offered once the free plugin has shown its
+	 * value. The filter brings either step back without a code change.
+	 *
+	 * @since 2.14.5
+	 * @return array<int, string> Step slugs, as in `/onboarding/<slug>`.
+	 */
+	public static function get_onboarding_hidden_steps() {
+		/**
+		 * Filters which guided setup steps are hidden.
+		 *
+		 * @since 2.14.5
+		 * @param array<int, string> $steps Step slugs: `email-delivery`, `premium-features`.
+		 */
+		$steps = apply_filters( 'srfm_onboarding_hidden_steps', [ 'email-delivery', 'premium-features' ] );
+
+		return array_values( array_filter( array_map( 'sanitize_key', is_array( $steps ) ? array_filter( $steps, 'is_string' ) : [] ) ) );
+	}
+
+	/**
 	 * Show action on plugin page.
 	 *
 	 * @param  array $links links.
@@ -1902,8 +1938,6 @@ JS;
 			'hide_promotions'              => Helper::hide_promotions(),
 			// Null makes the dashboard's ExtendTab render nothing.
 			'rotating_plugin_banner'       => Helper::hide_promotions() ? null : Helper::get_rotating_plugin_banner(),
-			// Null unless the sale bar should show to this user right now.
-			'promotion'                    => Promotion::get_instance()->get_for_current_user(),
 			'ajax_url'                     => admin_url( 'admin-ajax.php' ),
 			'client_logs_nonce'            => Helper::current_user_can() ? wp_create_nonce( 'srfm_client_logs' ) : '',
 			'action_items'                 => $this->get_action_items(),
@@ -1926,6 +1960,16 @@ JS;
 			'migration_banner_dismissed'   => method_exists( $onboarding_instance, 'is_migration_banner_dismissed' ) ? $onboarding_instance->is_migration_banner_dismissed() : false,
 			'migration_settings_url'       => admin_url( 'admin.php?page=sureforms_form_settings&tab=migration-settings' ),
 			'onboarding_redirect'          => isset( $_GET['srfm-activation-redirect'] ), // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce is not required for the activation redirection.
+			'onboarding_hidden_steps'      => self::get_onboarding_hidden_steps(),
+			// The owner left setup with "I'll do this later": the dashboard offers to resume it.
+			'onboarding_resume'            => self::should_offer_onboarding_resume(),
+			// The last run of Guided Setup ended with an exit, not a finish: opened
+			// again, it still asks why the owner is leaving.
+			'onboarding_exited_early'      => ! empty( Helper::get_array_value( Helper::get_srfm_option( 'onboarding_analytics', [] ) )['exitedEarly'] ),
+			// Usable templates per category: the goal step only offers goals this site can start from.
+			'onboarding_goal_templates'    => Form_Templates::get_usable_counts(),
+			// The setup's last step writes the AI request and its heading with it.
+			'site_title'                   => get_bloginfo( 'name' ),
 			'pointer_nonce'                => wp_create_nonce( 'sureforms_pointer_action' ),
 			'general_settings_url'         => admin_url( '/options-general.php' ),
 			'additional_header_nav_items'  => [],
@@ -1973,14 +2017,17 @@ JS;
 		$is_post_type_sureforms_form           = SRFM_FORMS_POST_TYPE === $current_screen->post_type;
 
 		/**
-		 * Check if the current screen is the SureForms Menu and AI Auth Email is present then we will add user type as registered.
+		 * Check if the current screen is the SureForms Menu and the AI connection works then we will add user type as registered.
 		 * Compatibility with existing UI code that checks for this condition.
 		 */
 		if ( $is_screen_sureforms_menu ) {
-			// If email is stored send the user type as registered else non-registered.
+			// If the stored AI connection works send the user type as registered else non-registered.
 			$localization_data['srfm_ai_details'] = [
-				'type' => ! empty( get_option( 'srfm_ai_auth_user_email' ) ) ? 'registered' : 'non-registered',
+				'type' => AI_Helper::has_working_connection() ? 'registered' : 'non-registered',
 			];
+
+			// The dashboard's Get started list and first-entry question.
+			$localization_data['get_started'] = Get_Started::get_instance()->get_state();
 		}
 
 		// Add the Quizzes and Survey Reports nav items when pro is not active.
@@ -2278,7 +2325,6 @@ JS;
 					'srfm_ai_usage_details'         => AI_Helper::get_current_usage_details(),
 					'has_ai_generated_forms'        => AI_Helper::has_ai_generated_forms(),
 					'is_pro_license_active'         => AI_Helper::is_pro_license_active(),
-					'srfm_ai_auth_user_email'       => get_option( 'srfm_ai_auth_user_email' ),
 					'pricing_page_url'              => Helper::get_sureforms_website_url( 'pricing' ),
 					'licensing_nonce'               => wp_create_nonce( 'srfm_pro_licensing_nonce' ),
 					'form_templates'                => Form_Templates::get_templates_for_js(),
@@ -3216,11 +3262,6 @@ JS;
 			return;
 		}
 
-		// Register the AI quick draft widget for capable users (the capability gate above applies); unlike the recent-entries widget below, it is not conditional on having entries.
-		if ( Features::is_enabled( 'ai_builder' ) ) {
-			add_action( 'wp_dashboard_setup', [ $this, 'register_ai_dashboard_widget' ] );
-		}
-
 		if ( ! Features::is_enabled( 'entries' ) ) {
 			return;
 		}
@@ -3258,152 +3299,6 @@ JS;
 			'normal',
 			'high'
 		);
-	}
-
-	/**
-	 * Register the AI quick draft dashboard widget.
-	 *
-	 * @return void
-	 * @since 2.12.1
-	 */
-	public function register_ai_dashboard_widget() {
-		wp_add_dashboard_widget(
-			'sureforms_ai_quick_draft',
-			__( 'SureForms AI Quick Draft', 'sureforms' ),
-			[ $this, 'render_ai_dashboard_widget' ],
-			null,
-			null,
-			'normal',
-			'high'
-		);
-	}
-
-	/**
-	 * Render AI quick draft dashboard widget content.
-	 *
-	 * @return void
-	 * @since 2.12.1
-	 */
-	public function render_ai_dashboard_widget() {
-		?>
-		<div class="srfm-ai-dashboard-widget">
-			<p>
-				<?php esc_html_e( 'Describe the form and let SureForms AI generate it for you.', 'sureforms' ); ?>
-			</p>
-			<label for="srfm-ai-dashboard-prompt" class="screen-reader-text">
-				<?php esc_html_e( 'Describe your form', 'sureforms' ); ?>
-			</label>
-			<textarea
-				id="srfm-ai-dashboard-prompt"
-				class="widefat"
-				rows="5"
-				maxlength="2000"
-				placeholder="<?php esc_attr_e( 'Example: Create a contact form with name, email, phone, and message fields.', 'sureforms' ); ?>"
-			></textarea>
-			<p style="margin-top:10px;margin-bottom:0;display:flex;align-items:center;gap:10px;">
-				<button type="button" class="button button-primary" id="srfm-ai-dashboard-generate" disabled>
-					<?php esc_html_e( 'Create New Form', 'sureforms' ); ?>
-				</button>
-				<span id="srfm-ai-dashboard-char-count" style="color:#646970;">0/2000</span>
-			</p>
-		</div>
-		<?php
-	}
-
-	/**
-	 * Enqueue the AI quick draft dashboard widget script on the dashboard screen.
-	 *
-	 * The widget's behavior lives here (attached via wp_add_inline_script) rather than as an
-	 * inline <script> in the render callback, so it passes Plugin Check and keeps server values
-	 * out of the markup. Server values are passed through wp_localize_script.
-	 *
-	 * @param string $hook_suffix The current admin page hook suffix.
-	 * @return void
-	 * @since 2.12.1
-	 */
-	public function enqueue_ai_dashboard_widget_assets( $hook_suffix ) {
-		// Only on the main dashboard, and only for capable users (matches the widget gate).
-		if ( 'index.php' !== $hook_suffix || ! Helper::current_user_can() || Helper::hide_promotions() || ! Features::is_enabled( 'ai_builder' ) ) {
-			return;
-		}
-
-		// Register an inline-only handle (empty src) — the WordPress-core pattern for attaching
-		// localized data plus an inline script without shipping a separate asset file.
-		wp_register_script( 'srfm-ai-dashboard-widget', '', [], SRFM_VER, true );
-		wp_enqueue_script( 'srfm-ai-dashboard-widget' );
-
-		wp_localize_script(
-			'srfm-ai-dashboard-widget',
-			'srfmAiDashboardWidget',
-			[
-				'redirectUrl'    => admin_url( 'admin.php?page=add-new-form' ),
-				'ajaxUrl'        => admin_url( 'admin-ajax.php' ),
-				'nonce'          => wp_create_nonce( 'srfm_ai_widget_usage' ),
-				'redirectingTxt' => __( 'Redirecting...', 'sureforms' ),
-			]
-		);
-
-		$inline_script = <<<'JS'
-( function () {
-	const config = window.srfmAiDashboardWidget || {};
-	const generateButton = document.getElementById( 'srfm-ai-dashboard-generate' );
-	const promptField = document.getElementById( 'srfm-ai-dashboard-prompt' );
-	const charCount = document.getElementById( 'srfm-ai-dashboard-char-count' );
-	if ( ! generateButton || ! promptField ) {
-		return;
-	}
-
-	const updateWidgetState = function () {
-		const promptValue = promptField.value.trim();
-		generateButton.disabled = ! promptValue;
-		if ( charCount ) {
-			charCount.textContent = `${ promptField.value.length }/2000`;
-		}
-	};
-
-	const triggerGeneration = function () {
-		const prompt = promptField.value.trim();
-		if ( ! prompt ) {
-			promptField.focus();
-			return;
-		}
-
-		generateButton.disabled = true;
-		generateButton.textContent = config.redirectingTxt;
-
-		const redirectUrl = new URL( config.redirectUrl, window.location.origin );
-		redirectUrl.searchParams.set( 'srfm_ai_dashboard_prompt', prompt );
-
-		const requestBody = new URLSearchParams();
-		requestBody.append( 'action', 'srfm_ai_widget_usage' );
-		requestBody.append( 'nonce', config.nonce );
-
-		fetch( config.ajaxUrl, {
-			method: 'POST',
-			credentials: 'same-origin',
-			headers: {
-				'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
-			},
-			body: requestBody.toString(),
-		} ).finally( function () {
-			window.location.href = redirectUrl.toString();
-		} );
-	};
-
-	promptField.addEventListener( 'input', updateWidgetState );
-	generateButton.addEventListener( 'click', triggerGeneration );
-	promptField.addEventListener( 'keydown', function ( event ) {
-		if ( event.key === 'Enter' && ( event.metaKey || event.ctrlKey ) ) {
-			event.preventDefault();
-			triggerGeneration();
-		}
-	} );
-
-	updateWidgetState();
-}() );
-JS;
-
-		wp_add_inline_script( 'srfm-ai-dashboard-widget', $inline_script );
 	}
 
 	/**
@@ -3514,32 +3409,6 @@ JS;
 		$args[] = Generate_Form_Markup::EDIT_FORM_BUTTON_SOURCE_ARG;
 
 		return $args;
-	}
-
-	/**
-	 * Track AI dashboard widget usage.
-	 *
-	 * @return void
-	 * @since 2.12.1
-	 */
-	public function track_ai_widget_usage() {
-		if ( ! check_ajax_referer( 'srfm_ai_widget_usage', 'nonce', false ) ) {
-			wp_send_json_error( [ 'message' => __( 'Invalid nonce.', 'sureforms' ) ], 403 );
-		}
-
-		if ( ! Helper::current_user_can() ) {
-			wp_send_json_error( [ 'message' => __( 'Unauthorized user.', 'sureforms' ) ], 403 );
-		}
-
-		$current_count = (int) Helper::get_srfm_option( 'ai_dashboard_widget_uses', 0 ) + 1;
-		Helper::update_srfm_option( 'ai_dashboard_widget_uses', $current_count );
-
-		// Emit an analytics event so usage lands in the warehouse via events_record.
-		// $force = true because this is a cumulative counter, not a one-time event —
-		// it must re-send the latest count each cycle (bypasses one-time dedup).
-		Analytics::events()->track( 'ai_dashboard_widget_used', (string) $current_count, [], true );
-
-		wp_send_json_success();
 	}
 
 	/**
@@ -4422,6 +4291,13 @@ CSS;
 		} elseif ( $installs || 'open_suremail' === $action_type ) {
 			$item_id = 'email_delivery_setup';
 		} else {
+			return [];
+		}
+
+		// The dashboard's Get started list already leads with this fix: a second
+		// card for it only repeats the button. The failure itself is still
+		// reported, and the card comes back once the list is hidden.
+		if ( 'email_delivery_setup' === $item_id && Get_Started::get_instance()->is_list_kept() ) {
 			return [];
 		}
 

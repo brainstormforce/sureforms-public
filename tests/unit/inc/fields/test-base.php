@@ -201,6 +201,88 @@ class Test_Base extends TestCase {
 		$this->assertSame( '', $this->call_private_method( $plain, 'get_option_described_by', [ 0, '' ] ) );
 	}
 
+	/**
+	 * Only an allowlisted token is printed; the block's own token wins over the
+	 * address-part token, which wins over the field's fallback.
+	 */
+	public function test_set_autocomplete() {
+		$cases = [
+			'explicit token'                    => [ [ 'autocomplete' => 'given-name' ], '', ' autocomplete="given-name"' ],
+			'explicit token beats fallback'     => [ [ 'autocomplete' => 'off' ], 'email', ' autocomplete="off"' ],
+			'explicit token beats address part' => [ [ 'autocomplete' => 'off', 'addressComponent' => 'city' ], '', ' autocomplete="off"' ],
+			'address part'                      => [ [ 'addressComponent' => 'postal_code' ], '', ' autocomplete="postal-code"' ],
+			'address part beats fallback'       => [ [ 'addressComponent' => 'line1' ], 'email', ' autocomplete="address-line1"' ],
+			'empty token falls through'         => [ [ 'autocomplete' => '', 'addressComponent' => 'state' ], '', ' autocomplete="address-level1"' ],
+			'fallback'                          => [ [], 'tel', ' autocomplete="tel"' ],
+			'unknown address part to fallback'  => [ [ 'addressComponent' => 'country' ], 'email', ' autocomplete="email"' ],
+			'nothing set'                       => [ [], '', '' ],
+			'unknown token dropped'             => [ [ 'autocomplete' => 'foo' ], 'email', '' ],
+			'attribute injection dropped'       => [ [ 'autocomplete' => 'name" onfocus="alert(1)' ], '', '' ],
+			'case-mismatched token dropped'     => [ [ 'autocomplete' => 'EMAIL' ], '', '' ],
+			'non-string token falls through'    => [ [ 'autocomplete' => [ 'name' ] ], 'tel', ' autocomplete="tel"' ],
+			'non-string address part'           => [ [ 'addressComponent' => [ 'city' ] ], '', '' ],
+			'unknown fallback dropped'          => [ [], 'not-a-token', '' ],
+		];
+
+		foreach ( $cases as $label => [ $attributes, $fallback, $expected ] ) {
+			$base = new Base();
+			$this->call_private_method( $base, 'set_autocomplete', [ $attributes, $fallback ] );
+			$this->assertSame( $expected, $this->get_private_property( $base, 'autocomplete_attr' ), $label );
+		}
+
+		// A later call replaces the attribute rather than keeping a stale one.
+		$base = new Base();
+		$this->call_private_method( $base, 'set_autocomplete', [ [ 'autocomplete' => 'email' ] ] );
+		$this->call_private_method( $base, 'set_autocomplete', [ [ 'autocomplete' => 'foo' ] ] );
+		$this->assertSame( '', $this->get_private_property( $base, 'autocomplete_attr' ) );
+	}
+
+	/**
+	 * With "use labels as placeholder" on, the label replaces both the visible
+	 * label and the block placeholder; with it off, the block placeholder is kept.
+	 */
+	public function test_set_label_as_placeholder() {
+		$form_id = wp_insert_post(
+			[
+				'post_type'   => 'sureforms_form',
+				'post_status' => 'publish',
+				'post_title'  => 'Placeholder form',
+			]
+		);
+
+		$attributes = [
+			'formId'      => (string) $form_id,
+			'block_id'    => 'ph1',
+			'label'       => 'Full "Name"',
+			'slug'        => 'input',
+			'placeholder' => 'Type "here"',
+		];
+
+		// Setting off: the block placeholder is kept, escaped, and the label stays.
+		$this->call_private_method( $this->base, 'set_properties', [ $attributes ] );
+		$this->set_private_property( $this->base, 'label_markup', '<label>Full Name</label>' );
+		$this->call_private_method( $this->base, 'set_label_as_placeholder' );
+		$this->assertSame( ' placeholder="Type &quot;here&quot;" ', $this->get_private_property( $this->base, 'placeholder_attr' ) );
+		$this->assertSame( '<label>Full Name</label>', $this->get_private_property( $this->base, 'label_markup' ) );
+
+		// Setting off and no block placeholder: no attribute at all.
+		$base = new Base();
+		$this->call_private_method( $base, 'set_properties', [ array_merge( $attributes, [ 'placeholder' => '' ] ) ] );
+		$this->call_private_method( $base, 'set_label_as_placeholder' );
+		$this->assertSame( '', $this->get_private_property( $base, 'placeholder_attr' ) );
+
+		// Setting on: the label becomes the placeholder and the label markup is dropped.
+		update_post_meta( $form_id, '_srfm_use_label_as_placeholder', '1' );
+		$base = new Base();
+		$this->call_private_method( $base, 'set_properties', [ $attributes ] );
+		$this->set_private_property( $base, 'label_markup', '<label>Full Name</label>' );
+		$this->call_private_method( $base, 'set_label_as_placeholder' );
+		$this->assertSame( ' placeholder="Full &quot;Name&quot;" ', $this->get_private_property( $base, 'placeholder_attr' ) );
+		$this->assertSame( '', $this->get_private_property( $base, 'label_markup' ) );
+
+		wp_delete_post( $form_id, true );
+	}
+
 	private function set_private_property( $object, $property_name, $value ) {
 		$reflection = new \ReflectionClass( get_class( $object ) );
 		$property   = $reflection->getProperty( $property_name );

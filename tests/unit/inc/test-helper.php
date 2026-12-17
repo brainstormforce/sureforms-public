@@ -2851,6 +2851,134 @@ class Test_Helper extends TestCase {
     }
 
     /**
+     * Test that when a consent plugin reports no 'preferences' consent,
+     * get_geo_country makes no outbound call, writes no per-IP transient and
+     * does not spend hourly quota — it returns the fallback.
+     */
+    public function test_get_geo_country_skips_api_without_consent() {
+        require_once dirname( __DIR__ ) . '/mock/wp-consent-api.php';
+        $this->clear_geo_server_vars();
+
+        $ip = '203.0.113.55';
+        $_SERVER['REMOTE_ADDR'] = $ip;
+        $cache_key = 'srfm_geo_v2_' . md5( $ip );
+        $quota_key = 'srfm_geo_quota_' . gmdate( 'YmdH' );
+        delete_transient( $cache_key );
+        delete_transient( $quota_key );
+
+        $asked   = [];
+        $consent = static function ( $has, $category, $requested_by ) use ( &$asked ) {
+            $asked = [ $category, $requested_by ];
+            return false;
+        };
+        add_filter( 'wp_has_consent', $consent, 10, 3 );
+
+        $requests = 0;
+        $stub     = static function () use ( &$requests ) {
+            $requests++;
+            return new \WP_Error( 'unexpected', 'No HTTP request expected without consent.' );
+        };
+        add_filter( 'pre_http_request', $stub );
+
+        $this->assertSame( 'in', Helper::get_geo_country( 'in' ) );
+        $this->assertSame( 0, $requests, 'No outbound call may be made without consent.' );
+        $this->assertSame( [ 'preferences', SRFM_BASENAME ], $asked, 'Consent must be checked for the preferences category, as SureForms.' );
+        $this->assertFalse( get_transient( $cache_key ), 'No per-IP transient may be written without consent.' );
+        $this->assertFalse( get_transient( $quota_key ), 'Hourly quota must not be spent without consent.' );
+
+        remove_filter( 'pre_http_request', $stub );
+        remove_filter( 'wp_has_consent', $consent, 10 );
+        $this->clear_geo_server_vars();
+    }
+
+    /**
+     * Test that once the visitor consents, get_geo_country performs the lookup.
+     */
+    public function test_get_geo_country_calls_api_with_consent() {
+        require_once dirname( __DIR__ ) . '/mock/wp-consent-api.php';
+        $this->clear_geo_server_vars();
+
+        $ip = '203.0.113.56';
+        $_SERVER['REMOTE_ADDR'] = $ip;
+        delete_transient( 'srfm_geo_v2_' . md5( $ip ) );
+
+        add_filter( 'wp_has_consent', '__return_true' );
+
+        $requests = 0;
+        $stub     = static function () use ( &$requests ) {
+            $requests++;
+            return [
+                'headers'  => [],
+                'body'     => (string) wp_json_encode( [ 'country' => 'DE' ] ),
+                'response' => [
+                    'code'    => 200,
+                    'message' => 'OK',
+                ],
+            ];
+        };
+        add_filter( 'pre_http_request', $stub );
+
+        $this->assertSame( 'de', Helper::get_geo_country() );
+        $this->assertSame( 1, $requests );
+
+        remove_filter( 'pre_http_request', $stub );
+        remove_filter( 'wp_has_consent', '__return_true' );
+        delete_transient( 'srfm_geo_v2_' . md5( $ip ) );
+        $this->clear_geo_server_vars();
+    }
+
+    /**
+     * Test has_geo_consent follows the WP Consent API answer for 'preferences'.
+     */
+    public function test_has_geo_consent() {
+        require_once dirname( __DIR__ ) . '/mock/wp-consent-api.php';
+
+        $this->assertTrue( Helper::has_geo_consent() );
+
+        add_filter( 'wp_has_consent', '__return_false' );
+        $denied = Helper::has_geo_consent();
+        remove_filter( 'wp_has_consent', '__return_false' );
+
+        $this->assertFalse( $denied );
+    }
+
+    /**
+     * Test the suggested privacy policy text is registered on admin_init and
+     * names the geolocation service.
+     */
+    public function test_add_privacy_policy_content() {
+        require_once ABSPATH . 'wp-admin/includes/plugin.php';
+        require_once ABSPATH . 'wp-admin/includes/class-wp-privacy-policy-content.php';
+
+        $loader = \SRFM\Plugin_Loader::get_instance();
+        $this->assertNotFalse( has_action( 'admin_init', [ $loader, 'add_privacy_policy_content' ] ) );
+
+        // Core accepts the text only in wp-admin, once admin_init has run.
+        global $wp_actions;
+        $fired                    = $wp_actions['admin_init'] ?? 0;
+        $wp_actions['admin_init'] = 1;
+        set_current_screen( 'dashboard' );
+        $loader->add_privacy_policy_content();
+        unset( $GLOBALS['current_screen'] );
+        $wp_actions['admin_init'] = $fired;
+
+        $property = new \ReflectionProperty( 'WP_Privacy_Policy_Content', 'policy_content' );
+        $property->setAccessible( true );
+        $texts = wp_list_pluck( $property->getValue(), 'policy_text', 'plugin_name' );
+
+        $this->assertArrayHasKey( 'SureForms', $texts );
+        $this->assertStringContainsString( 'api.sureforms.com', $texts['SureForms'] );
+    }
+
+    /**
+     * Test SureForms declares WP Consent API support, so consent plugins do not
+     * flag it as non-compliant.
+     */
+    public function test_registers_with_wp_consent_api() {
+        $this->assertTrue( (bool) apply_filters( 'wp_consent_api_registered_' . SRFM_BASENAME, false ) );
+    }
+
+    /**
      * Test that when the hourly outbound cap is already reached, get_geo_country
      * returns the fallback WITHOUT making a request and WITHOUT writing a per-IP
      * transient (so spoofed IPs can't churn the cache past the cap).
@@ -3485,6 +3613,31 @@ class Test_Helper extends TestCase {
         remove_filter( 'srfm_pro_tier', $tier );
     }
 
+
+    /**
+     * Another request saved a key after this one loaded the options: writing
+     * a different key must not put back the stale copy (the #3371 race).
+     */
+    public function test_update_srfm_option_keeps_a_key_saved_by_another_request() {
+        update_option( 'srfm_options', [ 'onboarding_completed' => 'no' ] );
+        // This request's cached copy.
+        $this->assertSame( 'no', Helper::get_srfm_option( 'onboarding_completed' ) );
+
+        // Another request finishes setup, straight in the database, past this request's cache.
+        global $wpdb;
+        $wpdb->update(
+            $wpdb->options,
+            [ 'option_value' => maybe_serialize( [ 'onboarding_completed' => 'yes' ] ) ],
+            [ 'option_name' => 'srfm_options' ]
+        );
+
+        Helper::update_srfm_option( 'pointer_popup_accepted', true );
+
+        $saved = maybe_unserialize( $wpdb->get_var( "SELECT option_value FROM {$wpdb->options} WHERE option_name = 'srfm_options'" ) );
+        $this->assertSame( 'yes', $saved['onboarding_completed'], 'The other request\'s save survives.' );
+        $this->assertTrue( $saved['pointer_popup_accepted'] );
+    }
+
     /**
      * Each hit increments its own bucket; buckets never share a count.
      */
@@ -3589,6 +3742,25 @@ class Test_Helper extends TestCase {
                 Helper::admin_bar_icon( 'core-admin/pencil', 'dashicons-edit' )
             );
         }
+    }
+
+    /**
+     * A texturized title comes back as plain text, entities decoded.
+     */
+    public function test_plain_title() {
+        $post = wp_insert_post(
+            [
+                'post_type'   => 'post',
+                'post_status' => 'draft',
+                'post_title'  => "Bob's Q&A",
+            ]
+        );
+
+        $this->assertStringContainsString( '&#', get_the_title( $post ), 'WordPress encodes it.' );
+        $this->assertSame( "Bob\u{2019}s Q&A", Helper::plain_title( $post ) );
+        $this->assertSame( '', Helper::plain_title( 0 ), 'No post, no title.' );
+
+        wp_delete_post( $post, true );
     }
 
 }

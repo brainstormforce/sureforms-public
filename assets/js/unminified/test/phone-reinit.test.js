@@ -176,11 +176,34 @@ describe( 'phone field with auto-country', () => {
 		delete global.fetch;
 	} );
 
-	const answer = ( request, country ) =>
+	const answer = ( request, country, extra = { remember: true } ) =>
 		request( {
 			ok: true,
-			json: () => Promise.resolve( { detected: true, country } ),
+			json: () => Promise.resolve( { detected: true, country, ...extra } ),
 		} );
+
+	const storedCountry = () =>
+		window.sessionStorage.getItem( 'srfm_geo_country_detected' );
+
+	it( 'remembers the country when the server allows it', async () => {
+		window.srfmInitializePhoneField();
+		answer( geoRequests[ 0 ], 'nz' );
+		await flush();
+
+		expect( storedCountry() ).toBe( 'nz' );
+	} );
+
+	it.each( [
+		[ 'is false', { remember: false } ],
+		[ 'is missing', {} ],
+	] )( 'applies but does not store the country when remember %s', async ( _, extra ) => {
+		window.srfmInitializePhoneField();
+		answer( geoRequests[ 0 ], 'nz', extra );
+		await flush();
+
+		expect( selectedCountry() ).toBe( 'nz' );
+		expect( storedCountry() ).toBeNull();
+	} );
 
 	it( 'applies the server country when re-init happens before the fetch resolves', async () => {
 		window.srfmInitializePhoneField();
@@ -339,5 +362,24 @@ describe( 'phone field form reset', () => {
 		expect( phoneInput().value.replace( /\s/g, '' ) ).toBe( '7911123456' );
 		expect( hiddenValue() ).toBe( '+447911123456' );
 		expect( block().classList.contains( 'srfm-phone-error' ) ).toBe( false );
+	} );
+} );
+
+describe( 'phone field default country', () => {
+	// A render-time wp_kses() with its own allowlist (Spectra Blocks containers)
+	// keeps data-* attributes and drops the bare default-country (#3498).
+	it( 'reads data-default-country when default-country was stripped', () => {
+		document.body.innerHTML = `
+			<form form-id="1">
+				<div class="srfm-block srfm-block-single srfm-phone-block">
+					<input type="tel" class="srfm-input-phone" name="srfm-phone-1"
+						data-default-country="gb" data-required="true" value="" />
+					<div class="srfm-error-message"></div>
+				</div>
+			</form>`;
+
+		window.srfmInitializePhoneField();
+
+		expect( selectedCountry() ).toBe( 'gb' );
 	} );
 } );

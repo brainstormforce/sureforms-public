@@ -308,7 +308,7 @@ class Payment_Markup extends Base {
 
 		// Check if any payment methods are available.
 		if ( empty( $registered_methods ) ) {
-			return '';
+			return $this->render_unavailable_notice();
 		}
 
 		// Validate payment field requirements.
@@ -921,6 +921,60 @@ class Payment_Markup extends Base {
 		}
 
 		return is_numeric( $billing_cycles ) ? max( 0, (int) $billing_cycles ) : 0;
+	}
+
+	/**
+	 * Render the notice shown in place of the payment field when the block offers no
+	 * connected payment method. form-submit.js keeps the submit button disabled while
+	 * it is visible, and Front_End::validate_payment_fields() rejects the submission.
+	 *
+	 * @return string Notice markup.
+	 * @since 2.14.6
+	 */
+	private function render_unavailable_notice() {
+		// Gateway scripts, SureForms Pro's included, expect a payment input inside every
+		// `srfm-payment-block`, so this block must not carry that class.
+		$field_classes = str_replace( 'srfm-payment-block', 'srfm-payment-unavailable', $this->get_field_classes() );
+
+		// Same wording as SureDonation. An admin is the person a visitor is told to contact.
+		$message   = __( 'Payment gateways are not configured. Please contact the site administrator.', 'sureforms' );
+		$link_url  = '';
+		$link_text = '';
+
+		if ( current_user_can( 'manage_options' ) ) {
+			$message = __( 'Payment gateways are not configured.', 'sureforms' );
+
+			// A block that was never saved in the editor carries form ID 0, and
+			// get_edit_post_link( 0 ) would link to the page around the form.
+			$form_id   = absint( $this->form_id );
+			$edit_link = $form_id ? get_edit_post_link( $form_id ) : '';
+
+			if ( $edit_link && Payment_Helper::has_connected_payment_method() ) {
+				$link_url  = $edit_link;
+				$link_text = __( 'Edit this form’s payment settings', 'sureforms' );
+			} else {
+				$link_url  = Stripe_Helper::get_stripe_settings_url();
+				$link_text = __( 'Configure payment gateway', 'sureforms' );
+			}
+		}
+
+		ob_start();
+		?>
+		<div data-block-id="<?php echo esc_attr( $this->block_id ); ?>" data-payment-available="0" class="<?php echo esc_attr( $field_classes ); ?>">
+			<?php echo wp_kses_post( $this->label_markup ); ?>
+			<div class="srfm-payment-field-wrapper">
+				<div id="<?php echo esc_attr( 'srfm-payment-notice-' . $this->block_id ); ?>" class="srfm-payment-notice" role="status">
+					<?php echo esc_html( $message ); ?>
+					<?php if ( $link_url ) { ?>
+						<a href="<?php echo esc_url( $link_url ); ?>" target="_blank" rel="noopener noreferrer"><?php echo esc_html( $link_text ); ?></a>
+					<?php } ?>
+				</div>
+				<?php // validation.js reads the first input of every field wrapper. Without a name it is never submitted. ?>
+				<input type="hidden">
+			</div>
+		</div>
+		<?php
+		return Helper::get_string_value( ob_get_clean() );
 	}
 
 	/**

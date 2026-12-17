@@ -133,6 +133,18 @@ class Helper {
 	}
 
 	/**
+	 * A post's title as plain text for the React screens: get_the_title()
+	 * texturizes it ("Bob&#8217;s Form"), and React prints entities as typed.
+	 *
+	 * @param int|\WP_Post $post Post ID or object.
+	 * @since 2.14.5
+	 * @return string
+	 */
+	public static function plain_title( $post ) {
+		return html_entity_decode( self::get_string_value( get_the_title( $post ) ), ENT_QUOTES, get_bloginfo( 'charset' ) );
+	}
+
+	/**
 	 * Validate a date string in Y-m-d format.
 	 *
 	 * @param string $date The date string to validate.
@@ -2220,7 +2232,15 @@ class Helper {
 	 * @return void
 	 */
 	public static function update_srfm_option( $key, $value ) {
-		$options = get_option( 'srfm_options', [] );
+		// Every SureForms setting shares this one row, and a request that loaded
+		// it earlier would write back its old copy, undoing any key another
+		// request saved since (setup finishing while a step was being recorded
+		// lost onboarding_completed). Read the row fresh, right before writing.
+		// This narrows the race to the moment between that read and the write;
+		// two requests writing at that same moment can still lose one key.
+		global $wpdb;
+		$fresh   = $wpdb->get_var( $wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s LIMIT 1", 'srfm_options' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Must bypass the options cache, which holds the copy loaded at the start of the request.
+		$options = null === $fresh ? get_option( 'srfm_options', [] ) : maybe_unserialize( $fresh );
 		if ( ! is_array( $options ) ) {
 			$options = [];
 		}
@@ -2814,6 +2834,20 @@ class Helper {
 	}
 
 	/**
+	 * Whether the visitor's country may be looked up off-site and remembered in the browser.
+	 *
+	 * Follows the WP Consent API's answer for the 'preferences' category. That answer is
+	 * also true in opt-out regions before a choice is made, and when no consent banner
+	 * plugin is active. Without the WP Consent API there is nothing to ask, so it is true.
+	 *
+	 * @since 2.14.6
+	 * @return bool
+	 */
+	public static function has_geo_consent() {
+		return ! function_exists( 'wp_has_consent' ) || wp_has_consent( 'preferences', SRFM_BASENAME );
+	}
+
+	/**
 	 * Detect the visitor's 2-letter country code via server-side IP geolocation.
 	 *
 	 * Prefers a CDN/server-provided country header (Cloudflare, CloudFront, mod_geoip)
@@ -2822,7 +2856,8 @@ class Helper {
 	 * lookups for the same IP resolve instantly. Failures are cached for a short TTL
 	 * (see get_geo_failure_ttl()) to avoid retry storms while still self-healing, and
 	 * a site-wide hourly cap (filterable via `srfm_geo_api_hourly_cap`, default 40)
-	 * bounds outbound calls. Private/reserved IPs are rejected up front.
+	 * bounds outbound calls. Private/reserved IPs are rejected up front. When the WP
+	 * Consent API is active, the API call is made only with 'preferences' consent.
 	 *
 	 * Intended to be called per-visitor (e.g. via the geo-country REST route) so
 	 * the result is correct on full-page-cached sites instead of being baked into
@@ -2835,6 +2870,7 @@ class Helper {
 	 *
 	 * @param string $fallback Country code returned when detection is unavailable.
 	 * @since 2.11.1
+	 * @since 2.14.6 Skips the geo API call without WP Consent API 'preferences' consent.
 	 * @return string Lowercase 2-letter country code.
 	 */
 	public static function get_geo_country( $fallback = 'us' ) {
@@ -2865,6 +2901,11 @@ class Helper {
 		$cached    = get_transient( $cache_key );
 		if ( is_string( $cached ) && '' !== $cached ) {
 			return $cached;
+		}
+
+		// The lookup sends the visitor's IP off-site, so it needs consent.
+		if ( ! self::has_geo_consent() ) {
+			return $fallback;
 		}
 
 		// Site-wide hourly cap on outbound geo API calls; the counter rolls over

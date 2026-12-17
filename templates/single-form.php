@@ -205,7 +205,9 @@ if ( $use_banner_as_page_background ) {
 		<?php
 	}
 
-	if ( ! $srfm_form_preview && empty( $enable_instant_form ) ) {
+	// Not in the editor's test popup: there the form is being tried out, and
+	// the badge would contradict the panel saying it is published.
+	if ( ! $srfm_form_preview && empty( $enable_instant_form ) && ! \SRFM\Inc\Get_Started::is_popup_view() ) {
 		?>
 		<div class="srfm-form-status-badge"><?php esc_html_e( 'Instant Form Disabled', 'sureforms' ); ?></div>
 		<?php

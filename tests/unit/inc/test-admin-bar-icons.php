@@ -45,7 +45,9 @@ class Test_Admin_Bar_Icons extends TestCase {
 
 		$form_id          = $this->form();
 		$GLOBALS['post'] = get_post( $form_id );
-		$bar             = new WP_Admin_Bar();
+		// A form editor screen left by an earlier test would show "View Form" instead.
+		set_current_screen( 'front' );
+		$bar = new WP_Admin_Bar();
 		Post_Types::get_instance()->add_edit_form_to_admin_bar_menu( $bar );
 		$node = $bar->get_node( 'edit-form' );
 

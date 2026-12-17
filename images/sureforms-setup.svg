@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 118 100" width="236" height="200" role="img" aria-label="A form being filled in, submitted, and confirmed">
+  <title>Sureforms setup illustration</title>
+  <style>
+    .st-form{animation:stForm 7s ease-in-out infinite}
+    .st-thanks{opacity:0;transform-box:fill-box;transform-origin:50% 50%;animation:stThanks 7s ease-out infinite}
+    @keyframes stForm{0%,46%{opacity:1}54%,95%{opacity:0}100%{opacity:1}}
+    @keyframes stThanks{0%,54%{opacity:0;transform:scale(.94)}62%,88%{opacity:1;transform:scale(1)}95%,100%{opacity:0;transform:scale(.94)}}
+    .cursor{animation:travel 7s linear infinite}
+    @keyframes travel{
+    0%{transform:translate(48px,32px);opacity:0;animation-timing-function:cubic-bezier(.2,.5,.2,1)}
+    6%{opacity:1;animation-timing-function:cubic-bezier(.2,.5,.2,1)}
+    30%{transform:translate(0,0);opacity:1;animation-timing-function:ease-in-out}
+    35%{transform:translate(0,0)}
+    38%,41%{transform:translate(-1.2px,-2.1px)}
+    44%{transform:translate(0,0);opacity:1}
+    52%,93%{transform:translate(0,0);opacity:0}
+    97%,100%{transform:translate(48px,32px);opacity:0}}
+    .ripple{transform-box:fill-box;transform-origin:center;opacity:0;animation:rip 7s ease-out infinite}
+    @keyframes rip{0%,37%{opacity:0;transform:scale(.3)}43%{opacity:.2;transform:scale(1)}55%,100%{opacity:0;transform:scale(1.8)}}
+    @media (prefers-reduced-motion:reduce){.st-form,.st-thanks,.cursor,.ripple{animation:none}.st-thanks{display:none}}
+  </style>
+  <rect width="118" height="100" rx="12" fill="#FDF2ED"/>
+  <g transform="translate(9,8)">
+    <rect x="6" y="3" width="88" height="78" rx="9" fill="#fff" stroke="#E5E7EB" stroke-width="1.6"/>
+    <g class="st-form">
+    <rect x="14" y="11" width="72" height="12" rx="4" fill="#F3F4F6"/>
+    <rect x="19" y="15.3" width="28" height="3.4" rx="1.7" fill="#D1D5DB"/>
+    <rect x="14" y="28" width="72" height="12" rx="4" fill="#F3F4F6"/>
+    <rect x="19" y="32.3" width="36" height="3.4" rx="1.7" fill="#D1D5DB"/>
+    <rect x="14" y="45" width="72" height="12" rx="4" fill="#F3F4F6"/>
+    <rect x="19" y="49.3" width="22" height="3.4" rx="1.7" fill="#D1D5DB"/>
+    <rect x="14" y="61" width="34" height="12" rx="4" fill="#D54407"/>
+    <rect x="20" y="65.3" width="19" height="3.4" rx="1.7" fill="#fff" opacity=".8"/>
+    <circle class="ripple" cx="31" cy="67" r="9" fill="#111827"/>
+    <g transform="translate(26.4,62.4) scale(1.15)">
+    <g class="cursor">
+    <path d="m4 4 7.07 17 2.51-7.39L21 11.07z" fill="#111827" stroke="#fff" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    </g>
+    </g>
+    <g class="st-thanks">
+    <circle cx="50" cy="29" r="14" fill="#FBE2D8"/>
+    <path d="M43.5 29 l4.6 4.6 L57 23.5" fill="none" stroke="#D54407" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="26" y="52" width="48" height="6" rx="3" fill="#D1D5DB"/>
+    <rect x="35" y="64" width="30" height="5" rx="2.5" fill="#F3F4F6"/>
+    </g>
+  </g>
+</svg>

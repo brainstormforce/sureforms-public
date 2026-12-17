@@ -390,3 +390,25 @@ $req_err_color: #dc2625;
 		}
 	}
 }
+
+// The after-publish panel is SureForms' Force UI checklist (PublishNextSteps.js)
+// under WordPress's own "is now live" block: that block's buttons and links use
+// the brand accent too, not the WordPress admin colour.
+.editor-post-publish-panel {
+	--wp-admin-theme-color: #{$primary_color};
+	--wp-admin-theme-color--rgb: 213, 68, 7;
+	--wp-admin-theme-color-darker-10: #b83a06;
+	--wp-admin-theme-color-darker-10--rgb: 184, 58, 6;
+	--wp-admin-theme-color-darker-20: #9c3105;
+	--wp-admin-theme-color-darker-20--rgb: 156, 49, 5;
+	--wp-components-color-accent: #{$primary_color};
+	--wp-components-color-accent-darker-10: #b83a06;
+	--wp-components-color-accent-darker-20: #9c3105;
+}
+
+// WordPress's "What's next?" block (the form's address, Copy, View Form) is
+// replaced by Share your form in the checklist below: that address only works
+// for visitors while Instant Form is on, which the checklist says and switches.
+.post-publish-panel__postpublish > .components-panel__body:has( .post-publish-panel__postpublish-subheader ) {
+	display: none;
+}

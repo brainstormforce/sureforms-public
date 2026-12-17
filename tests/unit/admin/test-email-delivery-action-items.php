@@ -38,6 +38,13 @@ class Test_Email_Delivery_Action_Items extends TestCase {
 	 */
 	private $dismissed_backup;
 
+	/**
+	 * srfm_options['get_started'] before the test.
+	 *
+	 * @var mixed
+	 */
+	private $get_started_backup;
+
 	protected function setUp(): void {
 		parent::setUp();
 
@@ -53,6 +60,11 @@ class Test_Email_Delivery_Action_Items extends TestCase {
 		$this->dismissed_backup = Helper::get_srfm_option( 'dismissed_action_items', [] );
 		Helper::update_srfm_option( 'dismissed_action_items', [] );
 
+		// The owner hid the Get started list: with it kept, its email step is
+		// where setup is offered instead (see the test for that below).
+		$this->get_started_backup = Helper::get_srfm_option( 'get_started', [] );
+		Helper::update_srfm_option( 'get_started', [ 'hidden' => true ] );
+
 		$this->reset();
 	}
 
@@ -63,6 +75,7 @@ class Test_Email_Delivery_Action_Items extends TestCase {
 		$this->form_ids = [];
 
 		Helper::update_srfm_option( 'dismissed_action_items', $this->dismissed_backup );
+		Helper::update_srfm_option( 'get_started', $this->get_started_backup );
 		$_GET     = [];
 		$_REQUEST = [];
 
@@ -152,6 +165,15 @@ class Test_Email_Delivery_Action_Items extends TestCase {
 		$this->assertSame( 'setup_email_delivery', $item['cta_action'] );
 		$this->assertSame( 'sure_mails', $item['cta_install'] ?? '' );
 		$this->assertStringContainsString( 'plugin-install.php', $item['cta_url'], 'Without JavaScript the link is the WordPress installer.' );
+	}
+
+	public function test_setup_item_gives_way_to_the_get_started_list() {
+		$this->use_plugins( [] );
+		$this->make_form();
+		$this->on_sureforms_dashboard();
+		Helper::update_srfm_option( 'get_started', [] );
+
+		$this->assertArrayNotHasKey( 'email_delivery_setup', $this->items(), 'The Get started list already offers this fix.' );
 	}
 
 	public function test_setup_item_stays_off_other_admin_screens() {

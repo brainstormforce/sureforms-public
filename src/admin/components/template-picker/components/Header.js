@@ -5,6 +5,7 @@ import { cn } from '@Utils/Helpers';
 import Breadcrumbs from './Breadcrumbs';
 import ICONS from './icons';
 import { useEffect } from '@wordpress/element';
+import { getAdminUrl } from '@Utils/admin-url';
 
 /**
  * Top bar of the Add New Form screens.
@@ -46,7 +47,7 @@ const Header = ( { actions, hideLogoOnPhone = false } ) => {
 							variant="ghost"
 							onClick={ () => {
 								window.location.href =
-									'/wp-admin/admin.php?page=sureforms_menu';
+									getAdminUrl( 'admin.php?page=sureforms_menu' );
 							} }
 							className="focus:[box-shadow:none] p-0 pt-1"
 						>
@@ -74,7 +75,7 @@ const Header = ( { actions, hideLogoOnPhone = false } ) => {
 							className="p-1 hover:bg-background-secondary rounded-sm transition-colors [box-shadow:none] focus:[box-shadow:none]"
 							onClick={ () => {
 								window.location.href =
-									'/wp-admin/admin.php?page=sureforms_menu';
+									getAdminUrl( 'admin.php?page=sureforms_menu' );
 							} }
 							icon={
 								<X className="size-4 text-text-secondary" />

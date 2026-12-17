@@ -44,9 +44,62 @@ document.addEventListener( 'srfm_initialize_validation', ( event ) => {
 	initializeInlineFieldValidation( validFields );
 } );
 
+// Form nodes whose submit handler is bound; see initializeFormHandlers().
+const srfmSubmitBoundForms = new WeakSet();
+
 // Counter for assigning unique instance IDs to forms.
 // Declared at module scope so it persists across multiple initializeFormHandlers() calls.
 let srfmFormInstanceCounter = 0;
+
+/**
+ * Keep the submit button disabled while a visible payment block has no connected
+ * payment method. Conditional logic can hide the block, which releases the button.
+ * Only a button disabled here is released, never one a submission is holding.
+ *
+ * @since 2.14.6
+ *
+ * @param {HTMLFormElement} form - The form element.
+ * @return {boolean} Whether the form is blocked.
+ */
+function syncSubmitWithPaymentAvailability( form ) {
+	const unavailable = form.querySelector(
+		'.srfm-payment-unavailable:not(.hide-element)'
+	);
+	const isBlocked = !! unavailable;
+	const noticeId = unavailable?.querySelector( '.srfm-payment-notice' )?.id;
+
+	form.querySelectorAll( '#srfm-submit-btn, .srfm-custom-button' ).forEach(
+		( button ) => {
+			if ( isBlocked ) {
+				button.disabled = true;
+				button.setAttribute( 'data-srfm-payment-blocked', '' );
+				if ( noticeId ) {
+					button.setAttribute( 'aria-describedby', noticeId );
+				}
+			} else if ( button.hasAttribute( 'data-srfm-payment-blocked' ) ) {
+				button.disabled = false;
+				button.removeAttribute( 'data-srfm-payment-blocked' );
+				button.removeAttribute( 'aria-describedby' );
+			}
+		}
+	);
+
+	return isBlocked;
+}
+
+// The second event fires when a multi-step form puts its submit button back: while
+// the button is out of the form, the first one cannot reach it.
+[
+	'srfm_form_conditional_logic',
+	'srfm_page_break_enable_submit_button',
+].forEach( ( eventName ) =>
+	document.addEventListener( eventName, ( event ) => {
+		const form = event?.detail?.form;
+		if ( form ) {
+			syncSubmitWithPaymentAvailability( form );
+		}
+	} )
+);
 
 /**
  * Initializes form handlers for all forms with the class `.srfm-form`.
@@ -57,6 +110,8 @@ function initializeFormHandlers() {
 	const forms = Array.from( document.querySelectorAll( '.srfm-form' ) );
 
 	for ( const form of forms ) {
+		syncSubmitWithPaymentAvailability( form );
+
 		// Assign a unique instance ID to each form to support multiple embeds of the same form on one page.
 		if ( ! form.hasAttribute( 'data-srfm-instance' ) ) {
 			form.setAttribute(
@@ -120,91 +175,100 @@ function initializeFormHandlers() {
 			);
 		}
 
-		form.addEventListener( 'submit', async ( e ) => {
-			e.preventDefault();
+		// initializeFormHandlers() re-runs for every form on the page (popup
+		// show, srfm_form_initialize), so bind each form node's submit handler
+		// once; a second handler would submit the form twice. A WeakSet, not a
+		// marker attribute, so an outerHTML copy of a form (Elementor Pro
+		// popups) still gets its own handler.
+		if ( ! srfmSubmitBoundForms.has( form ) ) {
+			srfmSubmitBoundForms.add( form );
 
-			const formTarget = e.target;
-			if ( formTarget?.tagName === 'FORM' ) {
-				// If the submit button is hidden, prevent form submission.
-				const getTheContainer = formTarget?.closest(
-					'.srfm-form-container'
-				);
-				const hasHiddenClass = getTheContainer?.classList.contains(
-					'srfm-submit-button-hidden'
-				);
+			form.addEventListener( 'submit', async ( e ) => {
+				e.preventDefault();
 
-				const isCustomButton = formTarget?.querySelector(
-					'button.srfm-custom-button'
-				);
-
-				// Check if the custom button is hidden by conditional logic.
-				const isCustomButtonHidden = isCustomButton
-					?.closest( '.srfm-custom-button-ctn' )
-					?.classList.contains( 'hide-element' );
-
-				if ( hasHiddenClass && ( ! isCustomButton || isCustomButtonHidden ) ) {
-					console.warn(
-						'Form submission is disabled because the submit button is hidden.'
+				const formTarget = e.target;
+				if ( formTarget?.tagName === 'FORM' ) {
+					// If the submit button is hidden, prevent form submission.
+					const getTheContainer = formTarget?.closest(
+						'.srfm-form-container'
 					);
+					const hasHiddenClass = getTheContainer?.classList.contains(
+						'srfm-submit-button-hidden'
+					);
+
+					const isCustomButton = formTarget?.querySelector(
+						'button.srfm-custom-button'
+					);
+
+					// Check if the custom button is hidden by conditional logic.
+					const isCustomButtonHidden = isCustomButton
+						?.closest( '.srfm-custom-button-ctn' )
+						?.classList.contains( 'hide-element' );
+
+					if ( hasHiddenClass && ( ! isCustomButton || isCustomButtonHidden ) ) {
+						console.warn(
+							'Form submission is disabled because the submit button is hidden.'
+						);
+						return;
+					}
+				}
+
+				/**
+				 * Check for the form login completion status.
+				 * If the login is not completed, dispatch a custom event to handle the login request.
+				 * This allows for a two-step process where the login is handled separately before form submission.
+				 */
+				if ( hasLoginBlock && ! form.__loginSuccess ) {
+					const loginEvent = new CustomEvent( 'srfm_login_request', {
+						cancelable: true,
+						detail: { form },
+					} );
+					form.dispatchEvent( loginEvent );
 					return;
 				}
-			}
 
-			/**
-			 * Check for the form login completion status.
-			 * If the login is not completed, dispatch a custom event to handle the login request.
-			 * This allows for a two-step process where the login is handled separately before form submission.
-			 */
-			if ( hasLoginBlock && ! form.__loginSuccess ) {
-				const loginEvent = new CustomEvent( 'srfm_login_request', {
-					cancelable: true,
-					detail: { form },
-				} );
-				form.dispatchEvent( loginEvent );
-				return;
-			}
+				/**
+				 * Filter to handle custom form submission interceptors (e.g., lost password, reset password).
+				 * Pro plugins can use this filter to intercept form submission and handle custom logic.
+				 *
+				 * @since 2.5.0
+				 * hook srfm.handleCustomFormSubmission
+				 *
+				 * @param {boolean} shouldContinue Whether to continue with normal form submission.
+				 * @param {Object}  args           Arguments object.
+				 * @param {Element} args.form      The form DOM element.
+				 * @return {boolean} Return false to stop form submission.
+				 */
+				const shouldContinueSubmission = applyFilters(
+					'srfm.handleCustomFormSubmission',
+					true,
+					{ form }
+				);
 
-			/**
-			 * Filter to handle custom form submission interceptors (e.g., lost password, reset password).
-			 * Pro plugins can use this filter to intercept form submission and handle custom logic.
-			 *
-			 * @since 2.5.0
-			 * hook srfm.handleCustomFormSubmission
-			 *
-			 * @param {boolean} shouldContinue Whether to continue with normal form submission.
-			 * @param {Object}  args           Arguments object.
-			 * @param {Element} args.form      The form DOM element.
-			 * @return {boolean} Return false to stop form submission.
-			 */
-			const shouldContinueSubmission = applyFilters(
-				'srfm.handleCustomFormSubmission',
-				true,
-				{ form }
-			);
+				if ( ! shouldContinueSubmission ) {
+					return;
+				}
 
-			if ( ! shouldContinueSubmission ) {
-				return;
-			}
-
-			handleFormSubmission(
-				form,
-				formId,
-				ajaxUrl,
-				submitToken,
-				loader,
-				successUrl,
-				successContainer,
-				successElement,
-				submitType,
-				afterSubmission,
-				hasCaptcha ? recaptchaType : undefined,
-				hasCaptcha ? hCaptchaDiv : undefined,
-				hasCaptcha ? turnstileDiv : undefined,
-				hasCaptcha ? captchaErrorElement : undefined
-			);
-			// Set the login completion status to true after form submission.
-			form.__loginSuccess = true;
-		} );
+				handleFormSubmission(
+					form,
+					formId,
+					ajaxUrl,
+					submitToken,
+					loader,
+					successUrl,
+					successContainer,
+					successElement,
+					submitType,
+					afterSubmission,
+					hasCaptcha ? recaptchaType : undefined,
+					hasCaptcha ? hCaptchaDiv : undefined,
+					hasCaptcha ? turnstileDiv : undefined,
+					hasCaptcha ? captchaErrorElement : undefined
+				);
+				// Set the login completion status to true after form submission.
+				form.__loginSuccess = true;
+			} );
+		}
 
 		// Add the event after the form initialization to ensure that all third party libraries are loaded and initialized.
 		// Dispatch a custom event *before* the form is submitted.
@@ -1083,6 +1147,7 @@ function enableSubmitButton( form ) {
 		submitBtn.disabled = false;
 		submitBtn.style.pointerEvents = '';
 	}
+	syncSubmitWithPaymentAvailability( form );
 
 	// Dispatch a custom event stop form submission.
 	const stopSubmissionEvent = new CustomEvent( 'srfm_form_submission_stop', {
@@ -1110,6 +1175,20 @@ async function handleFormSubmission(
 	turnstileDiv,
 	captchaErrorElement
 ) {
+	// No connected payment method: the server rejects this form. Checked here because
+	// the reCAPTCHA callbacks do not go through the form's submit event.
+	if ( syncSubmitWithPaymentAvailability( form ) ) {
+		loader?.classList.remove( 'srfm-active' );
+		showErrorMessage( {
+			form,
+			message: __(
+				'Payment gateways are not configured. Please contact the site administrator.',
+				'sureforms'
+			),
+		} );
+		return;
+	}
+
 	try {
 		loader.classList.add( 'srfm-active' );
 

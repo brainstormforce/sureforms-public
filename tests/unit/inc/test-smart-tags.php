@@ -62,6 +62,16 @@ class Test_Smart_Tags extends TestCase {
 		foreach ( $this->post_ids as $post_id ) {
 			wp_delete_post( $post_id, true );
 		}
+		/*
+		 * This class is a plain TestCase, so nothing ends the transaction that
+		 * WP_UnitTestCase leaves open on the shared connection (autocommit = 0).
+		 * Rows this test wrote, srfm_options among them, would stay locked, and
+		 * the @runInSeparateProcess children below, which write srfm_options
+		 * while the plugin boots, would wait out innodb_lock_wait_timeout.
+		 */
+		global $wpdb;
+		$wpdb->query( 'ROLLBACK' );
+		wp_cache_flush();
 		parent::tearDown();
 	}
 
@@ -887,5 +897,134 @@ class Test_Smart_Tags extends TestCase {
 			get_option( 'blogname' ) . ' ' . get_option( 'blogname' ),
 			$this->smart_tags->process_smart_tags( '{site_title} {site_title}' )
 		);
+	}
+
+	/**
+	 * Site layouts a page-URL smart tag has to resolve against.
+	 *
+	 * The request path (REQUEST_URI, _wp_http_referer) is absolute from the
+	 * host root, so the result is the home URL's scheme + host + that path —
+	 * neither siteurl (adds the core directory) nor home (repeats its subpath).
+	 *
+	 * @return array<string, array{0: string, 1: string, 2: string, 3: string}>
+	 */
+	public function page_url_layout_provider() {
+		return [
+			'root install'            => [ 'https://host.test', 'https://host.test', '/contact/?a=1', 'https://host.test/contact/?a=1' ],
+			'core in a subdirectory'  => [ 'https://host.test', 'https://host.test/wp', '/contact/?a=1', 'https://host.test/contact/?a=1' ],
+			'home in a subdirectory'  => [ 'https://host.test/blog', 'https://host.test/blog/wp', '/blog/contact/', 'https://host.test/blog/contact/' ],
+			'home on a non-default port' => [ 'http://host.test:8080', 'http://host.test:8080', '/contact/', 'http://host.test:8080/contact/' ],
+		];
+	}
+
+	/**
+	 * Run $callback with the home and siteurl options overridden.
+	 *
+	 * @param string   $home     Home URL.
+	 * @param string   $siteurl  Site (core) URL.
+	 * @param callable $callback Code to run.
+	 * @return mixed What $callback returns.
+	 */
+	private function with_site_urls( $home, $siteurl, $callback ) {
+		$home_filter    = static fn() => $home;
+		$siteurl_filter = static fn() => $siteurl;
+		add_filter( 'pre_option_home', $home_filter );
+		add_filter( 'pre_option_siteurl', $siteurl_filter );
+		try {
+			return $callback();
+		} finally {
+			remove_filter( 'pre_option_home', $home_filter );
+			remove_filter( 'pre_option_siteurl', $siteurl_filter );
+		}
+	}
+
+	/**
+	 * {current_page_url} from the submitted _wp_http_referer is the page's real URL.
+	 *
+	 * @dataProvider page_url_layout_provider
+	 *
+	 * @param string $home     Home URL.
+	 * @param string $siteurl  Site (core) URL.
+	 * @param string $path     Request path from the host root.
+	 * @param string $expected Expected URL.
+	 */
+	public function test_current_page_url_from_referer_field_matches_the_front_end_url( $home, $siteurl, $path, $expected ) {
+		$result = $this->with_site_urls(
+			$home,
+			$siteurl,
+			static fn() => Smart_Tags::smart_tags_callback( '{current_page_url}', null, [ '_wp_http_referer' => $path ] )
+		);
+		$this->assertSame( $expected, $result );
+	}
+
+	/**
+	 * {current_page_url} from REQUEST_URI is the page's real URL.
+	 *
+	 * @dataProvider page_url_layout_provider
+	 *
+	 * @param string $home     Home URL.
+	 * @param string $siteurl  Site (core) URL.
+	 * @param string $path     Request path from the host root.
+	 * @param string $expected Expected URL.
+	 */
+	public function test_current_page_url_from_request_uri_matches_the_front_end_url( $home, $siteurl, $path, $expected ) {
+		$_SERVER['REQUEST_URI'] = $path;
+		$result                 = $this->with_site_urls(
+			$home,
+			$siteurl,
+			static fn() => Smart_Tags::smart_tags_callback( '{current_page_url}' )
+		);
+		$this->assertSame( $expected, $result );
+	}
+
+	/**
+	 * {embed_post_url} is the page's real URL.
+	 *
+	 * @dataProvider page_url_layout_provider
+	 *
+	 * @param string $home     Home URL.
+	 * @param string $siteurl  Site (core) URL.
+	 * @param string $path     Request path from the host root.
+	 * @param string $expected Expected URL.
+	 */
+	public function test_embed_post_url_matches_the_front_end_url( $home, $siteurl, $path, $expected ) {
+		$this->make_current_post( 'page' );
+		$_SERVER['REQUEST_URI'] = $path;
+		$result                 = $this->with_site_urls(
+			$home,
+			$siteurl,
+			static fn() => Smart_Tags::smart_tags_callback( '{embed_post_url}' )
+		);
+		$this->assertSame( $expected, $result );
+	}
+
+	/**
+	 * A submitted referer path can only ever produce a URL on the site's own host.
+	 *
+	 * @return array<string, array{0: string}>
+	 */
+	public function off_host_path_provider() {
+		return [
+			'userinfo'           => [ '@evil.test/x' ],
+			'protocol-relative'  => [ '//evil.test/x' ],
+			'backslash'          => [ '/\\evil.test/x' ],
+			'absolute url'       => [ 'https://evil.test/x' ],
+			'no leading slash'   => [ 'evil.test/x' ],
+		];
+	}
+
+	/**
+	 * @dataProvider off_host_path_provider
+	 *
+	 * @param string $path Submitted _wp_http_referer value.
+	 */
+	public function test_current_page_url_stays_on_the_home_host( $path ) {
+		$result = $this->with_site_urls(
+			'https://host.test',
+			'https://host.test/wp',
+			static fn() => Smart_Tags::smart_tags_callback( '{current_page_url}', null, [ '_wp_http_referer' => $path ] )
+		);
+		$this->assertStringStartsWith( 'https://host.test/', $result );
+		$this->assertSame( 'host.test', wp_parse_url( $result, PHP_URL_HOST ) );
 	}
 }
