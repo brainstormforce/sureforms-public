@@ -405,4 +405,27 @@ abstract class Abstract_Ability {
 	public function get_id() {
 		return $this->id;
 	}
+
+	/**
+	 * Check that the Delete Abilities switch allows removing data.
+	 *
+	 * Moving forms or entries to trash is a removal, so it follows the
+	 * srfm_abilities_api_delete switch even inside an ability gated on Edit.
+	 * Only a truthy stored value allows it; an absent or falsy option denies,
+	 * matching how the settings page displays the switch.
+	 *
+	 * @since x.x.x
+	 * @return \WP_Error|null Error when removal is not allowed, null otherwise.
+	 */
+	protected function get_removal_gate_error() {
+		if ( get_option( 'srfm_abilities_api_delete', false ) ) {
+			return null;
+		}
+
+		return new \WP_Error(
+			'srfm_delete_abilities_disabled',
+			__( 'Moving items to trash requires Delete Abilities to be enabled in SureForms settings.', 'sureforms' ),
+			[ 'status' => 403 ]
+		);
+	}
 }

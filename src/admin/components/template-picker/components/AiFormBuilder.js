@@ -29,6 +29,7 @@ const AiFormBuilder = () => {
 	);
 	const [ percentBuild, setPercentBuild ] = useState( 0 );
 	const [ formCreationErr, setFormCreationErr ] = useState( '' );
+	const [ errNeedsReconnect, setErrNeedsReconnect ] = useState( false );
 	const [ showAuthErrorPopup, setShowAuthErrorPopup ] = useState( false );
 
 	const handleFormCreationError = ( errorMessage ) => {
@@ -58,7 +59,7 @@ const AiFormBuilder = () => {
 		urlParams.get( 'srfm_ai_dashboard_prompt' ) || ''
 	).trim();
 	// Typed in for the visitor to send, e.g. a template library search that
-	// found nothing. Unlike the dashboard widget's prompt, it never generates
+	// found nothing. Unlike the setup wizard's prompt above, it never generates
 	// on its own: that would spend a credit.
 	const [ prefillPrompt ] = useState( () =>
 		( urlParams.get( 'srfm_ai_prompt' ) || '' ).trim()
@@ -113,6 +114,7 @@ const AiFormBuilder = () => {
 		};
 
 		trackStartStep( 'ai_generate' );
+		setErrNeedsReconnect( false );
 		setIsBuildingForm( true );
 		setPercentBuild( 50 );
 		setMessage( __( 'Generating fields', 'sureforms' ) );
@@ -150,6 +152,9 @@ const AiFormBuilder = () => {
 		setPercentBuild( 75 );
 
 		if ( response?.success === false ) {
+			setErrNeedsReconnect(
+				'reconnect_required' === response?.data?.code
+			);
 			handleFormCreationError(
 				response?.data?.message ||
 					response?.message ||
@@ -311,7 +316,7 @@ const AiFormBuilder = () => {
 		}
 
 		setIsBuildingForm( false );
-		// Fires once for the dashboard widget prompt with the default form type. handleCreateAiForm
+		// Fires once for the setup wizard prompt with the default form type. handleCreateAiForm
 		// is intentionally omitted — adding it (a new ref each render) would risk re-triggering
 		// generation.
 		// eslint-disable-next-line react-hooks/exhaustive-deps
@@ -339,16 +344,27 @@ const AiFormBuilder = () => {
 	const getLimitReachedPopup = () => {
 		// shows when the user has encountered an error.
 		if ( errorCode ) {
+			// The credits service rejected the stored account: reconnecting is the fix.
+			const needsReconnect = 'reconnect_required' === errorCode;
 			return (
 				<LimitReachedPopup
 					onUseTemplate={ openTemplatesInstead }
 					title={ srfm_admin?.srfm_ai_usage_details?.title }
 					paraOne={ srfm_admin?.srfm_ai_usage_details?.message }
-					buttonText={ __( 'Try Again', 'sureforms' ) }
-					onclick={ () =>
-						reloadAddNewForm(
-							getAdminUrl( 'admin.php?page=add-new-form&view=ai' )
-						)
+					buttonText={
+						needsReconnect
+							? __( 'Reconnect', 'sureforms' )
+							: __( 'Try Again', 'sureforms' )
+					}
+					onclick={
+						needsReconnect
+							? initiateAuth
+							: () =>
+								reloadAddNewForm(
+									getAdminUrl(
+										'admin.php?page=add-new-form&view=ai'
+									)
+								)
 					}
 				/>
 			);
@@ -534,6 +550,9 @@ const AiFormBuilder = () => {
 				<ErrorPopup
 					errorMessage={ formCreationErr }
 					onRetry={ resetFormCreationError }
+					onReconnect={
+						errNeedsReconnect ? () => initiateAuth() : undefined
+					}
 				/>
 			) }
 		</div>

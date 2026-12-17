@@ -46,6 +46,7 @@ class Front_End {
 		add_action( 'wp_ajax_srfm_create_subscription_intent', [ $this, 'create_subscription_intent' ] );
 		add_action( 'wp_ajax_nopriv_srfm_create_subscription_intent', [ $this, 'create_subscription_intent' ] ); // For non-logged-in users.
 		add_filter( 'srfm_form_submit_data', [ $this, 'validate_payment_fields' ], 5, 1 );
+		add_filter( 'srfm_payment_gateway_configured', [ $this, 'keep_payment_block_in_conversational_forms' ], 20, 2 );
 		add_action( 'srfm_form_submit', [ $this, 'update_payment_entry_id_form_submit' ], 10, 1 );
 		add_filter( 'srfm_show_options_values', [ $this, 'show_options_values' ], 10, 2 );
 		add_filter( 'srfm_all_data_field_row', [ $this, 'skip_payment_fields_from_all_data' ], 10, 2 );
@@ -1240,6 +1241,24 @@ class Front_End {
 	}
 
 	/**
+	 * Keep the payment block in conversational forms when no gateway is configured.
+	 *
+	 * Pro's conversational renderer drops a payment block this filter reports as not
+	 * configured. The block renders its own notice and require_verified_payments()
+	 * rejects the submission, so the visitor has to see it.
+	 *
+	 * @param bool  $is_configured Whether a payment gateway is configured.
+	 * @param mixed $settings      Settings; `block_data.block_name` names the block being rendered.
+	 * @since 2.14.6
+	 * @return bool
+	 */
+	public function keep_payment_block_in_conversational_forms( $is_configured, $settings ) {
+		$block_data = is_array( $settings ) ? ( $settings['block_data'] ?? null ) : null;
+
+		return is_array( $block_data ) && 'srfm/payment' === ( $block_data['block_name'] ?? '' ) ? true : $is_configured;
+	}
+
+	/**
 	 * Fail closed when a form's payment field carries no verified payment.
 	 *
 	 * SECURITY INVARIANT — the payment requirement must come from the stored form
@@ -1267,7 +1286,9 @@ class Front_End {
 				continue;
 			}
 
-			$form_data['error'] = Payment_Helper::get_error_message_by_key( 'payment_required' );
+			$form_data['error'] = Payment_Helper::get_error_message_by_key(
+				Payment_Helper::is_payment_block_unavailable( $form_id, Helper::get_string_value( $block_id ) ) ? 'payment_unavailable' : 'payment_required'
+			);
 
 			break;
 		}
@@ -1662,27 +1683,16 @@ class Front_End {
 	/**
 	 * Get user IP address
 	 *
+	 * Resolved by Helper::get_visitor_ip(); '127.0.0.1' when that is not a public
+	 * address.
+	 *
 	 * @since 2.0.0
 	 * @return string User IP address.
 	 */
 	private function get_user_ip() {
-		// Check for various IP address headers.
-		$ip_keys = [ 'HTTP_X_FORWARDED_FOR', 'HTTP_X_REAL_IP', 'HTTP_CLIENT_IP', 'REMOTE_ADDR' ];
+		$ip = Helper::get_visitor_ip();
 
-		foreach ( $ip_keys as $key ) {
-			if ( ! empty( $_SERVER[ $key ] ) ) {
-				$ip = sanitize_text_field( wp_unslash( $_SERVER[ $key ] ) );
-				// Handle comma-separated IPs (from proxies).
-				if ( strpos( $ip, ',' ) !== false ) {
-					$ip = trim( explode( ',', $ip )[0] );
-				}
-				if ( filter_var( $ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE ) ) {
-					return $ip;
-				}
-			}
-		}
-
-		return '127.0.0.1'; // Fallback.
+		return false !== filter_var( $ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE ) ? $ip : '127.0.0.1';
 	}
 
 	/**

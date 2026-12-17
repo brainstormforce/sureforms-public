@@ -93,6 +93,23 @@ const FormsListingPage = () => {
 
 	// Extract data from API response
 	const forms = formsData?.forms || [];
+
+	// The selected forms each status change applies to: Switch to Draft takes
+	// published forms, Publish takes the rest (drafts, pending, private).
+	const selectedPublishedIds = forms
+		.filter(
+			( form ) =>
+				selectedForms.includes( form.id ) && form.status === 'publish'
+		)
+		.map( ( form ) => form.id );
+	const selectedUnpublishedIds = forms
+		.filter(
+			( form ) =>
+				selectedForms.includes( form.id ) &&
+				form.status !== 'publish' &&
+				form.status !== 'trash'
+		)
+		.map( ( form ) => form.id );
 	// Server-evaluated per request, so the columns and the rows always agree.
 	const viewColumnsEnabled = Boolean( formsData?.views_enabled );
 
@@ -370,7 +387,7 @@ const FormsListingPage = () => {
 			title: _n(
 				'Switch form to draft?',
 				'Switch forms to draft?',
-				selectedForms.length,
+				selectedPublishedIds.length,
 				'sureforms'
 			),
 			description: sprintf(
@@ -378,14 +395,14 @@ const FormsListingPage = () => {
 				_n(
 					'%d form will be switched to draft and will no longer be publicly accessible.',
 					'%d forms will be switched to draft and will no longer be publicly accessible.',
-					selectedForms.length,
+					selectedPublishedIds.length,
 					'sureforms'
 				),
-				selectedForms.length
+				selectedPublishedIds.length
 			),
 			action: async () => {
 				await new Promise( ( resolve ) => {
-					handleBulkAction( 'draft', selectedForms );
+					handleBulkAction( 'draft', selectedPublishedIds );
 					resolve();
 				} );
 				setConfirmDialog( ( prev ) => ( { ...prev, open: false } ) );
@@ -394,6 +411,10 @@ const FormsListingPage = () => {
 			destructive: false,
 			requireConfirmation: false,
 		} );
+	};
+
+	const handleBulkPublish = () => {
+		handleBulkAction( 'publish', selectedUnpublishedIds );
 	};
 
 	// Individual form actions
@@ -441,6 +462,10 @@ const FormsListingPage = () => {
 			destructive: false,
 			requireConfirmation: false,
 		} );
+	};
+
+	const handleFormPublish = ( form ) => {
+		handleBulkAction( 'publish', [ form.id ] );
 	};
 
 	const handleFormRestore = ( form ) => {
@@ -610,6 +635,13 @@ const FormsListingPage = () => {
 									onBulkExport={ handleBulkExport }
 									onBulkRestore={ handleBulkRestore }
 									onBulkDraft={ handleBulkDraft }
+									onBulkPublish={ handleBulkPublish }
+									canBulkDraft={
+										selectedPublishedIds.length > 0
+									}
+									canBulkPublish={
+										selectedUnpublishedIds.length > 0
+									}
 									onImportSuccess={ handleImportSuccess }
 									statusFilter={ statusFilter }
 									onStatusFilterChange={ handleStatusFilter }
@@ -643,6 +675,7 @@ const FormsListingPage = () => {
 										onTrash={ handleFormTrash }
 										onRestore={ handleFormRestore }
 										onDraft={ handleFormDraft }
+										onPublish={ handleFormPublish }
 										onDelete={ handleFormDelete }
 										onDuplicate={ handleFormDuplicate }
 										isLoading={ isLoading }

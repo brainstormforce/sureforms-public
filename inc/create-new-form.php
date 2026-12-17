@@ -157,8 +157,8 @@ class Create_New_Form {
 		if ( is_wp_error( $post_id ) ) {
 			// Pass the raw WP_Error through the shared sanitizer so any URLs,
 			// request IDs, or model names injected by a filter on
-			// wp_insert_post don't leak via the REST response. The raw message
-			// is still logged server-side (gated on WP_DEBUG / WP_DEBUG_LOG).
+			// wp_insert_post don't leak via the REST response. A redacted copy is
+			// logged when WP_DEBUG and WP_DEBUG_LOG are on.
 			$sanitized = AI_Helper::sanitize_ai_error_message( $post_id->get_error_message(), 'wp_insert_post' );
 			if ( '' === $sanitized ) {
 				$sanitized = __( 'Error creating SureForms Form.', 'sureforms' );

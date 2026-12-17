@@ -84,8 +84,7 @@ class AI_Form_Builder {
 			// If the response has an error, handle it and report it back.
 			// We sanitize before returning so OpenAI / middleware infra details
 			// (URLs, request IDs, model names, account IDs) do not leak to the
-			// client; the raw message is preserved in the debug log via
-			// AI_Helper::sanitize_ai_error_message() when WP_DEBUG[_LOG] is on.
+			// client. A redacted copy is logged when WP_DEBUG and WP_DEBUG_LOG are on.
 			$raw = '';
 			if ( is_array( $response['error'] ) && ! empty( $response['error']['message'] ) ) {
 				// If any error message received from OpenAI.
@@ -99,6 +98,16 @@ class AI_Form_Builder {
 				$message = __( 'The SureForms AI Middleware encountered an error.', 'sureforms' );
 			}
 			wp_send_json_error( [ 'message' => $message ] );
+		}
+
+		// The credits service rejected the account token: ask the user to reconnect.
+		if ( isset( $response['code'] ) && 'reconnect_required' === $response['code'] ) {
+			wp_send_json_error(
+				[
+					'code'    => 'reconnect_required',
+					'message' => __( 'Please reconnect your SureForms account to keep using AI. Your remaining AI credits carry over.', 'sureforms' ),
+				]
+			);
 		}
 
 		// Validate the expected form structure piece by piece so we can return specific errors.

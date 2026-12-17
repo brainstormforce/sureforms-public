@@ -266,7 +266,78 @@ class Test_Update_Form extends TestCase {
 		$this->assertNotContains( 'title', $result['updated_fields'] );
 	}
 
+	/**
+	 * Trashing a form through update-form follows the Delete Abilities switch:
+	 * refused while it is off or never saved, and no other field in the same call is written.
+	 */
+	public function test_execute_trash_requires_delete_abilities() {
+		$form_id = wp_insert_post(
+			[
+				'post_title'  => 'Trash Gate',
+				'post_type'   => 'sureforms_form',
+				'post_status' => 'publish',
+			]
+		);
 
+		try {
+			foreach ( [ 'absent', false, '0', '' ] as $stored ) {
+				if ( 'absent' === $stored ) {
+					delete_option( 'srfm_abilities_api_delete' );
+				} else {
+					update_option( 'srfm_abilities_api_delete', $stored );
+				}
+
+				$result = $this->ability->execute(
+					[
+						'form_id' => $form_id,
+						'status'  => 'trash',
+						'title'   => 'Renamed',
+					]
+				);
+
+				$label = var_export( $stored, true );
+				$this->assertInstanceOf( WP_Error::class, $result, "Delete gate {$label} must refuse trash." );
+				$this->assertSame( 'srfm_delete_abilities_disabled', $result->get_error_code() );
+				$this->assertSame( 403, $result->get_error_data()['status'] );
+				$this->assertSame( 'publish', get_post_status( $form_id ) );
+				$this->assertSame( 'Trash Gate', get_post( $form_id )->post_title, 'A refused call writes nothing.' );
+			}
+
+			// The guard reads the same trimmed value the status branch acts on.
+			$result = $this->ability->execute(
+				[
+					'form_id' => $form_id,
+					'status'  => " trash\n",
+				]
+			);
+			$this->assertInstanceOf( WP_Error::class, $result, 'Padded "trash" must be refused too.' );
+			$this->assertSame( 'publish', get_post_status( $form_id ) );
+
+			update_option( 'srfm_abilities_api_delete', true );
+			$result = $this->ability->execute(
+				[
+					'form_id' => $form_id,
+					'status'  => 'trash',
+				]
+			);
+			$this->assertIsArray( $result );
+			$this->assertSame( 'trash', get_post_status( $form_id ) );
+
+			// Restoring is an edit, so it works with the Delete switch off.
+			update_option( 'srfm_abilities_api_delete', false );
+			$result = $this->ability->execute(
+				[
+					'form_id' => $form_id,
+					'status'  => 'draft',
+				]
+			);
+			$this->assertIsArray( $result );
+			$this->assertSame( 'draft', get_post_status( $form_id ) );
+		} finally {
+			delete_option( 'srfm_abilities_api_delete' );
+			wp_delete_post( $form_id, true );
+		}
+	}
 
 	/**
 	 * The ability describes itself for AI tool search.

@@ -7,6 +7,7 @@
 
 use Yoast\PHPUnitPolyfills\TestCases\TestCase;
 use SRFM\Inc\Payments\Front_End;
+use SRFM\Inc\Payments\Payment_Helper;
 
 class Test_Front_End_Payments extends TestCase {
 
@@ -15,6 +16,14 @@ class Test_Front_End_Payments extends TestCase {
 	protected function setUp(): void {
 		parent::setUp();
 		$this->front_end = Front_End::get_instance();
+	}
+
+	protected function tearDown(): void {
+		remove_filter( 'srfm_payment_methods_registry', [ $this, 'force_enabled_payment_method' ] );
+		remove_filter( 'srfm_payment_methods_registry', [ $this, 'force_disconnected_payment_methods' ] );
+		remove_filter( 'srfm_payment_gateway_configured', '__return_false' );
+		unregister_post_meta( SRFM_FORMS_POST_TYPE, '_srfm_conditional_logic' );
+		parent::tearDown();
 	}
 
 	// --- show_options_values ---
@@ -282,6 +291,18 @@ class Test_Front_End_Payments extends TestCase {
 	}
 
 	/**
+	 * Force every payment method off; other tests leave a connected Stripe in the options.
+	 *
+	 * @param array<string,mixed> $methods Registered methods.
+	 * @return array<string,mixed>
+	 */
+	public function force_disconnected_payment_methods( $methods ) {
+		$methods['stripe']['enabled'] = false;
+
+		return $methods;
+	}
+
+	/**
 	 * Stand in for a gateway that verified the payment.
 	 *
 	 * @return array<string,mixed>
@@ -403,6 +424,154 @@ class Test_Front_End_Payments extends TestCase {
 				'single' => true,
 			]
 		);
+	}
+
+	/**
+	 * A payment form with no connected payment method cannot be submitted, whether the
+	 * method is missing site-wide or only from this block.
+	 */
+	public function test_validate_payment_fields_rejects_when_no_payment_method_is_connected() {
+		$unavailable = Payment_Helper::get_error_message_by_key( 'payment_unavailable' );
+
+		// Nothing connected on the site, with and without the email mapping.
+		add_filter( 'srfm_payment_methods_registry', [ $this, 'force_disconnected_payment_methods' ] );
+		foreach ( [ [], [ 'customerEmailField' => '' ], [ 'paymentMethods' => [] ] ] as $attrs ) {
+			$form_id = $this->make_payment_form( $attrs );
+			$result  = $this->front_end->validate_payment_fields( [ 'form-id' => $form_id ] );
+			$this->assertSame( $unavailable, $result['error'] ?? null );
+			wp_delete_post( $form_id, true );
+		}
+
+		remove_filter( 'srfm_payment_methods_registry', [ $this, 'force_disconnected_payment_methods' ] );
+
+		// Stripe is connected, but this block only offers a method that is not.
+		add_filter( 'srfm_payment_methods_registry', [ $this, 'force_enabled_payment_method' ] );
+		$form_id = $this->make_payment_form( [ 'paymentMethods' => [ 'paypal-not-connected' ] ] );
+		$result  = $this->front_end->validate_payment_fields( [ 'form-id' => $form_id ] );
+		$this->assertSame( $unavailable, $result['error'] ?? null );
+		wp_delete_post( $form_id, true );
+
+		// With a usable method, a missing payment keeps its own message.
+		$form_id = $this->make_payment_form();
+		$result  = $this->front_end->validate_payment_fields( [ 'form-id' => $form_id ] );
+		$this->assertSame( Payment_Helper::get_error_message_by_key( 'payment_required' ), $result['error'] ?? null );
+		wp_delete_post( $form_id, true );
+		remove_filter( 'srfm_payment_methods_registry', [ $this, 'force_enabled_payment_method' ] );
+	}
+
+	/**
+	 * An unavailable payment block that conditional logic hides does not block the form.
+	 */
+	public function test_validate_payment_fields_accepts_hidden_unavailable_payment_block() {
+		// PHP turns an all-digit array key into an int; such a block keeps its rules.
+		foreach ( [ 'pay12345', '48213907' ] as $block_id ) {
+			$this->assert_hidden_unavailable_block_is_exempt( $block_id );
+		}
+	}
+
+	/**
+	 * @param string $block_id Payment block ID.
+	 * @return void
+	 */
+	private function assert_hidden_unavailable_block_is_exempt( $block_id ) {
+		add_filter( 'srfm_payment_methods_registry', [ $this, 'force_disconnected_payment_methods' ] );
+		$this->register_conditional_logic_meta();
+
+		$form_id = $this->make_payment_form( [ 'block_id' => $block_id ] );
+		wp_update_post(
+			[
+				'ID'           => $form_id,
+				'post_content' => '<!-- wp:srfm/email {"block_id":"email"} /-->' . get_post_field( 'post_content', $form_id ),
+			]
+		);
+		update_post_meta(
+			$form_id,
+			'_srfm_conditional_logic',
+			[
+				[
+					$block_id => [
+						'action' => 'show',
+						'logic'  => [ [ [ 'field' => 'email', 'operator' => '==', 'value' => 'yes' ] ] ],
+					],
+				],
+			]
+		);
+
+		$this->assertArrayNotHasKey( 'error', $this->front_end->validate_payment_fields( [ 'form-id' => $form_id ] ) );
+		$this->assertArrayHasKey(
+			'error',
+			$this->front_end->validate_payment_fields(
+				[
+					'form-id'                      => $form_id,
+					'srfm-email-email-lbl-x-email' => 'yes',
+				]
+			)
+		);
+
+		unregister_post_meta( SRFM_FORMS_POST_TYPE, '_srfm_conditional_logic' );
+		remove_filter( 'srfm_payment_methods_registry', [ $this, 'force_disconnected_payment_methods' ] );
+		wp_delete_post( $form_id, true );
+	}
+
+	/**
+	 * A payment block the owner hid with core's block visibility renders nothing, so it
+	 * cannot block the form. Viewport visibility only adds CSS, so it still does.
+	 */
+	public function test_validate_payment_fields_accepts_block_hidden_by_block_visibility() {
+		if ( ! function_exists( 'wp_render_block_visibility_support' ) ) {
+			$this->markTestSkipped( 'Block visibility needs WordPress 6.9.' );
+		}
+		add_filter( 'srfm_payment_methods_registry', [ $this, 'force_disconnected_payment_methods' ] );
+
+		$form_id = $this->make_payment_form( [ 'metadata' => [ 'blockVisibility' => false ] ] );
+		$this->assertArrayNotHasKey( 'error', $this->front_end->validate_payment_fields( [ 'form-id' => $form_id ] ) );
+		wp_delete_post( $form_id, true );
+
+		$form_id = $this->make_payment_form( [ 'metadata' => [ 'blockVisibility' => [ 'viewport' => [ 'mobile' => false ] ] ] ] );
+		$this->assertArrayHasKey( 'error', $this->front_end->validate_payment_fields( [ 'form-id' => $form_id ] ) );
+		wp_delete_post( $form_id, true );
+
+		// Conversational forms skip only the hidden wrapper's own markup and still render
+		// the payment block in it, so that block stays required.
+		$form_id = $this->make_payment_form();
+		wp_update_post(
+			[
+				'ID'           => $form_id,
+				'post_content' => '<!-- wp:group {"metadata":{"blockVisibility":false}} -->' . get_post_field( 'post_content', $form_id ) . '<!-- /wp:group -->',
+			]
+		);
+		$this->assertArrayHasKey( 'error', $this->front_end->validate_payment_fields( [ 'form-id' => $form_id ] ) );
+		wp_delete_post( $form_id, true );
+
+		// With core's filter unhooked the hidden block renders, so it is required.
+		$form_id = $this->make_payment_form( [ 'metadata' => [ 'blockVisibility' => false ] ] );
+		remove_filter( 'render_block', 'wp_render_block_visibility_support' );
+		$result = $this->front_end->validate_payment_fields( [ 'form-id' => $form_id ] );
+		add_filter( 'render_block', 'wp_render_block_visibility_support', 10, 2 );
+		$this->assertArrayHasKey( 'error', $result );
+		wp_delete_post( $form_id, true );
+	}
+
+	/**
+	 * Conversational forms drop a payment block this filter reports as not configured,
+	 * and with it the notice of a form the server rejects. Any other caller keeps the
+	 * gateways' own answer.
+	 */
+	public function test_keep_payment_block_in_conversational_forms() {
+		add_filter( 'srfm_payment_gateway_configured', '__return_false' );
+
+		$settings = [
+			'block_data' => [
+				'block_name'   => 'srfm/payment',
+				'parsed_block' => [ 'blockName' => 'srfm/payment' ],
+			],
+		];
+		$this->assertTrue( apply_filters( 'srfm_payment_gateway_configured', true, $settings ) );
+
+		$settings['block_data']['block_name'] = 'srfm/input';
+		foreach ( [ $settings, [], [ 'block_data' => 'srfm/payment' ], null ] as $other ) {
+			$this->assertFalse( apply_filters( 'srfm_payment_gateway_configured', true, $other ) );
+		}
 	}
 
 	/**
@@ -536,6 +705,25 @@ class Test_Front_End_Payments extends TestCase {
 	}
 
 	/**
+	 * Stripe metadata never carries a private or reserved address: a request with no
+	 * public client address falls back to 127.0.0.1, as before the shared resolver.
+	 */
+	public function test_get_user_ip_rejects_private_addresses() {
+		$original_remote        = $_SERVER['REMOTE_ADDR'] ?? null;
+		$_SERVER['REMOTE_ADDR'] = '10.0.0.2';
+
+		try {
+			$this->assertSame( '127.0.0.1', $this->call_private_method( $this->front_end, 'get_user_ip', [] ) );
+		} finally {
+			if ( null === $original_remote ) {
+				unset( $_SERVER['REMOTE_ADDR'] );
+			} else {
+				$_SERVER['REMOTE_ADDR'] = $original_remote;
+			}
+		}
+	}
+
+	/**
 	 * A form with no payment block is unaffected.
 	 */
 	public function test_validate_payment_fields_form_without_payment_block_unchanged() {
@@ -617,6 +805,25 @@ class Test_Front_End_Payments extends TestCase {
 		// Restore.
 		if ( null !== $original_remote ) {
 			$_SERVER['REMOTE_ADDR'] = $original_remote;
+		}
+	}
+
+	public function test_get_user_ip_ignores_forwarded_headers_without_opt_in() {
+		$original_remote                 = $_SERVER['REMOTE_ADDR'] ?? null;
+		$_SERVER['REMOTE_ADDR']          = '203.0.113.45';
+		$_SERVER['HTTP_X_FORWARDED_FOR'] = '198.51.100.11';
+		$_SERVER['HTTP_X_REAL_IP']       = '198.51.100.12';
+		$_SERVER['HTTP_CLIENT_IP']       = '198.51.100.10';
+
+		try {
+			$this->assertSame( '203.0.113.45', $this->call_private_method( $this->front_end, 'get_user_ip', [] ) );
+		} finally {
+			unset( $_SERVER['HTTP_X_FORWARDED_FOR'], $_SERVER['HTTP_X_REAL_IP'], $_SERVER['HTTP_CLIENT_IP'] );
+			if ( null === $original_remote ) {
+				unset( $_SERVER['REMOTE_ADDR'] );
+			} else {
+				$_SERVER['REMOTE_ADDR'] = $original_remote;
+			}
 		}
 	}
 

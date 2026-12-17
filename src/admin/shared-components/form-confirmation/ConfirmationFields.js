@@ -31,6 +31,7 @@ const AFTER_SUBMISSION_OPTIONS = [
  * @param {Function} props.onChange          - Handler: (fieldKey, value) => void
  * @param {Array}    props.pageOptions       - WordPress pages for dropdown
  * @param {boolean}  props.loadingPages      - Loading state for pages
+ * @param {Function} props.onPageSearch      - Optional server-side search: (keyword) => void; it updates pageOptions itself
  * @param {string}   props.errorMessage      - Validation error message
  * @param {Function} props.setErrorMessage   - Error message setter
  * @param {boolean}  props.showQueryParams   - Show query params UI (form only)
@@ -41,6 +42,7 @@ const ConfirmationFields = ( {
 	data,
 	onChange,
 	pageOptions,
+	onPageSearch,
 	loadingPages = false,
 	errorMessage = null,
 	setErrorMessage,
@@ -74,6 +76,8 @@ const ConfirmationFields = ( {
 					value={ data?.page_url }
 					onChange={ ( value ) => onChange( 'page_url', value ) }
 					combobox
+					searchFn={ onPageSearch }
+					debounceDelay={ onPageSearch ? 0 : undefined }
 					searchPlaceholder={ __( 'Search for a page', 'sureforms' ) }
 				>
 					<Select.Button
@@ -116,6 +120,8 @@ const ConfirmationFields = ( {
 					onChange( 'page_url', value );
 				} }
 				combobox
+				searchFn={ onPageSearch }
+				debounceDelay={ onPageSearch ? 0 : undefined }
 				searchPlaceholder={ __( 'Search for a page', 'sureforms' ) }
 			>
 				<Select.Button

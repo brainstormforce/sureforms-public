@@ -150,7 +150,8 @@ function detectCountryFromBrowser() {
  *      localhost and on full-page-cached pages, with no flash and no network.
  *   2. The same-origin geo-country REST endpoint, used to refine the guess only
  *      when the server *confidently* detected (CDN header or a successful IP
- *      lookup); cached in sessionStorage for the session.
+ *      lookup); cached in sessionStorage for the session when the server
+ *      reports that the visitor allows it.
  *
  * Respects the field's country filters and never overrides a value the visitor
  * already started typing.
@@ -240,10 +241,13 @@ function applyAutoCountry( iti, phoneNumber, filters ) {
 				return;
 			}
 			const country = String( data.country );
-			try {
-				window.sessionStorage?.setItem( 'srfm_geo_country_detected', country );
-			} catch {
-				// sessionStorage may be unavailable (e.g. private mode) — ignore.
+			// Store it only when the server reports consent to remember it.
+			if ( data.remember === true ) {
+				try {
+					window.sessionStorage?.setItem( 'srfm_geo_country_detected', country );
+				} catch {
+					// sessionStorage may be unavailable (e.g. private mode) — ignore.
+				}
 			}
 			setCountry( country, { isRefine: true } );
 		} )

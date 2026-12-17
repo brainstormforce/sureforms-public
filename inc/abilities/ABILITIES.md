@@ -197,7 +197,7 @@ The server exists while the MCP Adapter (or ZIP AI, which includes it) is active
 
 ### 4. `sureforms/update-form`
 
-**Update SureForms Form** — Update form title, status, and/or metadata. Use `status: "trash"` to trash, or change from trash to restore.
+**Update SureForms Form** — Update form title, status, and/or metadata. Use `status: "trash"` to trash (requires Delete Abilities), or change from trash to restore.
 
 **File:** `inc/abilities/forms/update-form.php`
 
@@ -418,7 +418,7 @@ The server exists while the MCP Adapter (or ZIP AI, which includes it) is active
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
 | `entry_ids` | array\<integer\> | **Yes** | Entry IDs to update |
-| `status` | string | **Yes** | Enum: `read`, `unread`, `trash`, `restore` |
+| `status` | string | **Yes** | Enum: `read`, `unread`, `trash`, `restore`. `trash` requires Delete Abilities |
 
 **Output:**
 ```json
