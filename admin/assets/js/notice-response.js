@@ -49,8 +49,8 @@
 		body.append( 'notice_id', noticeId );
 		body.append( 'button', button );
 
-		// keepalive: a click on a link (the festive notice's "Browse holiday
-		// templates") navigates away, which would otherwise cancel the request.
+		// keepalive: a click on a link navigates away, which would otherwise
+		// cancel the request.
 		fetch( srfmNoticeResponse.ajaxurl, {
 			method: 'POST',
 			credentials: 'same-origin',

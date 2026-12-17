@@ -371,7 +371,8 @@ const SureformsFormSpecificSettings = () => {
 		//quick action sidebar
 		// If not FSE editor, attach the sidebar to the DOM.
 		const currentUrl = new URL( window.location.href );
-		if ( '/wp-admin/site-editor.php' === currentUrl.pathname ) {
+		// endsWith: wp-admin may sit under a core subdirectory (`/wp/wp-admin/`).
+		if ( currentUrl.pathname.endsWith( '/site-editor.php' ) ) {
 			toggleSidebar( window.location.href );
 
 			// For FSE: add listener and clean it up on unmount to prevent

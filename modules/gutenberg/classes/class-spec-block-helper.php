@@ -25,7 +25,7 @@ if ( ! class_exists( 'Spec_Block_Helper' ) ) {
 		 */
 		public static function get_icon_css( $attr, $id ) {
 
-			$defaults = Spec_Gb_Helper::$block_list['srfm/icon']['attributes'];
+			$defaults = Spec_Gb_Helper::get_block_defaults( 'srfm/icon' );
 
 			$attr = array_merge( $defaults, $attr );
 
@@ -187,7 +187,7 @@ if ( ! class_exists( 'Spec_Block_Helper' ) ) {
 		 */
 		public static function get_image_css( $attr, $id ) {
 
-			$defaults = Spec_Gb_Helper::$block_list['srfm/image']['attributes'];
+			$defaults = Spec_Gb_Helper::get_block_defaults( 'srfm/image' );
 
 			$attr = array_merge( $defaults, $attr );
 
@@ -535,7 +535,7 @@ if ( ! class_exists( 'Spec_Block_Helper' ) ) {
 		 * @return array The Widget List.
 		 */
 		public static function get_advanced_heading_css( $attr, $id ) {
-			$defaults = Spec_Gb_Helper::$block_list['srfm/advanced-heading']['attributes'];
+			$defaults = Spec_Gb_Helper::get_block_defaults( 'srfm/advanced-heading' );
 
 			$attr = array_merge( $defaults, $attr );
 
@@ -825,7 +825,7 @@ if ( ! class_exists( 'Spec_Block_Helper' ) ) {
 		 */
 		public static function get_separator_css( $attr, $id ) {
 
-			$defaults = Spec_Gb_Helper::$block_list['srfm/separator']['attributes'];
+			$defaults = Spec_Gb_Helper::get_block_defaults( 'srfm/separator' );
 
 			$attr = array_merge( $defaults, $attr );
 

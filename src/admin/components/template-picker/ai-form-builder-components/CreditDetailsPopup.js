@@ -39,8 +39,22 @@ const CreditDetailsPopup = ( {
 
 	let values = null;
 
+	// A stored connection the account tier no longer accepts (saved before
+	// account_ref existed, or rejected by the credits service).
+	const needsReconnect = Boolean(
+		srfm_admin?.srfm_ai_usage_details?.needs_reconnect
+	);
+
 	// Determine text and link based on user type
-	if ( type === 'non-registered' && finalFormCreationCountRemaining <= 2 ) {
+	if ( needsReconnect ) {
+		values = {
+			text: __( 'Reconnect', 'sureforms' ),
+			link: initiateAuth,
+		};
+	} else if (
+		type === 'non-registered' &&
+		finalFormCreationCountRemaining <= 2
+	) {
 		values = {
 			text: __( 'Connect Now', 'sureforms' ),
 			link: initiateAuth,
@@ -136,7 +150,7 @@ const CreditDetailsPopup = ( {
 			</Container.Item>
 		) : null;
 
-	const bannerText =
+	let bannerText =
 		type === 'non-registered'
 			? sprintf(
 				// translators: %d is the number of form generations left.
@@ -154,6 +168,13 @@ const CreditDetailsPopup = ( {
 				),
 				finalFormCreationCountRemaining
 			  );
+
+	if ( needsReconnect ) {
+		bannerText = __(
+			'Reconnect your SureForms account to keep using AI. Your remaining AI credits carry over.',
+			'sureforms'
+		);
+	}
 
 	// Compact banner
 	const compactCreditsBanner = (
@@ -174,7 +195,12 @@ const CreditDetailsPopup = ( {
 	);
 
 	// Decide which banner to show
-	if ( type === 'registered' && finalFormCreationCountRemaining <= 9 ) {
+	if ( needsReconnect ) {
+		return compactCreditsBanner;
+	} else if (
+		type === 'registered' &&
+		finalFormCreationCountRemaining <= 9
+	) {
 		return showCreditDetailsPopup
 			? openCreditsBanner
 			: compactCreditsBanner;

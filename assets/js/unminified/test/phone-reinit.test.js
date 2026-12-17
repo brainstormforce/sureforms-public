@@ -176,11 +176,34 @@ describe( 'phone field with auto-country', () => {
 		delete global.fetch;
 	} );
 
-	const answer = ( request, country ) =>
+	const answer = ( request, country, extra = { remember: true } ) =>
 		request( {
 			ok: true,
-			json: () => Promise.resolve( { detected: true, country } ),
+			json: () => Promise.resolve( { detected: true, country, ...extra } ),
 		} );
+
+	const storedCountry = () =>
+		window.sessionStorage.getItem( 'srfm_geo_country_detected' );
+
+	it( 'remembers the country when the server allows it', async () => {
+		window.srfmInitializePhoneField();
+		answer( geoRequests[ 0 ], 'nz' );
+		await flush();
+
+		expect( storedCountry() ).toBe( 'nz' );
+	} );
+
+	it.each( [
+		[ 'is false', { remember: false } ],
+		[ 'is missing', {} ],
+	] )( 'applies but does not store the country when remember %s', async ( _, extra ) => {
+		window.srfmInitializePhoneField();
+		answer( geoRequests[ 0 ], 'nz', extra );
+		await flush();
+
+		expect( selectedCountry() ).toBe( 'nz' );
+		expect( storedCountry() ).toBeNull();
+	} );
 
 	it( 'applies the server country when re-init happens before the fetch resolves', async () => {
 		window.srfmInitializePhoneField();
