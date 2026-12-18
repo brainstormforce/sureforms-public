@@ -97,46 +97,6 @@ class Admin {
 	public const THANKYOU_PROMPT_NOTICE_ID = 'srfm-thankyou-prompt';
 
 	/**
-	 * Notice id for the festive templates notice. Carries the season's year so a
-	 * dismissal lasts for this holiday season only.
-	 *
-	 * Holiday 2026: remove the festive templates notice (this constant, its methods, its
-	 * hook, admin/assets/css/festive-notice.css and its notice-response entry) in
-	 * the first release after January 1, 2027.
-	 *
-	 * @since 2.14.5
-	 */
-	public const FESTIVE_NOTICE_ID = 'srfm-festive-notice-2026';
-
-	/**
-	 * Set to true locally to test the festive pop-up: it then opens on every
-	 * visit to the SureForms dashboard and closing it is not remembered. Ships
-	 * as false, so the pop-up shows once per user.
-	 *
-	 * Holiday 2026: remove after the holiday season (see FESTIVE_NOTICE_ID).
-	 *
-	 * @since 2.14.5
-	 */
-	public const FESTIVE_POPUP_TESTING = false;
-
-	/**
-	 * First and last day (site time, `Y-m-d`) the festive notice and pop-up run.
-	 * A fixed range with a year, so the promotion does not come back next
-	 * December on sites still on this release. Festive Picks and the holiday
-	 * themes keep their yearly window (Form_Templates::is_in_season()).
-	 *
-	 * @since 2.14.5
-	 */
-	private const FESTIVE_PROMO_FROM = '2026-12-01';
-
-	/**
-	 * Last day of the festive promotion. See FESTIVE_PROMO_FROM.
-	 *
-	 * @since 2.14.5
-	 */
-	private const FESTIVE_PROMO_TO = '2026-12-31';
-
-	/**
 	 * Where the Contact Support button writes to.
 	 *
 	 * An inbox rather than a form, restoring the 2.12.6 behaviour. A mailto: opens
@@ -303,15 +263,11 @@ class Admin {
 		add_action( 'wp_ajax_srfm_notice_response', [ $this, 'handle_notice_response' ] );
 		add_action( 'wp_ajax_srfm_dismiss_action_item', [ $this, 'handle_dismiss_action_item' ] );
 		add_action( 'admin_post_srfm_dismiss_action_item_link', [ $this, 'handle_dismiss_action_item_link' ] );
-		add_action( 'wp_ajax_srfm_ai_widget_usage', [ $this, 'track_ai_widget_usage' ] );
 		add_action( 'load-post.php', [ $this, 'maybe_track_edit_form_button_click' ] );
 		add_filter( 'removable_query_args', [ $this, 'add_removable_query_args' ] );
 
 		// Register dashboard widget only if there are recent entries.
 		add_action( 'admin_init', [ $this, 'maybe_register_dashboard_widget' ] );
-
-		// Enqueue the AI quick draft widget script on the dashboard screen.
-		add_action( 'admin_enqueue_scripts', [ $this, 'enqueue_ai_dashboard_widget_assets' ] );
 
 		// "Finish setting up" checklist widget on the main WP dashboard (#3031).
 		add_action( 'wp_dashboard_setup', [ $this, 'register_form_setup_widget' ] );
@@ -331,10 +287,6 @@ class Admin {
 		// "Finish setting up" prompt, shown as an Astra Notices admin notice on
 		// every admin screen except the dashboard (#3030).
 		add_action( 'admin_notices', [ $this, 'render_thankyou_prompt_notice' ] );
-
-		// Festive templates notice, December 1 to 31, 2026.
-		// Holiday 2026: remove after the holiday season (see FESTIVE_NOTICE_ID).
-		add_action( 'admin_notices', [ $this, 'render_festive_notice' ] );
 
 		/**
 		 * Suppress foreign (third-party) admin notices on SureForms admin screens.
@@ -1027,195 +979,6 @@ JS;
 		// Track clicks on the CTAs and the dismiss ✕ via the shared notice-response
 		// endpoint, enqueued only when the notice actually renders.
 		add_action( 'astra_notice_after_markup_' . $notice_id, [ $this, 'enqueue_thankyou_notice_tracking' ] );
-	}
-
-	/**
-	 * Whether today falls in the festive promotion, December 1 to 31, 2026.
-	 *
-	 * Holiday 2026: remove after the holiday season (see FESTIVE_NOTICE_ID).
-	 *
-	 * @since 2.14.5
-	 * @return bool
-	 */
-	public static function is_festive_promo_live() {
-		/**
-		 * Filters the day, as `Y-m-d` in the site's time zone, that the festive
-		 * notice and pop-up are checked against.
-		 *
-		 * @param string $today Today.
-		 *
-		 * @since 2.14.5
-		 */
-		$today = Helper::get_string_value( apply_filters( 'srfm_festive_promo_today', (string) wp_date( 'Y-m-d' ) ) );
-
-		return $today >= self::FESTIVE_PROMO_FROM && $today <= self::FESTIVE_PROMO_TO;
-	}
-
-	/**
-	 * Remember that the current user has seen the festive templates, which
-	 * retires both the festive notice and the festive pop-up.
-	 *
-	 * Holiday 2026: remove after the holiday season (see FESTIVE_NOTICE_ID).
-	 *
-	 * @since 2.14.5
-	 * @return void
-	 */
-	public static function mark_festive_seen() {
-		update_user_meta( get_current_user_id(), self::FESTIVE_NOTICE_ID, 'notice-dismissed' );
-	}
-
-	/**
-	 * The festive pop-up for the SureForms dashboard: whether it opens, and what
-	 * it needs. Same season and audience as the festive notice, never with
-	 * promotions hidden, and once per user (every visit while testing).
-	 *
-	 * Holiday 2026: remove after the holiday season (see FESTIVE_NOTICE_ID).
-	 *
-	 * @since 2.14.5
-	 * @return array{show: bool, testing: bool, image: string, library: string}
-	 */
-	public function get_festive_popup_data() {
-		$show = Helper::current_user_can()
-			&& ! Helper::hide_promotions()
-			&& self::is_festive_promo_live()
-			&& ( self::FESTIVE_POPUP_TESTING || 'notice-dismissed' !== get_user_meta( get_current_user_id(), self::FESTIVE_NOTICE_ID, true ) );
-
-		/**
-		 * Short-circuit the festive pop-up on the SureForms dashboard.
-		 *
-		 * @param bool $show Whether to show the pop-up.
-		 *
-		 * @since 2.14.5
-		 */
-		$show = (bool) apply_filters( 'srfm_show_festive_popup', $show );
-
-		return [
-			'show'    => $show,
-			'testing' => self::FESTIVE_POPUP_TESTING,
-			'image'   => SRFM_URL . 'images/festive-notice-cards.webp',
-			'library' => admin_url( 'admin.php?page=add-new-form&view=templates&srfm_festive=1' ),
-		];
-	}
-
-	/**
-	 * Whether the festive templates notice is due for the current user on this
-	 * screen: December 1 to 31, 2026 (site time), a user who can make forms,
-	 * promotions not hidden, not dismissed, and a screen it belongs on.
-	 *
-	 * The rating and Getting Started notices yield to it while it is due, so only
-	 * one SureForms engagement notice is on screen at a time.
-	 *
-	 * Holiday 2026: remove after the holiday season (see FESTIVE_NOTICE_ID).
-	 *
-	 * @since 2.14.5
-	 * @return bool
-	 */
-	public function is_festive_notice_due() {
-		if ( ! Helper::current_user_can() || Helper::hide_promotions() || ! class_exists( 'Astra_Notices' ) ) {
-			return false;
-		}
-
-		/**
-		 * Short-circuit the festive templates notice.
-		 *
-		 * @param bool $show Whether to show the notice. Default true.
-		 *
-		 * @since 2.14.5
-		 */
-		if ( ! apply_filters( 'srfm_show_festive_notice', true ) ) {
-			return false;
-		}
-
-		if ( ! self::is_festive_promo_live() ) {
-			return false;
-		}
-
-		// Dismissed with the cross.
-		if ( 'notice-dismissed' === get_user_meta( get_current_user_id(), self::FESTIVE_NOTICE_ID, true ) ) {
-			return false;
-		}
-
-		// The WordPress dashboard, the Plugins screen and the SureForms screens,
-		// but not the template library it points to.
-		$screen = get_current_screen();
-		if ( ! $screen ) {
-			return false;
-		}
-		$page = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only screen detection, no state change.
-		if ( 'add-new-form' === $page ) {
-			return false;
-		}
-
-		return in_array( $screen->id, [ 'dashboard', 'plugins' ], true ) || $this->is_sureforms_owned_admin_page() || Helper::is_sureforms_admin_page();
-	}
-
-	/**
-	 * Register the festive templates notice: the holiday themes, with a link to
-	 * the template library's Festive Picks. Problems with the user's forms and the
-	 * "Finish setting up" prompt come first.
-	 *
-	 * Holiday 2026: remove after the holiday season (see FESTIVE_NOTICE_ID).
-	 *
-	 * @since 2.14.5
-	 * @return void
-	 */
-	public function render_festive_notice() {
-		if ( ! $this->is_festive_notice_due() || $this->has_action_item_warnings() || null !== $this->get_displayable_thankyou_prompt() ) {
-			return;
-		}
-
-		Astra_Notices::add_notice(
-			[
-				'id'                         => self::FESTIVE_NOTICE_ID,
-				'type'                       => '',
-				'message'                    => self::build_festive_notice_markup(),
-				'class'                      => 'srfm-festive-notice',
-				'is_dismissible'             => true,
-				'display-with-other-notices' => true,
-				'priority'                   => 100,
-			]
-		);
-
-		add_action( 'astra_notice_before_markup_' . self::FESTIVE_NOTICE_ID, [ $this, 'print_festive_notice_styles' ] );
-		add_action( 'astra_notice_before_markup_' . self::FESTIVE_NOTICE_ID, [ $this, 'track_festive_notice_shown' ] );
-		add_action( 'astra_notice_after_markup_' . self::FESTIVE_NOTICE_ID, [ $this, 'enqueue_notice_response_script' ] );
-	}
-
-	/**
-	 * Count the festive notice being seen, where it renders: once a day per user,
-	 * so the total says how many people it reached, not how many pages they
-	 * opened. Read with `festive_notice_cta` and `festive_notice_dismiss` for the
-	 * notice's click rate.
-	 *
-	 * Holiday 2026: remove after the holiday season (see FESTIVE_NOTICE_ID).
-	 *
-	 * @since 2.14.5
-	 * @return void
-	 */
-	public function track_festive_notice_shown() {
-		$key = 'srfm_festive_notice_seen_' . get_current_user_id();
-		if ( get_transient( $key ) ) {
-			return;
-		}
-		set_transient( $key, 1, DAY_IN_SECONDS );
-
-		$this->track_notice_event( 'festive_notice_shown' );
-	}
-
-	/**
-	 * Print the festive notice's stylesheet right before the notice. The snow and
-	 * lights are drawn there, since the library strips styling from the message.
-	 *
-	 * Holiday 2026: remove after the holiday season (see FESTIVE_NOTICE_ID).
-	 *
-	 * @since 2.14.5
-	 * @return void
-	 */
-	public function print_festive_notice_styles() {
-		// No web font: this runs on core screens too (Dashboard, Plugins), where a
-		// request to Google would be new. The stylesheet falls back to the system stack.
-		wp_enqueue_style( 'srfm-festive-notice', SRFM_URL . 'admin/assets/css/festive-notice.css', [], SRFM_VER );
-		wp_print_styles( [ 'srfm-festive-notice' ] );
 	}
 
 	/**
@@ -2179,8 +1942,6 @@ JS;
 			'client_logs_nonce'            => Helper::current_user_can() ? wp_create_nonce( 'srfm_client_logs' ) : '',
 			'action_items'                 => $this->get_action_items(),
 			'notice_response_nonce'        => Helper::current_user_can() ? wp_create_nonce( 'srfm_notice_response' ) : '',
-			// Holiday 2026: remove after the holiday season (see FESTIVE_NOTICE_ID).
-			'festive_popup'                => $this->get_festive_popup_data(),
 			'dismiss_action_item_nonce'    => Helper::current_user_can() ? wp_create_nonce( 'srfm_dismiss_action_item' ) : '',
 			'sf_plugin_manager_nonce'      => wp_create_nonce( 'sf_plugin_manager_nonce' ),
 			'plugin_installer_nonce'       => wp_create_nonce( 'updates' ),
@@ -2256,13 +2017,13 @@ JS;
 		$is_post_type_sureforms_form           = SRFM_FORMS_POST_TYPE === $current_screen->post_type;
 
 		/**
-		 * Check if the current screen is the SureForms Menu and AI Auth Email is present then we will add user type as registered.
+		 * Check if the current screen is the SureForms Menu and the AI connection works then we will add user type as registered.
 		 * Compatibility with existing UI code that checks for this condition.
 		 */
 		if ( $is_screen_sureforms_menu ) {
-			// If email is stored send the user type as registered else non-registered.
+			// If the stored AI connection works send the user type as registered else non-registered.
 			$localization_data['srfm_ai_details'] = [
-				'type' => ! empty( get_option( 'srfm_ai_auth_user_email' ) ) ? 'registered' : 'non-registered',
+				'type' => AI_Helper::has_working_connection() ? 'registered' : 'non-registered',
 			];
 
 			// The dashboard's Get started list and first-entry question.
@@ -2564,7 +2325,6 @@ JS;
 					'srfm_ai_usage_details'         => AI_Helper::get_current_usage_details(),
 					'has_ai_generated_forms'        => AI_Helper::has_ai_generated_forms(),
 					'is_pro_license_active'         => AI_Helper::is_pro_license_active(),
-					'srfm_ai_auth_user_email'       => get_option( 'srfm_ai_auth_user_email' ),
 					'pricing_page_url'              => Helper::get_sureforms_website_url( 'pricing' ),
 					'licensing_nonce'               => wp_create_nonce( 'srfm_pro_licensing_nonce' ),
 					'form_templates'                => Form_Templates::get_templates_for_js(),
@@ -3106,7 +2866,7 @@ JS;
 				// notice does: a specific form to finish beats a recurring review ask,
 				// and a user with three forms who then imports a template would
 				// otherwise see both at once.
-				'show_if'                    => $this->maybe_display_rating_notice() && null === $this->get_displayable_thankyou_prompt() && ! $this->has_action_item_warnings() && ! $this->is_festive_notice_due(),
+				'show_if'                    => $this->maybe_display_rating_notice() && null === $this->get_displayable_thankyou_prompt() && ! $this->has_action_item_warnings(),
 				'display-with-other-notices' => true,
 			]
 		);
@@ -3170,7 +2930,7 @@ JS;
 				// ever on screen. The rating notice supersedes it once the user has real
 				// usage; the Thank You prompt supersedes it because "finish this specific
 				// form" is a concrete next step and this is a generic tour invitation.
-				'show_if'                    => ! $this->maybe_display_rating_notice() && null === $this->get_displayable_thankyou_prompt() && ! $this->has_action_item_warnings() && ! $this->is_festive_notice_due(),
+				'show_if'                    => ! $this->maybe_display_rating_notice() && null === $this->get_displayable_thankyou_prompt() && ! $this->has_action_item_warnings(),
 				'display-notice-after'       => WEEK_IN_SECONDS,
 				'display-with-other-notices' => true,
 			]
@@ -3256,14 +3016,6 @@ JS;
 				'maybe_later'     => 'getting_started_notice_snooze',
 				'dismissed'       => 'getting_started_notice_dismiss',
 			],
-			// Holiday 2026: remove after the holiday season (see FESTIVE_NOTICE_ID).
-			self::FESTIVE_NOTICE_ID       => [
-				'explore_templates' => 'festive_notice_cta',
-				'dismissed'         => 'festive_notice_dismiss',
-				'popup_shown'       => 'festive_popup_shown',
-				'popup_explore'     => 'festive_popup_cta',
-				'popup_closed'      => 'festive_popup_dismiss',
-			],
 			'srfm-plugin-review-notice'   => [
 				'rate_sureforms' => 'rating_notice_cta',
 				'maybe_later'    => 'rating_notice_snooze',
@@ -3330,13 +3082,6 @@ JS;
 		}
 
 		$this->track_notice_event( $valid[ $notice_id ][ $button ] );
-
-		// Closing the festive pop-up, or opening the library from it or the notice,
-		// retires both for good, except while the pop-up is being tested.
-		// Holiday 2026: remove after the holiday season (see FESTIVE_NOTICE_ID).
-		if ( self::FESTIVE_NOTICE_ID === $notice_id && in_array( $button, [ 'popup_closed', 'popup_explore', 'explore_templates' ], true ) && ! self::FESTIVE_POPUP_TESTING ) {
-			self::mark_festive_seen();
-		}
 
 		// Reporting the failures retires the notice until something new fails.
 		// Handled here rather than in the browser so both surfaces share it. The
@@ -3517,11 +3262,6 @@ JS;
 			return;
 		}
 
-		// Register the AI quick draft widget for capable users (the capability gate above applies); unlike the recent-entries widget below, it is not conditional on having entries.
-		if ( Features::is_enabled( 'ai_builder' ) ) {
-			add_action( 'wp_dashboard_setup', [ $this, 'register_ai_dashboard_widget' ] );
-		}
-
 		if ( ! Features::is_enabled( 'entries' ) ) {
 			return;
 		}
@@ -3559,152 +3299,6 @@ JS;
 			'normal',
 			'high'
 		);
-	}
-
-	/**
-	 * Register the AI quick draft dashboard widget.
-	 *
-	 * @return void
-	 * @since 2.12.1
-	 */
-	public function register_ai_dashboard_widget() {
-		wp_add_dashboard_widget(
-			'sureforms_ai_quick_draft',
-			__( 'SureForms AI Quick Draft', 'sureforms' ),
-			[ $this, 'render_ai_dashboard_widget' ],
-			null,
-			null,
-			'normal',
-			'high'
-		);
-	}
-
-	/**
-	 * Render AI quick draft dashboard widget content.
-	 *
-	 * @return void
-	 * @since 2.12.1
-	 */
-	public function render_ai_dashboard_widget() {
-		?>
-		<div class="srfm-ai-dashboard-widget">
-			<p>
-				<?php esc_html_e( 'Describe the form and let SureForms AI generate it for you.', 'sureforms' ); ?>
-			</p>
-			<label for="srfm-ai-dashboard-prompt" class="screen-reader-text">
-				<?php esc_html_e( 'Describe your form', 'sureforms' ); ?>
-			</label>
-			<textarea
-				id="srfm-ai-dashboard-prompt"
-				class="widefat"
-				rows="5"
-				maxlength="2000"
-				placeholder="<?php esc_attr_e( 'Example: Create a contact form with name, email, phone, and message fields.', 'sureforms' ); ?>"
-			></textarea>
-			<p style="margin-top:10px;margin-bottom:0;display:flex;align-items:center;gap:10px;">
-				<button type="button" class="button button-primary" id="srfm-ai-dashboard-generate" disabled>
-					<?php esc_html_e( 'Create New Form', 'sureforms' ); ?>
-				</button>
-				<span id="srfm-ai-dashboard-char-count" style="color:#646970;">0/2000</span>
-			</p>
-		</div>
-		<?php
-	}
-
-	/**
-	 * Enqueue the AI quick draft dashboard widget script on the dashboard screen.
-	 *
-	 * The widget's behavior lives here (attached via wp_add_inline_script) rather than as an
-	 * inline <script> in the render callback, so it passes Plugin Check and keeps server values
-	 * out of the markup. Server values are passed through wp_localize_script.
-	 *
-	 * @param string $hook_suffix The current admin page hook suffix.
-	 * @return void
-	 * @since 2.12.1
-	 */
-	public function enqueue_ai_dashboard_widget_assets( $hook_suffix ) {
-		// Only on the main dashboard, and only for capable users (matches the widget gate).
-		if ( 'index.php' !== $hook_suffix || ! Helper::current_user_can() || Helper::hide_promotions() || ! Features::is_enabled( 'ai_builder' ) ) {
-			return;
-		}
-
-		// Register an inline-only handle (empty src) — the WordPress-core pattern for attaching
-		// localized data plus an inline script without shipping a separate asset file.
-		wp_register_script( 'srfm-ai-dashboard-widget', '', [], SRFM_VER, true );
-		wp_enqueue_script( 'srfm-ai-dashboard-widget' );
-
-		wp_localize_script(
-			'srfm-ai-dashboard-widget',
-			'srfmAiDashboardWidget',
-			[
-				'redirectUrl'    => admin_url( 'admin.php?page=add-new-form' ),
-				'ajaxUrl'        => admin_url( 'admin-ajax.php' ),
-				'nonce'          => wp_create_nonce( 'srfm_ai_widget_usage' ),
-				'redirectingTxt' => __( 'Redirecting...', 'sureforms' ),
-			]
-		);
-
-		$inline_script = <<<'JS'
-( function () {
-	const config = window.srfmAiDashboardWidget || {};
-	const generateButton = document.getElementById( 'srfm-ai-dashboard-generate' );
-	const promptField = document.getElementById( 'srfm-ai-dashboard-prompt' );
-	const charCount = document.getElementById( 'srfm-ai-dashboard-char-count' );
-	if ( ! generateButton || ! promptField ) {
-		return;
-	}
-
-	const updateWidgetState = function () {
-		const promptValue = promptField.value.trim();
-		generateButton.disabled = ! promptValue;
-		if ( charCount ) {
-			charCount.textContent = `${ promptField.value.length }/2000`;
-		}
-	};
-
-	const triggerGeneration = function () {
-		const prompt = promptField.value.trim();
-		if ( ! prompt ) {
-			promptField.focus();
-			return;
-		}
-
-		generateButton.disabled = true;
-		generateButton.textContent = config.redirectingTxt;
-
-		const redirectUrl = new URL( config.redirectUrl, window.location.origin );
-		redirectUrl.searchParams.set( 'srfm_ai_dashboard_prompt', prompt );
-
-		const requestBody = new URLSearchParams();
-		requestBody.append( 'action', 'srfm_ai_widget_usage' );
-		requestBody.append( 'nonce', config.nonce );
-
-		fetch( config.ajaxUrl, {
-			method: 'POST',
-			credentials: 'same-origin',
-			headers: {
-				'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
-			},
-			body: requestBody.toString(),
-		} ).finally( function () {
-			window.location.href = redirectUrl.toString();
-		} );
-	};
-
-	promptField.addEventListener( 'input', updateWidgetState );
-	generateButton.addEventListener( 'click', triggerGeneration );
-	promptField.addEventListener( 'keydown', function ( event ) {
-		if ( event.key === 'Enter' && ( event.metaKey || event.ctrlKey ) ) {
-			event.preventDefault();
-			triggerGeneration();
-		}
-	} );
-
-	updateWidgetState();
-}() );
-JS;
-
-		wp_add_inline_script( 'srfm-ai-dashboard-widget', $inline_script );
 	}
 
 	/**
@@ -3815,32 +3409,6 @@ JS;
 		$args[] = Generate_Form_Markup::EDIT_FORM_BUTTON_SOURCE_ARG;
 
 		return $args;
-	}
-
-	/**
-	 * Track AI dashboard widget usage.
-	 *
-	 * @return void
-	 * @since 2.12.1
-	 */
-	public function track_ai_widget_usage() {
-		if ( ! check_ajax_referer( 'srfm_ai_widget_usage', 'nonce', false ) ) {
-			wp_send_json_error( [ 'message' => __( 'Invalid nonce.', 'sureforms' ) ], 403 );
-		}
-
-		if ( ! Helper::current_user_can() ) {
-			wp_send_json_error( [ 'message' => __( 'Unauthorized user.', 'sureforms' ) ], 403 );
-		}
-
-		$current_count = (int) Helper::get_srfm_option( 'ai_dashboard_widget_uses', 0 ) + 1;
-		Helper::update_srfm_option( 'ai_dashboard_widget_uses', $current_count );
-
-		// Emit an analytics event so usage lands in the warehouse via events_record.
-		// $force = true because this is a cumulative counter, not a one-time event —
-		// it must re-send the latest count each cycle (bypasses one-time dedup).
-		Analytics::events()->track( 'ai_dashboard_widget_used', (string) $current_count, [], true );
-
-		wp_send_json_success();
 	}
 
 	/**
@@ -4478,36 +4046,6 @@ JS;
 CSS;
 
 		wp_add_inline_style( 'srfm-action-items', $css );
-	}
-
-	/**
-	 * The festive notice's markup.
-	 *
-	 * Holiday 2026: remove after the holiday season (see FESTIVE_NOTICE_ID).
-	 *
-	 * @since 2.14.5
-	 * @return string
-	 */
-	private static function build_festive_notice_markup() {
-		$library = admin_url( 'admin.php?page=add-new-form&view=templates&srfm_festive=1' );
-		ob_start();
-		?>
-		<div class="srfm-fn">
-			<div class="srfm-fn__body">
-				<p class="srfm-fn__eyebrow"><?php esc_html_e( 'SureForms · Holiday edition', 'sureforms' ); ?></p>
-				<h2 class="srfm-fn__title"><?php esc_html_e( 'Create a form for the holidays', 'sureforms' ); ?></h2>
-				<p class="srfm-fn__text">
-					<?php esc_html_e( 'Collect donations for a Christmas fundraiser, find out who’s coming to your New Year’s party, or organize a Secret Santa gift exchange.', 'sureforms' ); ?>
-				</p>
-				<div class="srfm-fn__actions">
-					<a class="srfm-fn__cta" href="<?php echo esc_url( $library ); ?>" data-srfm-notice-id="<?php echo esc_attr( self::FESTIVE_NOTICE_ID ); ?>" data-srfm-button="explore_templates"><?php esc_html_e( 'Browse holiday templates →', 'sureforms' ); ?></a>
-				</div>
-			</div>
-			<?php // Giving, Secret Santa and RSVP cards, the green Secret Santa one in the middle. ?>
-			<img class="srfm-fn__cards" src="<?php echo esc_url( SRFM_URL . 'images/festive-notice-cards.webp' ); ?>" alt="" width="380" height="232" />
-		</div>
-		<?php
-		return (string) ob_get_clean();
 	}
 
 	/**

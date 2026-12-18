@@ -104,16 +104,6 @@ const festiveSeasonYear = () => {
 const FESTIVE_HIDDEN_KEY = `srfm_festive_picks_hidden_${ festiveSeasonYear() }`;
 const readFestiveHidden = () => {
 	try {
-		// Arriving from the festive admin notice or pop-up brings the section
-		// back, once: the flag leaves the URL, so closing the section again (or
-		// the section remounting after a search) doesn't undo it.
-		const url = new URL( window.location.href );
-		if ( '1' === url.searchParams.get( 'srfm_festive' ) ) {
-			window.localStorage.removeItem( FESTIVE_HIDDEN_KEY );
-			url.searchParams.delete( 'srfm_festive' );
-			window.history.replaceState( window.history.state, '', url.toString() );
-			return false;
-		}
 		return '1' === window.localStorage.getItem( FESTIVE_HIDDEN_KEY );
 	} catch ( error ) {
 		return false;

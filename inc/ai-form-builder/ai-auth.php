@@ -175,9 +175,17 @@ class AI_Auth {
 			wp_send_json_error( [ 'message' => __( 'Nonce verification failed.', 'sureforms' ) ] );
 		}
 
-		// check if the user email is present in the decrypted data.
-		if ( empty( $decrypted_data_array['user_email'] ) ) {
-			wp_send_json_error( [ 'message' => __( 'No user email found in the decrypted data.', 'sureforms' ) ] );
+		// account_ref is the per-account secret the AI credits service accepts.
+		// Keep it only when it is well formed, so a bad value can never be sent.
+		if ( isset( $decrypted_data_array['account_ref'] ) && ! AI_Helper::is_valid_account_ref( $decrypted_data_array['account_ref'] ) ) {
+			unset( $decrypted_data_array['account_ref'] );
+		}
+
+		// The account tier accepts only account_ref, so a connection without a valid
+		// one is refused rather than saved as connected. The email is optional: the
+		// billing portal drops it after the credits-service cutoff.
+		if ( empty( $decrypted_data_array['account_ref'] ) ) {
+			wp_send_json_error( [ 'message' => __( 'No account details found in the decrypted data.', 'sureforms' ) ] );
 		}
 
 		// Extract is_subscribed value if present.
@@ -205,7 +213,7 @@ class AI_Auth {
 		// Clean up the auth key transient.
 		delete_transient( 'srfm_ai_auth_key_' . get_current_user_id() );
 
-		// save the user email to the options.
+		// Save the connection to the options.
 		update_option( 'srfm_ai_auth_user_email', $decrypted_data_array );
 
 		wp_send_json_success();

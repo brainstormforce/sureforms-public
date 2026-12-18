@@ -17,9 +17,9 @@ msgstr ""
 #. Plugin Name of the plugin
 #. Author of the plugin
 #: sureforms.php
-#: admin/admin.php:1527
-#: admin/admin.php:1528
-#: admin/admin.php:3555
+#: admin/admin.php:1290
+#: admin/admin.php:1291
+#: admin/admin.php:3295
 #: inc/abilities/abilities-registrar.php:140
 #: inc/gutenberg-hooks.php:110
 #: inc/page-builders/bricks/elements/form-widget.php:67
@@ -47,72 +47,72 @@ msgstr "ウェブサイト用のモダンなフォームを簡単かつ強力に
 msgid "https://sureforms.com/"
 msgstr "https://sureforms.com/"
 
-#: admin/admin.php:669
+#: admin/admin.php:621
 msgid "You are not allowed to update this prompt."
 msgstr "このプロンプトを更新する権限がありません。"
 
-#: admin/admin.php:713
+#: admin/admin.php:665
 msgid "Finish setting up your form"
 msgstr "フォームの設定を完了する"
 
-#: admin/admin.php:745
+#: admin/admin.php:697
 msgid "Review or edit your form"
 msgstr "フォームを確認または編集する"
 
-#: admin/admin.php:746
-#: admin/admin.php:5275
+#: admin/admin.php:698
+#: admin/admin.php:4813
 msgid "Edit form"
 msgstr "フォームを編集する"
 
-#: admin/admin.php:751
+#: admin/admin.php:703
 msgid "Personalize the Thank You message"
 msgstr "感謝メッセージを個別化する"
 
-#: admin/admin.php:752
+#: admin/admin.php:704
 msgid "Edit message"
 msgstr "メッセージを編集する"
 
-#: admin/admin.php:757
+#: admin/admin.php:709
 msgid "Choose who gets notified of new replies"
 msgstr "新しい返信の通知を受け取る人を選ぶ"
 
-#: admin/admin.php:758
+#: admin/admin.php:710
 msgid "Set up email"
 msgstr "メールを設定する"
 
-#: admin/admin.php:779
+#: admin/admin.php:731
 #: inc/email-delivery/status.php:607
 #: assets/build/dashboard.js:172
 #: assets/build/formEditor.js:172
 msgid "Set up email delivery"
 msgstr "メール配信を設定する"
 
-#: admin/admin.php:792
+#: admin/admin.php:744
 msgid "your form"
 msgstr "あなたのフォーム"
 
 #. translators: %s: form title.
-#: admin/admin.php:795
+#: admin/admin.php:747
 #, php-format
 msgid "Finish setting up %s"
 msgstr "%s の設定を完了する"
 
 #. translators: %s: form title.
-#: admin/admin.php:803
+#: admin/admin.php:755
 #, php-format
 msgid "View %s (opens in a new tab)"
 msgstr "%s を表示する（新しいタブで開きます）"
 
-#: admin/admin.php:808
+#: admin/admin.php:760
 msgid "Customize your form to get it ready for real submissions:"
 msgstr "実際の送信に備えてフォームをカスタマイズする："
 
-#: admin/admin.php:1450
+#: admin/admin.php:1213
 msgid "Get SureForms Business"
 msgstr "SureForms Business を取得する"
 
-#: admin/admin.php:1540
-#: admin/admin.php:1541
+#: admin/admin.php:1303
+#: admin/admin.php:1304
 #: assets/build/dashboard.js:172
 #: assets/build/entries.js:172
 #: assets/build/forms.js:172
@@ -127,9 +127,9 @@ msgstr "SureForms Business を取得する"
 msgid "Dashboard"
 msgstr "ダッシュボード"
 
-#: admin/admin.php:1558
-#: admin/admin.php:1559
-#: admin/admin.php:2019
+#: admin/admin.php:1321
+#: admin/admin.php:1322
+#: admin/admin.php:1782
 #: inc/compatibility/multilingual/string-collector.php:236
 #: inc/compatibility/multilingual/string-collector.php:245
 #: inc/compatibility/multilingual/string-collector.php:319
@@ -147,9 +147,9 @@ msgstr "ダッシュボード"
 msgid "Settings"
 msgstr "設定"
 
-#: admin/admin.php:1611
-#: admin/admin.php:1612
-#: admin/admin.php:5497
+#: admin/admin.php:1374
+#: admin/admin.php:1375
+#: admin/admin.php:5035
 #: assets/build/blocks.js:172
 #: assets/build/dashboard.js:172
 #: assets/build/entries.js:172
@@ -157,35 +157,35 @@ msgstr "設定"
 msgid "Upgrade"
 msgstr "アップグレード"
 
-#: admin/admin.php:1631
+#: admin/admin.php:1394
 msgid "Quiz Entries"
 msgstr "クイズエントリー"
 
-#: admin/admin.php:1632
-#: admin/admin.php:2276
+#: admin/admin.php:1395
+#: admin/admin.php:2037
 #: assets/build/formEditor.js:172
 msgid "Quizzes"
 msgstr "クイズ"
 
-#: admin/admin.php:1665
-#: admin/admin.php:1666
-#: admin/admin.php:2281
+#: admin/admin.php:1428
+#: admin/admin.php:1429
+#: admin/admin.php:2042
 msgid "Survey Reports"
 msgstr "調査レポート"
 
-#: admin/admin.php:1699
-#: admin/admin.php:1700
-#: admin/admin.php:2286
+#: admin/admin.php:1462
+#: admin/admin.php:1463
+#: admin/admin.php:2047
 msgid "Partial Entries"
 msgstr "部分的なエントリー"
 
-#: admin/admin.php:1729
-#: admin/admin.php:1730
+#: admin/admin.php:1492
+#: admin/admin.php:1493
 msgid "SMTP"
 msgstr "SMTP"
 
-#: admin/admin.php:1813
-#: admin/admin.php:1814
+#: admin/admin.php:1576
+#: admin/admin.php:1577
 #: assets/build/dashboard.js:172
 #: assets/build/entries.js:172
 #: assets/build/forms.js:172
@@ -199,8 +199,8 @@ msgstr "SMTP"
 msgid "Learn"
 msgstr "学ぶ"
 
-#: admin/admin.php:1842
-#: admin/admin.php:1843
+#: admin/admin.php:1605
+#: admin/admin.php:1606
 #: inc/post-types.php:303
 #: assets/build/dashboard.js:172
 #: assets/build/entries.js:172
@@ -216,15 +216,15 @@ msgstr "学ぶ"
 msgid "Forms"
 msgstr "フォーム"
 
-#: admin/admin.php:1853
-#: admin/admin.php:1854
+#: admin/admin.php:1616
+#: admin/admin.php:1617
 #: inc/post-types.php:299
 msgid "New Form"
 msgstr "新しいフォーム"
 
-#: admin/admin.php:1862
-#: admin/admin.php:1863
-#: admin/admin.php:3874
+#: admin/admin.php:1625
+#: admin/admin.php:1626
+#: admin/admin.php:3442
 #: inc/features.php:516
 #: inc/generate-form-markup.php:236
 #: inc/generate-form-markup.php:250
@@ -242,8 +242,8 @@ msgstr "新しいフォーム"
 msgid "Entries"
 msgstr "エントリー"
 
-#: admin/admin.php:1873
-#: admin/admin.php:1874
+#: admin/admin.php:1636
+#: admin/admin.php:1637
 #: inc/features.php:529
 #: inc/form-templates.php:3075
 #: assets/build/dashboard.js:172
@@ -263,16 +263,16 @@ msgid "Payments"
 msgstr "支払い"
 
 #. Translators: Post Title.
-#: admin/admin.php:2107
+#: admin/admin.php:1870
 #, php-format
 msgid "Edit %1$s"
 msgstr "%1$s を編集する"
 
-#: admin/admin.php:2187
+#: admin/admin.php:1948
 msgid "Activating..."
 msgstr "アクティベート中..."
 
-#: admin/admin.php:2188
+#: admin/admin.php:1949
 #: assets/build/dashboard.js:172
 #: assets/build/entries.js:172
 #: assets/build/formEditor.js:172
@@ -288,134 +288,133 @@ msgstr "アクティベート中..."
 msgid "Activated"
 msgstr "アクティベート済み"
 
-#: admin/admin.php:2189
+#: admin/admin.php:1950
 #: assets/build/formEditor.js:172
 #: assets/build/settings.js:172
 msgid "Activate"
 msgstr "アクティベートする"
 
-#: admin/admin.php:2190
+#: admin/admin.php:1951
 msgid "Installing..."
 msgstr "インストール中..."
 
-#: admin/admin.php:2191
+#: admin/admin.php:1952
 msgid "Installed"
 msgstr "インストール済み"
 
 #. translators: %1$s: SureForms version, %2$s: SureForms Business plugin name, %3$s: SureForms Business version.
-#: admin/admin.php:2722
+#: admin/admin.php:2482
 #, php-format
 msgid "SureForms %1$s requires minimum %2$s %3$s to work properly. Please update to the latest version."
 msgstr "SureForms %1$s は、%2$s %3$s 以上が必要です。最新バージョンに更新してください。"
 
-#: admin/admin.php:2735
+#: admin/admin.php:2495
 msgid "Update Now"
 msgstr "今すぐ更新"
 
-#: admin/admin.php:2782
-#: admin/admin.php:2874
+#: admin/admin.php:2542
+#: admin/admin.php:2634
 msgid "Your SureForms database is up to date. New form entries will be saved as usual."
 msgstr "SureForms データベースは最新です。新しいフォームエントリーは通常通り保存されます。"
 
-#: admin/admin.php:2796
-#: admin/admin.php:2883
-#: inc/rest-api.php:1535
+#: admin/admin.php:2556
+#: admin/admin.php:2643
+#: inc/rest-api.php:1559
 msgid "SureForms could not finish updating the database. Your hosting may not allow SureForms to create database tables — please contact your hosting provider or SureForms support."
 msgstr "SureForms はデータベースの更新を完了できませんでした。ホスティングが SureForms にデータベーステーブルを作成させない可能性があります — ホスティングプロバイダーまたは SureForms サポートに連絡してください。"
 
-#: admin/admin.php:2799
+#: admin/admin.php:2559
 msgid "Contact support"
 msgstr "サポートに連絡する"
 
-#: admin/admin.php:2819
+#: admin/admin.php:2579
 msgid "Database update needed"
 msgstr "データベースの更新が必要です"
 
-#: admin/admin.php:2825
+#: admin/admin.php:2585
 msgid "Fix now"
 msgstr "今すぐ修正"
 
-#: admin/admin.php:2897
+#: admin/admin.php:2657
 msgid "SureForms — database update needed"
 msgstr "SureForms — データベースの更新が必要です"
 
-#: admin/admin.php:2902
+#: admin/admin.php:2662
 msgid "Update database"
 msgstr "データベースを更新する"
 
-#: admin/admin.php:2922
+#: admin/admin.php:2682
 msgid "You do not have permission to update the database."
 msgstr "データベースを更新する権限がありません。"
 
 #. translators: %1$s: Opening anchor tag with URL, %2$s: Closing anchor tag, %3$s: SureForms Business plugin name.
-#: admin/admin.php:3016
+#: admin/admin.php:2776
 #, php-format
 msgid "Please %1$sactivate%2$s your copy of %3$s to get new features, access support, receive update notifications, and more."
 msgstr "新機能を取得し、サポートにアクセスし、更新通知を受け取るには、%1$sアクティベート%2$sして %3$s のコピーを取得してください。"
 
 #. translators: %1$s: SureForms version, %2$s: SureForms Business plugin name, %3$s: SureForms Business version, %4$s: Anchor tag open, %5$s: Closing anchor tag.
-#: admin/admin.php:3034
+#: admin/admin.php:2794
 #, php-format
 msgid "SureForms %1$s requires minimum %2$s %3$s to work properly. Please update to the latest version from %4$shere%5$s."
 msgstr "SureForms %1$s は、%2$s %3$s 以上が必要です。%4$shere%5$s から最新バージョンに更新してください。"
 
-#: admin/admin.php:3079
+#: admin/admin.php:2839
 msgid "Amazing! SureForms is powering your forms and submissions - let's keep growing together!"
 msgstr "素晴らしい！SureForms があなたのフォームと送信をサポートしています - 一緒に成長し続けましょう！"
 
-#: admin/admin.php:3080
+#: admin/admin.php:2840
 msgid "If SureForms has been helpful, would you mind taking a moment to leave a 5-star review on WordPress.org?"
 msgstr "SureForms が役立った場合、WordPress.org に5つ星のレビューを残していただけませんか？"
 
-#: admin/admin.php:3083
+#: admin/admin.php:2843
 msgid "Rate SureForms"
 msgstr "SureForms を評価する"
 
-#: admin/admin.php:3091
-#: admin/admin.php:3155
+#: admin/admin.php:2851
+#: admin/admin.php:2915
 msgid "Maybe later"
 msgstr "後で"
 
-#: admin/admin.php:3097
+#: admin/admin.php:2857
 msgid "I already did"
 msgstr "すでにしました"
 
-#: admin/admin.php:3146
+#: admin/admin.php:2906
 msgid "SureForms is ready to power your forms — explore what's possible!"
 msgstr "SureForms はあなたのフォームをサポートする準備ができています — 可能性を探ってみましょう！"
 
-#: admin/admin.php:3147
+#: admin/admin.php:2907
 msgid "Manage your forms, track submissions, and discover features like AI Form Builder, payment integrations, and more from the SureForms dashboard."
 msgstr "フォームを管理し、送信を追跡し、AI フォームビルダー、支払い統合などの機能を SureForms ダッシュボードから発見してください。"
 
-#: admin/admin.php:3150
+#: admin/admin.php:2910
 msgid "Go to Dashboard"
 msgstr "ダッシュボードに移動"
 
-#: admin/admin.php:3161
+#: admin/admin.php:2921
 msgid "I already know"
 msgstr "すでに知っています"
 
-#: admin/admin.php:3221
+#: admin/admin.php:2981
 msgid "Previous notice"
 msgstr "前の通知"
 
-#: admin/admin.php:3222
+#: admin/admin.php:2982
 msgid "Next notice"
 msgstr "次の通知"
 
 #. translators: 1: current position, 2: total notices.
-#: admin/admin.php:3224
+#: admin/admin.php:2984
 #, php-format
 msgid "%1$d of %2$d"
 msgstr "%1$d / %2$d"
 
-#: admin/admin.php:3241
-#: admin/admin.php:3438
-#: admin/admin.php:3477
-#: admin/admin.php:3498
-#: admin/admin.php:3828
-#: admin/admin.php:4378
+#: admin/admin.php:3001
+#: admin/admin.php:3183
+#: admin/admin.php:3222
+#: admin/admin.php:3243
+#: admin/admin.php:3946
 #: admin/analytics.php:244
 #: inc/admin-ajax.php:259
 #: inc/payments/admin/admin-handler.php:638
@@ -424,323 +423,304 @@ msgstr "%1$d / %2$d"
 msgid "Invalid nonce."
 msgstr "無効なノンス。"
 
-#: admin/admin.php:3246
-#: admin/admin.php:3434
-#: admin/admin.php:3473
-#: admin/admin.php:3494
-#: admin/admin.php:3832
-#: admin/admin.php:4373
+#: admin/admin.php:3006
+#: admin/admin.php:3179
+#: admin/admin.php:3218
+#: admin/admin.php:3239
+#: admin/admin.php:3941
 msgid "Unauthorized user."
 msgstr "許可されていないユーザー。"
 
-#: admin/admin.php:3325
-#: admin/admin.php:4385
+#: admin/admin.php:3077
+#: admin/admin.php:3953
 msgid "Invalid parameters."
 msgstr "無効なパラメータ。"
 
 #. translators: 1: opening span, 2: opening strong (inline), 3: closing strong, 4: closing span, 5: opening strong (block), 6: closing strong
-#: admin/admin.php:3443
+#: admin/admin.php:3188
 #, php-format
 msgid "%1$sGet started by %2$sbuilding your first form%3$s.%4$s%5$sExperience the power of our intuitive AI Form Builder%6$s"
 msgstr "%1$s最初のフォームを%2$s作成して始めましょう%3$s。%4$s%5$s直感的なAIフォームビルダーの力を体験してください%6$s"
 
-#: admin/admin.php:3454
+#: admin/admin.php:3199
 msgid "SureForms is waiting for you!"
 msgstr "SureFormsがあなたを待っています！"
 
-#: admin/admin.php:3456
+#: admin/admin.php:3201
 msgid "Build My First Form"
 msgstr "最初のフォームを作成する"
 
-#: admin/admin.php:3457
+#: admin/admin.php:3202
 #: assets/build/dashboard.js:172
 msgid "Dismiss"
 msgstr "閉じる"
 
-#: admin/admin.php:3573
-msgid "SureForms AI Quick Draft"
-msgstr "SureForms AIクイックドラフト"
-
-#: admin/admin.php:3592
-msgid "Describe the form and let SureForms AI generate it for you."
-msgstr "フォームを説明し、SureForms AIに生成させましょう。"
-
-#: admin/admin.php:3595
 #: assets/build/templatePicker.js:172
 msgid "Describe your form"
 msgstr "フォームを説明する"
 
-#: admin/admin.php:3602
-msgid "Example: Create a contact form with name, email, phone, and message fields."
-msgstr "例: 名前、メール、電話、メッセージフィールドを含む連絡フォームを作成する。"
-
-#: admin/admin.php:3606
 #: inc/page-builders/elementor/form-widget.php:346
 #: assets/build/dashboard.js:2
 msgid "Create New Form"
 msgstr "新しいフォームを作成する"
 
-#: admin/admin.php:3643
-msgid "Redirecting..."
-msgstr "リダイレクト中..."
-
-#: admin/admin.php:3861
+#: admin/admin.php:3429
 msgid "Recent Entries"
 msgstr "最近のエントリー"
 
-#: admin/admin.php:3862
+#: admin/admin.php:3430
 msgid "( Last 7 days )"
 msgstr "( 過去7日間 )"
 
-#: admin/admin.php:3865
+#: admin/admin.php:3433
 msgid "View"
 msgstr "表示"
 
-#: admin/admin.php:3873
+#: admin/admin.php:3441
 #: inc/global-settings/email-summary.php:224
 #: assets/build/entries.js:172
 #: assets/build/payments.js:172
 msgid "Form Name"
 msgstr "フォーム名"
 
-#: admin/admin.php:4064
+#: admin/admin.php:3632
 msgid "Dismiss this notice."
 msgstr "この通知を閉じる。"
 
-#: admin/admin.php:4082
+#: admin/admin.php:3650
 msgid "You do not have permission to do this."
 msgstr "これを行う権限がありません。"
 
 #. translators: %s: form title.
-#: admin/admin.php:4536
+#: admin/admin.php:4074
 #, php-format
 msgid "We noticed a form submission failure on %s."
 msgstr "フォーム送信の失敗を%sで確認しました。"
 
-#: admin/admin.php:4537
+#: admin/admin.php:4075
 msgid "We noticed a form submission failure."
 msgstr "フォーム送信の失敗を確認しました。"
 
-#: admin/admin.php:4538
+#: admin/admin.php:4076
 msgid "Visitors may not be able to reach you, and their entries were not saved."
 msgstr "訪問者があなたに連絡できない可能性があり、彼らのエントリーは保存されませんでした。"
 
 #. translators: %s: form title.
-#: admin/admin.php:4543
+#: admin/admin.php:4081
 #, php-format
 msgid "We noticed a notification failure on %s."
 msgstr "通知の失敗を%sで確認しました。"
 
-#: admin/admin.php:4544
+#: admin/admin.php:4082
 msgid "We noticed a notification failure."
 msgstr "通知の失敗を確認しました。"
 
-#: admin/admin.php:4545
+#: admin/admin.php:4083
 msgid "The entry was saved, but we could not send the email about it. New entries may be coming in without you knowing."
 msgstr "エントリーは保存されましたが、それに関するメールを送信できませんでした。新しいエントリーが知らないうちに届いている可能性があります。"
 
 #. translators: %s: form title.
-#: admin/admin.php:4560
+#: admin/admin.php:4098
 #, php-format
 msgid "We noticed an integration failure on %s."
 msgstr "統合の失敗を%sで確認しました。"
 
-#: admin/admin.php:4561
+#: admin/admin.php:4099
 msgid "We noticed an integration failure."
 msgstr "統合の失敗を確認しました。"
 
-#: admin/admin.php:4562
+#: admin/admin.php:4100
 msgid "The entry was saved, but we could not send it to a connected service."
 msgstr "エントリーは保存されましたが、接続されたサービスに送信できませんでした。"
 
-#: admin/admin.php:4570
+#: admin/admin.php:4108
 msgid "View SureMail Logs"
 msgstr "SureMailログを表示"
 
 #. translators: %s: form title.
-#: admin/admin.php:4579
+#: admin/admin.php:4117
 #, php-format
 msgid "A notification failed on %s, and the submission was not stored."
 msgstr "%sで通知が失敗し、送信が保存されませんでした。"
 
-#: admin/admin.php:4580
+#: admin/admin.php:4118
 msgid "A notification failed, and the submission was not stored."
 msgstr "通知が失敗し、送信が保存されませんでした。"
 
-#: admin/admin.php:4582
+#: admin/admin.php:4120
 msgid "This form is set to never store entries, so the email was the only copy of that submission and it could not be sent. Set up email delivery, or turn off \"Never store entry data after form submission\" for this form, so submissions are not lost."
 msgstr "このフォームはエントリーを保存しないように設定されているため、メールがその送信の唯一のコピーでしたが、送信できませんでした。メール配信を設定するか、このフォームの「フォーム送信後にエントリーデータを保存しない」をオフにして、送信が失われないようにしてください。"
 
-#: admin/admin.php:4583
+#: admin/admin.php:4121
 msgid "The Entries feature is turned off, so the email was the only copy of that submission and it could not be sent. Set up email delivery, or turn Entries back on in Settings → Features, so submissions are not lost."
 msgstr "エントリ機能がオフになっているため、メールがその送信の唯一のコピーでしたが、送信できませんでした。メール配信を設定するか、設定→機能でエントリを再度オンにして、送信が失われないようにしてください。"
 
-#: admin/admin.php:4617
+#: admin/admin.php:4155
 #: assets/build/templatePicker.js:172
 msgid "Contact Support"
 msgstr "サポートに連絡"
 
-#: admin/admin.php:4630
-#: admin/admin.php:4664
-#: admin/admin.php:6042
+#: admin/admin.php:4168
+#: admin/admin.php:4202
+#: admin/admin.php:5580
 msgid "Help Me Fix"
 msgstr "修正を手伝ってください"
 
 #. translators: %s: caching plugin name.
-#: admin/admin.php:4660
+#: admin/admin.php:4198
 #, php-format
 msgid "%s may interfere with your forms."
 msgstr "%sがフォームに干渉する可能性があります。"
 
-#: admin/admin.php:4663
+#: admin/admin.php:4201
 msgid "Caching can show visitors an old copy of your form, or load its scripts in the wrong order."
 msgstr "キャッシングは訪問者に古いフォームのコピーを表示したり、スクリプトを誤った順序で読み込んだりする可能性があります。"
 
-#: admin/admin.php:4716
+#: admin/admin.php:4254
 #: assets/build/dashboard.js:172
 msgid "Connect SureContact"
 msgstr "SureContactを接続する"
 
-#: admin/admin.php:4783
+#: admin/admin.php:4321
 #: inc/email-delivery/status.php:695
 msgid "Email delivery is not set up"
 msgstr "メール配信が設定されていません"
 
-#: admin/admin.php:4784
+#: admin/admin.php:4322
 msgid "Form notifications have no email service behind them, which is why they can fail. Set up email delivery so new entries reach your inbox."
 msgstr "フォーム通知にはメールサービスがないため、失敗する可能性があります。メール配信を設定して、新しいエントリーが受信トレイに届くようにしてください。"
 
-#: admin/admin.php:4786
+#: admin/admin.php:4324
 #: inc/email-delivery/status.php:702
 msgid "SureMail needs a sending connection"
 msgstr "SureMailは送信接続を必要としています"
 
-#: admin/admin.php:4787
+#: admin/admin.php:4325
 msgid "SureMail has no working connection, so form notifications are not handed to an email service."
 msgstr "SureMailには動作する接続がないため、フォーム通知がメールサービスに渡されません。"
 
-#: admin/admin.php:4878
+#: admin/admin.php:4416
 msgid "Your SureContact emails have run out"
 msgstr "SureContactのメールが使い果たされました"
 
 #. translators: %s: number of emails in the SureContact plan.
-#: admin/admin.php:4882
+#: admin/admin.php:4420
 #, php-format
 msgid "All %s emails for this month are used, so form notifications are not being sent until next month. Upgrade in SureMail to keep sending."
 msgstr "今月の%sメールがすべて使用されたため、来月までフォーム通知が送信されません。SureMailでアップグレードして送信を続けてください。"
 
 #. translators: %s: number of emails in the SureContact plan.
-#: admin/admin.php:4887
+#: admin/admin.php:4425
 #, php-format
 msgid "All %s emails are used, so form notifications are not being sent. Upgrade in SureMail to keep sending."
 msgstr "%s のメールがすべて使用されているため、フォーム通知が送信されていません。送信を続けるには、SureMailでアップグレードしてください。"
 
-#: admin/admin.php:4892
+#: admin/admin.php:4430
 msgid "Your free SureContact emails are almost used up"
 msgstr "無料のSureContactメールがほぼ使い切られています"
 
-#: admin/admin.php:4893
+#: admin/admin.php:4431
 msgid "Your SureContact emails are almost used up"
 msgstr "SureContactメールがほぼ使い切られています"
 
 #. translators: 1: emails used, 2: emails in the plan.
-#: admin/admin.php:4897
+#: admin/admin.php:4435
 #, php-format
 msgid "%1$s of %2$s emails used this month. When they run out, form notifications stop being sent until next month, unless you upgrade."
 msgstr "今月は %1$s / %2$s のメールが使用されました。使い切ると、アップグレードしない限り、フォーム通知は来月まで送信されません。"
 
 #. translators: 1: emails used, 2: emails in the plan.
-#: admin/admin.php:4903
+#: admin/admin.php:4441
 #, php-format
 msgid "%1$s of %2$s emails used. When they run out, form notifications stop being sent until you upgrade."
 msgstr "%1$s / %2$s のメールが使用されました。使い切ると、アップグレードしない限り、フォーム通知は送信されません。"
 
-#: admin/admin.php:4915
+#: admin/admin.php:4453
 msgid "Upgrade in SureMail"
 msgstr "SureMailでアップグレード"
 
-#: admin/admin.php:5018
+#: admin/admin.php:4556
 msgid "SureForms found your form entries stored under a different database table prefix. Reconnecting them takes a moment, and your existing entries will be kept."
 msgstr "SureFormsは、異なるデータベーステーブルプレフィックスの下に保存されたフォームエントリを見つけました。それらを再接続するのに少し時間がかかりますが、既存のエントリは保持されます。"
 
-#: admin/admin.php:5021
+#: admin/admin.php:4559
 msgid "SureForms needs to update your database before it can save new form entries. This only takes a moment and will not change your forms or existing content. Entries submitted before now cannot be recovered from here."
 msgstr "SureFormsは、新しいフォームエントリを保存する前にデータベースを更新する必要があります。これはすぐに完了し、フォームや既存のコンテンツを変更することはありません。これ以前に送信されたエントリはここから回復できません。"
 
-#: admin/admin.php:5264
+#: admin/admin.php:4802
 msgid "We’ve already created this form for you. Finish customising it so it’s ready to collect real submissions."
 msgstr "このフォームはすでに作成されています。実際の送信を収集できるようにカスタマイズを完了してください。"
 
 #. translators: %s: form name.
-#: admin/admin.php:5269
+#: admin/admin.php:4807
 #, php-format
 msgid "Finish setting up “%s”"
 msgstr "「%s」の設定を完了する"
 
-#: admin/admin.php:5282
+#: admin/admin.php:4820
 msgid "Edit the Thank You message"
 msgstr "サンキューメッセージを編集する"
 
-#: admin/admin.php:5288
+#: admin/admin.php:4826
 msgid "Set where replies go"
 msgstr "返信先を設定する"
 
-#: admin/admin.php:5438
+#: admin/admin.php:4976
 msgid "Use Conditional Logic to show only what matters"
 msgstr "条件付きロジックを使用して重要なものだけを表示する"
 
-#: admin/admin.php:5439
+#: admin/admin.php:4977
 msgid "Split your form into steps to keep it easy"
 msgstr "フォームをステップに分けて簡単にする"
 
-#: admin/admin.php:5440
+#: admin/admin.php:4978
 msgid "Let people upload files directly to your form"
 msgstr "人々がファイルを直接フォームにアップロードできるようにする"
 
-#: admin/admin.php:5441
+#: admin/admin.php:4979
 msgid "Turn responses into downloadable PDFs automatically"
 msgstr "回答を自動的にダウンロード可能なPDFに変換する"
 
-#: admin/admin.php:5442
+#: admin/admin.php:4980
 msgid "Let users sign with a simple signature field"
 msgstr "ユーザーが簡単な署名フィールドで署名できるようにする"
 
-#: admin/admin.php:5443
+#: admin/admin.php:4981
 msgid "Connect your form to other tools using webhooks"
 msgstr "ウェブフックを使用してフォームを他のツールに接続する"
 
-#: admin/admin.php:5444
+#: admin/admin.php:4982
 msgid "Use Conversational Forms for a chat-like experience"
 msgstr "会話形式のフォームを使用してチャットのような体験を提供する"
 
-#: admin/admin.php:5445
+#: admin/admin.php:4983
 msgid "Let users register or log in through your form"
 msgstr "ユーザーがフォームを通じて登録またはログインできるようにする"
 
-#: admin/admin.php:5446
+#: admin/admin.php:4984
 msgid "Build forms that create WordPress user accounts"
 msgstr "WordPressユーザーアカウントを作成するフォームを構築する"
 
-#: admin/admin.php:5447
+#: admin/admin.php:4985
 msgid "Add calculations to auto-total scores or prices"
 msgstr "スコアや価格を自動合計する計算を追加する"
 
-#: admin/admin.php:6025
+#: admin/admin.php:5563
 msgid "These forms are set to never store entries, and no email notification for them could be sent, so the submissions were not saved anywhere. Set up email delivery, or turn off \"Never store entry data after form submission\" on these forms."
 msgstr "これらのフォームはエントリを保存しないように設定されており、メール通知も送信されなかったため、送信はどこにも保存されませんでした。メール配信を設定するか、これらのフォームで「フォーム送信後にエントリデータを保存しない」をオフにしてください。"
 
-#: admin/admin.php:6026
+#: admin/admin.php:5564
 msgid "The Entries feature is turned off, and no email notification for these forms could be sent, so the submissions were not saved anywhere. Set up email delivery, or turn Entries back on in Settings → Features."
 msgstr "エントリ機能がオフになっており、これらのフォームのメール通知も送信されなかったため、送信はどこにも保存されませんでした。メール配信を設定するか、設定 → 機能でエントリを再度オンにしてください。"
 
 #. translators: %s: comma-separated form titles.
-#: admin/admin.php:6029
+#: admin/admin.php:5567
 #, php-format
 msgid "Forms: %s."
 msgstr "フォーム: %s。"
 
 #. translators: %s: number of lost submissions.
-#: admin/admin.php:6038
+#: admin/admin.php:5576
 #, php-format
 msgid "%s form submission was lost"
 msgid_plural "%s form submissions were lost"
@@ -820,8 +800,8 @@ msgstr "リクエストごとに最大 %d のエントリ ID が許可されま�
 
 #: inc/abilities/entries/bulk-get-entries.php:172
 #: inc/abilities/entries/get-entry.php:121
-#: inc/rest-api.php:870
-#: inc/rest-api.php:1019
+#: inc/rest-api.php:873
+#: inc/rest-api.php:1022
 msgid "Entry not found."
 msgstr "エントリが見つかりません。"
 
@@ -846,7 +826,7 @@ msgstr "少なくとも 1 つのエントリ ID が必要です。"
 #. translators: %d is the form ID.
 #: inc/abilities/entries/entry-parser.php:72
 #: inc/compatibility/multilingual/string-translator.php:226
-#: inc/rest-api.php:947
+#: inc/rest-api.php:950
 #, php-format
 msgid "SureForms Form #%d"
 msgstr "SureForms フォーム #%d"
@@ -1476,23 +1456,23 @@ msgstr "HTMLフォームを変換する権限がありません。"
 #: inc/form-submit.php:639
 #: inc/form-submit.php:1415
 #: inc/migrator/bootstrap.php:379
-#: inc/payments/front-end.php:79
-#: inc/payments/front-end.php:272
-#: inc/rest-api.php:127
-#: inc/rest-api.php:200
-#: inc/rest-api.php:366
-#: inc/rest-api.php:410
-#: inc/rest-api.php:432
-#: inc/rest-api.php:551
-#: inc/rest-api.php:676
-#: inc/rest-api.php:721
-#: inc/rest-api.php:770
-#: inc/rest-api.php:819
-#: inc/rest-api.php:852
-#: inc/rest-api.php:997
-#: inc/rest-api.php:1082
-#: inc/rest-api.php:1149
-#: inc/rest-api.php:1524
+#: inc/payments/front-end.php:80
+#: inc/payments/front-end.php:273
+#: inc/rest-api.php:130
+#: inc/rest-api.php:203
+#: inc/rest-api.php:369
+#: inc/rest-api.php:413
+#: inc/rest-api.php:435
+#: inc/rest-api.php:554
+#: inc/rest-api.php:679
+#: inc/rest-api.php:724
+#: inc/rest-api.php:773
+#: inc/rest-api.php:822
+#: inc/rest-api.php:855
+#: inc/rest-api.php:1000
+#: inc/rest-api.php:1085
+#: inc/rest-api.php:1152
+#: inc/rest-api.php:1548
 #: inc/single-form-settings/form-settings-api.php:89
 msgid "Security verification failed. Please refresh the page and try again."
 msgstr "セキュリティ検証に失敗しました。ページを更新して再試行してください。"
@@ -1510,16 +1490,16 @@ msgstr "HTMLフォームが大きすぎて変換できません。マークア�
 msgid "No fields could be derived from the supplied form."
 msgstr "提供されたフォームからフィールドを導出できませんでした。"
 
-#: inc/admin/html-form-detector.php:710
+#: inc/admin/html-form-detector.php:718
 msgid "The SureForms AI service could not process this form. Try again or build the form manually."
 msgstr "SureForms AIサービスはこのフォームを処理できませんでした。再試行するか、手動でフォームを作成してください。"
 
-#: inc/admin/html-form-detector.php:723
-#: inc/admin/html-form-detector.php:736
+#: inc/admin/html-form-detector.php:731
+#: inc/admin/html-form-detector.php:744
 msgid "The SureForms AI service returned an unusable response. Try again or build the form manually."
 msgstr "SureForms AIサービスが使用できない応答を返しました。再試行するか、手動でフォームを作成してください。"
 
-#: inc/get-started.php:2065
+#: inc/get-started.php:2064
 #: inc/onboarding.php:166
 #: inc/onboarding.php:252
 msgid "Invalid or missing security token."
@@ -1536,7 +1516,7 @@ msgstr "無効または欠落しているセキュリティトークン。"
 #: inc/forms-data.php:108
 #: inc/global-settings/global-settings.php:90
 #: inc/global-settings/global-settings.php:666
-#: inc/rest-api.php:220
+#: inc/rest-api.php:223
 msgid "Nonce verification failed."
 msgstr "ノンス検証に失敗しました。"
 
@@ -1568,10 +1548,6 @@ msgstr "アクセスキーの復号に失敗しました。"
 msgid "Failed to json decode the decrypted data."
 msgstr "復号化されたデータのJSONデコードに失敗しました。"
 
-#: inc/ai-form-builder/ai-auth.php:180
-msgid "No user email found in the decrypted data."
-msgstr "復号化されたデータにユーザーのメールが見つかりません。"
-
 #: inc/ai-form-builder/ai-form-builder.php:38
 msgid "The message array was not supplied"
 msgstr "メッセージ配列が提供されていません"
@@ -1586,85 +1562,85 @@ msgstr "プロンプトが長すぎます。短くしてもう一度お試しく
 
 #: inc/ai-form-builder/ai-form-builder.php:80
 #: inc/ai-form-builder/ai-form-builder.php:99
-#: inc/ai-form-builder/ai-helper.php:325
+#: inc/ai-form-builder/ai-helper.php:412
 msgid "The SureForms AI Middleware encountered an error."
 msgstr "SureForms AIミドルウェアでエラーが発生しました。"
 
-#: inc/ai-form-builder/ai-form-builder.php:108
+#: inc/ai-form-builder/ai-form-builder.php:118
 msgid "The AI did not return a form. Please refine your prompt and try again."
 msgstr "AIがフォームを返しませんでした。プロンプトを修正してもう一度お試しください。"
 
-#: inc/ai-form-builder/ai-form-builder.php:116
+#: inc/ai-form-builder/ai-form-builder.php:126
 msgid "The AI response is missing a form title. Please try again."
 msgstr "AIの応答にフォームタイトルがありません。もう一度お試しください。"
 
-#: inc/ai-form-builder/ai-form-builder.php:127
+#: inc/ai-form-builder/ai-form-builder.php:137
 #: inc/ai-form-builder/field-mapping.php:95
 msgid "The AI was unable to generate form fields. Please try again."
 msgstr "AIがフォームフィールドを生成できませんでした。もう一度お試しください。"
 
-#: inc/ai-form-builder/ai-helper.php:91
+#: inc/ai-form-builder/ai-helper.php:93
 msgid "Unable to get usage response."
 msgstr "使用状況の応答を取得できません。"
 
-#: inc/ai-form-builder/ai-helper.php:145
+#: inc/ai-form-builder/ai-helper.php:157
 msgid "The SureForms API server encountered an error."
 msgstr "SureForms APIサーバーでエラーが発生しました。"
 
-#: inc/ai-form-builder/ai-helper.php:167
-#: inc/ai-form-builder/ai-helper.php:199
+#: inc/ai-form-builder/ai-helper.php:179
+#: inc/ai-form-builder/ai-helper.php:215
 msgid "An unknown error occurred."
 msgstr "不明なエラーが発生しました。"
 
-#: inc/ai-form-builder/ai-helper.php:174
+#: inc/ai-form-builder/ai-helper.php:186
 msgid "HTTP Request Failed"
 msgstr "HTTPリクエストに失敗しました"
 
-#: inc/ai-form-builder/ai-helper.php:175
+#: inc/ai-form-builder/ai-helper.php:187
 msgid "Unable to connect to SureForms API. Please check your connection."
 msgstr "SureForms APIに接続できません。接続を確認してください。"
 
-#: inc/ai-form-builder/ai-helper.php:178
+#: inc/ai-form-builder/ai-helper.php:190
 msgid "License Verification Failed"
 msgstr "ライセンス検証に失敗しました"
 
-#: inc/ai-form-builder/ai-helper.php:179
+#: inc/ai-form-builder/ai-helper.php:191
 msgid "Unable to verify license. Please check your license key."
 msgstr "ライセンスを確認できません。ライセンスキーを確認してください。"
 
-#: inc/ai-form-builder/ai-helper.php:182
+#: inc/ai-form-builder/ai-helper.php:194
 msgid "User Verification Failed"
 msgstr "ユーザー検証に失敗しました"
 
-#: inc/ai-form-builder/ai-helper.php:183
+#: inc/ai-form-builder/ai-helper.php:195
 msgid "An error occurred while trying to verify your email. Please check your email you have used to log in or sign up on billing.sureforms.com."
 msgstr "メールの確認中にエラーが発生しました。ログインまたはサインアップに使用したメールを確認してください。"
 
-#: inc/ai-form-builder/ai-helper.php:186
+#: inc/ai-form-builder/ai-helper.php:198
 msgid "Referer Mismatch"
 msgstr "リファラ不一致"
 
-#: inc/ai-form-builder/ai-helper.php:187
+#: inc/ai-form-builder/ai-helper.php:199
 msgid "Unable to verify referer. Please check your referer."
 msgstr "リファラを確認できません。リファラを確認してください。"
 
-#: inc/ai-form-builder/ai-helper.php:190
+#: inc/ai-form-builder/ai-helper.php:202
 msgid "Invalid Website URL"
 msgstr "無効なウェブサイトURL"
 
-#: inc/ai-form-builder/ai-helper.php:191
+#: inc/ai-form-builder/ai-helper.php:203
 msgid "AI Form Builder does not work on localhost. Please try on a live website."
 msgstr "AIフォームビルダーはlocalhostでは動作しません。ライブウェブサイトでお試しください。"
 
-#: inc/ai-form-builder/ai-helper.php:194
+#: inc/ai-form-builder/ai-helper.php:210
 msgid "Domain Verification Failed"
 msgstr "ドメイン検証に失敗しました"
 
-#: inc/ai-form-builder/ai-helper.php:195
+#: inc/ai-form-builder/ai-helper.php:211
 msgid "Domain Verification Failed on current site. Please try again on another website."
 msgstr "現在のサイトでのドメイン検証に失敗しました。別のウェブサイトでお試しください。"
 
-#: inc/ai-form-builder/ai-helper.php:198
+#: inc/ai-form-builder/ai-helper.php:214
 msgid "Unknown Error"
 msgstr "不明なエラー"
 
@@ -1730,7 +1706,7 @@ msgid "Something went wrong. We have logged the error for further investigation"
 msgstr "問題が発生しました。さらなる調査のためにエラーを記録しました"
 
 #: inc/blocks/sform/block.php:42
-#: inc/page-builders/bricks/elements/form-widget.php:508
+#: inc/page-builders/bricks/elements/form-widget.php:515
 #: inc/page-builders/elementor/form-widget.php:827
 #: inc/post-types.php:1389
 #: assets/build/blocks.js:172
@@ -2255,10 +2231,6 @@ msgstr "エントリー制限があります"
 msgid "AI form builder"
 msgstr "AIフォームビルダー"
 
-#: inc/features.php:522
-msgid "Turning this off hides Create with AI on the New Form screen and the AI dashboard widget."
-msgstr "これをオフにすると、新しいフォーム画面とAIダッシュボードウィジェットでAIで作成が非表示になります。"
-
 #: inc/features.php:525
 msgid "OttoKit automations"
 msgstr "OttoKitオートメーション"
@@ -2343,7 +2315,7 @@ msgid "I consent to have this website store my information so they can respond t
 msgstr "このウェブサイトが私の情報を保存し、問い合わせに応答できるようにすることに同意します。"
 
 #: inc/fields/inlinebutton-markup.php:184
-#: inc/generate-form-markup.php:1028
+#: inc/generate-form-markup.php:1045
 msgid "Please verify that you are not a robot."
 msgstr "ロボットではないことを確認してください。"
 
@@ -2443,11 +2415,11 @@ msgstr "四半期"
 msgid "year"
 msgstr "年"
 
-#: inc/fields/payment-markup.php:945
+#: inc/fields/payment-markup.php:999
 msgid "Test mode is enabled:"
 msgstr "テストモードが有効です:"
 
-#: inc/fields/payment-markup.php:947
+#: inc/fields/payment-markup.php:1001
 msgid "Click here to enable live mode and accept payment"
 msgstr "ライブモードを有効にして支払いを受け入れるにはここをクリック"
 
@@ -7904,11 +7876,11 @@ msgstr "指定されたIDのフォームが見つかりませんでした。"
 msgid "Sorry, you are not allowed to render this form."
 msgstr "申し訳ありませんが、このフォームをレンダリングする権限がありません。"
 
-#: inc/generate-form-markup.php:1220
+#: inc/generate-form-markup.php:1237
 msgid "There was an error trying to submit your form. Please try again."
 msgstr "フォームの送信中にエラーが発生しました。もう一度お試しください。"
 
-#: inc/generate-form-markup.php:1585
+#: inc/generate-form-markup.php:1602
 #: inc/page-builders/elementor/form-widget.php:332
 #: inc/post-types.php:123
 #: inc/post-types.php:300
@@ -7916,14 +7888,14 @@ msgstr "フォームの送信中にエラーが発生しました。もう一度
 msgid "Edit Form"
 msgstr "フォームを編集"
 
-#: inc/generate-form-markup.php:1586
+#: inc/generate-form-markup.php:1603
 #: assets/build/dashboard.js:172
 #: assets/build/formEditor.js:172
 #: assets/build/templatePicker.js:172
 msgid "(opens in a new tab)"
 msgstr "（新しいタブで開きます）"
 
-#: inc/generate-form-markup.php:1618
+#: inc/generate-form-markup.php:1635
 msgid "Submissions are disabled until this form is published."
 msgstr "このフォームが公開されるまで、送信は無効です。"
 
@@ -9299,7 +9271,7 @@ msgstr "中"
 msgid "Large"
 msgstr "大"
 
-#: inc/page-builders/bricks/elements/form-widget.php:534
+#: inc/page-builders/bricks/elements/form-widget.php:541
 #: inc/page-builders/elementor/form-widget.php:818
 msgid "Select the form that you wish to add here."
 msgstr "ここに追加したいフォームを選択してください。"
@@ -9588,32 +9560,32 @@ msgstr "不明"
 #: inc/payments/admin/admin-handler.php:1501
 #: inc/payments/admin/admin-handler.php:1505
 #: inc/payments/admin/admin-handler.php:1509
-#: inc/payments/front-end.php:958
-#: inc/payments/front-end.php:1417
+#: inc/payments/front-end.php:959
+#: inc/payments/front-end.php:1438
 msgid "Guest User"
 msgstr "ゲストユーザー"
 
-#: inc/payments/front-end.php:85
-#: inc/payments/front-end.php:279
+#: inc/payments/front-end.php:86
+#: inc/payments/front-end.php:280
 msgid "Too many payment attempts. Please wait a moment and try again."
 msgstr "支払い試行回数が多すぎます。しばらく待ってから再試行してください。"
 
-#: inc/payments/front-end.php:99
+#: inc/payments/front-end.php:100
 msgid "Invalid payment amount."
 msgstr "無効な支払い金額です。"
 
-#: inc/payments/front-end.php:105
-#: inc/payments/front-end.php:319
+#: inc/payments/front-end.php:106
+#: inc/payments/front-end.php:320
 #: inc/payments/payment-helper.php:823
 msgid "Invalid form configuration."
 msgstr "無効なフォーム設定です。"
 
-#: inc/payments/front-end.php:116
+#: inc/payments/front-end.php:117
 msgid "Valid customer email is required for payments."
 msgstr "支払いには有効な顧客メールが必要です。"
 
-#: inc/payments/front-end.php:122
-#: inc/payments/front-end.php:359
+#: inc/payments/front-end.php:123
+#: inc/payments/front-end.php:360
 #: inc/payments/stripe/admin-stripe-handler.php:861
 #: inc/payments/stripe/payments-settings.php:352
 #: inc/payments/stripe/payments-settings.php:477
@@ -9623,150 +9595,150 @@ msgstr "支払いには有効な顧客メールが必要です。"
 msgid "Stripe is not connected."
 msgstr "Stripeが接続されていません。"
 
-#: inc/payments/front-end.php:128
-#: inc/payments/front-end.php:365
-#: inc/payments/front-end.php:693
-#: inc/payments/front-end.php:1296
+#: inc/payments/front-end.php:129
+#: inc/payments/front-end.php:366
+#: inc/payments/front-end.php:694
+#: inc/payments/front-end.php:1317
 msgid "Stripe secret key not found."
 msgstr "Stripeのシークレットキーが見つかりません。"
 
 #. translators: %s: formatted payment amount
-#: inc/payments/front-end.php:212
+#: inc/payments/front-end.php:213
 #, php-format
 msgid "The payment amount (%s) is below the minimum allowed. Stripe only processes amounts above 50¢."
 msgstr "支払い金額 (%s) が許可されている最低額を下回っています。Stripeは50¢以上の金額のみ処理します。"
 
 #. translators: %s: Field name
-#: inc/payments/front-end.php:289
+#: inc/payments/front-end.php:290
 #, php-format
 msgid "Missing required field: %s"
 msgstr "必須フィールドが欠落しています: %s"
 
-#: inc/payments/front-end.php:308
+#: inc/payments/front-end.php:309
 msgid "Valid customer email is required for subscriptions."
 msgstr "サブスクリプションには有効な顧客のメールアドレスが必要です。"
 
-#: inc/payments/front-end.php:313
+#: inc/payments/front-end.php:314
 msgid "Customer name is required for subscriptions."
 msgstr "サブスクリプションには顧客名が必要です。"
 
-#: inc/payments/front-end.php:330
+#: inc/payments/front-end.php:331
 msgid "Amount must be greater than 0"
 msgstr "金額は0より大きくなければなりません。"
 
-#: inc/payments/front-end.php:338
+#: inc/payments/front-end.php:339
 msgid "Invalid billing interval"
 msgstr "無効な請求間隔です。"
 
-#: inc/payments/front-end.php:352
+#: inc/payments/front-end.php:353
 msgid "Billing interval does not match the form configuration."
 msgstr "請求間隔がフォーム設定と一致しません。"
 
-#: inc/payments/front-end.php:376
+#: inc/payments/front-end.php:377
 msgid "Failed to create customer for subscription."
 msgstr "サブスクリプションのための顧客作成に失敗しました。"
 
-#: inc/payments/front-end.php:410
-#: inc/payments/front-end.php:426
+#: inc/payments/front-end.php:411
+#: inc/payments/front-end.php:427
 msgid "Failed to create subscription through middleware."
 msgstr "ミドルウェアを通じたサブスクリプションの作成に失敗しました。"
 
-#: inc/payments/front-end.php:431
+#: inc/payments/front-end.php:432
 msgid "Empty response from subscription creation."
 msgstr "サブスクリプション作成からの応答が空です。"
 
-#: inc/payments/front-end.php:436
+#: inc/payments/front-end.php:437
 msgid "Invalid JSON response from subscription creation."
 msgstr "サブスクリプション作成からのJSON応答が無効です。"
 
-#: inc/payments/front-end.php:440
-#: inc/payments/front-end.php:444
+#: inc/payments/front-end.php:441
+#: inc/payments/front-end.php:445
 msgid "Invalid subscription data."
 msgstr "無効なサブスクリプションデータです。"
 
-#: inc/payments/front-end.php:451
+#: inc/payments/front-end.php:452
 msgid "Failed to create subscription."
 msgstr "サブスクリプションの作成に失敗しました。"
 
 #. translators: %s: Error message
-#: inc/payments/front-end.php:484
+#: inc/payments/front-end.php:485
 #, php-format
 msgid "Unexpected error: %s"
 msgstr "予期しないエラー: %s"
 
-#: inc/payments/front-end.php:650
+#: inc/payments/front-end.php:651
 #: inc/payments/stripe/admin-stripe-handler.php:103
 #: inc/payments/stripe/admin-stripe-handler.php:165
 #: inc/payments/stripe/admin-stripe-handler.php:471
 msgid "Subscription ID not found."
 msgstr "サブスクリプションIDが見つかりません。"
 
-#: inc/payments/front-end.php:676
+#: inc/payments/front-end.php:677
 msgid "Subscription does not match the payment session."
 msgstr "サブスクリプションが支払いセッションと一致しません。"
 
-#: inc/payments/front-end.php:682
+#: inc/payments/front-end.php:683
 msgid "Customer ID not found for the payment."
 msgstr "支払いのための顧客IDが見つかりません。"
 
-#: inc/payments/front-end.php:711
+#: inc/payments/front-end.php:712
 msgid "Failed to retrieve setup intent."
 msgstr "セットアップインテントの取得に失敗しました。"
 
-#: inc/payments/front-end.php:759
+#: inc/payments/front-end.php:760
 msgid "Failed to update subscription."
 msgstr "サブスクリプションの更新に失敗しました。"
 
-#: inc/payments/front-end.php:767
+#: inc/payments/front-end.php:768
 msgid "Latest invoice not found on subscription."
 msgstr "サブスクリプションに最新の請求書が見つかりません。"
 
-#: inc/payments/front-end.php:780
+#: inc/payments/front-end.php:781
 msgid "Failed to retrieve invoice."
 msgstr "請求書の取得に失敗しました。"
 
-#: inc/payments/front-end.php:802
+#: inc/payments/front-end.php:803
 msgid "Payment intent not found on invoice."
 msgstr "請求書に支払いインテントが見つかりません。"
 
-#: inc/payments/front-end.php:817
+#: inc/payments/front-end.php:818
 msgid "Failed to confirm payment."
 msgstr "支払いの確認に失敗しました。"
 
-#: inc/payments/front-end.php:827
-#: inc/payments/front-end.php:885
+#: inc/payments/front-end.php:828
+#: inc/payments/front-end.php:886
 msgid "Subscription payment was not completed."
 msgstr "サブスクリプションの支払いが完了しませんでした。"
 
-#: inc/payments/front-end.php:842
+#: inc/payments/front-end.php:843
 msgid "Failed to retrieve subscription."
 msgstr "サブスクリプションの取得に失敗しました。"
 
-#: inc/payments/front-end.php:872
+#: inc/payments/front-end.php:873
 msgid "Subscription not found for the payment."
 msgstr "支払いのためのサブスクリプションが見つかりません。"
 
 #. translators: %d: User ID
-#: inc/payments/front-end.php:956
-#: inc/payments/front-end.php:1417
+#: inc/payments/front-end.php:957
+#: inc/payments/front-end.php:1438
 #, php-format
 msgid "User ID: %d"
 msgstr "ユーザーID: %d"
 
 #. translators: %s: Subscription status reported by Stripe
-#: inc/payments/front-end.php:963
+#: inc/payments/front-end.php:964
 #, php-format
 msgid "First payment succeeded; Stripe reported the subscription as %s at verification."
 msgstr "最初の支払いが成功しました。Stripeは検証時にサブスクリプションを%sと報告しました。"
 
 #. translators: Title for subscription verification log
-#: inc/payments/front-end.php:970
+#: inc/payments/front-end.php:971
 msgid "Subscription Verification"
 msgstr "サブスクリプション検証"
 
 #. translators: %s: Subscription ID
 #. translators: %s: Stripe subscription ID
-#: inc/payments/front-end.php:974
+#: inc/payments/front-end.php:975
 #: inc/payments/stripe/admin-stripe-handler.php:185
 #: inc/payments/stripe/admin-stripe-handler.php:487
 #: inc/payments/stripe/stripe-webhook.php:582
@@ -9781,8 +9753,8 @@ msgstr "サブスクリプションID: %s"
 #. translators: %s: payment gateway name (e.g., Stripe)
 #. translators: %s: payment gateway
 #. translators: %s: Payment gateway name (e.g., Stripe).
-#: inc/payments/front-end.php:976
-#: inc/payments/front-end.php:1428
+#: inc/payments/front-end.php:977
+#: inc/payments/front-end.php:1449
 #: inc/payments/stripe/admin-stripe-handler.php:190
 #: inc/payments/stripe/admin-stripe-handler.php:492
 #: inc/payments/stripe/admin-stripe-handler.php:667
@@ -9796,13 +9768,13 @@ msgid "Payment Gateway: %s"
 msgstr "支払いゲートウェイ: %s"
 
 #. translators: %s: Payment Intent ID
-#: inc/payments/front-end.php:978
+#: inc/payments/front-end.php:979
 #, php-format
 msgid "Payment Intent ID: %s"
 msgstr "支払いインテントID: %s"
 
 #. translators: %s: Charge ID
-#: inc/payments/front-end.php:980
+#: inc/payments/front-end.php:981
 #: inc/payments/stripe/stripe-webhook.php:1208
 #, php-format
 msgid "Charge ID: %s"
@@ -9810,7 +9782,7 @@ msgstr "チャージID: %s"
 
 #. translators: %s: Subscription Status
 #. translators: %s: subscription status
-#: inc/payments/front-end.php:982
+#: inc/payments/front-end.php:983
 #: inc/payments/stripe/admin-stripe-handler.php:195
 #: inc/payments/stripe/admin-stripe-handler.php:497
 #, php-format
@@ -9818,7 +9790,7 @@ msgid "Subscription Status: %s"
 msgstr "サブスクリプションステータス: %s"
 
 #. translators: %s: Customer ID
-#: inc/payments/front-end.php:984
+#: inc/payments/front-end.php:985
 #: inc/payments/stripe/stripe-webhook.php:1298
 #, php-format
 msgid "Customer ID: %s"
@@ -9826,8 +9798,8 @@ msgstr "顧客ID: %s"
 
 #. translators: 1: Amount, 2: Currency
 #. translators: %1$s: amount, %2$s: currency.
-#: inc/payments/front-end.php:986
-#: inc/payments/front-end.php:1430
+#: inc/payments/front-end.php:987
+#: inc/payments/front-end.php:1451
 #: inc/payments/stripe/stripe-webhook.php:1213
 #: inc/payments/stripe/stripe-webhook.php:1290
 #, php-format
@@ -9836,39 +9808,39 @@ msgstr "金額: %1$s %2$s"
 
 #. translators: %s: Payment mode (e.g. Live or Test)
 #. translators: %s: payment mode
-#: inc/payments/front-end.php:989
-#: inc/payments/front-end.php:1435
+#: inc/payments/front-end.php:990
+#: inc/payments/front-end.php:1456
 #, php-format
 msgid "Mode: %s"
 msgstr "モード: %s"
 
-#: inc/payments/front-end.php:999
-#: inc/payments/front-end.php:1445
+#: inc/payments/front-end.php:1000
+#: inc/payments/front-end.php:1466
 msgid "This payment has already been processed."
 msgstr "この支払いはすでに処理されています。"
 
-#: inc/payments/front-end.php:1038
+#: inc/payments/front-end.php:1039
 msgid "Failed to verify subscription."
 msgstr "サブスクリプションの検証に失敗しました。"
 
-#: inc/payments/front-end.php:1329
-#: inc/payments/front-end.php:1347
-#: inc/payments/front-end.php:1355
-#: inc/payments/front-end.php:1362
+#: inc/payments/front-end.php:1350
+#: inc/payments/front-end.php:1368
+#: inc/payments/front-end.php:1376
+#: inc/payments/front-end.php:1383
 msgid "Failed to retrieve payment intent."
 msgstr "支払いインテントの取得に失敗しました。"
 
-#: inc/payments/front-end.php:1370
+#: inc/payments/front-end.php:1391
 msgid "Payment was not confirmed successfully."
 msgstr "支払いが正常に確認されませんでした。"
 
-#: inc/payments/front-end.php:1422
+#: inc/payments/front-end.php:1443
 msgid "Payment Verification"
 msgstr "支払い検証"
 
 #. translators: %s: Stripe transaction ID
 #. translators: %s: Charge ID
-#: inc/payments/front-end.php:1426
+#: inc/payments/front-end.php:1447
 #: inc/payments/stripe/stripe-webhook.php:1286
 #, php-format
 msgid "Transaction ID: %s"
@@ -9876,18 +9848,18 @@ msgstr "トランザクションID: %s"
 
 #. translators: %s: payment status
 #. translators: %s: Status
-#: inc/payments/front-end.php:1432
+#: inc/payments/front-end.php:1453
 #: inc/payments/stripe/stripe-webhook.php:586
 #: inc/payments/stripe/stripe-webhook.php:1292
 #, php-format
 msgid "Status: %s"
 msgstr "ステータス: %s"
 
-#: inc/payments/front-end.php:1550
+#: inc/payments/front-end.php:1571
 msgid "Failed to create Stripe customer."
 msgstr "Stripe顧客の作成に失敗しました。"
 
-#: inc/payments/front-end.php:1614
+#: inc/payments/front-end.php:1635
 msgid "Failed to create Stripe guest customer."
 msgstr "Stripeゲスト顧客の作成に失敗しました。"
 
@@ -10297,7 +10269,7 @@ msgid "Payment type does not match the form configuration."
 msgstr "支払いタイプがフォーム設定と一致しません。"
 
 #: inc/payments/payment-helper.php:874
-#: inc/payments/payment-helper.php:2262
+#: inc/payments/payment-helper.php:2307
 msgid "Unsupported payment amount type."
 msgstr "サポートされていない支払い金額タイプです。"
 
@@ -10336,54 +10308,54 @@ msgstr "ストライプ"
 msgid "Pay with credit or debit card"
 msgstr "クレジットカードまたはデビットカードで支払う"
 
-#: inc/payments/payment-helper.php:2165
-#: inc/payments/payment-helper.php:2362
-#: inc/payments/payment-helper.php:2400
+#: inc/payments/payment-helper.php:2210
+#: inc/payments/payment-helper.php:2407
+#: inc/payments/payment-helper.php:2445
 msgid "Variable amount field configuration not found."
 msgstr "可変金額フィールドの設定が見つかりません。"
 
-#: inc/payments/payment-helper.php:2186
+#: inc/payments/payment-helper.php:2231
 msgid "No payment options are configured for this field."
 msgstr "このフィールドには支払いオプションが設定されていません。"
 
 #. translators: %s: currency code
-#: inc/payments/payment-helper.php:2212
+#: inc/payments/payment-helper.php:2257
 msgid "Invalid payment amount. Please select a valid amount from the available options."
 msgstr "無効な支払い金額です。利用可能なオプションから有効な金額を選択してください。"
 
 #. translators: %1$s: expected amount, %2$s: payment amount
-#: inc/payments/payment-helper.php:2248
+#: inc/payments/payment-helper.php:2293
 msgid "Payment configuration not found."
 msgstr "支払い設定が見つかりません。"
 
 #. translators: %1$s: expected amount, %2$s: payment amount
-#: inc/payments/payment-helper.php:2275
-#: inc/payments/payment-helper.php:2387
-#: inc/payments/payment-helper.php:2413
-#: inc/payments/payment-helper.php:2448
+#: inc/payments/payment-helper.php:2320
+#: inc/payments/payment-helper.php:2432
+#: inc/payments/payment-helper.php:2458
+#: inc/payments/payment-helper.php:2493
 #, php-format
 msgid "Payment amount mismatch. Expected %1$s, received %2$s."
 msgstr "支払い金額が一致しません。期待された金額: %1$s、受け取った金額: %2$s。"
 
 #. translators: %1$s: minimum amount, %2$s: payment amount
-#: inc/payments/payment-helper.php:2327
-#: inc/payments/payment-helper.php:2488
+#: inc/payments/payment-helper.php:2372
+#: inc/payments/payment-helper.php:2533
 #, php-format
 msgid "Payment amount below minimum. Minimum: %1$s, received %2$s."
 msgstr "支払い金額が最低額を下回っています。最低額: %1$s、受け取った金額: %2$s。"
 
-#: inc/payments/payment-helper.php:2339
-#: inc/payments/payment-helper.php:2427
-#: inc/payments/payment-helper.php:2473
+#: inc/payments/payment-helper.php:2384
+#: inc/payments/payment-helper.php:2472
+#: inc/payments/payment-helper.php:2518
 msgid "Payment amount could not be verified for this form. Please edit and re-save the form, then try again."
 msgstr "このフォームの支払い金額を確認できませんでした。フォームを編集して再保存し、もう一度お試しください。"
 
-#: inc/payments/payment-helper.php:2351
-#: inc/payments/payment-helper.php:2440
+#: inc/payments/payment-helper.php:2396
+#: inc/payments/payment-helper.php:2485
 msgid "Variable amount field value is required."
 msgstr "可変金額フィールドの値が必要です。"
 
-#: inc/payments/payment-helper.php:2378
+#: inc/payments/payment-helper.php:2423
 msgid "One or more selected options are not valid. Please check your selection and try again."
 msgstr "選択されたオプションの1つ以上が無効です。選択を確認して、もう一度お試しください。"
 
@@ -11289,89 +11261,89 @@ msgstr "フォームが更新されました。"
 msgid "This form is closed. The submission period has ended."
 msgstr "このフォームは閉じられています。提出期間が終了しました。"
 
-#: inc/rest-api.php:133
+#: inc/rest-api.php:136
 msgid "Missing required parameters."
 msgstr "必要なパラメータが不足しています。"
 
-#: inc/rest-api.php:140
+#: inc/rest-api.php:143
 msgid "Invalid date range."
 msgstr "無効な日付範囲です。"
 
-#: inc/rest-api.php:443
+#: inc/rest-api.php:446
 msgid "Invalid onboarding user details."
 msgstr "無効なオンボーディングユーザー詳細です。"
 
-#: inc/rest-api.php:562
+#: inc/rest-api.php:565
 msgid "Plugin identifier is required."
 msgstr "プラグイン識別子が必要です。"
 
-#: inc/rest-api.php:571
+#: inc/rest-api.php:574
 msgid "Integration not found."
 msgstr "統合が見つかりません。"
 
-#: inc/rest-api.php:731
-#: inc/rest-api.php:780
-#: inc/rest-api.php:828
+#: inc/rest-api.php:734
+#: inc/rest-api.php:783
+#: inc/rest-api.php:831
 msgid "Select at least one entry."
 msgstr "少なくとも1つのエントリを選択してください。"
 
-#: inc/rest-api.php:738
-#: inc/rest-api.php:787
+#: inc/rest-api.php:741
+#: inc/rest-api.php:790
 msgid "Action is required."
 msgstr "アクションが必要です。"
 
-#: inc/rest-api.php:746
+#: inc/rest-api.php:749
 msgid "Invalid action. Use \"read\" or \"unread\"."
 msgstr "無効なアクションです。「read」または「unread」を使用してください。"
 
-#: inc/rest-api.php:795
+#: inc/rest-api.php:798
 msgid "Invalid action. Use \"trash\" or \"restore\"."
 msgstr "無効なアクションです。「trash」または「restore」を使用してください。"
 
-#: inc/rest-api.php:861
-#: inc/rest-api.php:1010
+#: inc/rest-api.php:864
+#: inc/rest-api.php:1013
 msgid "Entry ID is required."
 msgstr "エントリIDが必要です。"
 
-#: inc/rest-api.php:1091
+#: inc/rest-api.php:1094
 msgid "Invalid entry selection."
 msgstr "無効なエントリ選択です。"
 
-#: inc/rest-api.php:1163
+#: inc/rest-api.php:1166
 msgid "Select at least one form and specify an action."
 msgstr "少なくとも1つのフォームを選択し、アクションを指定してください。"
 
-#: inc/rest-api.php:1178
+#: inc/rest-api.php:1181
 msgid "Form not found or is not a valid form type."
 msgstr "フォームが見つからないか、有効なフォームタイプではありません。"
 
-#: inc/rest-api.php:1190
+#: inc/rest-api.php:1193
 msgid "This form is already in the trash."
 msgstr "このフォームはすでにゴミ箱にあります。"
 
-#: inc/rest-api.php:1201
+#: inc/rest-api.php:1204
 msgid "This form is not in the trash."
 msgstr "このフォームはゴミ箱にありません。"
 
-#: inc/rest-api.php:1217
+#: inc/rest-api.php:1220
 msgid "Use the restore action to recover a trashed form before switching it to draft."
 msgstr "ゴミ箱に入れられたフォームを下書きに切り替える前に、復元アクションを使用して回復してください。"
 
-#: inc/rest-api.php:1222
+#: inc/rest-api.php:1225
 msgid "This form is already a draft."
 msgstr "このフォームはすでに下書きです。"
 
-#: inc/rest-api.php:1237
+#: inc/rest-api.php:1261
 msgid "Invalid action."
 msgstr "無効なアクションです。"
 
 #. translators: %s: action name
-#: inc/rest-api.php:1252
+#: inc/rest-api.php:1276
 #, php-format
 msgid "Failed to %s this form. Please try again."
 msgstr "%s このフォームに失敗しました。もう一度お試しください。"
 
-#: inc/rest-api.php:2027
+#: inc/rest-api.php:2051
 msgid " (Copy)"
 msgstr "(コピー)"
 
@@ -11482,7 +11454,7 @@ msgstr "有効なURLを入力してください。"
 msgid "Confirmation email does not match."
 msgstr "確認メールが一致しません。"
 
-#: inc/get-started.php:667
+#: inc/get-started.php:668
 #: inc/translatable.php:91
 #: assets/build/formEditor.js:172
 msgid "Enter a valid email address."
@@ -19223,7 +19195,6 @@ msgid "Upgrade to Unlock"
 msgstr "アップグレードしてロック解除"
 
 #: assets/build/blocks.js:172
-#: assets/build/dashboard.js:172
 #: assets/build/formEditor.js:172
 #: modules/gutenberg/build/blocks.js:4
 msgid "Close"
@@ -23782,12 +23753,12 @@ msgid "This will create a copy of \"%s\" with all its settings."
 msgstr "これにより、「%s」のすべての設定を含むコピーが作成されます。"
 
 #: assets/build/formSubmit.js:2
-#: assets/js/unminified/form-submit.js:584
+#: assets/js/unminified/form-submit.js:636
 msgid "This form could not be submitted. Please refresh the page and try again."
 msgstr "このフォームを送信できませんでした。ページを更新して再試行してください。"
 
 #: assets/build/formSubmit.js:2
-#: assets/js/unminified/form-submit.js:1027
+#: assets/js/unminified/form-submit.js:1079
 msgid "An error occurred while submitting your form. Please try again."
 msgstr "フォームの送信中にエラーが発生しました。再試行してください。"
 
@@ -26746,22 +26717,6 @@ msgstr "ウェブサイトに素晴らしいカスタマイズ可能なアイコ
 msgid "icon"
 msgstr "アイコン"
 
-#: admin/admin.php:4497
-msgid "SureForms · Holiday edition"
-msgstr "SureForms · ホリデーエディション"
-
-#: admin/admin.php:4498
-msgid "Create a form for the holidays"
-msgstr "ホリデー用のフォームを作成する"
-
-#: admin/admin.php:4500
-msgid "Collect donations for a Christmas fundraiser, find out who’s coming to your New Year’s party, or organize a Secret Santa gift exchange."
-msgstr "クリスマスの募金活動の寄付を集めたり、新年会に誰が来るかを確認したり、シークレットサンタのギフト交換を企画したりします。"
-
-#: admin/admin.php:4503
-msgid "Browse holiday templates →"
-msgstr "ホリデーテンプレートを閲覧する →"
-
 #: inc/form-templates.php:2619
 msgid "What happens next"
 msgstr "次に何が起こるか"
@@ -27305,39 +27260,39 @@ msgstr "登録が締め切られると、名前が抽選され、あなたのマ
 msgid "Until then, keep it secret."
 msgstr "それまでは、秘密にしておいてください。"
 
-#: inc/get-started.php:223
+#: inc/get-started.php:224
 msgid "Back to email setup"
 msgstr "メール設定に戻る"
 
-#: inc/get-started.php:224
+#: inc/get-started.php:225
 msgid "Email delivery is set up. Closing…"
 msgstr "メール配信が設定されました。閉じています…"
 
-#: inc/get-started.php:225
+#: inc/get-started.php:226
 msgid "Finish signing in in the window that opened. This closes by itself once you are connected."
 msgstr "開いたウィンドウでサインインを完了してください。接続されると自動的に閉じます。"
 
-#: inc/get-started.php:226
+#: inc/get-started.php:227
 msgid "Your browser blocked the sign-in window. Open it here"
 msgstr "ブラウザがサインインウィンドウをブロックしました。ここで開いてください"
 
-#: inc/get-started.php:1410
+#: inc/get-started.php:1411
 msgid "That page could not be opened."
 msgstr "そのページを開くことができませんでした。"
 
-#: inc/get-started.php:1431
+#: inc/get-started.php:1432
 msgid "You cannot create pages on this site."
 msgstr "このサイトでページを作成することはできません。"
 
-#: inc/get-started.php:1445
+#: inc/get-started.php:1446
 msgid "The page could not be created. Please try again."
 msgstr "ページを作成できませんでした。もう一度お試しください。"
 
-#: inc/get-started.php:1776
+#: inc/get-started.php:1777
 msgid "another plugin"
 msgstr "別のプラグイン"
 
-#: inc/get-started.php:2048
+#: inc/get-started.php:2047
 msgid "That form could not be found."
 msgstr "そのフォームが見つかりませんでした。"
 
@@ -27881,22 +27836,6 @@ msgstr "ガイド付きセットアップを再開する"
 #: assets/build/dashboard.js:172
 msgid "Show setup checklist"
 msgstr "セットアップチェックリストを表示する"
-
-#: assets/build/dashboard.js:172
-msgid "New for the holidays"
-msgstr "ホリデー向けの新機能"
-
-#: assets/build/dashboard.js:172
-msgid "Christmas and New Year’s forms"
-msgstr "クリスマスと新年のフォーム"
-
-#: assets/build/dashboard.js:172
-msgid "Start with a template, add your details, and publish when you’re ready."
-msgstr "テンプレートから始めて、詳細を追加し、準備ができたら公開します。"
-
-#: assets/build/dashboard.js:172
-msgid "Browse holiday templates"
-msgstr "ホリデーテンプレートを閲覧する"
 
 #: assets/build/dashboard.js:172
 msgid "Goal"
@@ -28538,6 +28477,77 @@ msgstr "メール配信"
 #: assets/build/formEditor.js:172
 msgid "View setup progress on dashboard"
 msgstr "ダッシュボードでセットアップの進行状況を表示"
+
+#: inc/ai-form-builder/ai-auth.php:188
+msgid "No account details found in the decrypted data."
+msgstr "復号化されたデータにアカウントの詳細が見つかりません。"
+
+#: inc/ai-form-builder/ai-form-builder.php:109
+#: inc/ai-form-builder/ai-helper.php:207
+msgid "Please reconnect your SureForms account to keep using AI. Your remaining AI credits carry over."
+msgstr "AIを使い続けるには、SureFormsアカウントを再接続してください。残りのAIクレジットは引き継がれます。"
+
+#: inc/ai-form-builder/ai-helper.php:206
+msgid "Reconnect Your Account"
+msgstr "アカウントを再接続する"
+
+#: inc/features.php:522
+msgid "Turning this off hides Create with AI on the New Form screen."
+msgstr "これをオフにすると、新しいフォーム画面でAIを使って作成が非表示になります。"
+
+#: inc/fields/payment-markup.php:940
+#: assets/build/formSubmit.js:2
+#: assets/js/unminified/form-submit.js:1184
+msgid "Payment gateways are not configured. Please contact the site administrator."
+msgstr "支払いゲートウェイが設定されていません。サイト管理者に連絡してください。"
+
+#: inc/fields/payment-markup.php:945
+msgid "Payment gateways are not configured."
+msgstr "支払いゲートウェイが設定されていません。"
+
+#: inc/fields/payment-markup.php:954
+msgid "Edit this form’s payment settings"
+msgstr "このフォームの支払い設定を編集する"
+
+#: inc/fields/payment-markup.php:957
+msgid "Configure payment gateway"
+msgstr "支払いゲートウェイを設定する"
+
+#: inc/rest-api.php:1241
+msgid "Use the restore action to recover a trashed form before publishing it."
+msgstr "削除されたフォームを公開する前に復元アクションを使用して回復してください。"
+
+#: inc/rest-api.php:1246
+msgid "This form is already published."
+msgstr "このフォームはすでに公開されています。"
+
+#. translators: %s: geolocation service host name.
+#: plugin-loader.php:197
+#, php-format
+msgid "When a form has a phone field set to detect the visitor's country, this site may send the visitor's IP address to the SureForms geolocation service (%s) to pick a default country code. The result is cached on this site for up to 24 hours. If the hosting provider or CDN already reports the visitor's country, no IP address is sent. When the WP Consent API plugin is active, the lookup runs only if your consent plugin reports consent for the preferences category. In opt-out regions, this can be before the visitor makes a choice."
+msgstr "フォームに訪問者の国を検出する電話フィールドが設定されている場合、このサイトは訪問者のIPアドレスをSureFormsジオロケーションサービス（%s）に送信してデフォルトの国コードを選択することがあります。結果はこのサイトに最大24時間キャッシュされます。ホスティングプロバイダーやCDNがすでに訪問者の国を報告している場合、IPアドレスは送信されません。WP Consent APIプラグインがアクティブな場合、同意プラグインが設定カテゴリの同意を報告した場合にのみルックアップが実行されます。オプトアウト地域では、訪問者が選択を行う前にこれが行われることがあります。"
+
+#: assets/build/forms.js:172
+msgid "Publish"
+msgstr "公開"
+
+#: assets/build/forms.js:172
+#, js-format
+msgid "%d form published."
+msgid_plural "%d forms published."
+msgstr[0] "%d フォームが公開されました。"
+
+#: assets/build/htmlFormDetector.js:2
+msgid "Please reconnect your SureForms account from the AI form builder, then try again."
+msgstr "AIフォームビルダーからSureFormsアカウントを再接続して、もう一度お試しください。"
+
+#: assets/build/templatePicker.js:172
+msgid "Reconnect"
+msgstr "再接続"
+
+#: assets/build/templatePicker.js:172
+msgid "Reconnect your SureForms account to keep using AI. Your remaining AI credits carry over."
+msgstr "AIを使い続けるには、SureFormsアカウントを再接続してください。残りのAIクレジットは引き継がれます。"
 
 #: inc/form-templates/catalog/calculators.php:749
 msgctxt "parcel size"

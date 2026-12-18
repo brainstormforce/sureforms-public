@@ -99,6 +99,9 @@ class Plugin_Loader {
 		add_action( 'plugins_loaded', [ $this, 'load_plugin' ], 99 );
 		add_action( 'init', [ $this, 'load_classes' ] );
 		add_action( 'admin_init', [ $this, 'activation_redirect' ] );
+		add_action( 'admin_init', [ $this, 'add_privacy_policy_content' ] );
+		// Declares WP Consent API support; the geo lookup checks wp_has_consent().
+		add_filter( 'wp_consent_api_registered_' . SRFM_BASENAME, '__return_true' );
 		Analytics::get_instance();
 		/**
 		 * The code that runs during plugin activation
@@ -176,6 +179,26 @@ class Plugin_Loader {
 		if ( is_readable( $file ) ) {
 			require_once $file;
 		}
+	}
+
+	/**
+	 * Suggest privacy policy text for the phone field's country lookup.
+	 *
+	 * @return void
+	 * @since 2.14.6
+	 */
+	public function add_privacy_policy_content() {
+		if ( ! function_exists( 'wp_add_privacy_policy_content' ) ) {
+			return;
+		}
+
+		$content = sprintf(
+			/* translators: %s: geolocation service host name. */
+			__( 'When a form has a phone field set to detect the visitor\'s country, this site may send the visitor\'s IP address to the SureForms geolocation service (%s) to pick a default country code. The result is cached on this site for up to 24 hours. If the hosting provider or CDN already reports the visitor\'s country, no IP address is sent. When the WP Consent API plugin is active, the lookup runs only if your consent plugin reports consent for the preferences category. In opt-out regions, this can be before the visitor makes a choice.', 'sureforms' ),
+			'api.sureforms.com'
+		);
+
+		wp_add_privacy_policy_content( 'SureForms', wp_kses_post( wpautop( $content, false ) ) );
 	}
 
 	/**

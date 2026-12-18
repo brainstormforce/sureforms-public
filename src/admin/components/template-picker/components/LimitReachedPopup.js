@@ -5,6 +5,7 @@ import { applyFilters } from '@wordpress/hooks';
 import { Zap, ChevronRight } from 'lucide-react';
 import { useEffect } from '@wordpress/element';
 import { getScratchUrl } from '@Utils/form-start';
+import { getAdminUrl } from '@Utils/admin-url';
 
 const LimitReachedPopup = ( {
 	title = '',
@@ -75,8 +76,7 @@ const LimitReachedPopup = ( {
 							className="absolute top-[-10px] right-[-15px] cursor-pointer"
 							onClick={ () =>
 								( window.location.href =
-									srfm_admin.site_url +
-									'/wp-admin/admin.php?page=sureforms_menu' )
+									getAdminUrl( 'admin.php?page=sureforms_menu' ) )
 							}
 						>
 							{ ICONS.close }
