@@ -40,6 +40,11 @@
 			"type": "boolean",
 			"default": false
 		},
+		"indicatorPosition": {
+			"type": "string",
+			"enum": [ "left", "right" ],
+			"default": "right"
+		},
 		"options": {
 			"type": "array",
 			"default": [
