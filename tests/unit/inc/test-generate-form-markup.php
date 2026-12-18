@@ -1262,5 +1262,60 @@ class Test_Generate_Form_Markup extends TestCase {
 		wp_deregister_style( 'srfm-form' );
 		wp_delete_post( $form_id, true );
 	}
-}
 
+	/**
+	 * Option translations are stored by position, so an option moved by
+	 * `srfm_get_form_post_content` keeps its own translation.
+	 */
+	public function test_render_form_markup_translates_before_options_are_reordered() {
+		$words    = [
+			'block_abc12345_option_0_label' => 'Rouge',
+			'block_abc12345_option_1_label' => 'Bleu',
+		];
+		$provider = $this->createMock( \SRFM\Inc\Compatibility\Multilingual\Providers\Provider::class );
+		$provider->method( 'is_active' )->willReturn( true );
+		$provider->method( 'supports_packages' )->willReturn( true );
+		$provider->method( 'current_language' )->willReturn( 'fr' );
+		$provider->method( 'translate' )->willReturnArgument( 0 );
+		$provider->method( 'translate_package_string' )->willReturnCallback(
+			static function ( $package, $name, $value ) use ( $words ) {
+				return $words[ $name ] ?? $value;
+			}
+		);
+		$use     = static function () use ( $provider ) {
+			return $provider;
+		};
+		$reverse = static function ( $content ) {
+			$blocks                        = parse_blocks( $content );
+			$blocks[0]['attrs']['options'] = array_reverse( $blocks[0]['attrs']['options'] );
+			return serialize_blocks( $blocks );
+		};
+		$manager = ( new \ReflectionClass( \SRFM\Inc\Compatibility\Multilingual\Multilingual_Manager::class ) )->getProperty( 'instance' );
+		$manager->setAccessible( true );
+
+		$form_id = wp_insert_post(
+			[
+				'post_type'    => SRFM_FORMS_POST_TYPE,
+				'post_status'  => 'publish',
+				'post_title'   => 'Reordered Options',
+				'post_content' => '<!-- wp:srfm/dropdown {"block_id":"abc12345","label":"Colour","options":[{"label":"Red","icon":""},{"label":"Blue","icon":""}]} /-->',
+			]
+		);
+		add_filter( 'srfm_multilingual_provider', $use );
+		add_filter( 'srfm_get_form_post_content', $reverse );
+		$manager->setValue( null, null );
+
+		try {
+			$markup = Generate_Form_Markup::render_form_markup( $form_id, true, '', 'post', true, [] );
+		} finally {
+			remove_filter( 'srfm_multilingual_provider', $use );
+			remove_filter( 'srfm_get_form_post_content', $reverse );
+			$manager->setValue( null, null );
+			wp_delete_post( $form_id, true );
+		}
+
+		// Reversed, the last option comes first, under its own translation.
+		$this->assertStringContainsString( 'Bleu', $markup );
+		$this->assertLessThan( strpos( $markup, 'Rouge' ), strpos( $markup, 'Bleu' ) );
+	}
+}
