@@ -159,3 +159,47 @@ describe( 'Preview styling overrides', () => {
 		);
 	} );
 } );
+
+describe( 'srfm-preview-styling-update event', () => {
+	// Pro's listener applies these values with style.setProperty(), so the
+	// event detail must carry them already through sanitizeCssValue().
+	const sendForEvent = ( styling ) => {
+		let detail;
+		const listener = ( e ) => {
+			detail = e.detail;
+		};
+		document.addEventListener( 'srfm-preview-styling-update', listener );
+		send( styling );
+		document.removeEventListener( 'srfm-preview-styling-update', listener );
+		return detail;
+	};
+
+	it( 'sends string values to listeners already sanitised', () => {
+		const detail = sendForEvent( {
+			buttonBackgroundGradientNormal:
+				'url(https://attacker.example/beacon)',
+			errorColor: 'red;background:url(x)',
+			buttonPaddingTop: 10,
+		} );
+
+		expect( detail.container ).toBeInstanceOf( window.HTMLElement );
+		expect( detail.styling.buttonBackgroundGradientNormal ).not.toMatch(
+			/url\s*\(/i
+		);
+		expect( detail.styling.errorColor ).not.toMatch( /;|url\s*\(/i );
+		expect( detail.styling.buttonPaddingTop ).toBe( 10 );
+	} );
+
+	it( 'leaves legitimate gradients and colours unchanged in the event', () => {
+		const gradient = 'linear-gradient(90deg, #fff 0%, rgba(0,0,0,.5) 100%)';
+		const detail = sendForEvent( {
+			buttonBackgroundGradientNormal: gradient,
+			errorColor: '#d32f2f',
+		} );
+
+		expect( detail.styling.buttonBackgroundGradientNormal ).toBe(
+			gradient
+		);
+		expect( detail.styling.errorColor ).toBe( '#d32f2f' );
+	} );
+} );

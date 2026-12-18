@@ -382,10 +382,18 @@
 			}
 		}
 
-		// Allow Pro to extend styling via custom event.
+		// Allow Pro to extend styling via custom event. Listeners apply these
+		// values directly, so every string goes out already through sanitizeCssValue().
+		const sanitizedStyling = {};
+		for ( const key in styling ) {
+			sanitizedStyling[ key ] =
+				typeof styling[ key ] === 'string'
+					? sanitizeCssValue( styling[ key ] )
+					: styling[ key ];
+		}
 		const customEvent = new CustomEvent( 'srfm-preview-styling-update', {
 			detail: {
-				styling,
+				styling: sanitizedStyling,
 				container,
 			},
 		} );
