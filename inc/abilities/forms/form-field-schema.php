@@ -34,7 +34,7 @@ trait Form_Field_Schema {
 	 *
 	 * @param array<string,mixed>|mixed $attributes Block attributes.
 	 * @param array<string,mixed>|mixed $field      Field from the input.
-	 * @since x.x.x
+	 * @since 2.14.7
 	 * @return array<string,mixed>|mixed
 	 */
 	public function add_text_settings( $attributes, $field ) {
@@ -71,7 +71,7 @@ trait Form_Field_Schema {
 	/**
 	 * Field widths the editor offers and the form has styles for, in percent.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.7
 	 * @return array<int,float>
 	 */
 	protected function field_widths() {
@@ -356,7 +356,7 @@ trait Form_Field_Schema {
 	 * Build the block markup of the input's form fields.
 	 *
 	 * @param array<int,array<string,mixed>> $form_fields Form fields from the input.
-	 * @since x.x.x
+	 * @since 2.14.7
 	 * @return string|\WP_Error
 	 */
 	protected function fields_markup( $form_fields ) {

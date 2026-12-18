@@ -30,7 +30,7 @@ class AI_Helper {
 	 * Credential shapes removed from AI failure text, both from the message shown
 	 * to the user and from the debug-log line.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.7
 	 */
 	private const CREDENTIAL_PATTERNS = [
 		'/\bsk-[A-Za-z0-9_-]{12,}/i',
@@ -41,7 +41,7 @@ class AI_Helper {
 	/**
 	 * JSON keys whose value is dropped whole from the debug-log line.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.7
 	 */
 	private const LOG_REDACTED_KEYS = 'email|token|license_key|prompt|query';
 
@@ -491,7 +491,7 @@ class AI_Helper {
 	 * @param int|string $status_code HTTP status code.
 	 * @param string     $reason      Failure reason identifier.
 	 * @param mixed      $body        Raw response body; a non-string logs as empty.
-	 * @since x.x.x
+	 * @since 2.14.7
 	 * @return string
 	 */
 	protected static function format_failure_log_line( $endpoint, $status_code, $reason, $body ) {

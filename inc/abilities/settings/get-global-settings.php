@@ -52,7 +52,7 @@ class Get_Global_Settings extends Abstract_Ability {
 	/**
 	 * {@inheritDoc}
 	 *
-	 * @since x.x.x
+	 * @since 2.14.7
 	 */
 	public function get_examples() {
 		return [

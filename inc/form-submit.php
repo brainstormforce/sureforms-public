@@ -1135,7 +1135,7 @@ class Form_Submit {
 	 *                                 entry's logs stay in the caller's language.
 	 * @since 0.0.1
 	 * @since 2.12.9 Added $context.
-	 * @since x.x.x Added $context['language'].
+	 * @since 2.14.7 Added $context['language'].
 	 * @return array<mixed> Array containing the response data.
 	 */
 	public static function send_email( $id, $submission_data, $form_data = [], $context = [] ) {
@@ -1823,7 +1823,7 @@ class Form_Submit {
 	 * @param array<mixed> $form_data       Submitted form data.
 	 * @param array<mixed> $submission_data Submission data.
 	 * @param string       $language        Validated submission language.
-	 * @since x.x.x
+	 * @since 2.14.7
 	 * @return array{0: mixed, 1: mixed} Confirmation markup, redirect URL.
 	 */
 	private static function get_confirmation_in_language( $form_data, $submission_data, $language ) {

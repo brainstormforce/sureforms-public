@@ -64,7 +64,7 @@ class Multilingual_Manager {
 	 *
 	 * @param Provider $provider Active multilingual provider.
 	 * @param string   $language Language code.
-	 * @since x.x.x
+	 * @since 2.14.7
 	 * @return bool
 	 */
 	public static function is_known_language( Provider $provider, string $language ): bool {
@@ -89,7 +89,7 @@ class Multilingual_Manager {
 	 * @param string        $language Language code.
 	 * @param callable(): T $callback Callback to run.
 	 * @template T
-	 * @since x.x.x
+	 * @since 2.14.7
 	 * @return T The callback's return value.
 	 */
 	public function run_in_language( string $language, callable $callback ) {

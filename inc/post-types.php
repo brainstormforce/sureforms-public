@@ -186,7 +186,7 @@ class Post_Types {
 	 *
 	 * @return WP_REST_Response Modified REST response with normalized meta.
 	 * @since 1.7.3
-	 * @since x.x.x Leaves responses without the confirmation key untouched.
+	 * @since 2.14.7 Leaves responses without the confirmation key untouched.
 	 */
 	public function sureforms_normalize_meta_for_rest( $response, $post ) {
 		$response_data = $response->get_data();

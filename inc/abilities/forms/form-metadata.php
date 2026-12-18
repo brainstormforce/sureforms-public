@@ -28,7 +28,7 @@ trait Form_Metadata {
 	/**
 	 * Notifications the last apply_metadata_overrides() call did not add because the form had reached max_notifications().
 	 *
-	 * @since x.x.x
+	 * @since 2.14.7
 	 * @var int
 	 */
 	protected $notifications_not_added = 0;
@@ -36,7 +36,7 @@ trait Form_Metadata {
 	/**
 	 * Whether the last apply_metadata_overrides() call left auto-delete off because no number of days is set.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.7
 	 * @var bool
 	 */
 	protected $auto_delete_needs_days = false;
@@ -44,7 +44,7 @@ trait Form_Metadata {
 	/**
 	 * The spam protection the last apply_metadata_overrides() call did not turn on because its keys are not set, or ''.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.7
 	 * @var string
 	 */
 	protected $spam_protection_needs_keys = '';
@@ -52,7 +52,7 @@ trait Form_Metadata {
 	/**
 	 * Get the `formMetaData` properties shared by the create-form and update-form input schemas.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.7
 	 * @return array<string,mixed>
 	 */
 	protected function get_form_metadata_schema() {
@@ -269,7 +269,7 @@ trait Form_Metadata {
 	/**
 	 * Spam protection choices, each with its stored type, reCAPTCHA version and the prefix of its keys in the security settings.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.7
 	 * @return array<string,array{0: string, 1: string, 2: string}>
 	 */
 	protected function spam_protection_types() {
@@ -612,7 +612,7 @@ trait Form_Metadata {
 	 * Read a boolean the way the input schema does, so the text "false" is off.
 	 *
 	 * @param mixed $value Value from ability input.
-	 * @since x.x.x
+	 * @since 2.14.7
 	 * @return bool
 	 */
 	protected function to_bool( $value ) {
@@ -623,7 +623,7 @@ trait Form_Metadata {
 	 * A new email notification with SureForms' defaults.
 	 *
 	 * @param int $id Notification id.
-	 * @since x.x.x
+	 * @since 2.14.7
 	 * @return array<string,mixed>
 	 */
 	protected function default_notification( $id ) {
@@ -646,7 +646,7 @@ trait Form_Metadata {
 	/**
 	 * Map of ability notification keys to stored notification keys.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.7
 	 * @return array<string,string>
 	 */
 	protected function notification_field_map() {
@@ -667,7 +667,7 @@ trait Form_Metadata {
 	/**
 	 * Most email notifications a form can have after an ability adds one.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.7
 	 * @return int
 	 */
 	protected function max_notifications() {
@@ -681,7 +681,7 @@ trait Form_Metadata {
 	 * where submissions now go.
 	 *
 	 * @param int $form_id Form ID.
-	 * @since x.x.x
+	 * @since 2.14.7
 	 * @return array<string,mixed>
 	 */
 	protected function delivery_settings( $form_id ) {
@@ -723,7 +723,7 @@ trait Form_Metadata {
 	 *
 	 * @param array<string,mixed> $item  Stored notification.
 	 * @param array<string,mixed> $input Notification from ability input.
-	 * @since x.x.x
+	 * @since 2.14.7
 	 * @return array<string,mixed>
 	 */
 	protected function merge_notification( $item, $input ) {
@@ -748,7 +748,7 @@ trait Form_Metadata {
 	 *
 	 * @param mixed  $value   Colour from ability input.
 	 * @param string $current Stored colour, kept when $value is not a colour.
-	 * @since x.x.x
+	 * @since 2.14.7
 	 * @return string
 	 */
 	protected function sanitize_color( $value, $current ) {
@@ -771,7 +771,7 @@ trait Form_Metadata {
 	 * in list order, so reading and writing number them the same way.
 	 *
 	 * @param array<mixed> $notifications Stored `_srfm_email_notification` value.
-	 * @since x.x.x
+	 * @since 2.14.7
 	 * @return array<int,array<string,mixed>>
 	 */
 	protected function with_notification_ids( $notifications ) {
@@ -795,7 +795,7 @@ trait Form_Metadata {
 	 * Read a form's settings in the shape of the `formMetaData` input, so get-form output can be edited and sent back to update-form.
 	 *
 	 * @param int $form_id Form ID.
-	 * @since x.x.x
+	 * @since 2.14.7
 	 * @return array<string,mixed>
 	 */
 	protected function read_form_metadata( $form_id ) {

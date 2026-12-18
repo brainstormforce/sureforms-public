@@ -627,7 +627,7 @@ if ( ! class_exists( 'Spec_Gb_Helper' ) ) {
 		 * render_block_core_block() will render.
 		 *
 		 * @param array $block A core/block block.
-		 * @since x.x.x
+		 * @since 2.14.7
 		 * @return void
 		 */
 		private function add_block_ref_assets( $block ) {
@@ -933,7 +933,7 @@ if ( ! class_exists( 'Spec_Gb_Helper' ) ) {
 		 * @param mixed $font_family      Font family.
 		 * @param mixed $font_weight      Font weight.
 		 * @since 0.0.1
-		 * @since x.x.x Ignores a non-string font family and a non-scalar font weight.
+		 * @since 2.14.7 Ignores a non-string font family and a non-scalar font weight.
 		 */
 		public static function blocks_google_font( $load_google_font, $font_family, $font_weight ) {
 

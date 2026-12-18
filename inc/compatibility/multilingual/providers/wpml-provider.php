@@ -47,7 +47,7 @@ class WPML_Provider implements Provider {
 	 * One frame per {@see switch_language()} call: the language to return to and whether
 	 * the WordPress locale was switched too, or null when the call switched nothing.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.7
 	 * @var array<int, array{language: string, locale: bool}|null>
 	 */
 	private $switches = [];
@@ -154,7 +154,7 @@ class WPML_Provider implements Provider {
 	 *
 	 * @param string $language Target language code to switch to.
 	 * @since 2.11.0
-	 * @since x.x.x A language the site does not have is ignored.
+	 * @since 2.14.7 A language the site does not have is ignored.
 	 * @return void
 	 */
 	public function switch_language( string $language ): void {
@@ -460,7 +460,7 @@ class WPML_Provider implements Provider {
 	 *
 	 * @param string               $locale_before Locale before the switch.
 	 * @param array<string, mixed> $l10n_before   Loaded text domains before the switch.
-	 * @since x.x.x
+	 * @since 2.14.7
 	 * @return void
 	 */
 	private function reload_text_domains( string $locale_before, array $l10n_before ): void {
@@ -494,7 +494,7 @@ class WPML_Provider implements Provider {
 		 * Other loaded text domains are reloaded without being listed. List one when its files are
 		 * outside wp-content/languages and it does not call load_plugin_textdomain() itself.
 		 *
-		 * @since x.x.x
+		 * @since 2.14.7
 		 * @param array<string, string> $domains Text domain => languages folder, relative to the plugins folder.
 		 */
 		$domains = apply_filters( 'srfm_multilingual_text_domains', [ 'sureforms' => $this->languages_folder() ] );
@@ -517,7 +517,7 @@ class WPML_Provider implements Provider {
 	 * Follows `srfm_languages_directory`, as Plugin_Loader::load_textdomain() does, for a
 	 * folder inside wp-content. Any other folder falls back to the plugin's own.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.7
 	 * @return string
 	 */
 	private function languages_folder(): string {
@@ -544,7 +544,7 @@ class WPML_Provider implements Provider {
 	 * and falls back to the language's default locale.
 	 *
 	 * @param string $language Language code.
-	 * @since x.x.x
+	 * @since 2.14.7
 	 * @return string Locale, or '' when unknown.
 	 */
 	private function locale_for( string $language ): string {

@@ -46,7 +46,7 @@ class Update_Form extends Abstract_Ability {
 	/**
 	 * {@inheritDoc}
 	 *
-	 * @since x.x.x
+	 * @since 2.14.7
 	 */
 	public function get_examples() {
 		return [
@@ -348,7 +348,7 @@ class Update_Form extends Abstract_Ability {
 	 * @param int          $form_id Form ID.
 	 * @param string       $content The form's stored content.
 	 * @param array<mixed> $changes Changes, each with the slug of its field.
-	 * @since x.x.x
+	 * @since 2.14.7
 	 * @return string|\WP_Error An error when any change cannot be made.
 	 */
 	private function change_fields( $form_id, $content, $changes ) {
@@ -445,7 +445,7 @@ class Update_Form extends Abstract_Ability {
 	 * @param array<string,mixed> $before The field's block built without the change.
 	 * @param array<string,mixed> $after  The field's block built with the change.
 	 * @param array<string,mixed> $change Change from the input.
-	 * @since x.x.x
+	 * @since 2.14.7
 	 * @return array<mixed>
 	 */
 	private function change_block( $blocks, $slug, $before, $after, $change ) {
@@ -526,7 +526,7 @@ class Update_Form extends Abstract_Ability {
 	 * @param array<string,mixed> $attrs  New attributes.
 	 * @param array<string,mixed> $stored Stored attributes.
 	 * @param array<string,mixed> $input  Inner field from the input.
-	 * @since x.x.x
+	 * @since 2.14.7
 	 * @return array<string,mixed>
 	 */
 	private function keep_unsent_settings( $name, $attrs, $stored, $input ) {
@@ -560,7 +560,7 @@ class Update_Form extends Abstract_Ability {
 	 * @param mixed $options New options.
 	 * @param mixed $stored  Stored options.
 	 * @param mixed $input   Options from the input, in the order of the new ones.
-	 * @since x.x.x
+	 * @since 2.14.7
 	 * @return array<mixed>
 	 */
 	private function keep_option_images( $options, $stored, $input ) {
@@ -586,7 +586,7 @@ class Update_Form extends Abstract_Ability {
 	 * The text of each option of a choice field.
 	 *
 	 * @param mixed $options Options.
-	 * @since x.x.x
+	 * @since 2.14.7
 	 * @return array<string>
 	 */
 	private function option_titles( $options ) {
@@ -607,7 +607,7 @@ class Update_Form extends Abstract_Ability {
 	 * @param string       $markup  Block markup built from the input.
 	 * @param string       $content The form's stored content.
 	 * @param array<mixed> $fields  Fields from the input.
-	 * @since x.x.x
+	 * @since 2.14.7
 	 * @return string
 	 */
 	private function keep_other_settings( $markup, $content, $fields ) {
@@ -621,7 +621,7 @@ class Update_Form extends Abstract_Ability {
 	 * @param array<mixed> $blocks New blocks.
 	 * @param array<mixed> $stored Stored blocks.
 	 * @param array<mixed> $fields Fields from the input the new blocks were built from.
-	 * @since x.x.x
+	 * @since 2.14.7
 	 * @return array<mixed>
 	 */
 	private function merge_stored_fields( $blocks, $stored, $fields ) {
@@ -678,7 +678,7 @@ class Update_Form extends Abstract_Ability {
 	 * @param array<string,mixed> $attrs  New attributes.
 	 * @param array<string,mixed> $stored Stored attributes.
 	 * @param array<string,mixed> $input  Field from the input.
-	 * @since x.x.x
+	 * @since 2.14.7
 	 * @return array<string,mixed>
 	 */
 	private function merge_stored_attributes( $name, $attrs, $stored, $input ) {
@@ -722,7 +722,7 @@ class Update_Form extends Abstract_Ability {
 	 * Stored SureForms field blocks keyed by type and slug, without the ones that share a key.
 	 *
 	 * @param array<mixed> $blocks Parsed blocks.
-	 * @since x.x.x
+	 * @since 2.14.7
 	 * @return array<string,array<string,mixed>>
 	 */
 	private function fields_by_slug( $blocks ) {

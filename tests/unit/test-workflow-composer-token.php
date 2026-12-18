@@ -8,7 +8,7 @@
  * limits the job's GITHUB_TOKEN to contents: read.
  *
  * @package sureforms
- * @since x.x.x
+ * @since 2.14.7
  */
 
 use Yoast\PHPUnitPolyfills\TestCases\TestCase;
@@ -16,7 +16,7 @@ use Yoast\PHPUnitPolyfills\TestCases\TestCase;
 /**
  * Class Test_Workflow_Composer_Token
  *
- * @since x.x.x
+ * @since 2.14.7
  */
 class Test_Workflow_Composer_Token extends TestCase {
 
