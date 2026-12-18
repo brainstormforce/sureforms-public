@@ -235,6 +235,7 @@
 			}
 
 			@include srfm-multi-choice-vertical-layout( true );
+			@include srfm-multi-choice-indicator-left;
 		}
 	}
 
