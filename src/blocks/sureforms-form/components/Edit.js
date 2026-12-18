@@ -597,27 +597,16 @@ export default ( { attributes, setAttributes, clientId } ) => {
 						{ showTitle && title && (
 							<h2 className="srfm-form-title">{ title }</h2>
 						) }
-						{ /* srfm_instant_form_redirect() serves the form page only to users who can manage forms, so anyone else would preview the homepage. */ }
-						{ srfm_block_data.is_admin_user ? (
-							<iframe
-								loading={ 'eager' }
-								ref={ iframeRef }
-								title="srfm-iframe"
-								src={
-									formUrl +
-									`?preview_id=${ id }&preview=true&form_preview=true`
-								}
-								width={ '100%' }
-							/>
-						) : (
-							<Placeholder
-								label={ title }
-								instructions={ __(
-									'The form preview is available to form managers. The form displays normally on the published page.',
-									'sureforms'
-								) }
-							/>
-						) }
+						<iframe
+							loading={ 'eager' }
+							ref={ iframeRef }
+							title="srfm-iframe"
+							src={
+								formUrl +
+								`?preview_id=${ id }&preview=true&form_preview=true`
+							}
+							width={ '100%' }
+						/>
 					</div>
 				</div>
 			) : (
