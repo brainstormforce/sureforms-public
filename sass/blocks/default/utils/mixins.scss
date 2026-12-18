@@ -195,16 +195,16 @@
 	}
 }
 
-// Include after srfm-multi-choice-vertical-layout: same specificity, so order decides.
 @mixin srfm-multi-choice-indicator-left {
 	&.srfm-indicator-left .srfm-block-content-wrap {
 		flex-direction: row-reverse;
+	}
 
-		// Only the vertical layout positions the indicator absolutely.
-		.srfm-icon-container {
-			right: auto;
-			left: 4px;
-		}
+	// Only the vertical layout positions the indicator absolutely. The extra
+	// class outranks srfm-multi-choice-vertical-layout, so include order is free.
+	&.srfm-indicator-left.srfm-vertical-layout .srfm-block-content-wrap .srfm-icon-container {
+		right: auto;
+		left: 4px;
 	}
 }
 
