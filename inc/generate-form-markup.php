@@ -461,14 +461,19 @@ class Generate_Form_Markup {
 		}
 
 		if ( $post && ! empty( $post->post_content ) ) {
-			// Filter to get the post content for the form.
-			$post_content = apply_filters( 'srfm_get_form_post_content', $post->post_content, $id );
-
 			// Pre-translate block-attribute strings (labels, placeholders, options, etc.)
 			// before rendering, so the visitor's chosen language is honoured. Returns the
 			// translated markup plus the parsed top-level blocks so we can derive the block
 			// count without re-parsing the rendered HTML. No-op when no provider is active.
-			[ $post_content, $form_blocks ] = String_Translator::get_instance()->translate_form_content_with_blocks( (int) $id, Helper::get_string_value( $post_content ), $post );
+			// Runs before the filter below: option translations are stored by position, and
+			// the filter can reorder options.
+			[ $translated_content, $form_blocks ] = String_Translator::get_instance()->translate_form_content_with_blocks( (int) $id, $post->post_content, $post );
+
+			// Filter to get the post content for the form.
+			$post_content = Helper::get_string_value( apply_filters( 'srfm_get_form_post_content', $translated_content, $id ) );
+			if ( ! empty( $form_blocks ) && $post_content !== $translated_content ) {
+				$form_blocks = parse_blocks( $post_content );
+			}
 
 			if ( ! empty( $do_blocks ) ) {
 				$content = do_blocks( $post_content );
@@ -478,7 +483,7 @@ class Generate_Form_Markup {
 		}
 
 		// Reuse the translator's parse on the multilingual path; otherwise parse once here
-		// (single-language path). Either way the content is parsed exactly once, never three times.
+		// (single-language path).
 		$form_blocks       = ! empty( $form_blocks ) ? $form_blocks : parse_blocks( $content );
 		$block_count       = count( $form_blocks );
 		$current_post_type = get_post_type();

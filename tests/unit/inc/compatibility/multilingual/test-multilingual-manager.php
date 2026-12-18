@@ -136,4 +136,82 @@ class Test_Multilingual_Manager extends TestCase {
 		$manager = new Srfm_Test_Multilingual_Manager();
 		$this->assertInstanceOf( Provider::class, $manager->provider() );
 	}
+
+	/**
+	 * A language is known when it is the default, the current, or an active one.
+	 */
+	public function test_is_known_language() {
+		$provider = $this->createMock( Provider::class );
+		$provider->method( 'default_language' )->willReturn( 'en' );
+		$provider->method( 'current_language' )->willReturn( 'fr' );
+		$known = static function ( $language ) use ( $provider ) {
+			return Multilingual_Manager::is_known_language( $provider, $language );
+		};
+
+		$this->assertTrue( $known( 'en' ) );
+		$this->assertTrue( $known( 'fr' ) );
+		$this->assertFalse( $known( 'de' ), 'Without a language list only the default and current are known.' );
+
+		$active = static function () {
+			return [ 'de' => [] ];
+		};
+		add_filter( 'wpml_active_languages', $active );
+		$listed   = $known( 'de' );
+		$unlisted = $known( 'xx' );
+		$empty    = $known( '' );
+		remove_filter( 'wpml_active_languages', $active );
+
+		$this->assertTrue( $listed );
+		$this->assertFalse( $unlisted );
+		$this->assertFalse( $empty );
+	}
+
+	/**
+	 * The callback runs switched, its value is returned, and an exception still switches back.
+	 */
+	public function test_run_in_language() {
+		$calls    = [];
+		$provider = $this->createMock( Provider::class );
+		$provider->method( 'is_active' )->willReturn( true );
+		$provider->method( 'switch_language' )->willReturnCallback(
+			static function ( $language ) use ( &$calls ) {
+				$calls[] = $language;
+			}
+		);
+		$provider->method( 'restore_language' )->willReturnCallback(
+			static function () use ( &$calls ) {
+				$calls[] = 'restore';
+			}
+		);
+		$filter = static function () use ( $provider ) {
+			return $provider;
+		};
+		add_filter( 'srfm_multilingual_provider', $filter );
+		$manager = new Multilingual_Manager();
+		remove_filter( 'srfm_multilingual_provider', $filter );
+
+		$run = static function () use ( &$calls ) {
+			$calls[] = 'run';
+			return 'value';
+		};
+		$this->assertSame( 'value', $manager->run_in_language( 'de', $run ) );
+		$this->assertSame( [ 'de', 'run', 'restore' ], $calls );
+
+		$calls = [];
+		$this->assertSame( 'value', $manager->run_in_language( '', $run ) );
+		$this->assertSame( [ 'run' ], $calls );
+
+		$calls = [];
+		try {
+			$manager->run_in_language(
+				'de',
+				static function () {
+					throw new \RuntimeException( 'failed' );
+				}
+			);
+			$this->fail( 'The exception must reach the caller.' );
+		} catch ( \RuntimeException $e ) {
+			$this->assertSame( [ 'de', 'restore' ], $calls );
+		}
+	}
 }
