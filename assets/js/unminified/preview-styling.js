@@ -47,7 +47,7 @@
 	 *
 	 * @param {*} value Raw CSS value.
 	 * @return {string} Sanitized CSS value.
-	 * @since x.x.x
+	 * @since 2.14.7
 	 */
 	function sanitizeCssValue( value ) {
 		let sanitized = String( value ).replace( /[{}<>;\\"'`]/g, '' );

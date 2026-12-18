@@ -330,7 +330,7 @@ class Helper {
 	 *
 	 * @param mixed $url Image URL.
 	 * @return string CSS value, e.g. url(https://example.com/a.png).
-	 * @since x.x.x
+	 * @since 2.14.7
 	 */
 	public static function get_css_url_value( $url ) {
 		$url = esc_url_raw( self::get_string_value( $url ) );
@@ -2792,7 +2792,7 @@ class Helper {
 	 * Mirrored in SureForms Pro's form restrictions; change both together.
 	 *
 	 * @since 2.8.0
-	 * @since x.x.x Forwarded headers are read only from proxy connections or when opted in via `srfm_trusted_proxy_headers`.
+	 * @since 2.14.7 Forwarded headers are read only from proxy connections or when opted in via `srfm_trusted_proxy_headers`.
 	 * @return string Validated IP address, or empty string if unavailable.
 	 */
 	public static function get_visitor_ip() {
@@ -2809,7 +2809,7 @@ class Helper {
 		 * whose form restrictions also read a listed CDN country header such as
 		 * 'HTTP_CLOUDFRONT_VIEWER_COUNTRY'.
 		 *
-		 * @since x.x.x
+		 * @since 2.14.7
 		 *
 		 * @param array<int,string> $headers $_SERVER keys. Default empty.
 		 */
@@ -3076,7 +3076,7 @@ class Helper {
 	 * invalid entry reached before the client resolves to an empty string.
 	 *
 	 * @param string $value Raw header value, e.g. "203.0.113.7, 10.0.0.2".
-	 * @since x.x.x
+	 * @since 2.14.7
 	 * @return string Validated IP address, or empty string.
 	 */
 	private static function get_forwarded_client_ip( $value ) {
@@ -3108,7 +3108,7 @@ class Helper {
 	 * to its IPv4 form, so range checks see one representation.
 	 *
 	 * @param mixed $ip Candidate address.
-	 * @since x.x.x
+	 * @since 2.14.7
 	 * @return string Validated IP address, or empty string.
 	 */
 	private static function normalize_ip( $ip ) {
@@ -3140,7 +3140,7 @@ class Helper {
 	 * HTTP_X_REAL_IP listed in srfm_trusted_proxy_headers, which is read first.
 	 *
 	 * @param string $remote REMOTE_ADDR from normalize_ip().
-	 * @since x.x.x
+	 * @since 2.14.7
 	 * @return string Validated IP address, or empty string.
 	 */
 	private static function get_proxied_client_ip( $remote ) {
@@ -3165,7 +3165,7 @@ class Helper {
 	 * Read a request header from $_SERVER as an unslashed string.
 	 *
 	 * @param string $key $_SERVER key, e.g. 'HTTP_X_FORWARDED_FOR'.
-	 * @since x.x.x
+	 * @since 2.14.7
 	 * @return string Raw value, or empty string when absent or not a string.
 	 */
 	private static function get_server_header( $key ) {
@@ -3177,7 +3177,7 @@ class Helper {
 	 * Whether a validated address is public (neither private nor reserved).
 	 *
 	 * @param string $ip Address from normalize_ip().
-	 * @since x.x.x
+	 * @since 2.14.7
 	 * @return bool
 	 */
 	private static function is_public_ip( $ip ) {
@@ -3189,7 +3189,7 @@ class Helper {
 	 * reserved (loopback, link-local) or listed by srfm_trusted_proxies.
 	 *
 	 * @param string $ip Address from normalize_ip().
-	 * @since x.x.x
+	 * @since 2.14.7
 	 * @return bool
 	 */
 	private static function is_proxy_hop( $ip ) {
@@ -3204,7 +3204,7 @@ class Helper {
 		 * addresses in X-Forwarded-For are skipped as proxy hops. Shared with SureForms
 		 * Pro's form restrictions. Private, loopback and Cloudflare addresses need no entry.
 		 *
-		 * @since x.x.x
+		 * @since 2.14.7
 		 *
 		 * @param array<int,string> $ranges IPs or CIDR ranges. Default empty.
 		 */
@@ -3218,7 +3218,7 @@ class Helper {
 	 * (https://www.cloudflare.com/ips/, checked 2026-12-10).
 	 *
 	 * @param string $ip Address from normalize_ip().
-	 * @since x.x.x
+	 * @since 2.14.7
 	 * @return bool
 	 */
 	private static function is_cloudflare_ip( $ip ) {
@@ -3256,7 +3256,7 @@ class Helper {
 	 *
 	 * @param string                  $ip     Address from normalize_ip().
 	 * @param array<int|string,mixed> $ranges IPs or CIDR ranges, e.g. '104.16.0.0/13'.
-	 * @since x.x.x
+	 * @since 2.14.7
 	 * @return bool
 	 */
 	private static function ip_in_ranges( $ip, $ranges ) {

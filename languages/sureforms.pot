@@ -2,24 +2,24 @@
 # This file is distributed under the GPLv2 or later.
 msgid ""
 msgstr ""
-"Project-Id-Version: SureForms 2.14.6\n"
+"Project-Id-Version: SureForms 2.14.7\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/sureforms\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-16T08:31:29+00:00\n"
+"POT-Creation-Date: 2026-12-18T05:57:11+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"X-Generator: WP-CLI 2.12.0\n"
+"X-Generator: WP-CLI 2.11.0\n"
 "X-Domain: sureforms\n"
 
 #. Plugin Name of the plugin
 #. Author of the plugin
 #: sureforms.php
-#: admin/admin.php:1290
-#: admin/admin.php:1291
-#: admin/admin.php:3295
+#: admin/admin.php:1325
+#: admin/admin.php:1326
+#: admin/admin.php:3330
 #: inc/abilities/abilities-registrar.php:140
 #: inc/gutenberg-hooks.php:110
 #: inc/page-builders/bricks/elements/form-widget.php:67
@@ -47,72 +47,70 @@ msgstr ""
 msgid "https://sureforms.com/"
 msgstr ""
 
-#: admin/admin.php:621
+#: admin/admin.php:656
 msgid "You are not allowed to update this prompt."
 msgstr ""
 
-#: admin/admin.php:665
+#: admin/admin.php:700
 msgid "Finish setting up your form"
 msgstr ""
 
-#: admin/admin.php:697
+#: admin/admin.php:732
 msgid "Review or edit your form"
 msgstr ""
 
-#: admin/admin.php:698
-#: admin/admin.php:4813
+#: admin/admin.php:733
+#: admin/admin.php:4848
 msgid "Edit form"
 msgstr ""
 
-#: admin/admin.php:703
+#: admin/admin.php:738
 msgid "Personalize the Thank You message"
 msgstr ""
 
-#: admin/admin.php:704
+#: admin/admin.php:739
 msgid "Edit message"
 msgstr ""
 
-#: admin/admin.php:709
+#: admin/admin.php:744
 msgid "Choose who gets notified of new replies"
 msgstr ""
 
-#: admin/admin.php:710
+#: admin/admin.php:745
 msgid "Set up email"
 msgstr ""
 
-#: admin/admin.php:731
+#: admin/admin.php:766
 #: inc/email-delivery/status.php:607
 #: assets/build/dashboard.js:172
 #: assets/build/formEditor.js:172
 msgid "Set up email delivery"
 msgstr ""
 
-#: admin/admin.php:744
+#: admin/admin.php:779
 msgid "your form"
 msgstr ""
 
 #. translators: %s: form title.
-#: admin/admin.php:747
-#, php-format
+#: admin/admin.php:782
 msgid "Finish setting up %s"
 msgstr ""
 
 #. translators: %s: form title.
-#: admin/admin.php:755
-#, php-format
+#: admin/admin.php:790
 msgid "View %s (opens in a new tab)"
 msgstr ""
 
-#: admin/admin.php:760
+#: admin/admin.php:795
 msgid "Customize your form to get it ready for real submissions:"
 msgstr ""
 
-#: admin/admin.php:1213
+#: admin/admin.php:1248
 msgid "Get SureForms Business"
 msgstr ""
 
-#: admin/admin.php:1303
-#: admin/admin.php:1304
+#: admin/admin.php:1338
+#: admin/admin.php:1339
 #: assets/build/dashboard.js:172
 #: assets/build/entries.js:172
 #: assets/build/forms.js:172
@@ -127,12 +125,12 @@ msgstr ""
 msgid "Dashboard"
 msgstr ""
 
-#: admin/admin.php:1321
-#: admin/admin.php:1322
-#: admin/admin.php:1782
-#: inc/compatibility/multilingual/string-collector.php:236
-#: inc/compatibility/multilingual/string-collector.php:245
-#: inc/compatibility/multilingual/string-collector.php:319
+#: admin/admin.php:1356
+#: admin/admin.php:1357
+#: admin/admin.php:1817
+#: inc/compatibility/multilingual/string-collector.php:255
+#: inc/compatibility/multilingual/string-collector.php:264
+#: inc/compatibility/multilingual/string-collector.php:338
 #: assets/build/blocks.js:172
 #: assets/build/dashboard.js:172
 #: assets/build/entries.js:172
@@ -147,9 +145,9 @@ msgstr ""
 msgid "Settings"
 msgstr ""
 
-#: admin/admin.php:1374
-#: admin/admin.php:1375
-#: admin/admin.php:5035
+#: admin/admin.php:1409
+#: admin/admin.php:1410
+#: admin/admin.php:5070
 #: assets/build/blocks.js:172
 #: assets/build/dashboard.js:172
 #: assets/build/entries.js:172
@@ -157,35 +155,35 @@ msgstr ""
 msgid "Upgrade"
 msgstr ""
 
-#: admin/admin.php:1394
+#: admin/admin.php:1429
 msgid "Quiz Entries"
 msgstr ""
 
-#: admin/admin.php:1395
-#: admin/admin.php:2037
+#: admin/admin.php:1430
+#: admin/admin.php:2072
 #: assets/build/formEditor.js:172
 msgid "Quizzes"
 msgstr ""
 
-#: admin/admin.php:1428
-#: admin/admin.php:1429
-#: admin/admin.php:2042
+#: admin/admin.php:1463
+#: admin/admin.php:1464
+#: admin/admin.php:2077
 msgid "Survey Reports"
 msgstr ""
 
-#: admin/admin.php:1462
-#: admin/admin.php:1463
-#: admin/admin.php:2047
+#: admin/admin.php:1497
+#: admin/admin.php:1498
+#: admin/admin.php:2082
 msgid "Partial Entries"
 msgstr ""
 
-#: admin/admin.php:1492
-#: admin/admin.php:1493
+#: admin/admin.php:1527
+#: admin/admin.php:1528
 msgid "SMTP"
 msgstr ""
 
-#: admin/admin.php:1576
-#: admin/admin.php:1577
+#: admin/admin.php:1611
+#: admin/admin.php:1612
 #: assets/build/dashboard.js:172
 #: assets/build/entries.js:172
 #: assets/build/forms.js:172
@@ -199,9 +197,9 @@ msgstr ""
 msgid "Learn"
 msgstr ""
 
-#: admin/admin.php:1605
-#: admin/admin.php:1606
-#: inc/post-types.php:303
+#: admin/admin.php:1640
+#: admin/admin.php:1641
+#: inc/post-types.php:310
 #: assets/build/dashboard.js:172
 #: assets/build/entries.js:172
 #: assets/build/forms.js:172
@@ -216,15 +214,15 @@ msgstr ""
 msgid "Forms"
 msgstr ""
 
-#: admin/admin.php:1616
-#: admin/admin.php:1617
-#: inc/post-types.php:299
+#: admin/admin.php:1651
+#: admin/admin.php:1652
+#: inc/post-types.php:306
 msgid "New Form"
 msgstr ""
 
-#: admin/admin.php:1625
-#: admin/admin.php:1626
-#: admin/admin.php:3442
+#: admin/admin.php:1660
+#: admin/admin.php:1661
+#: admin/admin.php:3477
 #: inc/features.php:516
 #: inc/generate-form-markup.php:236
 #: inc/generate-form-markup.php:250
@@ -242,8 +240,8 @@ msgstr ""
 msgid "Entries"
 msgstr ""
 
-#: admin/admin.php:1636
-#: admin/admin.php:1637
+#: admin/admin.php:1671
+#: admin/admin.php:1672
 #: inc/features.php:529
 #: inc/form-templates.php:3075
 #: assets/build/dashboard.js:172
@@ -263,16 +261,15 @@ msgid "Payments"
 msgstr ""
 
 #. Translators: Post Title.
-#: admin/admin.php:1870
-#, php-format
+#: admin/admin.php:1905
 msgid "Edit %1$s"
 msgstr ""
 
-#: admin/admin.php:1948
+#: admin/admin.php:1983
 msgid "Activating..."
 msgstr ""
 
-#: admin/admin.php:1949
+#: admin/admin.php:1984
 #: assets/build/dashboard.js:172
 #: assets/build/entries.js:172
 #: assets/build/formEditor.js:172
@@ -288,133 +285,129 @@ msgstr ""
 msgid "Activated"
 msgstr ""
 
-#: admin/admin.php:1950
+#: admin/admin.php:1985
 #: assets/build/formEditor.js:172
 #: assets/build/settings.js:172
 msgid "Activate"
 msgstr ""
 
-#: admin/admin.php:1951
+#: admin/admin.php:1986
 msgid "Installing..."
 msgstr ""
 
-#: admin/admin.php:1952
+#: admin/admin.php:1987
 msgid "Installed"
 msgstr ""
 
 #. translators: %1$s: SureForms version, %2$s: SureForms Business plugin name, %3$s: SureForms Business version.
-#: admin/admin.php:2482
-#, php-format
+#: admin/admin.php:2517
 msgid "SureForms %1$s requires minimum %2$s %3$s to work properly. Please update to the latest version."
 msgstr ""
 
-#: admin/admin.php:2495
+#: admin/admin.php:2530
 msgid "Update Now"
 msgstr ""
 
-#: admin/admin.php:2542
-#: admin/admin.php:2634
+#: admin/admin.php:2577
+#: admin/admin.php:2669
 msgid "Your SureForms database is up to date. New form entries will be saved as usual."
 msgstr ""
 
-#: admin/admin.php:2556
-#: admin/admin.php:2643
+#: admin/admin.php:2591
+#: admin/admin.php:2678
 #: inc/rest-api.php:1559
 msgid "SureForms could not finish updating the database. Your hosting may not allow SureForms to create database tables — please contact your hosting provider or SureForms support."
 msgstr ""
 
-#: admin/admin.php:2559
+#: admin/admin.php:2594
 msgid "Contact support"
 msgstr ""
 
-#: admin/admin.php:2579
+#: admin/admin.php:2614
 msgid "Database update needed"
 msgstr ""
 
-#: admin/admin.php:2585
+#: admin/admin.php:2620
 msgid "Fix now"
 msgstr ""
 
-#: admin/admin.php:2657
+#: admin/admin.php:2692
 msgid "SureForms — database update needed"
 msgstr ""
 
-#: admin/admin.php:2662
+#: admin/admin.php:2697
 msgid "Update database"
 msgstr ""
 
-#: admin/admin.php:2682
+#: admin/admin.php:2717
 msgid "You do not have permission to update the database."
 msgstr ""
 
 #. translators: %1$s: Opening anchor tag with URL, %2$s: Closing anchor tag, %3$s: SureForms Business plugin name.
-#: admin/admin.php:2776
-#, php-format
+#: admin/admin.php:2811
 msgid "Please %1$sactivate%2$s your copy of %3$s to get new features, access support, receive update notifications, and more."
 msgstr ""
 
 #. translators: %1$s: SureForms version, %2$s: SureForms Business plugin name, %3$s: SureForms Business version, %4$s: Anchor tag open, %5$s: Closing anchor tag.
-#: admin/admin.php:2794
-#, php-format
+#: admin/admin.php:2829
 msgid "SureForms %1$s requires minimum %2$s %3$s to work properly. Please update to the latest version from %4$shere%5$s."
 msgstr ""
 
-#: admin/admin.php:2839
+#: admin/admin.php:2874
 msgid "Amazing! SureForms is powering your forms and submissions - let's keep growing together!"
 msgstr ""
 
-#: admin/admin.php:2840
+#: admin/admin.php:2875
 msgid "If SureForms has been helpful, would you mind taking a moment to leave a 5-star review on WordPress.org?"
 msgstr ""
 
-#: admin/admin.php:2843
+#: admin/admin.php:2878
 msgid "Rate SureForms"
 msgstr ""
 
-#: admin/admin.php:2851
-#: admin/admin.php:2915
+#: admin/admin.php:2886
+#: admin/admin.php:2950
 msgid "Maybe later"
 msgstr ""
 
-#: admin/admin.php:2857
+#: admin/admin.php:2892
 msgid "I already did"
 msgstr ""
 
-#: admin/admin.php:2906
+#: admin/admin.php:2941
 msgid "SureForms is ready to power your forms — explore what's possible!"
 msgstr ""
 
-#: admin/admin.php:2907
+#: admin/admin.php:2942
 msgid "Manage your forms, track submissions, and discover features like AI Form Builder, payment integrations, and more from the SureForms dashboard."
 msgstr ""
 
-#: admin/admin.php:2910
+#: admin/admin.php:2945
 msgid "Go to Dashboard"
 msgstr ""
 
-#: admin/admin.php:2921
+#: admin/admin.php:2956
 msgid "I already know"
 msgstr ""
 
-#: admin/admin.php:2981
+#: admin/admin.php:3016
 msgid "Previous notice"
 msgstr ""
 
-#: admin/admin.php:2982
+#: admin/admin.php:3017
 msgid "Next notice"
 msgstr ""
 
 #. translators: 1: current position, 2: total notices.
-#: admin/admin.php:2984
-#, php-format
+#: admin/admin.php:3019
 msgid "%1$d of %2$d"
 msgstr ""
 
-#: admin/admin.php:3001
-#: admin/admin.php:3183
-#: admin/admin.php:3222
-#: admin/admin.php:3243
-#: admin/admin.php:3946
+#: admin/admin.php:3036
+#: admin/admin.php:3218
+#: admin/admin.php:3257
+#: admin/admin.php:3278
+#: admin/admin.php:3981
 #: admin/analytics.php:244
 #: inc/admin-ajax.php:259
 #: inc/payments/admin/admin-handler.php:638
@@ -423,296 +416,283 @@ msgstr ""
 msgid "Invalid nonce."
 msgstr ""
 
-#: admin/admin.php:3006
-#: admin/admin.php:3179
-#: admin/admin.php:3218
-#: admin/admin.php:3239
-#: admin/admin.php:3941
+#: admin/admin.php:3041
+#: admin/admin.php:3214
+#: admin/admin.php:3253
+#: admin/admin.php:3274
+#: admin/admin.php:3976
 msgid "Unauthorized user."
 msgstr ""
 
-#: admin/admin.php:3077
-#: admin/admin.php:3953
+#: admin/admin.php:3112
+#: admin/admin.php:3988
 msgid "Invalid parameters."
 msgstr ""
 
 #. translators: 1: opening span, 2: opening strong (inline), 3: closing strong, 4: closing span, 5: opening strong (block), 6: closing strong
-#: admin/admin.php:3188
-#, php-format
+#: admin/admin.php:3223
 msgid "%1$sGet started by %2$sbuilding your first form%3$s.%4$s%5$sExperience the power of our intuitive AI Form Builder%6$s"
 msgstr ""
 
-#: admin/admin.php:3199
+#: admin/admin.php:3234
 msgid "SureForms is waiting for you!"
 msgstr ""
 
-#: admin/admin.php:3201
+#: admin/admin.php:3236
 msgid "Build My First Form"
 msgstr ""
 
-#: admin/admin.php:3202
+#: admin/admin.php:3237
 #: assets/build/dashboard.js:172
 msgid "Dismiss"
 msgstr ""
 
-#: admin/admin.php:3429
+#: admin/admin.php:3464
 msgid "Recent Entries"
 msgstr ""
 
-#: admin/admin.php:3430
+#: admin/admin.php:3465
 msgid "( Last 7 days )"
 msgstr ""
 
-#: admin/admin.php:3433
+#: admin/admin.php:3468
 msgid "View"
 msgstr ""
 
-#: admin/admin.php:3441
+#: admin/admin.php:3476
 #: inc/global-settings/email-summary.php:224
 #: assets/build/entries.js:172
 #: assets/build/payments.js:172
 msgid "Form Name"
 msgstr ""
 
-#: admin/admin.php:3632
+#: admin/admin.php:3667
 msgid "Dismiss this notice."
 msgstr ""
 
-#: admin/admin.php:3650
+#: admin/admin.php:3685
 msgid "You do not have permission to do this."
 msgstr ""
 
 #. translators: %s: form title.
-#: admin/admin.php:4074
-#, php-format
+#: admin/admin.php:4109
 msgid "We noticed a form submission failure on %s."
 msgstr ""
 
-#: admin/admin.php:4075
+#: admin/admin.php:4110
 msgid "We noticed a form submission failure."
 msgstr ""
 
-#: admin/admin.php:4076
+#: admin/admin.php:4111
 msgid "Visitors may not be able to reach you, and their entries were not saved."
 msgstr ""
 
 #. translators: %s: form title.
-#: admin/admin.php:4081
-#, php-format
+#: admin/admin.php:4116
 msgid "We noticed a notification failure on %s."
 msgstr ""
 
-#: admin/admin.php:4082
+#: admin/admin.php:4117
 msgid "We noticed a notification failure."
 msgstr ""
 
-#: admin/admin.php:4083
+#: admin/admin.php:4118
 msgid "The entry was saved, but we could not send the email about it. New entries may be coming in without you knowing."
 msgstr ""
 
 #. translators: %s: form title.
-#: admin/admin.php:4098
-#, php-format
+#: admin/admin.php:4133
 msgid "We noticed an integration failure on %s."
 msgstr ""
 
-#: admin/admin.php:4099
+#: admin/admin.php:4134
 msgid "We noticed an integration failure."
 msgstr ""
 
-#: admin/admin.php:4100
+#: admin/admin.php:4135
 msgid "The entry was saved, but we could not send it to a connected service."
 msgstr ""
 
-#: admin/admin.php:4108
+#: admin/admin.php:4143
 msgid "View SureMail Logs"
 msgstr ""
 
 #. translators: %s: form title.
-#: admin/admin.php:4117
-#, php-format
+#: admin/admin.php:4152
 msgid "A notification failed on %s, and the submission was not stored."
 msgstr ""
 
-#: admin/admin.php:4118
+#: admin/admin.php:4153
 msgid "A notification failed, and the submission was not stored."
 msgstr ""
 
-#: admin/admin.php:4120
+#: admin/admin.php:4155
 msgid "This form is set to never store entries, so the email was the only copy of that submission and it could not be sent. Set up email delivery, or turn off \"Never store entry data after form submission\" for this form, so submissions are not lost."
 msgstr ""
 
-#: admin/admin.php:4121
+#: admin/admin.php:4156
 msgid "The Entries feature is turned off, so the email was the only copy of that submission and it could not be sent. Set up email delivery, or turn Entries back on in Settings → Features, so submissions are not lost."
 msgstr ""
 
-#: admin/admin.php:4155
+#: admin/admin.php:4190
 #: assets/build/templatePicker.js:172
 msgid "Contact Support"
 msgstr ""
 
-#: admin/admin.php:4168
-#: admin/admin.php:4202
-#: admin/admin.php:5580
+#: admin/admin.php:4203
+#: admin/admin.php:4237
+#: admin/admin.php:5615
 msgid "Help Me Fix"
 msgstr ""
 
 #. translators: %s: caching plugin name.
-#: admin/admin.php:4198
-#, php-format
+#: admin/admin.php:4233
 msgid "%s may interfere with your forms."
 msgstr ""
 
-#: admin/admin.php:4201
+#: admin/admin.php:4236
 msgid "Caching can show visitors an old copy of your form, or load its scripts in the wrong order."
 msgstr ""
 
-#: admin/admin.php:4254
+#: admin/admin.php:4289
 #: assets/build/dashboard.js:172
 msgid "Connect SureContact"
 msgstr ""
 
-#: admin/admin.php:4321
+#: admin/admin.php:4356
 #: inc/email-delivery/status.php:695
 msgid "Email delivery is not set up"
 msgstr ""
 
-#: admin/admin.php:4322
+#: admin/admin.php:4357
 msgid "Form notifications have no email service behind them, which is why they can fail. Set up email delivery so new entries reach your inbox."
 msgstr ""
 
-#: admin/admin.php:4324
+#: admin/admin.php:4359
 #: inc/email-delivery/status.php:702
 msgid "SureMail needs a sending connection"
 msgstr ""
 
-#: admin/admin.php:4325
+#: admin/admin.php:4360
 msgid "SureMail has no working connection, so form notifications are not handed to an email service."
 msgstr ""
 
-#: admin/admin.php:4416
+#: admin/admin.php:4451
 msgid "Your SureContact emails have run out"
 msgstr ""
 
 #. translators: %s: number of emails in the SureContact plan.
-#: admin/admin.php:4420
-#, php-format
+#: admin/admin.php:4455
 msgid "All %s emails for this month are used, so form notifications are not being sent until next month. Upgrade in SureMail to keep sending."
 msgstr ""
 
 #. translators: %s: number of emails in the SureContact plan.
-#: admin/admin.php:4425
-#, php-format
+#: admin/admin.php:4460
 msgid "All %s emails are used, so form notifications are not being sent. Upgrade in SureMail to keep sending."
 msgstr ""
 
-#: admin/admin.php:4430
+#: admin/admin.php:4465
 msgid "Your free SureContact emails are almost used up"
 msgstr ""
 
-#: admin/admin.php:4431
+#: admin/admin.php:4466
 msgid "Your SureContact emails are almost used up"
 msgstr ""
 
 #. translators: 1: emails used, 2: emails in the plan.
-#: admin/admin.php:4435
-#, php-format
+#: admin/admin.php:4470
 msgid "%1$s of %2$s emails used this month. When they run out, form notifications stop being sent until next month, unless you upgrade."
 msgstr ""
 
 #. translators: 1: emails used, 2: emails in the plan.
-#: admin/admin.php:4441
-#, php-format
+#: admin/admin.php:4476
 msgid "%1$s of %2$s emails used. When they run out, form notifications stop being sent until you upgrade."
 msgstr ""
 
-#: admin/admin.php:4453
+#: admin/admin.php:4488
 msgid "Upgrade in SureMail"
 msgstr ""
 
-#: admin/admin.php:4556
+#: admin/admin.php:4591
 msgid "SureForms found your form entries stored under a different database table prefix. Reconnecting them takes a moment, and your existing entries will be kept."
 msgstr ""
 
-#: admin/admin.php:4559
+#: admin/admin.php:4594
 msgid "SureForms needs to update your database before it can save new form entries. This only takes a moment and will not change your forms or existing content. Entries submitted before now cannot be recovered from here."
 msgstr ""
 
-#: admin/admin.php:4802
+#: admin/admin.php:4837
 msgid "We’ve already created this form for you. Finish customising it so it’s ready to collect real submissions."
 msgstr ""
 
 #. translators: %s: form name.
-#: admin/admin.php:4807
-#, php-format
+#: admin/admin.php:4842
 msgid "Finish setting up “%s”"
 msgstr ""
 
-#: admin/admin.php:4820
+#: admin/admin.php:4855
 msgid "Edit the Thank You message"
 msgstr ""
 
-#: admin/admin.php:4826
+#: admin/admin.php:4861
 msgid "Set where replies go"
 msgstr ""
 
-#: admin/admin.php:4976
+#: admin/admin.php:5011
 msgid "Use Conditional Logic to show only what matters"
 msgstr ""
 
-#: admin/admin.php:4977
+#: admin/admin.php:5012
 msgid "Split your form into steps to keep it easy"
 msgstr ""
 
-#: admin/admin.php:4978
+#: admin/admin.php:5013
 msgid "Let people upload files directly to your form"
 msgstr ""
 
-#: admin/admin.php:4979
+#: admin/admin.php:5014
 msgid "Turn responses into downloadable PDFs automatically"
 msgstr ""
 
-#: admin/admin.php:4980
+#: admin/admin.php:5015
 msgid "Let users sign with a simple signature field"
 msgstr ""
 
-#: admin/admin.php:4981
+#: admin/admin.php:5016
 msgid "Connect your form to other tools using webhooks"
 msgstr ""
 
-#: admin/admin.php:4982
+#: admin/admin.php:5017
 msgid "Use Conversational Forms for a chat-like experience"
 msgstr ""
 
-#: admin/admin.php:4983
+#: admin/admin.php:5018
 msgid "Let users register or log in through your form"
 msgstr ""
 
-#: admin/admin.php:4984
+#: admin/admin.php:5019
 msgid "Build forms that create WordPress user accounts"
 msgstr ""
 
-#: admin/admin.php:4985
+#: admin/admin.php:5020
 msgid "Add calculations to auto-total scores or prices"
 msgstr ""
 
-#: admin/admin.php:5563
+#: admin/admin.php:5598
 msgid "These forms are set to never store entries, and no email notification for them could be sent, so the submissions were not saved anywhere. Set up email delivery, or turn off \"Never store entry data after form submission\" on these forms."
 msgstr ""
 
-#: admin/admin.php:5564
+#: admin/admin.php:5599
 msgid "The Entries feature is turned off, and no email notification for these forms could be sent, so the submissions were not saved anywhere. Set up email delivery, or turn Entries back on in Settings → Features."
 msgstr ""
 
 #. translators: %s: comma-separated form titles.
-#: admin/admin.php:5567
-#, php-format
+#: admin/admin.php:5602
 msgid "Forms: %s."
 msgstr ""
 
 #. translators: %s: number of lost submissions.
-#: admin/admin.php:5576
-#, php-format
+#: admin/admin.php:5611
 msgid "%s form submission was lost"
 msgid_plural "%s form submissions were lost"
 msgstr[0] ""
@@ -738,546 +718,740 @@ msgstr ""
 msgid "Form building and management abilities powered by SureForms."
 msgstr ""
 
-#: inc/abilities/analytics/get-form-analytics.php:41
+#: inc/abilities/abstract-ability.php:427
+msgid "Moving items to trash requires Delete Abilities to be enabled in SureForms settings."
+msgstr ""
+
+#: inc/abilities/analytics/get-form-analytics.php:43
 msgid "Get Form Analytics"
 msgstr ""
 
-#: inc/abilities/analytics/get-form-analytics.php:42
+#: inc/abilities/analytics/get-form-analytics.php:44
 msgid "Retrieve form submission analytics data for a specified date range, optionally filtered by form ID."
 msgstr ""
 
-#: inc/abilities/analytics/get-form-analytics.php:73
+#: inc/abilities/analytics/get-form-analytics.php:89
 msgid "Start date for analytics range (Y-m-d)."
 msgstr ""
 
-#: inc/abilities/analytics/get-form-analytics.php:77
+#: inc/abilities/analytics/get-form-analytics.php:93
 msgid "End date for analytics range (Y-m-d)."
 msgstr ""
 
-#: inc/abilities/analytics/get-form-analytics.php:81
+#: inc/abilities/analytics/get-form-analytics.php:97
 msgid "Optional form ID to filter analytics by."
 msgstr ""
 
-#: inc/abilities/analytics/get-form-analytics.php:130
+#: inc/abilities/analytics/get-form-analytics.php:146
 msgid "Both date_from and date_to are required."
 msgstr ""
 
-#: inc/abilities/analytics/get-form-analytics.php:138
+#: inc/abilities/analytics/get-form-analytics.php:154
 msgid "Dates must be in Y-m-d format."
 msgstr ""
 
-#: inc/abilities/entries/bulk-get-entries.php:44
+#: inc/abilities/entries/bulk-get-entries.php:46
 msgid "Bulk Get Entry Details"
 msgstr ""
 
-#: inc/abilities/entries/bulk-get-entries.php:45
+#: inc/abilities/entries/bulk-get-entries.php:47
 msgid "Retrieve detailed information about multiple SureForms form submission entries in a single call, including all submitted field data with labels."
 msgstr ""
 
-#: inc/abilities/entries/bulk-get-entries.php:77
+#: inc/abilities/entries/bulk-get-entries.php:94
 msgid "Array of entry IDs to retrieve (max 50)."
 msgstr ""
 
-#: inc/abilities/entries/bulk-get-entries.php:146
+#: inc/abilities/entries/bulk-get-entries.php:127
+#: inc/abilities/entries/get-entry.php:114
+msgid "Field key in the entry. With SureForms Pro, pass it to update-entry to edit this value."
+msgstr ""
+
+#: inc/abilities/entries/bulk-get-entries.php:167
 msgid "entry_ids must be a non-empty array."
 msgstr ""
 
 #. translators: %d is the maximum number of entries allowed.
-#: inc/abilities/entries/bulk-get-entries.php:155
-#: inc/abilities/entries/delete-entry.php:123
-#: inc/abilities/entries/update-entry-status.php:130
-#, php-format
+#: inc/abilities/entries/bulk-get-entries.php:176
+#: inc/abilities/entries/delete-entry.php:139
+#: inc/abilities/entries/update-entry-status.php:146
 msgid "Maximum %d entry IDs allowed per request."
 msgstr ""
 
-#: inc/abilities/entries/bulk-get-entries.php:172
-#: inc/abilities/entries/get-entry.php:121
+#: inc/abilities/entries/bulk-get-entries.php:193
+#: inc/abilities/entries/get-entry.php:142
 #: inc/rest-api.php:873
 #: inc/rest-api.php:1022
 msgid "Entry not found."
 msgstr ""
 
-#: inc/abilities/entries/delete-entry.php:40
+#: inc/abilities/entries/delete-entry.php:42
 msgid "Delete Entry"
 msgstr ""
 
-#: inc/abilities/entries/delete-entry.php:41
+#: inc/abilities/entries/delete-entry.php:43
 msgid "Permanently delete one or more SureForms form submission entries. This action cannot be undone."
 msgstr ""
 
-#: inc/abilities/entries/delete-entry.php:74
+#: inc/abilities/entries/delete-entry.php:90
 msgid "Array of entry IDs to permanently delete."
 msgstr ""
 
-#: inc/abilities/entries/delete-entry.php:114
-#: inc/abilities/entries/update-entry-status.php:121
+#: inc/abilities/entries/delete-entry.php:130
+#: inc/abilities/entries/update-entry-status.php:137
 msgid "At least one entry ID is required."
 msgstr ""
 
 #. Translators: %d is the form ID.
 #. translators: %d is the form ID.
-#: inc/abilities/entries/entry-parser.php:72
-#: inc/compatibility/multilingual/string-translator.php:226
+#: inc/abilities/entries/entry-parser.php:73
+#: inc/compatibility/multilingual/string-translator.php:231
 #: inc/rest-api.php:950
-#, php-format
 msgid "SureForms Form #%d"
 msgstr ""
 
-#: inc/abilities/entries/get-entry.php:37
+#: inc/abilities/entries/get-entry.php:39
 msgid "Get Entry Details"
 msgstr ""
 
-#: inc/abilities/entries/get-entry.php:38
+#: inc/abilities/entries/get-entry.php:40
 msgid "Retrieve detailed information about a specific SureForms form submission entry, including all submitted field data with labels."
 msgstr ""
 
-#: inc/abilities/entries/get-entry.php:69
+#: inc/abilities/entries/get-entry.php:86
 msgid "The ID of the entry to retrieve."
 msgstr ""
 
-#: inc/abilities/entries/list-entries.php:34
+#: inc/abilities/entries/list-entries.php:36
 msgid "List Form Entries"
 msgstr ""
 
-#: inc/abilities/entries/list-entries.php:35
+#: inc/abilities/entries/list-entries.php:37
 msgid "List SureForms form submission entries with optional filtering by form, status, date range, and search. Supports pagination and sorting."
 msgstr ""
 
-#: inc/abilities/entries/list-entries.php:66
+#: inc/abilities/entries/list-entries.php:84
 msgid "Filter entries by form ID. Use 0 or omit for all forms."
 msgstr ""
 
-#: inc/abilities/entries/list-entries.php:71
+#: inc/abilities/entries/list-entries.php:89
 msgid "Filter entries by status."
 msgstr ""
 
-#: inc/abilities/entries/list-entries.php:77
+#: inc/abilities/entries/list-entries.php:95
 msgid "Search entries by entry ID, form title, or submitted form data. Text search requires at least 3 characters; numeric terms match the entry ID exactly."
 msgstr ""
 
-#: inc/abilities/entries/list-entries.php:81
+#: inc/abilities/entries/list-entries.php:99
 msgid "Start date for filtering entries (YYYY-MM-DD format)."
 msgstr ""
 
-#: inc/abilities/entries/list-entries.php:85
+#: inc/abilities/entries/list-entries.php:103
 msgid "End date for filtering entries (YYYY-MM-DD format)."
 msgstr ""
 
-#: inc/abilities/entries/list-entries.php:89
+#: inc/abilities/entries/list-entries.php:107
 msgid "Number of entries per page (1-100)."
 msgstr ""
 
-#: inc/abilities/entries/list-entries.php:94
+#: inc/abilities/entries/list-entries.php:112
 msgid "Page number for pagination."
 msgstr ""
 
-#: inc/abilities/entries/list-entries.php:99
+#: inc/abilities/entries/list-entries.php:117
 msgid "Column to order results by."
 msgstr ""
 
-#: inc/abilities/entries/list-entries.php:105
+#: inc/abilities/entries/list-entries.php:123
 msgid "Sort direction."
 msgstr ""
 
-#: inc/abilities/entries/update-entry-status.php:41
+#: inc/abilities/entries/update-entry-status.php:43
 msgid "Update Entry Status"
 msgstr ""
 
-#: inc/abilities/entries/update-entry-status.php:42
-msgid "Update the status of one or more SureForms form submission entries. Supports read, unread, trash, and restore operations."
+#: inc/abilities/entries/update-entry-status.php:44
+msgid "Update the status of one or more SureForms form submission entries. Supports read, unread, trash, and restore operations. Trash requires Delete Abilities to be enabled."
 msgstr ""
 
-#: inc/abilities/entries/update-entry-status.php:75
+#: inc/abilities/entries/update-entry-status.php:91
 msgid "Array of entry IDs to update."
 msgstr ""
 
-#: inc/abilities/entries/update-entry-status.php:80
+#: inc/abilities/entries/update-entry-status.php:96
 msgid "New status for the entries."
 msgstr ""
 
-#: inc/abilities/entries/update-entry-status.php:140
+#: inc/abilities/entries/update-entry-status.php:156
 msgid "Status is required."
 msgstr ""
 
-#: inc/abilities/forms/create-form.php:39
+#: inc/abilities/forms/create-form.php:40
 msgid "Create SureForms Form"
 msgstr ""
 
-#: inc/abilities/forms/create-form.php:40
+#: inc/abilities/forms/create-form.php:41
 msgid "Create a new SureForms form with specified title, fields, metadata, and status. Supports all standard field types (input, email, textarea, dropdown, checkbox, multi-choice, phone, number, url, address, gdpr, payment, inline-button)."
 msgstr ""
 
-#: inc/abilities/forms/create-form.php:81
+#: inc/abilities/forms/create-form.php:98
 msgid "Title of the form in 5-10 words."
 msgstr ""
 
-#: inc/abilities/forms/create-form.php:85
+#: inc/abilities/forms/create-form.php:102
 msgid "Array of form field definitions."
 msgstr ""
 
-#: inc/abilities/forms/create-form.php:94
+#: inc/abilities/forms/create-form.php:111
 msgid "Optional form metadata including confirmation, compliance, and styling settings."
 msgstr ""
 
-#: inc/abilities/forms/create-form.php:101
-#: inc/abilities/forms/update-form.php:104
-msgid "Message displayed after successful submission."
-msgstr ""
-
-#: inc/abilities/forms/create-form.php:138
-#: inc/abilities/forms/update-form.php:141
-msgid "Form styling settings including colors and spacing."
-msgstr ""
-
-#: inc/abilities/forms/create-form.php:142
-#: inc/abilities/forms/update-form.php:145
-msgid "Primary/accent color as hex (e.g. #111C44)."
-msgstr ""
-
-#: inc/abilities/forms/create-form.php:146
-#: inc/abilities/forms/update-form.php:149
-msgid "Text color as hex (e.g. #1E1E1E)."
-msgstr ""
-
-#: inc/abilities/forms/create-form.php:150
-#: inc/abilities/forms/update-form.php:153
-msgid "Text color on primary backgrounds as hex (e.g. #FFFFFF)."
-msgstr ""
-
-#: inc/abilities/forms/create-form.php:154
-#: inc/abilities/forms/update-form.php:157
-msgid "Spacing between fields."
-msgstr ""
-
-#: inc/abilities/forms/create-form.php:159
-#: inc/abilities/forms/update-form.php:162
-msgid "When true, SureForms does not enqueue its default frontend styles for this form, so the active theme styling applies instead."
-msgstr ""
-
-#: inc/abilities/forms/create-form.php:165
-#: inc/abilities/forms/update-form.php:168
-msgid "Email notification settings for the first notification. Merges with existing."
-msgstr ""
-
-#: inc/abilities/forms/create-form.php:169
-#: inc/abilities/forms/update-form.php:172
-msgid "Enable or disable the notification."
-msgstr ""
-
-#: inc/abilities/forms/create-form.php:173
-#: inc/abilities/forms/update-form.php:176
-msgid "Notification name."
-msgstr ""
-
-#: inc/abilities/forms/create-form.php:177
-#: inc/abilities/forms/update-form.php:180
-msgid "Recipient email. Supports smart tags like {admin_email}."
-msgstr ""
-
-#: inc/abilities/forms/create-form.php:182
-#: inc/abilities/forms/update-form.php:185
-msgid "Sender name. Supports smart tags like {site_title}."
-msgstr ""
-
-#: inc/abilities/forms/create-form.php:189
-#: inc/abilities/forms/update-form.php:192
-msgid "Email subject. Supports smart tags like {form_title}."
-msgstr ""
-
-#: inc/abilities/forms/create-form.php:193
-#: inc/abilities/forms/update-form.php:196
-msgid "Email body. Supports smart tags like {all_data}."
-msgstr ""
-
-#: inc/abilities/forms/create-form.php:199
-#: inc/abilities/forms/update-form.php:202
-msgid "Form submission restrictions and scheduling."
-msgstr ""
-
-#: inc/abilities/forms/create-form.php:203
-#: inc/abilities/forms/update-form.php:206
-msgid "Enable entry limit restriction."
-msgstr ""
-
-#: inc/abilities/forms/create-form.php:207
-#: inc/abilities/forms/update-form.php:210
-msgid "Maximum number of entries allowed (0 = unlimited)."
-msgstr ""
-
-#: inc/abilities/forms/create-form.php:211
-#: inc/abilities/forms/update-form.php:214
-msgid "Expiry date (YYYY-MM-DD)."
-msgstr ""
-
-#: inc/abilities/forms/create-form.php:221
-#: inc/abilities/forms/update-form.php:224
-msgid "Message shown when form is closed."
-msgstr ""
-
-#: inc/abilities/forms/create-form.php:225
-#: inc/abilities/forms/update-form.php:228
-msgid "Enable form scheduling."
-msgstr ""
-
-#: inc/abilities/forms/create-form.php:229
-#: inc/abilities/forms/update-form.php:232
-msgid "Schedule start date (YYYY-MM-DD)."
-msgstr ""
-
-#: inc/abilities/forms/create-form.php:243
-#: inc/abilities/forms/update-form.php:246
-msgid "Custom CSS for the form."
-msgstr ""
-
-#: inc/abilities/forms/create-form.php:249
+#: inc/abilities/forms/create-form.php:116
 msgid "Form publish status."
 msgstr ""
 
-#: inc/abilities/forms/create-form.php:294
+#: inc/abilities/forms/create-form.php:139
+msgid "Every email notification recipient and the redirect after submission, as saved. Show these to the user."
+msgstr ""
+
+#: inc/abilities/forms/create-form.php:165
 msgid "Form title is required."
 msgstr ""
 
-#: inc/abilities/forms/create-form.php:302
+#: inc/abilities/forms/create-form.php:173
 msgid "At least one form field is required."
 msgstr ""
 
-#: inc/abilities/forms/create-form.php:330
+#: inc/abilities/forms/create-form.php:187
 msgid "Failed to generate form fields from the provided data."
 msgstr ""
 
-#: inc/abilities/forms/create-form.php:387
+#: inc/abilities/forms/create-form.php:246
 msgid "Failed to create the form."
 msgstr ""
 
-#: inc/abilities/forms/delete-form.php:33
+#: inc/abilities/forms/delete-form.php:35
 msgid "Delete SureForms Form"
 msgstr ""
 
-#: inc/abilities/forms/delete-form.php:34
+#: inc/abilities/forms/delete-form.php:36
 msgid "Move a SureForms form to trash. When force is true, the form and all its metadata are permanently deleted — this cannot be undone."
 msgstr ""
 
-#: inc/abilities/forms/delete-form.php:63
+#: inc/abilities/forms/delete-form.php:79
 msgid "The ID of the form to delete."
 msgstr ""
 
-#: inc/abilities/forms/delete-form.php:67
+#: inc/abilities/forms/delete-form.php:83
 msgid "If true, permanently deletes the form. Otherwise moves to trash."
 msgstr ""
 
-#: inc/abilities/forms/delete-form.php:103
-#: inc/abilities/forms/get-form-stats.php:113
-#: inc/abilities/forms/get-form.php:110
-#: inc/abilities/forms/get-shortcode.php:95
-#: inc/abilities/forms/update-form.php:291
+#: inc/abilities/forms/delete-form.php:119
+#: inc/abilities/forms/get-form-stats.php:129
+#: inc/abilities/forms/get-form.php:158
+#: inc/abilities/forms/get-shortcode.php:111
+#: inc/abilities/forms/update-form.php:182
 msgid "Form not found."
 msgstr ""
 
-#: inc/abilities/forms/delete-form.php:119
+#: inc/abilities/forms/delete-form.php:135
 msgid "Failed to delete the form."
 msgstr ""
 
-#: inc/abilities/forms/duplicate-form.php:34
+#: inc/abilities/forms/duplicate-form.php:36
 msgid "Duplicate SureForms Form"
 msgstr ""
 
-#: inc/abilities/forms/duplicate-form.php:35
+#: inc/abilities/forms/duplicate-form.php:37
 msgid "Duplicate an existing SureForms form with all its fields, metadata, and settings. The new form is created as a draft."
 msgstr ""
 
-#: inc/abilities/forms/duplicate-form.php:68
+#: inc/abilities/forms/duplicate-form.php:84
 msgid "The ID of the form to duplicate."
 msgstr ""
 
-#: inc/abilities/forms/duplicate-form.php:72
+#: inc/abilities/forms/duplicate-form.php:88
 msgid "Suffix to append to the duplicated form title."
 msgstr ""
 
-#: inc/abilities/forms/form-field-schema.php:63
+#: inc/abilities/forms/form-field-schema.php:118
 msgid "Field label. e.g. First Name"
 msgstr ""
 
-#: inc/abilities/forms/form-field-schema.php:67
+#: inc/abilities/forms/form-field-schema.php:122
 msgid "Whether the field is required."
 msgstr ""
 
-#: inc/abilities/forms/form-field-schema.php:71
+#: inc/abilities/forms/form-field-schema.php:126
 msgid "The field type."
 msgstr ""
 
-#: inc/abilities/forms/form-field-schema.php:76
+#: inc/abilities/forms/form-field-schema.php:131
 msgid "Help text describing the field."
 msgstr ""
 
-#: inc/abilities/forms/form-field-schema.php:80
+#: inc/abilities/forms/form-field-schema.php:135
 msgid "Default value for the field."
 msgstr ""
 
-#: inc/abilities/forms/form-field-schema.php:84
+#: inc/abilities/forms/form-field-schema.php:139
 msgid "Options for dropdown or multi-choice fields."
 msgstr ""
 
-#: inc/abilities/forms/form-field-schema.php:92
+#: inc/abilities/forms/form-field-schema.php:145
+msgid "Option text."
+msgstr ""
+
+#: inc/abilities/forms/form-field-schema.php:149
+msgid "Same as label; send either one."
+msgstr ""
+
+#: inc/abilities/forms/form-field-schema.php:153
 msgid "Text shown under the option. Multiple Choice only; Dropdown ignores it."
 msgstr ""
 
-#: inc/abilities/forms/form-field-schema.php:99
+#: inc/abilities/forms/form-field-schema.php:160
 msgid "Allow only single selection in multi-choice field."
 msgstr ""
 
-#: inc/abilities/forms/form-field-schema.php:103
+#: inc/abilities/forms/form-field-schema.php:164
 msgid "Whether the field value must be unique."
 msgstr ""
 
-#: inc/abilities/forms/form-field-schema.php:107
+#: inc/abilities/forms/form-field-schema.php:168
 msgid "Maximum character length."
 msgstr ""
 
-#: inc/abilities/forms/form-field-schema.php:112
+#: inc/abilities/forms/form-field-schema.php:173
 msgid "Placeholder text shown inside the empty input/textarea or as the empty first option in a dropdown."
 msgstr ""
 
-#: inc/abilities/forms/form-field-schema.php:116
+#: inc/abilities/forms/form-field-schema.php:177
 msgid "Additional CSS class(es) for the field wrapper. Space-separate multiple classes, e.g. \"vk-0 highlight\"."
 msgstr ""
 
-#: inc/abilities/forms/get-form-stats.php:34
+#: inc/abilities/forms/form-field-schema.php:181
+msgid "Width of the field in percent. Fields share a row while their widths add up to 100 or less, e.g. two fields of 50."
+msgstr ""
+
+#: inc/abilities/forms/form-field-schema.php:186
+msgid "Unique field slug, lowercase with hyphens, e.g. \"customer-email\". Other fields refer to this field by its slug."
+msgstr ""
+
+#: inc/abilities/forms/form-field-schema.php:203
+msgid "Payment field only. Charge once, as a recurring subscription, or let the user choose between both."
+msgstr ""
+
+#: inc/abilities/forms/form-field-schema.php:208
+msgid "Payment field only. \"fixed\" charges fixedAmount; \"variable\" charges the value of the number field in variableAmountField, so the user can enter their own amount through that field."
+msgstr ""
+
+#: inc/abilities/forms/form-field-schema.php:211
+msgid "Payment field only. Amount in major currency units, e.g. 49.99."
+msgstr ""
+
+#: inc/abilities/forms/form-field-schema.php:212
+msgid "Payment field only. Lowest amount accepted when amountType is \"variable\"."
+msgstr ""
+
+#: inc/abilities/forms/form-field-schema.php:215
+msgid "Payment field only. Slug of the number field whose value is charged when amountType is \"variable\"."
+msgstr ""
+
+#: inc/abilities/forms/form-field-schema.php:219
+msgid "Payment field only. Slug of the field holding the customer name."
+msgstr ""
+
+#: inc/abilities/forms/form-field-schema.php:223
+msgid "Payment field only. Slug of the email field holding the customer email. Required for subscriptions."
+msgstr ""
+
+#: inc/abilities/forms/form-field-schema.php:227
+msgid "Payment field only. Plan for \"subscription\" and \"both\" payment types."
+msgstr ""
+
+#: inc/abilities/forms/form-field-schema.php:236
+msgid "Number of payments, or \"ongoing\" until cancelled."
+msgstr ""
+
+#: inc/abilities/forms/form-field-schema.php:242
+msgid "Payment type \"both\" only. Label of the one-time choice."
+msgstr ""
+
+#: inc/abilities/forms/form-field-schema.php:246
+msgid "Payment type \"both\" only. Label of the subscription choice."
+msgstr ""
+
+#: inc/abilities/forms/form-field-schema.php:250
+msgid "Payment type \"both\" only. Choice selected by default."
+msgstr ""
+
+#: inc/abilities/forms/form-field-schema.php:255
+msgid "Payment type \"both\" only. amountType of the one-time choice."
+msgstr ""
+
+#: inc/abilities/forms/form-field-schema.php:258
+msgid "Payment type \"both\" only. fixedAmount of the one-time choice."
+msgstr ""
+
+#: inc/abilities/forms/form-field-schema.php:259
+msgid "Payment type \"both\" only. minimumAmount of the one-time choice."
+msgstr ""
+
+#: inc/abilities/forms/form-field-schema.php:262
+msgid "Payment type \"both\" only. variableAmountField of the one-time choice."
+msgstr ""
+
+#: inc/abilities/forms/form-field-schema.php:266
+msgid "Payment type \"both\" only. amountType of the subscription choice."
+msgstr ""
+
+#: inc/abilities/forms/form-field-schema.php:269
+msgid "Payment type \"both\" only. fixedAmount of the subscription choice."
+msgstr ""
+
+#: inc/abilities/forms/form-field-schema.php:270
+msgid "Payment type \"both\" only. minimumAmount of the subscription choice."
+msgstr ""
+
+#: inc/abilities/forms/form-field-schema.php:273
+msgid "Payment type \"both\" only. variableAmountField of the subscription choice."
+msgstr ""
+
+#: inc/abilities/forms/form-metadata.php:62
+msgid "Enable or disable the notification."
+msgstr ""
+
+#: inc/abilities/forms/form-metadata.php:66
+msgid "Notification name."
+msgstr ""
+
+#: inc/abilities/forms/form-metadata.php:70
+msgid "Recipient email. Supports smart tags like {admin_email}."
+msgstr ""
+
+#: inc/abilities/forms/form-metadata.php:75
+msgid "Sender name. Supports smart tags like {site_title}."
+msgstr ""
+
+#: inc/abilities/forms/form-metadata.php:82
+msgid "Email subject. Supports smart tags like {form_title}."
+msgstr ""
+
+#: inc/abilities/forms/form-metadata.php:86
+msgid "Email body. Supports smart tags like {all_data}."
+msgstr ""
+
+#: inc/abilities/forms/form-metadata.php:96
+msgid "Message displayed after successful submission when the confirmation type is \"same page\"."
+msgstr ""
+
+#: inc/abilities/forms/form-metadata.php:100
+msgid "What happens after submission: show a message on the same page, or redirect to a page on this site or to a custom URL."
+msgstr ""
+
+#: inc/abilities/forms/form-metadata.php:105
+msgid "URL of the page on this site to redirect to when the confirmation type is \"different page\"."
+msgstr ""
+
+#: inc/abilities/forms/form-metadata.php:109
+msgid "URL to redirect to when the confirmation type is \"custom url\"."
+msgstr ""
+
+#: inc/abilities/forms/form-metadata.php:113
+msgid "After a \"same page\" submission, hide the form or reset it for another submission."
+msgstr ""
+
+#: inc/abilities/forms/form-metadata.php:125
+msgid "Delete entries after autoDeleteEntriesDays days. Needs that number to be set."
+msgstr ""
+
+#: inc/abilities/forms/form-metadata.php:129
+msgid "Days to keep entries, 1 or more."
+msgstr ""
+
+#: inc/abilities/forms/form-metadata.php:157
+msgid "Form styling settings including colors and spacing."
+msgstr ""
+
+#: inc/abilities/forms/form-metadata.php:161
+msgid "Primary/accent color as hex (e.g. #111C44)."
+msgstr ""
+
+#: inc/abilities/forms/form-metadata.php:165
+msgid "Text color as hex (e.g. #1E1E1E)."
+msgstr ""
+
+#: inc/abilities/forms/form-metadata.php:169
+msgid "Text color on primary backgrounds as hex (e.g. #FFFFFF)."
+msgstr ""
+
+#: inc/abilities/forms/form-metadata.php:173
+msgid "Spacing between fields."
+msgstr ""
+
+#: inc/abilities/forms/form-metadata.php:178
+msgid "When true, SureForms does not enqueue its default frontend styles for this form, so the active theme styling applies instead."
+msgstr ""
+
+#: inc/abilities/forms/form-metadata.php:184
+msgid "Email notification settings for the first notification. Merges with existing."
+msgstr ""
+
+#. translators: %d: maximum number of email notifications on a form.
+#: inc/abilities/forms/form-metadata.php:191
+msgid "Add, edit, or delete email notifications. An item with the `id` of an existing notification (from get-form) edits it, or deletes it when `delete` is true. An item without a known `id` adds a new notification, up to %d per form."
+msgstr ""
+
+#: inc/abilities/forms/form-metadata.php:202
+msgid "ID of an existing notification to edit or delete."
+msgstr ""
+
+#: inc/abilities/forms/form-metadata.php:206
+msgid "Delete the notification with this id."
+msgstr ""
+
+#: inc/abilities/forms/form-metadata.php:215
+msgid "Form submission restrictions and scheduling."
+msgstr ""
+
+#: inc/abilities/forms/form-metadata.php:219
+msgid "Enable entry limit restriction."
+msgstr ""
+
+#: inc/abilities/forms/form-metadata.php:223
+msgid "Maximum number of entries allowed (0 = unlimited)."
+msgstr ""
+
+#: inc/abilities/forms/form-metadata.php:227
+msgid "Expiry date (YYYY-MM-DD)."
+msgstr ""
+
+#: inc/abilities/forms/form-metadata.php:237
+msgid "Message shown when form is closed."
+msgstr ""
+
+#: inc/abilities/forms/form-metadata.php:241
+msgid "Enable form scheduling."
+msgstr ""
+
+#: inc/abilities/forms/form-metadata.php:245
+msgid "Schedule start date (YYYY-MM-DD)."
+msgstr ""
+
+#: inc/abilities/forms/form-metadata.php:259
+msgid "Custom CSS for the form."
+msgstr ""
+
+#: inc/abilities/forms/form-metadata.php:263
+msgid "CAPTCHA shown on the form. All but \"none\" need their site key and secret key saved in the \"security\" global settings first."
+msgstr ""
+
+#: inc/abilities/forms/form-metadata.php:710
+msgid "Auto-delete needs autoDeleteEntriesDays of 1 or more."
+msgstr ""
+
+#. translators: %s: spam protection type, such as "turnstile"
+#: inc/abilities/forms/form-metadata.php:715
+msgid "The site key and secret key of \"%s\" are not both saved, so the spam protection of this form was not changed. They are added under SureForms > Settings > Spam Protection."
+msgstr ""
+
+#: inc/abilities/forms/get-form-stats.php:36
 msgid "Get Form Statistics"
 msgstr ""
 
-#: inc/abilities/forms/get-form-stats.php:35
+#: inc/abilities/forms/get-form-stats.php:37
 msgid "Get submission statistics for a specific SureForms form or all forms. Returns total entries, unread, read, and trash counts."
 msgstr ""
 
-#: inc/abilities/forms/get-form-stats.php:66
+#: inc/abilities/forms/get-form-stats.php:82
 msgid "The ID of the form to get stats for. Use 0 or omit for all forms."
 msgstr ""
 
-#: inc/abilities/forms/get-form.php:34
+#: inc/abilities/forms/get-form.php:60
 msgid "Get SureForms Form Details"
 msgstr ""
 
-#: inc/abilities/forms/get-form.php:35
-msgid "Retrieve detailed information about a specific SureForms form including its fields, settings, and shortcode."
+#: inc/abilities/forms/get-form.php:61
+msgid "Retrieve detailed information about a specific SureForms form including its fields, settings, and shortcode. `formMetaData` holds every form setting (confirmation, email notifications, compliance, scheduling and restrictions, styling, custom CSS) in the same shape update-form accepts, so read it here before changing a setting."
 msgstr ""
 
-#: inc/abilities/forms/get-form.php:62
+#: inc/abilities/forms/get-form.php:105
 msgid "The ID of the form to retrieve."
 msgstr ""
 
-#: inc/abilities/forms/get-shortcode.php:33
+#: inc/abilities/forms/get-form.php:132
+msgid "A field and its settings, named as in the create-form and update-form input, where `type` is `fieldType`."
+msgstr ""
+
+#: inc/abilities/forms/get-form.php:138
+msgid "All form settings in the shape of the update-form `formMetaData` input. Each email notification carries the `id` that update-form uses to edit or delete it."
+msgstr ""
+
+#: inc/abilities/forms/get-shortcode.php:35
 msgid "Get Form Shortcode"
 msgstr ""
 
-#: inc/abilities/forms/get-shortcode.php:34
+#: inc/abilities/forms/get-shortcode.php:36
 msgid "Get the shortcode and block markup needed to embed a SureForms form on any page or post."
 msgstr ""
 
-#: inc/abilities/forms/get-shortcode.php:61
+#: inc/abilities/forms/get-shortcode.php:77
 msgid "The ID of the form to get the shortcode for."
 msgstr ""
 
-#: inc/abilities/forms/list-forms.php:34
+#: inc/abilities/forms/list-forms.php:36
 msgid "List SureForms Forms"
 msgstr ""
 
-#: inc/abilities/forms/list-forms.php:35
+#: inc/abilities/forms/list-forms.php:37
 msgid "Retrieve a list of SureForms forms with optional filtering by status, search query, and pagination."
 msgstr ""
 
-#: inc/abilities/forms/list-forms.php:62
+#: inc/abilities/forms/list-forms.php:80
 msgid "Filter by form status. Defaults to \"publish\"."
 msgstr ""
 
-#: inc/abilities/forms/list-forms.php:68
+#: inc/abilities/forms/list-forms.php:86
 msgid "Search forms by title."
 msgstr ""
 
-#: inc/abilities/forms/list-forms.php:72
+#: inc/abilities/forms/list-forms.php:90
 msgid "Number of forms per page. Defaults to 10."
 msgstr ""
 
-#: inc/abilities/forms/list-forms.php:79
+#: inc/abilities/forms/list-forms.php:97
 msgid "Page number for pagination. Defaults to 1."
 msgstr ""
 
-#: inc/abilities/forms/update-form.php:39
+#: inc/abilities/forms/update-form.php:40
 msgid "Update SureForms Form"
 msgstr ""
 
-#: inc/abilities/forms/update-form.php:40
-msgid "Update an existing SureForms form title, status (publish/draft/private/trash), fields, and/or metadata settings. Use status \"trash\" to trash a form, or change from \"trash\" to another status to restore it. Providing formFields replaces all existing fields."
-msgstr ""
-
-#: inc/abilities/forms/update-form.php:75
-msgid "The ID of the form to update."
-msgstr ""
-
-#: inc/abilities/forms/update-form.php:79
-msgid "New title for the form."
-msgstr ""
-
-#: inc/abilities/forms/update-form.php:83
-msgid "New status for the form."
-msgstr ""
-
-#: inc/abilities/forms/update-form.php:88
-msgid "Array of form field definitions. Providing this replaces all existing fields."
+#: inc/abilities/forms/update-form.php:41
+msgid "Update an existing SureForms form title, status (publish/draft/private/trash), fields, and/or metadata settings. Use status \"trash\" to trash a form (requires Delete Abilities to be enabled), or change from \"trash\" to another status to restore it. To change existing fields use updateFields, which leaves the rest of the form as it is. Providing formFields replaces all existing fields."
 msgstr ""
 
 #: inc/abilities/forms/update-form.php:97
-msgid "Optional form metadata including confirmation, compliance, and styling settings. Same schema as create-form."
+msgid "The ID of the form to update."
 msgstr ""
 
-#: inc/abilities/settings/get-global-settings.php:45
+#: inc/abilities/forms/update-form.php:101
+msgid "New title for the form."
+msgstr ""
+
+#: inc/abilities/forms/update-form.php:105
+msgid "New status for the form."
+msgstr ""
+
+#: inc/abilities/forms/update-form.php:110
+msgid "Array of form field definitions. Providing this replaces all existing fields, so use it to add, remove or reorder fields, and updateFields to change them. A field that keeps its type and slug also keeps the settings that have no property here. Headings, images and other blocks between the fields are removed, so warn the user when the form has them."
+msgstr ""
+
+#: inc/abilities/forms/update-form.php:119
+msgid "Changes to existing fields. Each item names a field by its slug from get-form and holds only the properties to change, named as in formFields, e.g. {\"slug\":\"email\",\"required\":true,\"fieldWidth\":50}. Everything else in the form stays as it is. A field's slug and fieldType cannot be changed. Cannot be sent together with formFields."
+msgstr ""
+
+#: inc/abilities/forms/update-form.php:125
+msgid "Slug of the field to change."
+msgstr ""
+
+#: inc/abilities/forms/update-form.php:134
+msgid "Optional form metadata including confirmation, compliance, spam protection, and styling settings. Same schema as create-form."
+msgstr ""
+
+#: inc/abilities/forms/update-form.php:162
+msgid "When formMetaData was given: every email notification recipient and the redirect after submission, as saved. Show these to the user."
+msgstr ""
+
+#: inc/abilities/forms/update-form.php:203
+msgid "Send either formFields or updateFields, not both."
+msgstr ""
+
+#. translators: 1: field slug, 2: list of field slugs
+#: inc/abilities/forms/update-form.php:380
+msgid "The form has no field with the slug \"%1$s\". Its fields are: %2$s."
+msgstr ""
+
+#. translators: %s: field slug
+#: inc/abilities/forms/update-form.php:384
+msgid "More than one field has the slug \"%s\", so it does not say which to change."
+msgstr ""
+
+#. translators: %s: field slug
+#: inc/abilities/forms/update-form.php:388
+msgid "The field \"%s\" is listed more than once. Send all of its changes in one item."
+msgstr ""
+
+#. translators: %s: field slug
+#: inc/abilities/forms/update-form.php:398
+msgid "The type of \"%s\" cannot be changed. Replace the field through formFields instead."
+msgstr ""
+
+#. translators: 1: property name, 2: field slug
+#: inc/abilities/forms/update-form.php:405
+msgid "\"%1$s\", sent for \"%2$s\", is not a field property."
+msgstr ""
+
+#. translators: %s: field slug
+#: inc/abilities/forms/update-form.php:423
+msgid "The field \"%s\" can only be changed in the form editor."
+msgstr ""
+
+#. translators: %s: field slug
+#: inc/abilities/forms/update-form.php:430
+msgid "The fieldOptions of \"%s\" cannot be used: a dropdown or multi-choice field needs options, each with a label."
+msgstr ""
+
+#: inc/abilities/settings/get-global-settings.php:47
 msgid "Get Global Settings"
 msgstr ""
 
-#: inc/abilities/settings/get-global-settings.php:46
+#: inc/abilities/settings/get-global-settings.php:48
 msgid "Retrieve SureForms global settings. Optionally filter by category: general, validation-messages, email-summary, security."
 msgstr ""
 
-#: inc/abilities/settings/get-global-settings.php:77
+#: inc/abilities/settings/get-global-settings.php:93
 msgid "Setting categories to retrieve. Omit for all categories."
 msgstr ""
 
-#: inc/abilities/settings/get-global-settings.php:203
-#: inc/global-settings/email-summary.php:571
+#: inc/abilities/settings/get-global-settings.php:219
+#: inc/global-settings/email-summary.php:591
 #: inc/global-settings/global-settings.php:274
-#: inc/global-settings/global-settings.php:740
+#: inc/global-settings/global-settings.php:747
 #: assets/build/settings.js:172
 msgid "Monday"
 msgstr ""
 
-#: inc/abilities/settings/update-global-settings.php:112
+#: inc/abilities/settings/update-global-settings.php:114
 msgid "Update Global Settings"
 msgstr ""
 
-#: inc/abilities/settings/update-global-settings.php:113
+#: inc/abilities/settings/update-global-settings.php:115
 msgid "Update SureForms global settings for a specific category: general, validation-messages, email-summary, or security."
 msgstr ""
 
-#: inc/abilities/settings/update-global-settings.php:146
+#: inc/abilities/settings/update-global-settings.php:162
 msgid "The settings category to update."
 msgstr ""
 
-#: inc/abilities/settings/update-global-settings.php:151
+#: inc/abilities/settings/update-global-settings.php:167
 msgid "Key-value pairs of settings to update."
 msgstr ""
 
-#: inc/abilities/settings/update-global-settings.php:187
+#: inc/abilities/settings/update-global-settings.php:203
 msgid "Settings category is required."
 msgstr ""
 
-#: inc/abilities/settings/update-global-settings.php:195
+#: inc/abilities/settings/update-global-settings.php:211
 msgid "Settings data is required."
 msgstr ""
 
-#: inc/abilities/settings/update-global-settings.php:206
+#: inc/abilities/settings/update-global-settings.php:222
 msgid "No valid settings keys provided for this category."
 msgstr ""
 
-#: inc/abilities/settings/update-global-settings.php:232
+#: inc/abilities/settings/update-global-settings.php:258
 msgid "Invalid settings category."
 msgstr ""
 
@@ -1306,13 +1480,12 @@ msgid "OttoKit is not configured properly."
 msgstr ""
 
 #: inc/admin-ajax.php:279
-#: inc/form-submit.php:1419
+#: inc/form-submit.php:1426
 msgid "Invalid form ID."
 msgstr ""
 
 #. Translators: %s: Form ID.
 #: inc/admin-ajax.php:283
-#, php-format
 msgid "SureForms id: %s"
 msgstr ""
 
@@ -1412,8 +1585,8 @@ msgid "You are not allowed to perform this action."
 msgstr ""
 
 #: inc/admin/editor-nudge.php:237
-#: inc/helper.php:2400
-#: inc/helper.php:2408
+#: inc/helper.php:2424
+#: inc/helper.php:2432
 msgid "Invalid security token."
 msgstr ""
 
@@ -1426,27 +1599,27 @@ msgstr ""
 msgid "You cannot edit this post."
 msgstr ""
 
-#: inc/admin/html-form-detector.php:187
+#: inc/admin/html-form-detector.php:213
 msgid "Array of fields produced by the editor-side parser."
 msgstr ""
 
-#: inc/admin/html-form-detector.php:204
+#: inc/admin/html-form-detector.php:230
 msgid "Raw HTML of the source <form>. Required when parser confidence is low so we can hand the markup to the AI middleware."
 msgstr ""
 
-#: inc/admin/html-form-detector.php:215
+#: inc/admin/html-form-detector.php:241
 msgid "Best-effort styling descriptor (hex colors) extracted from inline styles on the source <form>."
 msgstr ""
 
-#: inc/admin/html-form-detector.php:252
+#: inc/admin/html-form-detector.php:278
 msgid "You are not allowed to convert HTML forms."
 msgstr ""
 
-#: inc/admin/html-form-detector.php:268
+#: inc/admin/html-form-detector.php:294
 #: inc/form-submit.php:274
 #: inc/form-submit.php:589
 #: inc/form-submit.php:639
-#: inc/form-submit.php:1415
+#: inc/form-submit.php:1422
 #: inc/migrator/bootstrap.php:379
 #: inc/payments/front-end.php:80
 #: inc/payments/front-end.php:273
@@ -1469,25 +1642,26 @@ msgstr ""
 msgid "Security verification failed. Please refresh the page and try again."
 msgstr ""
 
-#: inc/admin/html-form-detector.php:283
+#: inc/admin/html-form-detector.php:309
 #: assets/build/htmlFormDetector.js:2
 msgid "Converted form"
 msgstr ""
 
-#: inc/admin/html-form-detector.php:293
+#: inc/admin/html-form-detector.php:319
 msgid "The HTML form is too large to convert. Please simplify the markup or build the form manually."
 msgstr ""
 
-#: inc/admin/html-form-detector.php:309
+#: inc/admin/html-form-detector.php:335
+#: inc/admin/html-form-detector.php:698
 msgid "No fields could be derived from the supplied form."
 msgstr ""
 
-#: inc/admin/html-form-detector.php:718
+#: inc/admin/html-form-detector.php:725
 msgid "The SureForms AI service could not process this form. Try again or build the form manually."
 msgstr ""
 
-#: inc/admin/html-form-detector.php:731
-#: inc/admin/html-form-detector.php:744
+#: inc/admin/html-form-detector.php:738
+#: inc/admin/html-form-detector.php:751
 msgid "The SureForms AI service returned an unusable response. Try again or build the form manually."
 msgstr ""
 
@@ -1497,11 +1671,11 @@ msgstr ""
 #: inc/background-process.php:113
 #: inc/create-new-form.php:103
 #: inc/duplicate-form.php:196
-#: inc/export.php:126
-#: inc/export.php:184
+#: inc/export.php:135
+#: inc/export.php:193
 #: inc/forms-data.php:108
 #: inc/global-settings/global-settings.php:90
-#: inc/global-settings/global-settings.php:666
+#: inc/global-settings/global-settings.php:673
 #: inc/rest-api.php:223
 msgid "Nonce verification failed."
 msgstr ""
@@ -1551,95 +1725,95 @@ msgid "The prompt is too long. Please shorten it and try again."
 msgstr ""
 
 #: inc/ai-form-builder/ai-form-builder.php:80
-#: inc/ai-form-builder/ai-form-builder.php:99
-#: inc/ai-form-builder/ai-helper.php:412
+#: inc/ai-form-builder/ai-form-builder.php:98
+#: inc/ai-form-builder/ai-helper.php:429
 msgid "The SureForms AI Middleware encountered an error."
 msgstr ""
 
-#: inc/ai-form-builder/ai-form-builder.php:109
-#: inc/ai-form-builder/ai-helper.php:207
+#: inc/ai-form-builder/ai-form-builder.php:108
+#: inc/ai-form-builder/ai-helper.php:227
 msgid "Please reconnect your SureForms account to keep using AI. Your remaining AI credits carry over."
 msgstr ""
 
-#: inc/ai-form-builder/ai-form-builder.php:118
+#: inc/ai-form-builder/ai-form-builder.php:117
 msgid "The AI did not return a form. Please refine your prompt and try again."
 msgstr ""
 
-#: inc/ai-form-builder/ai-form-builder.php:126
+#: inc/ai-form-builder/ai-form-builder.php:125
 msgid "The AI response is missing a form title. Please try again."
 msgstr ""
 
-#: inc/ai-form-builder/ai-form-builder.php:137
+#: inc/ai-form-builder/ai-form-builder.php:136
 #: inc/ai-form-builder/field-mapping.php:95
 msgid "The AI was unable to generate form fields. Please try again."
 msgstr ""
 
-#: inc/ai-form-builder/ai-helper.php:93
+#: inc/ai-form-builder/ai-helper.php:113
 msgid "Unable to get usage response."
 msgstr ""
 
-#: inc/ai-form-builder/ai-helper.php:157
+#: inc/ai-form-builder/ai-helper.php:177
 msgid "The SureForms API server encountered an error."
 msgstr ""
 
-#: inc/ai-form-builder/ai-helper.php:179
-#: inc/ai-form-builder/ai-helper.php:215
+#: inc/ai-form-builder/ai-helper.php:199
+#: inc/ai-form-builder/ai-helper.php:235
 msgid "An unknown error occurred."
 msgstr ""
 
-#: inc/ai-form-builder/ai-helper.php:186
+#: inc/ai-form-builder/ai-helper.php:206
 msgid "HTTP Request Failed"
 msgstr ""
 
-#: inc/ai-form-builder/ai-helper.php:187
+#: inc/ai-form-builder/ai-helper.php:207
 msgid "Unable to connect to SureForms API. Please check your connection."
 msgstr ""
 
-#: inc/ai-form-builder/ai-helper.php:190
+#: inc/ai-form-builder/ai-helper.php:210
 msgid "License Verification Failed"
 msgstr ""
 
-#: inc/ai-form-builder/ai-helper.php:191
+#: inc/ai-form-builder/ai-helper.php:211
 msgid "Unable to verify license. Please check your license key."
 msgstr ""
 
-#: inc/ai-form-builder/ai-helper.php:194
+#: inc/ai-form-builder/ai-helper.php:214
 msgid "User Verification Failed"
 msgstr ""
 
-#: inc/ai-form-builder/ai-helper.php:195
+#: inc/ai-form-builder/ai-helper.php:215
 msgid "An error occurred while trying to verify your email. Please check your email you have used to log in or sign up on billing.sureforms.com."
 msgstr ""
 
-#: inc/ai-form-builder/ai-helper.php:198
+#: inc/ai-form-builder/ai-helper.php:218
 msgid "Referer Mismatch"
 msgstr ""
 
-#: inc/ai-form-builder/ai-helper.php:199
+#: inc/ai-form-builder/ai-helper.php:219
 msgid "Unable to verify referer. Please check your referer."
 msgstr ""
 
-#: inc/ai-form-builder/ai-helper.php:202
+#: inc/ai-form-builder/ai-helper.php:222
 msgid "Invalid Website URL"
 msgstr ""
 
-#: inc/ai-form-builder/ai-helper.php:203
+#: inc/ai-form-builder/ai-helper.php:223
 msgid "AI Form Builder does not work on localhost. Please try on a live website."
 msgstr ""
 
-#: inc/ai-form-builder/ai-helper.php:206
+#: inc/ai-form-builder/ai-helper.php:226
 msgid "Reconnect Your Account"
 msgstr ""
 
-#: inc/ai-form-builder/ai-helper.php:210
+#: inc/ai-form-builder/ai-helper.php:230
 msgid "Domain Verification Failed"
 msgstr ""
 
-#: inc/ai-form-builder/ai-helper.php:211
+#: inc/ai-form-builder/ai-helper.php:231
 msgid "Domain Verification Failed on current site. Please try again on another website."
 msgstr ""
 
-#: inc/ai-form-builder/ai-helper.php:214
+#: inc/ai-form-builder/ai-helper.php:234
 msgid "Unknown Error"
 msgstr ""
 
@@ -1659,34 +1833,34 @@ msgstr ""
 msgid "The AI returned a malformed form field. Please try again."
 msgstr ""
 
-#: inc/ai-form-builder/field-mapping.php:636
+#: inc/ai-form-builder/field-mapping.php:635
 msgid "Text Field"
 msgstr ""
 
-#: inc/ai-form-builder/field-mapping.php:748
+#: inc/ai-form-builder/field-mapping.php:740
 msgid "Address Line 1"
 msgstr ""
 
-#: inc/ai-form-builder/field-mapping.php:749
+#: inc/ai-form-builder/field-mapping.php:741
 msgid "Address Line 2"
 msgstr ""
 
-#: inc/ai-form-builder/field-mapping.php:750
+#: inc/ai-form-builder/field-mapping.php:742
 #: inc/form-templates/catalog/accounts.php:270
 #: modules/gutenberg/icons/icons-v6-0.php:4355
 #: assets/build/blocks.js:172
 msgid "City"
 msgstr ""
 
-#: inc/ai-form-builder/field-mapping.php:751
+#: inc/ai-form-builder/field-mapping.php:743
 msgid "State"
 msgstr ""
 
-#: inc/ai-form-builder/field-mapping.php:752
+#: inc/ai-form-builder/field-mapping.php:744
 msgid "Postal Code"
 msgstr ""
 
-#: inc/ai-form-builder/field-mapping.php:753
+#: inc/ai-form-builder/field-mapping.php:745
 #: assets/build/blocks.js:172
 msgid "Country"
 msgstr ""
@@ -1705,42 +1879,42 @@ msgid "Something went wrong. We have logged the error for further investigation"
 msgstr ""
 
 #: inc/blocks/sform/block.php:42
+#: inc/generate-form-markup.php:424
 #: inc/page-builders/bricks/elements/form-widget.php:515
 #: inc/page-builders/elementor/form-widget.php:827
-#: inc/post-types.php:1389
+#: inc/post-types.php:1396
 #: assets/build/blocks.js:172
 msgid "This form has been deleted or is unavailable."
 msgstr ""
 
-#: inc/compatibility/multilingual/providers/wpml-provider.php:233
+#: inc/compatibility/multilingual/providers/wpml-provider.php:275
 msgid "Language Switcher"
 msgstr ""
 
-#: inc/compatibility/multilingual/string-collector.php:121
+#: inc/compatibility/multilingual/string-collector.php:125
 msgid "SureForms Forms"
 msgstr ""
 
-#: inc/compatibility/multilingual/string-collector.php:236
+#: inc/compatibility/multilingual/string-collector.php:255
 msgid "Form title"
 msgstr ""
 
-#: inc/compatibility/multilingual/string-collector.php:245
+#: inc/compatibility/multilingual/string-collector.php:264
 msgid "Submit button text"
 msgstr ""
 
 #. translators: %d is the confirmation number.
-#: inc/compatibility/multilingual/string-collector.php:265
+#: inc/compatibility/multilingual/string-collector.php:284
 msgid "Confirmations"
 msgstr ""
 
 #. translators: %d is the confirmation number.
-#: inc/compatibility/multilingual/string-collector.php:265
-#, php-format
+#: inc/compatibility/multilingual/string-collector.php:284
 msgid "Confirmation #%d"
 msgstr ""
 
 #. translators: %d is the confirmation number.
-#: inc/compatibility/multilingual/string-collector.php:265
+#: inc/compatibility/multilingual/string-collector.php:284
 #: inc/form-templates/catalog/contact.php:48
 #: modules/gutenberg/icons/icons-v6-2.php:1684
 #: assets/build/dashboard.js:172
@@ -1749,7 +1923,7 @@ msgstr ""
 msgid "Message"
 msgstr ""
 
-#: inc/compatibility/multilingual/string-collector.php:290
+#: inc/compatibility/multilingual/string-collector.php:309
 #: inc/form-templates/catalog/contact.php:47
 #: inc/form-templates/catalog/support.php:46
 #: assets/build/dashboard.js:172
@@ -1759,30 +1933,29 @@ msgstr ""
 msgid "Subject"
 msgstr ""
 
-#: inc/compatibility/multilingual/string-collector.php:291
+#: inc/compatibility/multilingual/string-collector.php:310
 msgid "Message body"
 msgstr ""
 
-#: inc/compatibility/multilingual/string-collector.php:292
+#: inc/compatibility/multilingual/string-collector.php:311
 msgid "\"From\" name"
 msgstr ""
 
 #. translators: %d is the notification number.
-#: inc/compatibility/multilingual/string-collector.php:295
+#: inc/compatibility/multilingual/string-collector.php:314
 msgid "Notifications"
 msgstr ""
 
 #. translators: %d is the notification number.
-#: inc/compatibility/multilingual/string-collector.php:295
-#, php-format
+#: inc/compatibility/multilingual/string-collector.php:314
 msgid "Notification #%d"
 msgstr ""
 
-#: inc/compatibility/multilingual/string-collector.php:319
+#: inc/compatibility/multilingual/string-collector.php:338
 msgid "Form restriction message"
 msgstr ""
 
-#: inc/compatibility/multilingual/string-collector.php:459
+#: inc/compatibility/multilingual/string-collector.php:487
 #: inc/page-builders/bricks/elements/form-widget.php:115
 #: inc/page-builders/elementor/form-widget.php:751
 #: assets/build/blocks.js:172
@@ -1790,81 +1963,109 @@ msgstr ""
 msgid "Fields"
 msgstr ""
 
+#. translators: 1: name of a list setting, e.g. "Rating text". 2: number of the item in the list.
+#: inc/compatibility/multilingual/string-collector.php:506
+msgid "%1$s %2$d"
+msgstr ""
+
 #. translators: %d is the option number.
-#: inc/compatibility/multilingual/string-collector.php:491
-#, php-format
+#: inc/compatibility/multilingual/string-collector.php:536
 msgid "Option %d"
 msgstr ""
 
-#: inc/compatibility/multilingual/string-collector.php:500
+#: inc/compatibility/multilingual/string-collector.php:545
 msgid "description"
 msgstr ""
 
-#: inc/compatibility/multilingual/string-collector.php:582
+#: inc/compatibility/multilingual/string-collector.php:673
 msgid "Label"
 msgstr ""
 
-#: inc/compatibility/multilingual/string-collector.php:583
+#: inc/compatibility/multilingual/string-collector.php:674
 #: assets/build/blocks.js:172
 msgid "Placeholder"
 msgstr ""
 
-#: inc/compatibility/multilingual/string-collector.php:584
+#: inc/compatibility/multilingual/string-collector.php:675
 msgid "Help text"
 msgstr ""
 
-#: inc/compatibility/multilingual/string-collector.php:585
+#: inc/compatibility/multilingual/string-collector.php:676
 #: assets/build/blocks.js:172
 msgid "Error message"
 msgstr ""
 
-#: inc/compatibility/multilingual/string-collector.php:586
+#: inc/compatibility/multilingual/string-collector.php:677
 msgid "Default value"
 msgstr ""
 
-#: inc/compatibility/multilingual/string-collector.php:587
+#: inc/compatibility/multilingual/string-collector.php:678
 msgid "Duplicate message"
 msgstr ""
 
-#: inc/compatibility/multilingual/string-collector.php:588
+#: inc/compatibility/multilingual/string-collector.php:679
 msgid "Confirm label"
 msgstr ""
 
-#: inc/compatibility/multilingual/string-collector.php:589
+#: inc/compatibility/multilingual/string-collector.php:680
 msgid "Prefix"
 msgstr ""
 
-#: inc/compatibility/multilingual/string-collector.php:590
+#: inc/compatibility/multilingual/string-collector.php:681
 msgid "Suffix"
 msgstr ""
 
-#: inc/compatibility/multilingual/string-collector.php:591
+#: inc/compatibility/multilingual/string-collector.php:682
 msgid "Button text"
 msgstr ""
 
-#: inc/compatibility/multilingual/string-collector.php:592
+#: inc/compatibility/multilingual/string-collector.php:683
 msgid "Amount label"
 msgstr ""
 
-#: inc/compatibility/multilingual/string-collector.php:593
+#: inc/compatibility/multilingual/string-collector.php:684
 msgid "Payment description"
 msgstr ""
 
-#: inc/compatibility/multilingual/string-collector.php:594
+#: inc/compatibility/multilingual/string-collector.php:685
 msgid "One-time label"
 msgstr ""
 
-#: inc/compatibility/multilingual/string-collector.php:595
+#: inc/compatibility/multilingual/string-collector.php:686
 msgid "Subscription label"
 msgstr ""
 
-#: inc/compatibility/multilingual/string-translator.php:174
+#: inc/compatibility/multilingual/string-collector.php:687
+msgid "Rating text"
+msgstr ""
+
+#: inc/compatibility/multilingual/string-collector.php:688
+msgid "Thumbs text"
+msgstr ""
+
+#: inc/compatibility/multilingual/string-collector.php:689
+msgid "Low label"
+msgstr ""
+
+#: inc/compatibility/multilingual/string-collector.php:690
+msgid "High label"
+msgstr ""
+
+#: inc/compatibility/multilingual/string-collector.php:691
+msgid "Left label"
+msgstr ""
+
+#: inc/compatibility/multilingual/string-collector.php:692
+msgid "Right label"
+msgstr ""
+
+#: inc/compatibility/multilingual/string-translator.php:179
 #: assets/build/settings.js:172
 #: modules/gutenberg/build/blocks.js:6
 msgid "Text"
 msgstr ""
 
-#: inc/compatibility/multilingual/string-translator.php:175
+#: inc/compatibility/multilingual/string-translator.php:180
 #: inc/fields/email-markup.php:79
 #: inc/form-templates/catalog.php:251
 #: inc/form-templates/catalog/calculators.php:403
@@ -1874,7 +2075,7 @@ msgstr ""
 msgid "Email"
 msgstr ""
 
-#: inc/compatibility/multilingual/string-translator.php:176
+#: inc/compatibility/multilingual/string-translator.php:181
 #: inc/fields/phone-markup.php:79
 #: inc/form-templates/catalog.php:252
 #: inc/form-templates/catalog/support.php:116
@@ -1883,13 +2084,13 @@ msgstr ""
 msgid "Phone"
 msgstr ""
 
-#: inc/compatibility/multilingual/string-translator.php:177
+#: inc/compatibility/multilingual/string-translator.php:182
 #: inc/fields/number-markup.php:112
 #: assets/build/settings.js:172
 msgid "Number"
 msgstr ""
 
-#: inc/compatibility/multilingual/string-translator.php:178
+#: inc/compatibility/multilingual/string-translator.php:183
 #: inc/fields/url-markup.php:38
 #: assets/build/formEditor.js:172
 #: assets/build/settings.js:172
@@ -1897,39 +2098,39 @@ msgstr ""
 msgid "URL"
 msgstr ""
 
-#: inc/compatibility/multilingual/string-translator.php:179
+#: inc/compatibility/multilingual/string-translator.php:184
 #: inc/fields/textarea-markup.php:111
 #: assets/build/settings.js:172
 msgid "Textarea"
 msgstr ""
 
-#: inc/compatibility/multilingual/string-translator.php:180
+#: inc/compatibility/multilingual/string-translator.php:185
 #: inc/fields/address-markup.php:29
 #: assets/build/settings.js:172
 msgid "Address"
 msgstr ""
 
-#: inc/compatibility/multilingual/string-translator.php:181
+#: inc/compatibility/multilingual/string-translator.php:186
 #: inc/fields/dropdown-markup.php:85
 #: assets/build/settings.js:172
 msgid "Dropdown"
 msgstr ""
 
-#: inc/compatibility/multilingual/string-translator.php:182
+#: inc/compatibility/multilingual/string-translator.php:187
 msgid "Multiple Choice"
 msgstr ""
 
-#: inc/compatibility/multilingual/string-translator.php:183
+#: inc/compatibility/multilingual/string-translator.php:188
 #: inc/fields/checkbox-markup.php:29
 #: assets/build/settings.js:172
 msgid "Checkbox"
 msgstr ""
 
-#: inc/compatibility/multilingual/string-translator.php:184
+#: inc/compatibility/multilingual/string-translator.php:189
 msgid "GDPR"
 msgstr ""
 
-#: inc/compatibility/multilingual/string-translator.php:185
+#: inc/compatibility/multilingual/string-translator.php:190
 #: inc/page-builders/bricks/elements/form-widget.php:109
 #: inc/page-builders/elementor/form-widget.php:699
 #: assets/build/blocks.js:172
@@ -1937,7 +2138,7 @@ msgstr ""
 msgid "Button"
 msgstr ""
 
-#: inc/compatibility/multilingual/string-translator.php:186
+#: inc/compatibility/multilingual/string-translator.php:191
 #: inc/form-templates/catalog/agreements.php:71
 #: inc/form-templates/catalog/payments.php:392
 #: inc/form-templates/catalog/payments.php:472
@@ -1947,7 +2148,7 @@ msgstr ""
 msgid "Payment"
 msgstr ""
 
-#: inc/compatibility/multilingual/string-translator.php:206
+#: inc/compatibility/multilingual/string-translator.php:211
 msgid "Field"
 msgstr ""
 
@@ -1959,12 +2160,12 @@ msgstr ""
 msgid "Missing required properties in form info."
 msgstr ""
 
-#: inc/create-new-form.php:161
-#: inc/create-new-form.php:174
+#: inc/create-new-form.php:164
+#: inc/create-new-form.php:177
 msgid "Error creating SureForms Form."
 msgstr ""
 
-#: inc/create-new-form.php:196
+#: inc/create-new-form.php:209
 msgid "SureForms Form created successfully."
 msgstr ""
 
@@ -1990,7 +2191,6 @@ msgstr ""
 
 #. translators: %s: name of the site's mail plugin.
 #: inc/email-delivery/mailer.php:378
-#, php-format
 msgid "%s did not accept this email. Its logs show the reason."
 msgstr ""
 
@@ -2059,7 +2259,6 @@ msgstr ""
 
 #. translators: %s: name of the site's mail plugin.
 #: inc/email-delivery/status.php:679
-#, php-format
 msgid "%s did not accept a recent form notification. Its logs show the reason."
 msgstr ""
 
@@ -2089,7 +2288,6 @@ msgstr ""
 
 #. translators: %s: name of the site's mail plugin.
 #: inc/email-delivery/status.php:717
-#, php-format
 msgid "Emails are sent through %s"
 msgstr ""
 
@@ -2108,7 +2306,6 @@ msgstr ""
 
 #. translators: %s: SureMail connection name, e.g. SureContact.
 #: inc/email-delivery/status.php:727
-#, php-format
 msgid "Form notifications are handed off to SureMail (%s)."
 msgstr ""
 
@@ -2124,7 +2321,7 @@ msgid "New form submission"
 msgstr ""
 
 #: inc/entries.php:177
-#: inc/entries.php:238
+#: inc/entries.php:239
 msgid "No valid entry IDs provided."
 msgstr ""
 
@@ -2133,52 +2330,50 @@ msgid "Invalid status provided."
 msgstr ""
 
 #. translators: %d is the entry ID.
-#: inc/entries.php:203
-#, php-format
+#: inc/entries.php:204
 msgid "Failed to update entry #%d."
 msgstr ""
 
 #. translators: %d is the entry ID.
-#: inc/entries.php:251
-#, php-format
+#: inc/entries.php:253
 msgid "Failed to delete entry #%d."
 msgstr ""
 
-#: inc/entries.php:330
-#: inc/entries.php:341
+#: inc/entries.php:332
+#: inc/entries.php:343
 msgid "No entries found to export."
 msgstr ""
 
-#: inc/entries.php:353
+#: inc/entries.php:355
 msgid "Temporary directory is not writable."
 msgstr ""
 
-#: inc/entries.php:368
+#: inc/entries.php:370
 msgid "ZipArchive class is not available."
 msgstr ""
 
-#: inc/entries.php:378
-#: inc/entries.php:444
+#: inc/entries.php:380
+#: inc/entries.php:446
 msgid "Unable to create ZIP file."
 msgstr ""
 
-#: inc/entries.php:458
+#: inc/entries.php:460
 msgid "Unable to generate export file."
 msgstr ""
 
-#: inc/entries.php:913
+#: inc/entries.php:915
 #: inc/smart-tags.php:131
 #: assets/build/entries.js:172
 msgid "Entry ID"
 msgstr ""
 
-#: inc/entries.php:913
+#: inc/entries.php:915
 #: assets/build/formEditor.js:172
 #: assets/build/settings.js:172
 msgid "Date"
 msgstr ""
 
-#: inc/entries.php:913
+#: inc/entries.php:915
 #: inc/payments/payment-history-shortcode.php:383
 #: assets/build/entries.js:172
 #: assets/build/formEditor.js:172
@@ -2188,24 +2383,24 @@ msgstr ""
 msgid "Status"
 msgstr ""
 
-#: inc/export.php:155
+#: inc/export.php:164
 msgid "No valid forms found for export."
 msgstr ""
 
-#: inc/export.php:198
+#: inc/export.php:207
 msgid "No forms data provided for import."
 msgstr ""
 
-#: inc/export.php:208
+#: inc/export.php:217
 msgid "Invalid form data structure provided."
 msgstr ""
 
-#: inc/export.php:223
+#: inc/export.php:232
 msgid "Forms imported successfully!"
 msgstr ""
 
-#: inc/export.php:292
-#: inc/export.php:332
+#: inc/export.php:301
+#: inc/export.php:341
 msgid "Unable to import form."
 msgstr ""
 
@@ -2258,7 +2453,6 @@ msgstr ""
 
 #. translators: %s: maximum number of characters.
 #: inc/field-rules.php:360
-#, php-format
 msgid "Please enter no more than %s characters."
 msgstr ""
 
@@ -2278,25 +2472,22 @@ msgstr ""
 #. translators: %s represents the minimum number of characters required
 #: inc/field-validation.php:571
 #: inc/translatable.php:94
-#, php-format
 msgid "Please enter at least %s characters."
 msgstr ""
 
 #. translators: %s: maximum characters allowed before the @ symbol.
 #: inc/field-validation.php:593
 #: inc/translatable.php:97
-#, php-format
 msgid "The part before @ may not exceed %s characters."
 msgstr ""
 
 #. translators: %s: maximum characters allowed after the @ symbol.
 #: inc/field-validation.php:599
 #: inc/translatable.php:100
-#, php-format
 msgid "The part after @ may not exceed %s characters."
 msgstr ""
 
-#: inc/fields/dropdown-markup.php:113
+#: inc/fields/dropdown-markup.php:114
 #: inc/form-templates/catalog/contact.php:212
 #: inc/gutenberg-hooks.php:244
 msgid "Select an option"
@@ -2308,7 +2499,6 @@ msgstr ""
 
 #. Translators: %s is label of block.
 #: inc/fields/email-markup.php:94
-#, php-format
 msgid "Confirm %s"
 msgstr ""
 
@@ -2318,7 +2508,7 @@ msgid "I consent to have this website store my information so they can respond t
 msgstr ""
 
 #: inc/fields/inlinebutton-markup.php:184
-#: inc/generate-form-markup.php:1045
+#: inc/generate-form-markup.php:1057
 msgid "Please verify that you are not a robot."
 msgstr ""
 
@@ -2326,7 +2516,7 @@ msgstr ""
 msgid "Text field"
 msgstr ""
 
-#: inc/fields/multichoice-markup.php:114
+#: inc/fields/multichoice-markup.php:122
 msgid "Multi Choice"
 msgstr ""
 
@@ -2357,43 +2547,36 @@ msgstr ""
 
 #. translators: 1: Amount with currency, 2: Interval (day/week/month/quarter/year)
 #: inc/fields/payment-markup.php:652
-#, php-format
 msgid "%1$s per %2$s (until cancelled)"
 msgstr ""
 
 #. translators: 1: Amount with currency, 2: Interval (day/week/month/quarter/year), 3: Number of billing cycles
 #: inc/fields/payment-markup.php:661
-#, php-format
 msgid "%1$s per %2$s (%3$s payments)"
 msgstr ""
 
 #. translators: 1: Amount with currency, 2: Interval (day/week/month/quarter/year)
 #: inc/fields/payment-markup.php:671
-#, php-format
 msgid "%1$s per %2$s"
 msgstr ""
 
 #. translators: 1: Amount with currency placeholder, 2: Interval (day/week/month/quarter/year)
 #: inc/fields/payment-markup.php:694
-#, php-format
 msgid "{amount} per %s (until cancelled)"
 msgstr ""
 
 #. translators: 1: Amount with currency placeholder, 2: Interval (day/week/month/quarter/year), 3: Number of billing cycles
 #: inc/fields/payment-markup.php:697
-#, php-format
 msgid "{amount} per %1$s (%2$s payments)"
 msgstr ""
 
 #. translators: 1: Amount with currency placeholder, 2: Interval (day/week/month/quarter/year)
 #: inc/fields/payment-markup.php:700
-#, php-format
 msgid "{amount} per %s"
 msgstr ""
 
 #. translators: %s: Minimum amount with currency
 #: inc/fields/payment-markup.php:720
-#, php-format
 msgid "Minimum amount: %s"
 msgstr ""
 
@@ -2419,7 +2602,6 @@ msgid "year"
 msgstr ""
 
 #: inc/fields/payment-markup.php:940
-#: assets/build/formSubmit.js:2
 #: assets/js/unminified/form-submit.js:1184
 msgid "Payment gateways are not configured. Please contact the site administrator."
 msgstr ""
@@ -2446,8 +2628,8 @@ msgstr ""
 
 #: inc/form-restriction.php:195
 #: inc/form-restriction.php:196
-#: inc/post-types.php:1295
-#: inc/post-types.php:1335
+#: inc/post-types.php:1302
+#: inc/post-types.php:1342
 msgid "This form is not yet available. Check back after the scheduled start time."
 msgstr ""
 
@@ -2533,7 +2715,7 @@ msgstr ""
 msgid "Form data was not found."
 msgstr ""
 
-#: inc/form-submit.php:986
+#: inc/form-submit.php:982
 msgid "Unable to submit form. Please try again."
 msgstr ""
 
@@ -2542,75 +2724,71 @@ msgid "Email notification passed to the sending server"
 msgstr ""
 
 #. translators: Here, %s is the comma separated emails list.
-#: inc/form-submit.php:1276
-#, php-format
+#: inc/form-submit.php:1283
 msgid "Email notification recipient: %s"
 msgstr ""
 
 #. translators: Here, %1$s is the comma separated emails list and %2$s is error report ( if any ).
-#: inc/form-submit.php:1290
-#, php-format
+#: inc/form-submit.php:1297
 msgid "Email server was unable to send the email notification. Recipient: %1$s. Reason: %2$s"
 msgstr ""
 
-#: inc/form-submit.php:1349
+#: inc/form-submit.php:1356
 msgid "No emails were sent."
 msgstr ""
 
-#: inc/form-submit.php:1424
+#: inc/form-submit.php:1431
 msgid "Invalid form."
 msgstr ""
 
-#: inc/form-submit.php:1429
+#: inc/form-submit.php:1436
 msgid "Too many requests. Please try again shortly."
 msgstr ""
 
 #. translators: 1: comma-separated form titles, 2: link to the Spam Protection settings
-#: inc/form-submit.php:1592
-#, php-format
+#: inc/form-submit.php:1599
 msgid "SureForms: these forms are set to Google reCAPTCHA, but no reCAPTCHA keys are saved for the version they use, so their submissions are not checked for spam: %1$s. Add the keys in %2$s, or change the spam protection in each form's settings."
 msgstr ""
 
-#: inc/form-submit.php:1597
+#: inc/form-submit.php:1604
 msgid "Settings > Spam Protection"
 msgstr ""
 
-#: inc/form-submit.php:1638
+#: inc/form-submit.php:1645
 msgid "Captcha validation failed. No error code provided."
 msgstr ""
 
-#: inc/form-submit.php:1639
+#: inc/form-submit.php:1646
 msgid "Captcha validation failed."
 msgstr ""
 
-#: inc/form-submit.php:1698
+#: inc/form-submit.php:1705
 #: assets/build/formEditor.js:172
 #: assets/build/settings.js:172
 msgid "Google reCAPTCHA"
 msgstr ""
 
-#: inc/form-submit.php:1702
+#: inc/form-submit.php:1709
 #: assets/build/formEditor.js:172
 #: assets/build/settings.js:172
 msgid "hCaptcha"
 msgstr ""
 
-#: inc/form-submit.php:1706
+#: inc/form-submit.php:1713
 #: assets/build/settings.js:172
 msgid "Cloudflare Turnstile"
 msgstr ""
 
-#: inc/form-submit.php:1710
+#: inc/form-submit.php:1717
 msgid "Unknown Captcha"
 msgstr ""
 
-#: inc/form-submit.php:1711
+#: inc/form-submit.php:1718
 msgid "Invalid captcha type."
 msgstr ""
 
 #. translators: %s is the captcha title.
-#: inc/form-submit.php:1724
-#, php-format
+#: inc/form-submit.php:1731
 msgid "%s verification failed. Please contact your site administrator."
 msgstr ""
 
@@ -2732,13 +2910,11 @@ msgstr ""
 
 #. translators: 1: points scored, 2: most points.
 #: inc/form-templates.php:2936
-#, php-format
 msgid "%1$s of %2$s points"
 msgstr ""
 
 #. translators: 1: right answers, 2: questions.
 #: inc/form-templates.php:2938
-#, php-format
 msgid "%1$d of %2$d answers correct"
 msgstr ""
 
@@ -3701,7 +3877,6 @@ msgstr ""
 #: assets/build/dashboard.js:172
 #: assets/build/formEditor.js:172
 #: assets/build/templatePicker.js:172
-#, php-format,js-format
 msgid "%1$s: %2$s"
 msgstr ""
 
@@ -4385,7 +4560,6 @@ msgstr ""
 #. translators: %1$s: option name, %2$s: its price, e.g. "VIP ($60)".
 #: inc/form-templates/catalog/calculators.php:74
 #: inc/form-templates/catalog/payments.php:97
-#, php-format
 msgid "%1$s (%2$s)"
 msgstr ""
 
@@ -4438,19 +4612,16 @@ msgstr ""
 
 #. translators: %s: base shipping price.
 #: inc/form-templates/catalog/calculators.php:146
-#, php-format
 msgid "Domestic (%s base)"
 msgstr ""
 
 #. translators: %s: base shipping price.
 #: inc/form-templates/catalog/calculators.php:148
-#, php-format
 msgid "Nearby countries (%s base)"
 msgstr ""
 
 #. translators: %s: base shipping price.
 #: inc/form-templates/catalog/calculators.php:150
-#, php-format
 msgid "International (%s base)"
 msgstr ""
 
@@ -4460,7 +4631,6 @@ msgstr ""
 
 #. translators: %1$s: express delivery time, %2$s: its surcharge.
 #: inc/form-templates/catalog/calculators.php:170
-#, php-format
 msgid "%1$s (+%2$s)"
 msgstr ""
 
@@ -4564,31 +4734,26 @@ msgstr ""
 
 #. translators: %s: the estimated price.
 #: inc/form-templates/catalog/calculators.php:326
-#, php-format
 msgid "Your estimate is %s. We will review your project and send a detailed quote to {form:email} within one business day."
 msgstr ""
 
 #. translators: %s: the estimated price.
 #: inc/form-templates/catalog/calculators.php:332
-#, php-format
 msgid "Quote estimate %s: {form:service} for {form:name}"
 msgstr ""
 
 #. translators: %s: the estimated price.
 #: inc/form-templates/catalog/calculators.php:337
-#, php-format
 msgid "{form:name} priced {form:service} and got an estimate of %s. Reply to this email to send them a detailed quote."
 msgstr ""
 
 #. translators: %s: the estimated price.
 #: inc/form-templates/catalog/calculators.php:343
-#, php-format
 msgid "Your estimate: %s"
 msgstr ""
 
 #. translators: %s: the estimated price.
 #: inc/form-templates/catalog/calculators.php:350
-#, php-format
 msgid "Thanks for using our quote calculator. Your estimate for {form:service} is %s."
 msgstr ""
 
@@ -4652,19 +4817,16 @@ msgstr ""
 
 #. translators: %1$s: monthly repayment, %2$s: total interest, %3$s: total to repay.
 #: inc/form-templates/catalog/calculators.php:416
-#, php-format
 msgid "Your estimated monthly repayment is %1$s over {form:term-years} years, with %2$s interest in total (%3$s to repay). We have sent the details to {form:email}."
 msgstr ""
 
 #. translators: %s: loan amount.
 #: inc/form-templates/catalog/calculators.php:424
-#, php-format
 msgid "Loan estimate: %s over {form:term-years} years"
 msgstr ""
 
 #. translators: %1$s: loan amount, %2$s: monthly repayment.
 #: inc/form-templates/catalog/calculators.php:429
-#, php-format
 msgid "{form:email} estimated a loan of %1$s at {form:interest-rate}%% over {form:term-years} years: %2$s a month. Reply to this email to follow up."
 msgstr ""
 
@@ -4678,13 +4840,11 @@ msgstr ""
 
 #. translators: %s: loan amount.
 #: inc/form-templates/catalog/calculators.php:439
-#, php-format
 msgid "Here is your estimate for a loan of %s at {form:interest-rate}%% a year over {form:term-years} years."
 msgstr ""
 
 #. translators: %1$s: monthly repayment, %2$s: total interest, %3$s: total to repay.
 #: inc/form-templates/catalog/calculators.php:444
-#, php-format
 msgid "Monthly repayment: %1$s. Total interest: %2$s. Total to repay: %3$s."
 msgstr ""
 
@@ -4880,13 +5040,11 @@ msgstr ""
 
 #. translators: %s: number of hours.
 #: inc/form-templates/catalog/calculators.php:604
-#, php-format
 msgid "%s hrs"
 msgstr ""
 
 #. translators: %s: number of full-time staff, worked out as the visitor types.
 #: inc/form-templates/catalog/calculators.php:612
-#, php-format
 msgid "That is about %s full-time staff worth of time, freed up without hiring."
 msgstr ""
 
@@ -4942,25 +5100,21 @@ msgstr ""
 
 #. translators: %s: yearly savings.
 #: inc/form-templates/catalog/calculators.php:667
-#, php-format
 msgid "New ROI lead: {form:name}, %s a year (walkthrough: {form:walkthrough})"
 msgstr ""
 
 #. translators: %s: yearly savings.
 #: inc/form-templates/catalog/calculators.php:672
-#, php-format
 msgid "{form:name} worked out savings of %s and {form:hours-saved-year} hours a year for a team of {form:team-size} ({form:hours-saved} hours a week each). Walkthrough: {form:walkthrough}. Reply to this email to follow up."
 msgstr ""
 
 #. translators: %s: yearly savings.
 #: inc/form-templates/catalog/calculators.php:678
-#, php-format
 msgid "Your savings estimate: %s a year"
 msgstr ""
 
 #. translators: %s: yearly savings.
 #: inc/form-templates/catalog/calculators.php:685
-#, php-format
 msgid "Thanks for running the numbers. With {form:team-size} people each saving {form:hours-saved} hours a week, you could save about {form:hours-saved-year} hours and %s a year."
 msgstr ""
 
@@ -5012,14 +5166,12 @@ msgstr ""
 
 #. translators: %s: size surcharge.
 #: inc/form-templates/catalog/calculators.php:751
-#, php-format
 msgctxt "parcel size"
 msgid "Medium (+%s)"
 msgstr ""
 
 #. translators: %s: size surcharge.
 #: inc/form-templates/catalog/calculators.php:753
-#, php-format
 msgctxt "parcel size"
 msgid "Large (+%s)"
 msgstr ""
@@ -5058,7 +5210,6 @@ msgstr ""
 
 #. translators: %s: price per kilogram.
 #: inc/form-templates/catalog/calculators.php:777
-#, php-format
 msgid "Base price, plus %s per kg, size and speed."
 msgstr ""
 
@@ -5092,31 +5243,26 @@ msgstr ""
 
 #. translators: %s: estimated shipping cost.
 #: inc/form-templates/catalog/calculators.php:799
-#, php-format
 msgid "Your estimated shipping is %s. Delivery: {form:speed-domestic}{form:speed-neighbouring}{form:speed-international}. We will email {form:email} to confirm the pickup on {form:pickup-date} and the final price."
 msgstr ""
 
 #. translators: %s: estimated shipping cost.
 #: inc/form-templates/catalog/calculators.php:805
-#, php-format
 msgid "Pickup request from {form:name}: %s, {form:weight-kg} kg on {form:pickup-date}"
 msgstr ""
 
 #. translators: %s: estimated shipping cost.
 #: inc/form-templates/catalog/calculators.php:810
-#, php-format
 msgid "{form:name} wants to ship a {form:weight-kg} kg parcel ({form:size}) from {form:from-postcode} to {form:to-postcode}, collected on {form:pickup-date}. Destination: {form:zone}. Speed: {form:speed-domestic}{form:speed-neighbouring}{form:speed-international}. Their estimate: %s. Call them on {form:phone} or reply to this email to confirm."
 msgstr ""
 
 #. translators: %s: estimated shipping cost.
 #: inc/form-templates/catalog/calculators.php:816
-#, php-format
 msgid "Your shipping estimate: %s"
 msgstr ""
 
 #. translators: %s: estimated shipping cost.
 #: inc/form-templates/catalog/calculators.php:823
-#, php-format
 msgid "Thanks for your request. Shipping a {form:weight-kg} kg parcel comes to about %s. Delivery: {form:speed-domestic}{form:speed-neighbouring}{form:speed-international}."
 msgstr ""
 
@@ -5804,9 +5950,9 @@ msgstr ""
 
 #: inc/form-templates/catalog/feedback.php:144
 #: inc/form-templates/catalog/quizzes.php:450
-#: inc/global-settings/global-settings.php:564
+#: inc/global-settings/global-settings.php:571
 #: inc/migrator/base-migrator.php:564
-#: inc/post-types.php:1152
+#: inc/post-types.php:1159
 #: assets/build/formEditor.js:172
 msgid "Thank you"
 msgstr ""
@@ -6135,7 +6281,6 @@ msgstr ""
 
 #. translators: %s: monthly price, e.g. "$19".
 #: inc/form-templates/catalog/payments.php:99
-#, php-format
 msgid "%s a month"
 msgstr ""
 
@@ -6253,7 +6398,6 @@ msgstr ""
 
 #. translators: %s: deposit amount.
 #: inc/form-templates/catalog/payments.php:268
-#, php-format
 msgid "A %s deposit holds your booking and comes off the final price. If we can't offer your date, we'll refund it in full."
 msgstr ""
 
@@ -6530,20 +6674,17 @@ msgstr ""
 
 #. translators: %s: an amount, e.g. "$1,000".
 #: inc/form-templates/catalog/quizzes.php:39
-#, php-format
 msgid "Under %s"
 msgstr ""
 
 #. translators: %1$s: lower amount, %2$s: upper amount.
 #: inc/form-templates/catalog/quizzes.php:41
 #: inc/form-templates/catalog/quizzes.php:43
-#, php-format
 msgid "%1$s–%2$s"
 msgstr ""
 
 #. translators: %s: an amount, e.g. "$20,000".
 #: inc/form-templates/catalog/quizzes.php:45
-#, php-format
 msgid "More than %s"
 msgstr ""
 
@@ -6749,7 +6890,6 @@ msgstr ""
 
 #. translators: %d: pass mark, a percentage.
 #: inc/form-templates/catalog/quizzes.php:203
-#, php-format
 msgid "You scored {quiz_score} ({quiz_percentage}). You need %d%% to pass, so have another go. We have emailed the right answers to {form:email}."
 msgstr ""
 
@@ -8487,7 +8627,6 @@ msgstr ""
 
 #. translators: %d: form ID.
 #: inc/generate-form-markup.php:266
-#, php-format
 msgid "Form #%d"
 msgstr ""
 
@@ -8503,26 +8642,26 @@ msgstr ""
 msgid "Sorry, you are not allowed to render this form."
 msgstr ""
 
-#: inc/generate-form-markup.php:1237
+#: inc/generate-form-markup.php:1249
 msgid "There was an error trying to submit your form. Please try again."
 msgstr ""
 
-#: inc/generate-form-markup.php:1602
+#: inc/generate-form-markup.php:1614
 #: inc/page-builders/elementor/form-widget.php:332
 #: inc/post-types.php:123
-#: inc/post-types.php:300
+#: inc/post-types.php:307
 #: assets/build/blocks.js:172
 msgid "Edit Form"
 msgstr ""
 
-#: inc/generate-form-markup.php:1603
+#: inc/generate-form-markup.php:1615
 #: assets/build/dashboard.js:172
 #: assets/build/formEditor.js:172
 #: assets/build/templatePicker.js:172
 msgid "(opens in a new tab)"
 msgstr ""
 
-#: inc/generate-form-markup.php:1635
+#: inc/generate-form-markup.php:1647
 msgid "Submissions are disabled until this form is published."
 msgstr ""
 
@@ -8597,7 +8736,6 @@ msgstr ""
 
 #. translators: 1: site URL, 2: site name
 #: inc/global-settings/email-summary.php:208
-#, php-format
 msgid "Here's your SureForms report for the last 7 days of %s."
 msgstr ""
 
@@ -8611,7 +8749,6 @@ msgstr ""
 
 #. translators: %s: opening and closing anchor tag for SureForms settings link
 #: inc/global-settings/email-summary.php:295
-#, php-format
 msgid "Manage Email Summaries from your %1$sSureForms settings%2$s"
 msgstr ""
 
@@ -8677,7 +8814,6 @@ msgstr ""
 
 #. Translators: %1$s: From Date, %2$s: To Date.
 #: inc/global-settings/email-summary.php:546
-#, php-format
 msgid "Email Summary of your last week -  %1$s to %2$s"
 msgstr ""
 
@@ -8685,25 +8821,24 @@ msgstr ""
 #: inc/migrator/importers/cf7-importer.php:169
 #: inc/migrator/importers/fluent-importer.php:2485
 #: inc/migrator/importers/ninja-importer.php:1153
-#: inc/post-types.php:1069
+#: inc/post-types.php:1076
 msgid "Admin Notification Email"
 msgstr ""
 
 #. translators: %s: Form title smart tag
 #. translators: %s: {form_title} smart tag placeholder.
 #: inc/global-settings/global-settings-defaults.php:173
-#: inc/global-settings/global-settings.php:622
+#: inc/global-settings/global-settings.php:629
 #: inc/migrator/importers/fluent-importer.php:2493
 #: inc/migrator/importers/fluent-importer.php:2719
-#: inc/post-types.php:1076
+#: inc/post-types.php:1083
 #: assets/build/settings.js:172
-#, php-format,js-format
 msgid "New Form Submission - %s"
 msgstr ""
 
 #: inc/global-settings/global-settings-defaults.php:260
-#: inc/global-settings/global-settings.php:461
-#: inc/global-settings/global-settings.php:649
+#: inc/global-settings/global-settings.php:468
+#: inc/global-settings/global-settings.php:656
 #: assets/build/settings.js:172
 msgid "This form is now closed as we've received all the entries."
 msgstr ""
@@ -8717,14 +8852,14 @@ msgstr ""
 msgid "Invalid settings tab."
 msgstr ""
 
-#: inc/global-settings/global-settings.php:517
+#: inc/global-settings/global-settings.php:524
 #: assets/build/settings.js:172
 msgid "Thank you for contacting us! We will be in touch with you shortly."
 msgstr ""
 
-#: inc/global-settings/global-settings.php:565
+#: inc/global-settings/global-settings.php:572
 #: inc/migrator/base-migrator.php:565
-#: inc/post-types.php:1152
+#: inc/post-types.php:1159
 msgid "Your form has been submitted successfully. We'll review your details and get back to you soon."
 msgstr ""
 
@@ -8744,118 +8879,117 @@ msgstr ""
 msgid "Value needs to be unique."
 msgstr ""
 
-#: inc/helper.php:760
+#: inc/helper.php:784
 msgid "Sorry, you are not allowed to perform this action."
 msgstr ""
 
 #. translators: %s: Provider name like HCaptcha, Google reCAPTCHA, Turnstile
-#: inc/helper.php:1252
-#, php-format
+#: inc/helper.php:1276
 msgid "%s sitekey is missing. Please contact your site administrator."
 msgstr ""
 
-#: inc/helper.php:2023
+#: inc/helper.php:2047
 msgid "SureDonation"
 msgstr ""
 
-#: inc/helper.php:2024
+#: inc/helper.php:2048
 msgid "Start Collecting Donations Today"
 msgstr ""
 
-#: inc/helper.php:2025
+#: inc/helper.php:2049
 msgid "Want to accept donations too? SureDonation makes it easy to collect contributions right on your WordPress site."
 msgstr ""
 
-#: inc/helper.php:2032
+#: inc/helper.php:2056
 #: assets/build/dashboard.js:172
 #: assets/build/suremail.js:172
 msgid "SureContact"
 msgstr ""
 
-#: inc/helper.php:2033
+#: inc/helper.php:2057
 msgid "Turn Emails Into Revenue with a CRM Built for Your Website!"
 msgstr ""
 
-#: inc/helper.php:2034
+#: inc/helper.php:2058
 msgid "Send newsletters, run campaigns, set up automations, manage contacts, and see exactly how much revenue your emails generate, all in one place."
 msgstr ""
 
-#: inc/helper.php:2041
+#: inc/helper.php:2065
 #: assets/build/suremail.js:172
 msgid "SureMail"
 msgstr ""
 
-#: inc/helper.php:2042
+#: inc/helper.php:2066
 msgid "Boost Your Email Deliverability Instantly!"
 msgstr ""
 
-#: inc/helper.php:2043
+#: inc/helper.php:2067
 msgid "Access a powerful, easy-to-use email delivery service that ensures your emails land in inboxes, not spam folders. Automate your WordPress email workflows confidently with SureMail."
 msgstr ""
 
-#: inc/helper.php:2050
+#: inc/helper.php:2074
 #: assets/build/formEditor.js:172
 #: assets/build/settings.js:172
 msgid "OttoKit"
 msgstr ""
 
-#: inc/helper.php:2051
+#: inc/helper.php:2075
 msgid "Automate your WordPress workflows effortlessly."
 msgstr ""
 
-#: inc/helper.php:2052
+#: inc/helper.php:2076
 msgid "Connect your WordPress plugins and favourite apps, automate tasks, and sync data effortlessly using OttoKit’s clean, visual workflow builder — no coding or complex setup required."
 msgstr ""
 
-#: inc/helper.php:2062
+#: inc/helper.php:2086
 msgid "Starter Templates"
 msgstr ""
 
-#: inc/helper.php:2063
+#: inc/helper.php:2087
 msgid "Launch Beautiful Websites in Minutes!"
 msgstr ""
 
-#: inc/helper.php:2064
+#: inc/helper.php:2088
 msgid "Choose from professionally designed templates, import with one click, and customize effortlessly to match your brand."
 msgstr ""
 
-#: inc/helper.php:2076
+#: inc/helper.php:2100
 msgid "Ultimate Addons for Elementor"
 msgstr ""
 
-#: inc/helper.php:2077
+#: inc/helper.php:2101
 msgid "Power Up Elementor to Build Stunning Websites Faster!"
 msgstr ""
 
-#: inc/helper.php:2078
+#: inc/helper.php:2102
 msgid "Enhance Elementor with powerful widgets and templates. Build stunning, high-performing websites faster with creative design elements and seamless customization."
 msgstr ""
 
-#: inc/helper.php:2086
+#: inc/helper.php:2110
 msgid "SureRank"
 msgstr ""
 
-#: inc/helper.php:2087
+#: inc/helper.php:2111
 msgid "Elevate Your SEO and Climb Search Rankings Effortlessly!"
 msgstr ""
 
-#: inc/helper.php:2088
+#: inc/helper.php:2112
 msgid "Boost your website's visibility with smart SEO automation. Optimize content, track keyword performance, and get actionable insights, all inside WordPress."
 msgstr ""
 
-#: inc/helper.php:2390
+#: inc/helper.php:2414
 msgid "Invalid nonce action or name."
 msgstr ""
 
-#: inc/helper.php:2415
+#: inc/helper.php:2439
 msgid "Invalid request type."
 msgstr ""
 
-#: inc/helper.php:2423
+#: inc/helper.php:2447
 msgid "You do not have permission to perform this action."
 msgstr ""
 
-#: inc/helper.php:2583
+#: inc/helper.php:2607
 msgid "Blank Form"
 msgstr ""
 
@@ -9001,7 +9135,6 @@ msgstr ""
 
 #. translators: %s: form title from the source CF7 form.
 #: inc/migrator/importers/cf7-importer.php:161
-#, php-format
 msgid "New submission: %s"
 msgstr ""
 
@@ -9023,7 +9156,6 @@ msgstr ""
 
 #. translators: %s: comma-separated list of Fluent smart codes.
 #: inc/migrator/importers/fluent-importer.php:566
-#, php-format
 msgid "smart codes with no SureForms equivalent were removed: %s"
 msgstr ""
 
@@ -9037,25 +9169,21 @@ msgstr ""
 
 #. translators: %d: step number.
 #: inc/migrator/importers/fluent-importer.php:1114
-#, php-format
 msgid "Step %d"
 msgstr ""
 
 #. translators: %s: "needs SureForms Premium" or "update SureForms Premium".
 #: inc/migrator/importers/fluent-importer.php:1124
-#, php-format
 msgid "Multi-step layout (%s; all steps imported as one page)"
 msgstr ""
 
 #. translators: %d: column number.
 #: inc/migrator/importers/fluent-importer.php:1421
-#, php-format
 msgid "Column %d"
 msgstr ""
 
 #. translators: %s: "needs SureForms Premium" or "update SureForms Premium".
 #: inc/migrator/importers/fluent-importer.php:1456
-#, php-format
 msgid "Repeater (%s; columns imported as separate fields)"
 msgstr ""
 
@@ -9073,7 +9201,6 @@ msgstr ""
 
 #. translators: %d: number of stars in the source rating.
 #: inc/migrator/importers/fluent-importer.php:1615
-#, php-format
 msgid "Rating (%d-point scale imported as 5 stars)"
 msgstr ""
 
@@ -9085,7 +9212,6 @@ msgstr ""
 
 #. translators: %s: "needs SureForms Premium" or "update SureForms Premium".
 #: inc/migrator/importers/fluent-importer.php:1655
-#, php-format
 msgid "Date / Time (%s; imported as a text field)"
 msgstr ""
 
@@ -9103,13 +9229,11 @@ msgstr ""
 
 #. translators: %s: post type key
 #: inc/migrator/importers/fluent-importer.php:1870
-#, php-format
 msgid "Post selection for the non-public post type \"%s\" was imported empty"
 msgstr ""
 
 #. translators: %d: size limit in MB.
 #: inc/migrator/importers/fluent-importer.php:1963
-#, php-format
 msgid "Maximum file size rounded up to %d MB (SureForms sets limits in whole MB)"
 msgstr ""
 
@@ -9157,7 +9281,6 @@ msgstr ""
 
 #. translators: %s: comma-separated list of Fluent settings.
 #: inc/migrator/importers/fluent-importer.php:2543
-#, php-format
 msgid "settings not imported: %s"
 msgstr ""
 
@@ -9171,13 +9294,11 @@ msgstr ""
 
 #. translators: %d: confirmation number.
 #: inc/migrator/importers/fluent-importer.php:2652
-#, php-format
 msgid "Confirmation %d"
 msgstr ""
 
 #. translators: %s: confirmation name.
 #: inc/migrator/importers/fluent-importer.php:2657
-#, php-format
 msgid "confirmation \"%s\" was imported switched off because some of its conditions could not be translated; review it before turning it on"
 msgstr ""
 
@@ -9187,79 +9308,66 @@ msgstr ""
 
 #. translators: %s: notification name.
 #: inc/migrator/importers/fluent-importer.php:2724
-#, php-format
 msgid "attachments on notification \"%s\" (not imported)"
 msgstr ""
 
 #. translators: %s: notification name.
 #: inc/migrator/importers/fluent-importer.php:2741
-#, php-format
 msgid "the \"send to\" field of notification \"%s\" could not be found; it was imported switched off and set to the admin email"
 msgstr ""
 
 #. translators: %s: notification name.
 #: inc/migrator/importers/fluent-importer.php:2756
-#, php-format
 msgid "a routing rule on notification \"%s\" could not be translated; that recipient was imported switched off"
 msgstr ""
 
 #. translators: %s: notification name.
 #: inc/migrator/importers/fluent-importer.php:2759
-#, php-format
 msgid "a routing recipient of notification \"%s\" could not be resolved; it was imported switched off and set to the admin email"
 msgstr ""
 
 #. translators: %s: notification name.
 #: inc/migrator/importers/fluent-importer.php:2774
-#, php-format
 msgid "the \"send to\" address of notification \"%s\" could not be resolved; it was imported switched off and set to the admin email"
 msgstr ""
 
 #. translators: %s: notification name.
 #: inc/migrator/importers/fluent-importer.php:2778
-#, php-format
 msgid "notification \"%s\" has no recipient in Fluent Forms; it was imported switched off and set to the admin email"
 msgstr ""
 
 #. translators: %s: notification name.
 #: inc/migrator/importers/fluent-importer.php:2788
-#, php-format
 msgid "notification \"%s\" is sent after a successful payment in Fluent Forms; payments are not imported, so it was imported switched off"
 msgstr ""
 
 #. translators: 1: notification name, 2: "admin approval" or "double opt-in confirmation".
 #: inc/migrator/importers/fluent-importer.php:2792
-#, php-format
 msgid "notification \"%1$s\" is sent only after %2$s in Fluent Forms, which SureForms does not have; it was imported switched off"
 msgstr ""
 
 #. translators: %s: notification name.
 #: inc/migrator/importers/fluent-importer.php:2798
-#, php-format
 msgid "notification \"%s\" was imported switched off because some of its conditions could not be translated; review it before turning it on"
 msgstr ""
 
 #. translators: %s: notification name.
 #: inc/migrator/importers/fluent-importer.php:2821
-#, php-format
 msgid "notification \"%s\" combines \"any\" conditions with a routing rule, which cannot be imported as-is; it was imported switched off"
 msgstr ""
 
 #. translators: %s: notification name.
 #: inc/migrator/importers/fluent-importer.php:2830
-#, php-format
 msgid "notification \"%s\" has conditions, which need Conditional Emails in SureForms Premium; it was imported switched off"
 msgstr ""
 
 #. translators: %s: notification / confirmation name.
 #: inc/migrator/importers/fluent-importer.php:2878
-#, php-format
 msgid "grouped conditions on \"%s\" were reduced to the first group"
 msgstr ""
 
 #. translators: %s: notification / confirmation name.
 #: inc/migrator/importers/fluent-importer.php:2889
-#, php-format
 msgid "a condition on \"%s\" could not be translated"
 msgstr ""
 
@@ -9269,7 +9377,6 @@ msgstr ""
 
 #. translators: %s: period (day/week/month/year).
 #: inc/migrator/importers/fluent-importer.php:3048
-#, php-format
 msgid "entry limit per %s imported; the recurring window needs SureForms Premium (otherwise the limit counts all entries)"
 msgstr ""
 
@@ -9411,49 +9518,41 @@ msgstr ""
 
 #. translators: %s: "needs SureForms Premium" or "update SureForms Premium".
 #: inc/migrator/importers/fluent-importer.php:3502
-#, php-format
 msgid "Hidden field (%s)"
 msgstr ""
 
 #. translators: %s: "needs SureForms Premium" or "update SureForms Premium".
 #: inc/migrator/importers/fluent-importer.php:3504
-#, php-format
 msgid "File upload (%s)"
 msgstr ""
 
 #. translators: %s: "needs SureForms Premium" or "update SureForms Premium".
 #: inc/migrator/importers/fluent-importer.php:3506
-#, php-format
 msgid "Image upload (%s)"
 msgstr ""
 
 #. translators: %s: "needs SureForms Premium" or "update SureForms Premium".
 #: inc/migrator/importers/fluent-importer.php:3508
-#, php-format
 msgid "Rating (%s)"
 msgstr ""
 
 #. translators: %s: "needs SureForms Premium" or "update SureForms Premium".
 #: inc/migrator/importers/fluent-importer.php:3510
-#, php-format
 msgid "Net Promoter Score (%s)"
 msgstr ""
 
 #. translators: %s: "needs SureForms Premium" or "update SureForms Premium".
 #: inc/migrator/importers/fluent-importer.php:3512
-#, php-format
 msgid "Range slider (%s)"
 msgstr ""
 
 #. translators: %s: "needs SureForms Premium" or "update SureForms Premium".
 #: inc/migrator/importers/fluent-importer.php:3514
-#, php-format
 msgid "Custom HTML (%s)"
 msgstr ""
 
 #. translators: %s: "needs SureForms Premium" or "update SureForms Premium".
 #: inc/migrator/importers/fluent-importer.php:3516
-#, php-format
 msgid "Signature (%s)"
 msgstr ""
 
@@ -9467,7 +9566,6 @@ msgstr ""
 
 #. translators: 1: form title, 2: Fluent form id, 3: what was not imported.
 #: inc/migrator/importers/fluent-importer.php:3651
-#, php-format
 msgid "%1$s (Fluent #%2$d): %3$s"
 msgstr ""
 
@@ -10094,7 +10192,6 @@ msgstr ""
 
 #. translators: %d: Form ID
 #: inc/payments/admin/admin-handler.php:336
-#, php-format
 msgid "Form - #%d"
 msgstr ""
 
@@ -10156,7 +10253,6 @@ msgstr ""
 
 #. translators: %d: number of payments deleted
 #: inc/payments/admin/admin-handler.php:577
-#, php-format
 msgid "%d payment deleted successfully."
 msgid_plural "%d payments deleted successfully."
 msgstr[0] ""
@@ -10164,7 +10260,6 @@ msgstr[1] ""
 
 #. translators: 1: number deleted, 2: number failed
 #: inc/payments/admin/admin-handler.php:594
-#, php-format
 msgid "%1$d payment(s) deleted successfully. %2$d failed."
 msgstr ""
 
@@ -10188,7 +10283,6 @@ msgstr ""
 
 #. translators: %s: payment gateway name
 #: inc/payments/admin/admin-handler.php:703
-#, php-format
 msgid "Refund processing is not supported for %s gateway."
 msgstr ""
 
@@ -10285,13 +10379,11 @@ msgstr ""
 
 #. translators: %s: formatted payment amount
 #: inc/payments/front-end.php:213
-#, php-format
 msgid "The payment amount (%s) is below the minimum allowed. Stripe only processes amounts above 50¢."
 msgstr ""
 
 #. translators: %s: Field name
 #: inc/payments/front-end.php:290
-#, php-format
 msgid "Missing required field: %s"
 msgstr ""
 
@@ -10343,7 +10435,6 @@ msgstr ""
 
 #. translators: %s: Error message
 #: inc/payments/front-end.php:485
-#, php-format
 msgid "Unexpected error: %s"
 msgstr ""
 
@@ -10402,13 +10493,11 @@ msgstr ""
 #. translators: %d: User ID
 #: inc/payments/front-end.php:957
 #: inc/payments/front-end.php:1438
-#, php-format
 msgid "User ID: %d"
 msgstr ""
 
 #. translators: %s: Subscription status reported by Stripe
 #: inc/payments/front-end.php:964
-#, php-format
 msgid "First payment succeeded; Stripe reported the subscription as %s at verification."
 msgstr ""
 
@@ -10423,8 +10512,7 @@ msgstr ""
 #: inc/payments/stripe/admin-stripe-handler.php:185
 #: inc/payments/stripe/admin-stripe-handler.php:487
 #: inc/payments/stripe/stripe-webhook.php:582
-#: inc/payments/stripe/stripe-webhook.php:1294
-#, php-format
+#: inc/payments/stripe/stripe-webhook.php:1285
 msgid "Subscription ID: %s"
 msgstr ""
 
@@ -10443,21 +10531,18 @@ msgstr ""
 #: inc/payments/stripe/stripe-webhook.php:584
 #: inc/payments/stripe/stripe-webhook.php:856
 #: inc/payments/stripe/stripe-webhook.php:1038
-#: inc/payments/stripe/stripe-webhook.php:1288
-#, php-format
+#: inc/payments/stripe/stripe-webhook.php:1279
 msgid "Payment Gateway: %s"
 msgstr ""
 
 #. translators: %s: Payment Intent ID
 #: inc/payments/front-end.php:979
-#, php-format
 msgid "Payment Intent ID: %s"
 msgstr ""
 
 #. translators: %s: Charge ID
 #: inc/payments/front-end.php:981
 #: inc/payments/stripe/stripe-webhook.php:1208
-#, php-format
 msgid "Charge ID: %s"
 msgstr ""
 
@@ -10466,14 +10551,12 @@ msgstr ""
 #: inc/payments/front-end.php:983
 #: inc/payments/stripe/admin-stripe-handler.php:195
 #: inc/payments/stripe/admin-stripe-handler.php:497
-#, php-format
 msgid "Subscription Status: %s"
 msgstr ""
 
 #. translators: %s: Customer ID
 #: inc/payments/front-end.php:985
-#: inc/payments/stripe/stripe-webhook.php:1298
-#, php-format
+#: inc/payments/stripe/stripe-webhook.php:1289
 msgid "Customer ID: %s"
 msgstr ""
 
@@ -10482,8 +10565,7 @@ msgstr ""
 #: inc/payments/front-end.php:987
 #: inc/payments/front-end.php:1451
 #: inc/payments/stripe/stripe-webhook.php:1213
-#: inc/payments/stripe/stripe-webhook.php:1290
-#, php-format
+#: inc/payments/stripe/stripe-webhook.php:1281
 msgid "Amount: %1$s %2$s"
 msgstr ""
 
@@ -10491,7 +10573,6 @@ msgstr ""
 #. translators: %s: payment mode
 #: inc/payments/front-end.php:990
 #: inc/payments/front-end.php:1456
-#, php-format
 msgid "Mode: %s"
 msgstr ""
 
@@ -10522,8 +10603,7 @@ msgstr ""
 #. translators: %s: Stripe transaction ID
 #. translators: %s: Charge ID
 #: inc/payments/front-end.php:1447
-#: inc/payments/stripe/stripe-webhook.php:1286
-#, php-format
+#: inc/payments/stripe/stripe-webhook.php:1277
 msgid "Transaction ID: %s"
 msgstr ""
 
@@ -10531,8 +10611,7 @@ msgstr ""
 #. translators: %s: Status
 #: inc/payments/front-end.php:1453
 #: inc/payments/stripe/stripe-webhook.php:586
-#: inc/payments/stripe/stripe-webhook.php:1292
-#, php-format
+#: inc/payments/stripe/stripe-webhook.php:1283
 msgid "Status: %s"
 msgstr ""
 
@@ -10940,7 +11019,6 @@ msgstr ""
 
 #. translators: 1: expected currency, 2: received currency
 #: inc/payments/payment-helper.php:842
-#, php-format
 msgid "Currency mismatch: expected %1$s, received %2$s."
 msgstr ""
 
@@ -10950,19 +11028,17 @@ msgid "Payment type does not match the form configuration."
 msgstr ""
 
 #: inc/payments/payment-helper.php:874
-#: inc/payments/payment-helper.php:2307
+#: inc/payments/payment-helper.php:2308
 msgid "Unsupported payment amount type."
 msgstr ""
 
 #. translators: 1: expected amount with currency
 #: inc/payments/payment-helper.php:888
-#, php-format
 msgid "Payment amount must be exactly %1$s."
 msgstr ""
 
 #. translators: 1: minimum amount with currency
 #: inc/payments/payment-helper.php:899
-#, php-format
 msgid "Payment amount must be at least %1$s."
 msgstr ""
 
@@ -10989,54 +11065,52 @@ msgstr ""
 msgid "Pay with credit or debit card"
 msgstr ""
 
-#: inc/payments/payment-helper.php:2210
-#: inc/payments/payment-helper.php:2407
-#: inc/payments/payment-helper.php:2445
+#: inc/payments/payment-helper.php:2211
+#: inc/payments/payment-helper.php:2408
+#: inc/payments/payment-helper.php:2446
 msgid "Variable amount field configuration not found."
 msgstr ""
 
-#: inc/payments/payment-helper.php:2231
+#: inc/payments/payment-helper.php:2232
 msgid "No payment options are configured for this field."
 msgstr ""
 
 #. translators: %s: currency code
-#: inc/payments/payment-helper.php:2257
+#: inc/payments/payment-helper.php:2258
 msgid "Invalid payment amount. Please select a valid amount from the available options."
 msgstr ""
 
 #. translators: %1$s: expected amount, %2$s: payment amount
-#: inc/payments/payment-helper.php:2293
+#: inc/payments/payment-helper.php:2294
 msgid "Payment configuration not found."
 msgstr ""
 
 #. translators: %1$s: expected amount, %2$s: payment amount
-#: inc/payments/payment-helper.php:2320
-#: inc/payments/payment-helper.php:2432
-#: inc/payments/payment-helper.php:2458
-#: inc/payments/payment-helper.php:2493
-#, php-format
+#: inc/payments/payment-helper.php:2321
+#: inc/payments/payment-helper.php:2433
+#: inc/payments/payment-helper.php:2459
+#: inc/payments/payment-helper.php:2494
 msgid "Payment amount mismatch. Expected %1$s, received %2$s."
 msgstr ""
 
 #. translators: %1$s: minimum amount, %2$s: payment amount
-#: inc/payments/payment-helper.php:2372
-#: inc/payments/payment-helper.php:2533
-#, php-format
+#: inc/payments/payment-helper.php:2373
+#: inc/payments/payment-helper.php:2534
 msgid "Payment amount below minimum. Minimum: %1$s, received %2$s."
 msgstr ""
 
-#: inc/payments/payment-helper.php:2384
-#: inc/payments/payment-helper.php:2472
-#: inc/payments/payment-helper.php:2518
+#: inc/payments/payment-helper.php:2385
+#: inc/payments/payment-helper.php:2473
+#: inc/payments/payment-helper.php:2519
 msgid "Payment amount could not be verified for this form. Please edit and re-save the form, then try again."
 msgstr ""
 
-#: inc/payments/payment-helper.php:2396
-#: inc/payments/payment-helper.php:2485
+#: inc/payments/payment-helper.php:2397
+#: inc/payments/payment-helper.php:2486
 msgid "Variable amount field value is required."
 msgstr ""
 
-#: inc/payments/payment-helper.php:2423
+#: inc/payments/payment-helper.php:2424
 msgid "One or more selected options are not valid. Please check your selection and try again."
 msgstr ""
 
@@ -11064,7 +11138,6 @@ msgstr ""
 
 #. translators: %s: subscription name
 #: inc/payments/payment-history-shortcode.php:363
-#, php-format
 msgid "Your \"%s\" will be cancelled immediately. You will lose access right away."
 msgstr ""
 
@@ -11254,7 +11327,6 @@ msgstr ""
 
 #. translators: %d: number of active subscriptions
 #: inc/payments/payment-history-shortcode.php:475
-#, php-format
 msgid "%d active"
 msgid_plural "%d active"
 msgstr[0] ""
@@ -11262,7 +11334,6 @@ msgstr[1] ""
 
 #. translators: %d: number of cancelled subscriptions
 #: inc/payments/payment-history-shortcode.php:479
-#, php-format
 msgid "%d cancelled"
 msgid_plural "%d cancelled"
 msgstr[0] ""
@@ -11275,19 +11346,16 @@ msgstr ""
 #. translators: %s: next payment date
 #: inc/payments/payment-history-shortcode.php:521
 #: assets/build/dashboard.js:172
-#, php-format,js-format
 msgid "Next: %s"
 msgstr ""
 
 #. translators: %s: cancellation date
 #: inc/payments/payment-history-shortcode.php:524
-#, php-format
 msgid "Cancelled %s"
 msgstr ""
 
 #. translators: %d: total number of transactions
 #: inc/payments/payment-history-shortcode.php:569
-#, php-format
 msgid "%d transaction"
 msgid_plural "%d transactions"
 msgstr[0] ""
@@ -11295,7 +11363,6 @@ msgstr[1] ""
 
 #. translators: 1: start number, 2: end number, 3: total number
 #: inc/payments/payment-history-shortcode.php:585
-#, php-format
 msgid "Showing %1$d–%2$d of %3$d transactions"
 msgstr ""
 
@@ -11368,7 +11435,6 @@ msgstr ""
 #. translators: %s: Canceled by method (e.g., Webhook).
 #: inc/payments/stripe/admin-stripe-handler.php:200
 #: inc/payments/stripe/stripe-webhook.php:1054
-#, php-format
 msgid "Canceled by: %s"
 msgstr ""
 
@@ -11407,7 +11473,6 @@ msgstr ""
 
 #. translators: %s: user display name
 #: inc/payments/stripe/admin-stripe-handler.php:502
-#, php-format
 msgid "Paused by: %s"
 msgstr ""
 
@@ -11445,7 +11510,6 @@ msgstr ""
 #: inc/payments/stripe/admin-stripe-handler.php:1186
 #: inc/payments/stripe/stripe-webhook.php:854
 #: inc/payments/stripe/stripe-webhook.php:1036
-#, php-format
 msgid "Refund ID: %s"
 msgstr ""
 
@@ -11455,7 +11519,6 @@ msgstr ""
 #: inc/payments/stripe/admin-stripe-handler.php:672
 #: inc/payments/stripe/admin-stripe-handler.php:1196
 #: inc/payments/stripe/stripe-webhook.php:858
-#, php-format
 msgid "Refund Amount: %1$s %2$s"
 msgstr ""
 
@@ -11465,7 +11528,6 @@ msgstr ""
 #: inc/payments/stripe/admin-stripe-handler.php:678
 #: inc/payments/stripe/admin-stripe-handler.php:1202
 #: inc/payments/stripe/stripe-webhook.php:861
-#, php-format
 msgid "Total Refunded: %1$s %2$s of %3$s %4$s"
 msgstr ""
 
@@ -11475,7 +11537,6 @@ msgstr ""
 #: inc/payments/stripe/admin-stripe-handler.php:686
 #: inc/payments/stripe/admin-stripe-handler.php:1210
 #: inc/payments/stripe/stripe-webhook.php:868
-#, php-format
 msgid "Refund Status: %s"
 msgstr ""
 
@@ -11487,7 +11548,6 @@ msgstr ""
 #: inc/payments/stripe/admin-stripe-handler.php:1215
 #: inc/payments/stripe/stripe-webhook.php:870
 #: inc/payments/stripe/stripe-webhook.php:1052
-#, php-format
 msgid "Payment Status: %s"
 msgstr ""
 
@@ -11497,14 +11557,12 @@ msgstr ""
 #: inc/payments/stripe/admin-stripe-handler.php:696
 #: inc/payments/stripe/admin-stripe-handler.php:1220
 #: inc/payments/stripe/stripe-webhook.php:872
-#, php-format
 msgid "Refunded by: %s"
 msgstr ""
 
 #. translators: %s: refund notes
 #: inc/payments/stripe/admin-stripe-handler.php:705
 #: inc/payments/stripe/admin-stripe-handler.php:1229
-#, php-format
 msgid "Refund Notes: %s"
 msgstr ""
 
@@ -11512,14 +11570,12 @@ msgstr ""
 #. translators: %s: Refund type (e.g., Full, Partial).
 #: inc/payments/stripe/admin-stripe-handler.php:714
 #: inc/payments/stripe/stripe-webhook.php:850
-#, php-format
 msgid "%s Payment Refund"
 msgstr ""
 
 #. translators: %1$s: Payment settings link
 #: inc/payments/stripe/admin-stripe-handler.php:778
 #: assets/build/payments.js:2
-#, php-format,js-format
 msgid "Webhooks keep SureForms in sync with Stripe by automatically updating payment and subscription data. Please %1$s Webhook."
 msgstr ""
 
@@ -11554,7 +11610,6 @@ msgstr ""
 
 #. translators: 1: Maximum refundable amount (numeric), 2: Currency code (e.g. USD)
 #: inc/payments/stripe/admin-stripe-handler.php:958
-#, php-format
 msgid "Refund amount exceeds available amount. Maximum refundable: %1$s %2$s"
 msgstr ""
 
@@ -11572,7 +11627,6 @@ msgstr ""
 
 #. translators: %s: refund type (Full/Partial)
 #: inc/payments/stripe/admin-stripe-handler.php:1237
-#, php-format
 msgid "%s Subscription Payment Refund"
 msgstr ""
 
@@ -11620,7 +11674,6 @@ msgstr ""
 
 #. translators: %s: technical error message returned from Stripe.
 #: inc/payments/stripe/admin-stripe-handler.php:1289
-#, php-format
 msgid "Subscription refund failed: %s"
 msgstr ""
 
@@ -11657,7 +11710,6 @@ msgstr ""
 #. translators: %s: payment mode (test/live)
 #: inc/payments/stripe/payments-settings.php:374
 #: inc/payments/stripe/stripe-helper.php:199
-#, php-format
 msgid "Stripe %s secret key is missing."
 msgstr ""
 
@@ -11682,19 +11734,16 @@ msgstr ""
 
 #. translators: %s: payment mode (test/live)
 #: inc/payments/stripe/payments-settings.php:441
-#, php-format
 msgid "Webhook created successfully for %s mode."
 msgstr ""
 
 #. translators: %1$d: number of webhooks created
 #: inc/payments/stripe/payments-settings.php:584
-#, php-format
 msgid "Webhooks created successfully for %1$d mode(s)."
 msgstr ""
 
 #. translators: %1$d: number of webhooks created, %2$s: error message
 #: inc/payments/stripe/payments-settings.php:590
-#, php-format
 msgid "Webhooks created for %1$d mode(s). Some modes may have failed: %2$s"
 msgstr ""
 
@@ -11720,7 +11769,6 @@ msgstr ""
 #. translators: %d: number of modes
 #: inc/payments/stripe/payments-settings.php:707
 #: inc/payments/stripe/payments-settings.php:865
-#, php-format
 msgid "Webhooks deleted successfully for %d mode(s)."
 msgstr ""
 
@@ -11742,7 +11790,6 @@ msgstr ""
 
 #. translators: %s: mode name (test/live)
 #: inc/payments/stripe/payments-settings.php:859
-#, php-format
 msgid "Webhook deleted successfully for %s mode."
 msgstr ""
 
@@ -11768,7 +11815,6 @@ msgstr ""
 
 #. translators: %s: network error message
 #: inc/payments/stripe/stripe-helper.php:242
-#, php-format
 msgid "Network error: %s"
 msgstr ""
 
@@ -11790,7 +11836,6 @@ msgstr ""
 
 #. translators: %s: Canceled date
 #: inc/payments/stripe/stripe-webhook.php:588
-#, php-format
 msgid "Canceled at: %s"
 msgstr ""
 
@@ -11798,37 +11843,31 @@ msgstr ""
 #. translators: %s: Failure reason.
 #: inc/payments/stripe/stripe-webhook.php:594
 #: inc/payments/stripe/stripe-webhook.php:1050
-#, php-format
 msgid "Cancellation Reason: %s"
 msgstr ""
 
 #. translators: %s: Cancellation feedback
 #: inc/payments/stripe/stripe-webhook.php:602
-#, php-format
 msgid "Feedback: %s"
 msgstr ""
 
 #. translators: %s: Dispute ID
 #: inc/payments/stripe/stripe-webhook.php:706
-#, php-format
 msgid "Dispute ID: %s"
 msgstr ""
 
 #. translators: %s: Dispute status
 #: inc/payments/stripe/stripe-webhook.php:708
-#, php-format
 msgid "Dispute Status: %s"
 msgstr ""
 
 #. translators: %s: Disputed amount with currency
 #: inc/payments/stripe/stripe-webhook.php:712
-#, php-format
 msgid "Disputed Amount: %s"
 msgstr ""
 
 #. translators: %s: Dispute reason
 #: inc/payments/stripe/stripe-webhook.php:716
-#, php-format
 msgid "Dispute Reason: %s"
 msgstr ""
 
@@ -11854,13 +11893,11 @@ msgstr ""
 
 #. translators: 1: Canceled amount, 2: Currency.
 #: inc/payments/stripe/stripe-webhook.php:1040
-#, php-format
 msgid "Canceled Refund Amount: %1$s %2$s"
 msgstr ""
 
 #. translators: 1: Remaining refunded amount, 2: Currency, 3: Original amount, 4: Currency
 #: inc/payments/stripe/stripe-webhook.php:1043
-#, php-format
 msgid "Remaining Refunded: %1$s %2$s of %3$s %4$s"
 msgstr ""
 
@@ -11870,8 +11907,7 @@ msgstr ""
 
 #. translators: %s: Invoice ID
 #: inc/payments/stripe/stripe-webhook.php:1210
-#: inc/payments/stripe/stripe-webhook.php:1296
-#, php-format
+#: inc/payments/stripe/stripe-webhook.php:1287
 msgid "Invoice ID: %s"
 msgstr ""
 
@@ -11883,28 +11919,26 @@ msgstr ""
 msgid "Subscription Status: Active"
 msgstr ""
 
-#: inc/payments/stripe/stripe-webhook.php:1282
+#: inc/payments/stripe/stripe-webhook.php:1273
 msgid "Subscription Charge Payment"
 msgstr ""
 
 #. translators: %s: Status
-#: inc/payments/stripe/stripe-webhook.php:1292
+#: inc/payments/stripe/stripe-webhook.php:1283
 msgid "Succeeded"
 msgstr ""
 
 #. translators: %s: Customer Email
-#: inc/payments/stripe/stripe-webhook.php:1300
-#, php-format
+#: inc/payments/stripe/stripe-webhook.php:1291
 msgid "Customer Email: %s"
 msgstr ""
 
 #. translators: %s: Customer Name
-#: inc/payments/stripe/stripe-webhook.php:1302
-#, php-format
+#: inc/payments/stripe/stripe-webhook.php:1293
 msgid "Customer Name: %s"
 msgstr ""
 
-#: inc/payments/stripe/stripe-webhook.php:1303
+#: inc/payments/stripe/stripe-webhook.php:1294
 msgid "Created via subscription billing cycle"
 msgstr ""
 
@@ -11912,76 +11946,76 @@ msgstr ""
 msgid "Edit this form"
 msgstr ""
 
-#: inc/post-types.php:276
+#: inc/post-types.php:283
 msgid "No records found"
 msgstr ""
 
-#: inc/post-types.php:277
+#: inc/post-types.php:284
 msgid "This is where your form entries will appear"
 msgstr ""
 
-#: inc/post-types.php:294
+#: inc/post-types.php:301
 msgctxt "post type general name"
 msgid "Forms"
 msgstr ""
 
-#: inc/post-types.php:295
+#: inc/post-types.php:302
 msgctxt "post type singular name"
 msgid "Form"
 msgstr ""
 
-#: inc/post-types.php:296
+#: inc/post-types.php:303
 msgctxt "admin menu"
 msgid "Forms"
 msgstr ""
 
-#: inc/post-types.php:297
+#: inc/post-types.php:304
 msgctxt "form"
 msgid "Add New"
 msgstr ""
 
-#: inc/post-types.php:298
+#: inc/post-types.php:305
 #: assets/build/forms.js:172
 #: assets/build/templatePicker.js:172
 msgid "Add New Form"
 msgstr ""
 
-#: inc/post-types.php:301
+#: inc/post-types.php:308
 #: assets/build/forms.js:172
 #: assets/build/payments.js:172
 msgid "View Form"
 msgstr ""
 
-#: inc/post-types.php:302
+#: inc/post-types.php:309
 msgid "View Forms"
 msgstr ""
 
-#: inc/post-types.php:304
+#: inc/post-types.php:311
 msgid "Search Forms"
 msgstr ""
 
-#: inc/post-types.php:305
+#: inc/post-types.php:312
 msgid "Parent Forms:"
 msgstr ""
 
-#: inc/post-types.php:306
+#: inc/post-types.php:313
 msgid "No forms found."
 msgstr ""
 
-#: inc/post-types.php:307
+#: inc/post-types.php:314
 msgid "No forms found in Trash."
 msgstr ""
 
-#: inc/post-types.php:308
+#: inc/post-types.php:315
 msgid "Form published."
 msgstr ""
 
-#: inc/post-types.php:309
+#: inc/post-types.php:316
 msgid "Form updated."
 msgstr ""
 
-#: inc/post-types.php:1296
-#: inc/post-types.php:1336
+#: inc/post-types.php:1303
+#: inc/post-types.php:1343
 msgid "This form is closed. The submission period has ended."
 msgstr ""
 
@@ -12071,7 +12105,6 @@ msgstr ""
 
 #. translators: %s: action name
 #: inc/rest-api.php:1276
-#, php-format
 msgid "Failed to %s this form. Please try again."
 msgstr ""
 
@@ -12188,27 +12221,23 @@ msgstr ""
 
 #. translators: %s represents the minimum acceptable value
 #: inc/translatable.php:103
-#, php-format
 msgid "Minimum value is %s."
 msgstr ""
 
 #. translators: %s represents the maximum acceptable value
 #: inc/translatable.php:106
-#, php-format
 msgid "Maximum value is %s."
 msgstr ""
 
 #. translators: %s represents the minimum number of options to select
 #: inc/translatable.php:109
 #: inc/translatable.php:115
-#, php-format
 msgid "Select at least %s options."
 msgstr ""
 
 #. translators: %s represents the maximum number of options that can be selected
 #: inc/translatable.php:112
 #: inc/translatable.php:118
-#, php-format
 msgid "You can select up to %s options."
 msgstr ""
 
@@ -19520,7 +19549,6 @@ msgstr ""
 
 #. translators: %s: geolocation service host name.
 #: plugin-loader.php:197
-#, php-format
 msgid "When a form has a phone field set to detect the visitor's country, this site may send the visitor's IP address to the SureForms geolocation service (%s) to pick a default country code. The result is cached on this site for up to 24 hours. If the hosting provider or CDN already reports the visitor's country, no IP address is sent. When the WP Consent API plugin is active, the lookup runs only if your consent plugin reports consent for the preferences category. In opt-out regions, this can be before the visitor makes a choice."
 msgstr ""
 
@@ -19534,7 +19562,6 @@ msgstr ""
 
 #. translators: Here %s is the plugin's name.
 #: templates/single-form.php:189
-#, php-format
 msgid "Crafted with ♡ %s"
 msgstr ""
 
@@ -19568,37 +19595,31 @@ msgstr ""
 
 #: assets/build/blocks.js:172
 #: assets/build/formEditor.js:2
-#, js-format
 msgid "%s - Order ID"
 msgstr ""
 
 #: assets/build/blocks.js:172
 #: assets/build/formEditor.js:2
-#, js-format
 msgid "%s - Amount"
 msgstr ""
 
 #: assets/build/blocks.js:172
 #: assets/build/formEditor.js:2
-#, js-format
 msgid "%s - Customer Email"
 msgstr ""
 
 #: assets/build/blocks.js:172
 #: assets/build/formEditor.js:2
-#, js-format
 msgid "%s - Customer Name"
 msgstr ""
 
 #: assets/build/blocks.js:172
 #: assets/build/formEditor.js:2
-#, js-format
 msgid "%s - Status"
 msgstr ""
 
 #: assets/build/blocks.js:172
 #: assets/build/formEditor.js:2
-#, js-format
 msgid "%s - Description"
 msgstr ""
 
@@ -19677,7 +19698,6 @@ msgstr ""
 #: modules/gutenberg/build/blocks.js:6
 #: modules/gutenberg/build/blocks.js:7
 #: modules/gutenberg/build/blocks.js:8
-#, js-format
 msgid "%s units"
 msgstr ""
 
@@ -19917,6 +19937,7 @@ msgid "Upgrade to Unlock"
 msgstr ""
 
 #: assets/build/blocks.js:172
+#: assets/build/dashboard.js:172
 #: assets/build/formEditor.js:172
 #: modules/gutenberg/build/blocks.js:4
 msgid "Close"
@@ -20097,7 +20118,6 @@ msgid "Birthday"
 msgstr ""
 
 #: assets/build/blocks.js:172
-#, js-format
 msgid "Default (%s)"
 msgstr ""
 
@@ -20309,12 +20329,10 @@ msgid "Bulk Edit"
 msgstr ""
 
 #: assets/build/blocks.js:172
-#, js-format
 msgid "Edit description for %s"
 msgstr ""
 
 #: assets/build/blocks.js:172
-#, js-format
 msgid "Description for %s"
 msgstr ""
 
@@ -20477,12 +20495,10 @@ msgid "Show Interactive Map"
 msgstr ""
 
 #: assets/build/blocks.js:172
-#, js-format
 msgid "%1$s fields are required. Please configure these fields in the block settings."
 msgstr ""
 
 #: assets/build/blocks.js:172
-#, js-format
 msgid "%1$s field is required. Please configure this field in the block settings."
 msgstr ""
 
@@ -20776,7 +20792,6 @@ msgid "Click here to insert a form"
 msgstr ""
 
 #: assets/build/blocks.js:172
-#, js-format
 msgid "%s Width"
 msgstr ""
 
@@ -20863,19 +20878,16 @@ msgstr ""
 
 #: assets/build/dashboard.js:172
 #: assets/build/formEditor.js:172
-#, js-format
 msgid "Finish in %s"
 msgstr ""
 
 #: assets/build/dashboard.js:172
 #: assets/build/formEditor.js:172
-#, js-format
 msgid "This page is built with %s, so the form is added there. The page opened in a new tab."
 msgstr ""
 
 #: assets/build/dashboard.js:172
 #: assets/build/formEditor.js:172
-#, js-format
 msgid "Your form is on %s."
 msgstr ""
 
@@ -20966,13 +20978,11 @@ msgstr ""
 
 #: assets/build/dashboard.js:172
 #: assets/build/formEditor.js:172
-#, js-format
 msgid "In the %s tab, search the widgets for “SureForms”."
 msgstr ""
 
 #: assets/build/dashboard.js:172
 #: assets/build/formEditor.js:172
-#, js-format
 msgid "Drag it onto the page and choose “%s”."
 msgstr ""
 
@@ -21014,7 +21024,6 @@ msgid "Start"
 msgstr ""
 
 #: assets/build/dashboard.js:172
-#, js-format
 msgid "Imported %1$d form from %2$s"
 msgid_plural "Imported %1$d forms from %2$s"
 msgstr[0] ""
@@ -21029,12 +21038,10 @@ msgid "Publish your imported form"
 msgstr ""
 
 #: assets/build/dashboard.js:172
-#, js-format
 msgid "%s is live"
 msgstr ""
 
 #: assets/build/dashboard.js:172
-#, js-format
 msgid "%s is a draft. Check it looks right, then publish it"
 msgstr ""
 
@@ -21043,17 +21050,14 @@ msgid "Review and publish"
 msgstr ""
 
 #: assets/build/dashboard.js:172
-#, js-format
 msgid "Your pages now show the SureForms version instead of %s"
 msgstr ""
 
 #: assets/build/dashboard.js:172
-#, js-format
 msgid "Your %1$s page still shows the %2$s form. Swap it for the SureForms block"
 msgstr ""
 
 #: assets/build/dashboard.js:172
-#, js-format
 msgid "%1$d pages still show the %2$s form. Swap each for the SureForms block"
 msgstr ""
 
@@ -21122,7 +21126,6 @@ msgid "Add to your site"
 msgstr ""
 
 #: assets/build/dashboard.js:172
-#, js-format
 msgid "Keep %s from caching your forms"
 msgstr ""
 
@@ -21177,14 +21180,12 @@ msgid "Finish setting up"
 msgstr ""
 
 #: assets/build/dashboard.js:172
-#, js-format
 msgid "%1$d step to go. %2$s is next."
 msgid_plural "%1$d steps to go. %2$s is next."
 msgstr[0] ""
 msgstr[1] ""
 
 #: assets/build/dashboard.js:172
-#, js-format
 msgid "%d step to go."
 msgid_plural "%d steps to go."
 msgstr[0] ""
@@ -21199,7 +21200,6 @@ msgid "Build a form first. Everything else follows from there."
 msgstr ""
 
 #: assets/build/dashboard.js:172
-#, js-format
 msgid "%1$d of %2$d done"
 msgstr ""
 
@@ -21208,7 +21208,6 @@ msgid "Get your first response"
 msgstr ""
 
 #: assets/build/dashboard.js:172
-#, js-format
 msgid "%s created"
 msgstr ""
 
@@ -21217,7 +21216,6 @@ msgid "Instant Form on"
 msgstr ""
 
 #: assets/build/dashboard.js:172
-#, js-format
 msgid "On page \"%s\""
 msgstr ""
 
@@ -21260,7 +21258,6 @@ msgid "Hide completed steps"
 msgstr ""
 
 #: assets/build/dashboard.js:172
-#, js-format
 msgid "Show completed steps (%d)"
 msgstr ""
 
@@ -21269,7 +21266,6 @@ msgid "Already collecting responses elsewhere?"
 msgstr ""
 
 #: assets/build/dashboard.js:172
-#, js-format
 msgid "Bring your forms and entries across from %s."
 msgstr ""
 
@@ -21285,7 +21281,6 @@ msgid "Import"
 msgstr ""
 
 #: assets/build/dashboard.js:172
-#, js-format
 msgid "%s got its first real entry"
 msgstr ""
 
@@ -21632,6 +21627,22 @@ msgid "Dismiss notice"
 msgstr ""
 
 #: assets/build/dashboard.js:172
+msgid "New for the holidays"
+msgstr ""
+
+#: assets/build/dashboard.js:172
+msgid "Christmas and New Year’s forms"
+msgstr ""
+
+#: assets/build/dashboard.js:172
+msgid "Start with a template, add your details, and publish when you’re ready."
+msgstr ""
+
+#: assets/build/dashboard.js:172
+msgid "Browse holiday templates"
+msgstr ""
+
+#: assets/build/dashboard.js:172
 msgid "Goal"
 msgstr ""
 
@@ -21690,21 +21701,18 @@ msgstr ""
 #: assets/build/dashboard.js:172
 #: assets/build/formEditor.js:172
 #: assets/build/templatePicker.js:172
-#, js-format
 msgid "Preview the %s template"
 msgstr ""
 
 #: assets/build/dashboard.js:172
 #: assets/build/formEditor.js:172
 #: assets/build/templatePicker.js:172
-#, js-format
 msgid "Update SureForms Premium to use the %s template (opens in a new tab)"
 msgstr ""
 
 #: assets/build/dashboard.js:172
 #: assets/build/formEditor.js:172
 #: assets/build/templatePicker.js:172
-#, js-format
 msgid "See plans for the %s template (Premium, opens in a new tab)"
 msgstr ""
 
@@ -21831,7 +21839,6 @@ msgstr ""
 #: assets/build/dashboard.js:172
 #: assets/build/formEditor.js:172
 #: assets/build/templatePicker.js:172
-#, js-format
 msgid "Custom %s color"
 msgstr ""
 
@@ -21892,18 +21899,6 @@ msgstr ""
 #: assets/build/dashboard.js:172
 #: assets/build/formEditor.js:172
 #: assets/build/templatePicker.js:172
-msgid "This theme sets its own background and form colors. Choose Classic for more styles."
-msgstr ""
-
-#: assets/build/dashboard.js:172
-#: assets/build/formEditor.js:172
-#: assets/build/templatePicker.js:172
-msgid "This theme sets its own background and form colors."
-msgstr ""
-
-#: assets/build/dashboard.js:172
-#: assets/build/formEditor.js:172
-#: assets/build/templatePicker.js:172
 msgid "Text colors adjust automatically so the form stays readable. You can change everything later in the form's Style tab."
 msgstr ""
 
@@ -21934,14 +21929,12 @@ msgstr ""
 #: assets/build/dashboard.js:172
 #: assets/build/formEditor.js:172
 #: assets/build/templatePicker.js:172
-#, js-format
 msgid "Insert %s"
 msgstr ""
 
 #: assets/build/dashboard.js:172
 #: assets/build/formEditor.js:172
 #: assets/build/templatePicker.js:172
-#, js-format
 msgid "Insert %s (optional – may be blank)"
 msgstr ""
 
@@ -21960,14 +21953,12 @@ msgstr ""
 #: assets/build/dashboard.js:172
 #: assets/build/formEditor.js:172
 #: assets/build/templatePicker.js:172
-#, js-format
 msgid "Insert result: %s"
 msgstr ""
 
 #: assets/build/dashboard.js:172
 #: assets/build/formEditor.js:172
 #: assets/build/templatePicker.js:172
-#, js-format
 msgid "Uses %s, which is optional, so this part of the subject may be blank."
 msgstr ""
 
@@ -21980,7 +21971,6 @@ msgstr ""
 #: assets/build/dashboard.js:172
 #: assets/build/formEditor.js:172
 #: assets/build/templatePicker.js:172
-#, js-format
 msgid "+ %d more answer"
 msgid_plural "+ %d more answers"
 msgstr[0] ""
@@ -22001,7 +21991,6 @@ msgstr ""
 #: assets/build/dashboard.js:172
 #: assets/build/formEditor.js:172
 #: assets/build/templatePicker.js:172
-#, js-format
 msgid "<b>%1$s</b> to %2$s"
 msgstr ""
 
@@ -22134,7 +22123,6 @@ msgstr ""
 #: assets/build/dashboard.js:172
 #: assets/build/formEditor.js:172
 #: assets/build/templatePicker.js:172
-#, js-format
 msgid "Preview of the %s form"
 msgstr ""
 
@@ -22189,14 +22177,12 @@ msgstr ""
 #: assets/build/dashboard.js:172
 #: assets/build/formEditor.js:172
 #: assets/build/templatePicker.js:172
-#, js-format
 msgid "%1$d / %2$d"
 msgstr ""
 
 #: assets/build/dashboard.js:172
 #: assets/build/formEditor.js:172
 #: assets/build/templatePicker.js:172
-#, js-format
 msgid "Template %1$d of %2$d"
 msgstr ""
 
@@ -22253,7 +22239,6 @@ msgid "Compare free and premium"
 msgstr ""
 
 #: assets/build/dashboard.js:172
-#, js-format
 msgid "%s of the free version shown"
 msgstr ""
 
@@ -22319,32 +22304,26 @@ msgid "my website"
 msgstr ""
 
 #: assets/build/dashboard.js:172
-#, js-format
 msgid "A payment form for %s where people choose an amount or product, enter their name and email, and pay by card."
 msgstr ""
 
 #: assets/build/dashboard.js:172
-#, js-format
 msgid "A sign-up form for %s with first name, email and what they would like to hear about."
 msgstr ""
 
 #: assets/build/dashboard.js:172
-#, js-format
 msgid "A booking form for %s where people choose a service, pick a preferred date and time, and leave their name, email and phone."
 msgstr ""
 
 #: assets/build/dashboard.js:172
-#, js-format
 msgid "A feedback survey for %s with a 1 to 5 rating, what they liked, what we could improve and an optional email."
 msgstr ""
 
 #: assets/build/dashboard.js:172
-#, js-format
 msgid "A short five-question quiz for %s that shows the score at the end."
 msgstr ""
 
 #: assets/build/dashboard.js:172
-#, js-format
 msgid "A contact form for %s with name, email, phone and a message, so visitors can ask a question or request a quote."
 msgstr ""
 
@@ -22399,7 +22378,6 @@ msgstr ""
 
 #: assets/build/dashboard.js:172
 #: assets/build/templatePicker.js:172
-#, js-format
 msgid "%1$d/%2$d"
 msgstr ""
 
@@ -22549,7 +22527,6 @@ msgid "A gift box with emails rising out of it"
 msgstr ""
 
 #: assets/build/dashboard.js:172
-#, js-format
 msgid "%d Mail Free"
 msgid_plural "%d Mails Free"
 msgstr[0] ""
@@ -22636,22 +22613,18 @@ msgid "Other SMTP Provider"
 msgstr ""
 
 #: assets/build/dashboard.js:172
-#, js-format
 msgid "I agree to install SureMail and create a free SureContact account for %s."
 msgstr ""
 
 #: assets/build/dashboard.js:172
-#, js-format
 msgid "I agree to create a free SureContact account for %s."
 msgstr ""
 
 #: assets/build/dashboard.js:172
-#, js-format
 msgid "Outgoing emails, including recipients and content, are sent through SureContact. Every email from this site is sent from %s and your name, replacing the From it used before. To create the account, SureContact receives your name and email, this site's name and address, and its WordPress and SureMail versions. You can disconnect from SureMail settings at any time. <privacy>Privacy Policy</privacy> · <terms>Terms</terms>"
 msgstr ""
 
 #: assets/build/dashboard.js:172
-#, js-format
 msgid "Outgoing emails, including recipients and content, are sent through SureContact. Every email from this site is sent from %s, replacing the From address it used before. To create the account, SureContact receives your email, this site's name and address, and its WordPress and SureMail versions. You can disconnect from SureMail settings at any time. <privacy>Privacy Policy</privacy> · <terms>Terms</terms>"
 msgstr ""
 
@@ -22664,14 +22637,12 @@ msgid "SureContact connected"
 msgstr ""
 
 #: assets/build/dashboard.js:172
-#, js-format
 msgid "%d free email added"
 msgid_plural "%d free emails added"
 msgstr[0] ""
 msgstr[1] ""
 
 #: assets/build/dashboard.js:172
-#, js-format
 msgid "Check %s for a verification email to unlock your free emails."
 msgstr ""
 
@@ -22740,7 +22711,6 @@ msgid "In the SureMail tab, click \"Already have a SureContact account? Connect 
 msgstr ""
 
 #: assets/build/dashboard.js:172
-#, js-format
 msgid "%s already has a SureContact account. Sign in once to connect it to this site."
 msgstr ""
 
@@ -22863,12 +22833,10 @@ msgid "Small additions that make a big difference"
 msgstr ""
 
 #: assets/build/dashboard.js:172
-#, js-format
 msgid "Compare %s: free versus premium"
 msgstr ""
 
 #: assets/build/dashboard.js:172
-#, js-format
 msgid "Use code <code>%1$s</code> for 10%% off any SureForms Business plan."
 msgstr ""
 
@@ -22929,14 +22897,12 @@ msgid "Finish"
 msgstr ""
 
 #: assets/build/dashboard.js:172
-#, js-format
 msgid "%d form ready"
 msgid_plural "%d forms ready"
 msgstr[0] ""
 msgstr[1] ""
 
 #: assets/build/dashboard.js:172
-#, js-format
 msgid "%d already imported"
 msgid_plural "%d already imported"
 msgstr[0] ""
@@ -22951,7 +22917,6 @@ msgid "All forms already imported"
 msgstr ""
 
 #: assets/build/dashboard.js:172
-#, js-format
 msgid "Import %d form"
 msgid_plural "Import %d forms"
 msgstr[0] ""
@@ -22974,28 +22939,24 @@ msgid "Forms imported"
 msgstr ""
 
 #: assets/build/dashboard.js:172
-#, js-format
 msgid "%1$d form from %2$s is now in SureForms, ready to publish, style, and connect."
 msgid_plural "%1$d forms from %2$s are now in SureForms, ready to publish, style, and connect."
 msgstr[0] ""
 msgstr[1] ""
 
 #: assets/build/dashboard.js:172
-#, js-format
 msgid "%d form imported"
 msgid_plural "%d forms imported"
 msgstr[0] ""
 msgstr[1] ""
 
 #: assets/build/dashboard.js:172
-#, js-format
 msgid "%d form could not be imported"
 msgid_plural "%d forms could not be imported"
 msgstr[0] ""
 msgstr[1] ""
 
 #: assets/build/dashboard.js:172
-#, js-format
 msgid "%d field type was unsupported. You can rebuild it manually inside SureForms."
 msgid_plural "%d field types were unsupported. You can rebuild them manually inside SureForms."
 msgstr[0] ""
@@ -23063,7 +23024,6 @@ msgid "Illustration comparing a form with and without a cache exclusion"
 msgstr ""
 
 #: assets/build/dashboard.js:172
-#, js-format
 msgid "%s might be blocking your forms"
 msgstr ""
 
@@ -23116,7 +23076,6 @@ msgid "You're Ready to Build 🚀"
 msgstr ""
 
 #: assets/build/dashboard.js:172
-#, js-format
 msgid "You get %d free email notification, sent to your inbox with a form submission."
 msgid_plural "You get %d free email notifications, sent to your inbox with every form submission."
 msgstr[0] ""
@@ -23290,7 +23249,6 @@ msgstr ""
 #: assets/build/forms.js:172
 #: assets/build/payments.js:172
 #: assets/build/settings.js:172
-#, js-format
 msgid "Please type \"%s\" in the input box"
 msgstr ""
 
@@ -23299,7 +23257,6 @@ msgstr ""
 #: assets/build/forms.js:172
 #: assets/build/payments.js:172
 #: assets/build/settings.js:172
-#, js-format
 msgid "To confirm, type \"%s\" in the box below:"
 msgstr ""
 
@@ -23308,7 +23265,6 @@ msgstr ""
 #: assets/build/forms.js:172
 #: assets/build/payments.js:172
 #: assets/build/settings.js:172
-#, js-format
 msgid "Type \"%s\""
 msgstr ""
 
@@ -23317,12 +23273,10 @@ msgid "Invalid entry ID."
 msgstr ""
 
 #: assets/build/entries.js:172
-#, js-format
 msgid "Entry #%1$s marked as %2$s."
 msgstr ""
 
 #: assets/build/entries.js:172
-#, js-format
 msgid "%1$s entry marked as %2$s."
 msgid_plural "%1$s entries marked as %2$s."
 msgstr[0] ""
@@ -23352,12 +23306,10 @@ msgid "Entry"
 msgstr ""
 
 #: assets/build/entries.js:172
-#, js-format
 msgid "Entry #%s deleted permanently."
 msgstr ""
 
 #: assets/build/entries.js:172
-#, js-format
 msgid "%s entry deleted permanently."
 msgid_plural "%s entries deleted permanently."
 msgstr[0] ""
@@ -23368,24 +23320,20 @@ msgid "An error occurred. Please try again."
 msgstr ""
 
 #: assets/build/entries.js:172
-#, js-format
 msgid "Entry #%s moved to trash."
 msgstr ""
 
 #: assets/build/entries.js:172
-#, js-format
 msgid "Entry #%s restored successfully."
 msgstr ""
 
 #: assets/build/entries.js:172
-#, js-format
 msgid "%1$s entry moved to trash."
 msgid_plural "%1$s entries moved to trash."
 msgstr[0] ""
 msgstr[1] ""
 
 #: assets/build/entries.js:172
-#, js-format
 msgid "%1$s entry restored successfully."
 msgid_plural "%1$s entries restored successfully."
 msgstr[0] ""
@@ -23412,14 +23360,12 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: assets/build/entries.js:172
-#, js-format
 msgid "Are you sure you want to permanently delete %s entry? This action cannot be undone."
 msgid_plural "Are you sure you want to permanently delete %s entries? This action cannot be undone."
 msgstr[0] ""
 msgstr[1] ""
 
 #: assets/build/entries.js:172
-#, js-format
 msgid "%s entry will be moved to trash and can be restored later."
 msgid_plural "%s entries will be moved to trash and can be restored later."
 msgstr[0] ""
@@ -23436,7 +23382,6 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: assets/build/entries.js:172
-#, js-format
 msgid "%s entry will be restored from trash."
 msgid_plural "%s entries will be restored from trash."
 msgstr[0] ""
@@ -23463,7 +23408,6 @@ msgid "With SureForms Business, you can easily edit your entries to suit your ne
 msgstr ""
 
 #: assets/build/entries.js:172
-#, js-format
 msgid "%d item"
 msgid_plural "%d items"
 msgstr[0] ""
@@ -23574,14 +23518,12 @@ msgid "Resend Email Notification"
 msgstr ""
 
 #: assets/build/entries.js:172
-#, js-format
 msgid "Entry #%s"
 msgstr ""
 
 #. translators: abbreviation for units
 #: assets/build/formEditor.js:2
 #: modules/quick-action-sidebar/components/draggable-block.js:83
-#, js-format
 msgid "%s Removed from Quick Action Bar."
 msgstr ""
 
@@ -23593,7 +23535,6 @@ msgstr ""
 #. translators: abbreviation for units
 #: assets/build/formEditor.js:2
 #: modules/quick-action-sidebar/components/Modal.js:42
-#, js-format
 msgid "%s Added to Quick Action Bar."
 msgstr ""
 
@@ -23753,13 +23694,11 @@ msgstr ""
 
 #: assets/build/formEditor.js:172
 #: assets/build/settings.js:172
-#, js-format
 msgid "New forms will not store entries by default, so if a notification email is not sent, that submission is gone. Email delivery on this site needs attention first: %s."
 msgstr ""
 
 #: assets/build/formEditor.js:172
 #: assets/build/settings.js:172
-#, js-format
 msgid "This form will not store entries, so if a notification email is not sent, that submission is gone. Email delivery on this site needs attention first: %s."
 msgstr ""
 
@@ -23939,13 +23878,11 @@ msgstr ""
 
 #: assets/build/formEditor.js:172
 #: assets/build/settings.js:172
-#, js-format
 msgid "The current 'From Email' address may not match your website domain name (%1$s). This can cause your notification emails to be blocked or marked as spam. Alternately, try using a From Address that matches your website domain (admin@%2$s)."
 msgstr ""
 
 #: assets/build/formEditor.js:172
 #: assets/build/settings.js:172
-#, js-format
 msgid "The current 'From Email' address does not match your website domain name (%1$s). This can cause your notification emails to be blocked or marked as spam. Alternately, try using a From Address that matches your website domain (admin@%2$s)."
 msgstr ""
 
@@ -23956,19 +23893,16 @@ msgstr ""
 
 #: assets/build/formEditor.js:172
 #: assets/build/settings.js:172
-#, js-format
 msgid "The current 'From Email' address may not match your website domain name (%s). This can cause your notification emails to be blocked or marked as spam. "
 msgstr ""
 
 #: assets/build/formEditor.js:172
 #: assets/build/settings.js:172
-#, js-format
 msgid "The current 'From Email' address does not match your website domain name (%s). This can cause your notification emails to be blocked or marked as spam. "
 msgstr ""
 
 #: assets/build/formEditor.js:172
 #: assets/build/settings.js:172
-#, js-format
 msgid " Alternately, try using a From Address that matches your website domain (admin@%s)."
 msgstr ""
 
@@ -24672,7 +24606,6 @@ msgstr ""
 
 #: assets/build/formEditor.js:172
 #: assets/build/templatePicker.js:172
-#, js-format
 msgid "<strong>%d</strong> available"
 msgid_plural "<strong>%d</strong> available"
 msgstr[0] ""
@@ -24873,7 +24806,6 @@ msgstr ""
 
 #: assets/build/formEditor.js:172
 #: assets/build/templatePicker.js:172
-#, js-format
 msgid "Search %d template, try quote or booking"
 msgid_plural "Search %d templates, try quote or booking"
 msgstr[0] ""
@@ -24904,7 +24836,6 @@ msgid "Templates could not be loaded."
 msgstr ""
 
 #: assets/build/formEditor.js:172
-#, js-format
 msgid "Form replaced with the %s template."
 msgstr ""
 
@@ -24934,12 +24865,10 @@ msgid "This form has integrations, webhooks, user registration or post creation 
 msgstr ""
 
 #: assets/build/formEditor.js:172
-#, js-format
 msgid "Create a new form from the %s template, with the design you chose, instead. This form stays as it is."
 msgstr ""
 
 #: assets/build/formEditor.js:172
-#, js-format
 msgid "Replace this form's fields and design with the %s template as you previewed it? You can undo this straight after."
 msgstr ""
 
@@ -25195,7 +25124,6 @@ msgid "Test response received."
 msgstr ""
 
 #: assets/build/formEditor.js:172
-#, js-format
 msgid "Your test response sent a notification to %s. Check that inbox."
 msgstr ""
 
@@ -25204,7 +25132,6 @@ msgid "On page: <a/>"
 msgstr ""
 
 #: assets/build/formEditor.js:172
-#, js-format
 msgid "\"%s\""
 msgstr ""
 
@@ -25249,7 +25176,6 @@ msgid "Check your form works"
 msgstr ""
 
 #: assets/build/formEditor.js:172
-#, js-format
 msgid "%1$d of %2$d checks complete"
 msgstr ""
 
@@ -25270,7 +25196,6 @@ msgid "Open form to test"
 msgstr ""
 
 #: assets/build/formEditor.js:172
-#, js-format
 msgid "Notifications go to %s."
 msgstr ""
 
@@ -25367,7 +25292,6 @@ msgid "Fill in and submit the form, then check that the response appears in Entr
 msgstr ""
 
 #: assets/build/formEditor.js:172
-#, js-format
 msgid "The test notification goes to %s."
 msgstr ""
 
@@ -25404,7 +25328,6 @@ msgid "Entries are turned off, so responses arrive by email only."
 msgstr ""
 
 #: assets/build/formEditor.js:172
-#, js-format
 msgid "Notification sent to %s."
 msgstr ""
 
@@ -25497,10 +25420,6 @@ msgid "Drafts"
 msgstr ""
 
 #: assets/build/forms.js:172
-msgid "Publish"
-msgstr ""
-
-#: assets/build/forms.js:172
 msgid "Switch to Draft"
 msgstr ""
 
@@ -25573,14 +25492,12 @@ msgid "Build engaging conversational, calculation, and multi-step forms."
 msgstr ""
 
 #: assets/build/forms.js:172
-#, js-format
 msgid "%d form to import"
 msgid_plural "%d forms to import"
 msgstr[0] ""
 msgstr[1] ""
 
 #: assets/build/forms.js:172
-#, js-format
 msgid "Bring your forms from %s into SureForms"
 msgstr ""
 
@@ -25593,37 +25510,26 @@ msgid "An error occurred while fetching forms."
 msgstr ""
 
 #: assets/build/forms.js:172
-#, js-format
 msgid "%d form moved to trash."
 msgid_plural "%d forms moved to trash."
 msgstr[0] ""
 msgstr[1] ""
 
 #: assets/build/forms.js:172
-#, js-format
 msgid "%d form restored."
 msgid_plural "%d forms restored."
 msgstr[0] ""
 msgstr[1] ""
 
 #: assets/build/forms.js:172
-#, js-format
 msgid "%d form permanently deleted."
 msgid_plural "%d forms permanently deleted."
 msgstr[0] ""
 msgstr[1] ""
 
 #: assets/build/forms.js:172
-#, js-format
 msgid "%d form switched to draft."
 msgid_plural "%d forms switched to draft."
-msgstr[0] ""
-msgstr[1] ""
-
-#: assets/build/forms.js:172
-#, js-format
-msgid "%d form published."
-msgid_plural "%d forms published."
 msgstr[0] ""
 msgstr[1] ""
 
@@ -25632,7 +25538,6 @@ msgid "An error occurred while performing the action."
 msgstr ""
 
 #: assets/build/forms.js:172
-#, js-format
 msgid "Form \"%s\" duplicated successfully."
 msgstr ""
 
@@ -25641,7 +25546,6 @@ msgid "An error occurred while duplicating the form."
 msgstr ""
 
 #: assets/build/forms.js:172
-#, js-format
 msgid "%d form imported successfully."
 msgid_plural "%d forms imported successfully."
 msgstr[0] ""
@@ -25658,7 +25562,6 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: assets/build/forms.js:172
-#, js-format
 msgid "%d form will be moved to trash and can be restored later."
 msgid_plural "%d forms will be moved to trash and can be restored later."
 msgstr[0] ""
@@ -25671,7 +25574,6 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: assets/build/forms.js:172
-#, js-format
 msgid "Are you sure you want to permanently delete %d form? This action cannot be undone."
 msgid_plural "Are you sure you want to permanently delete %d forms? This action cannot be undone."
 msgstr[0] ""
@@ -25684,7 +25586,6 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: assets/build/forms.js:172
-#, js-format
 msgid "%d form will be restored from trash."
 msgid_plural "%d forms will be restored from trash."
 msgstr[0] ""
@@ -25697,7 +25598,6 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: assets/build/forms.js:172
-#, js-format
 msgid "%d form will be switched to draft and will no longer be publicly accessible."
 msgid_plural "%d forms will be switched to draft and will no longer be publicly accessible."
 msgstr[0] ""
@@ -25724,7 +25624,6 @@ msgid "Duplicate form?"
 msgstr ""
 
 #: assets/build/forms.js:172
-#, js-format
 msgid "This will create a copy of \"%s\" with all its settings."
 msgstr ""
 
@@ -25743,7 +25642,6 @@ msgid "SureForms could not authenticate this request. Please reload the editor a
 msgstr ""
 
 #: assets/build/htmlFormDetector.js:2
-#, js-format
 msgid "%s — Converted form"
 msgstr ""
 
@@ -25765,10 +25663,6 @@ msgstr ""
 
 #: assets/build/htmlFormDetector.js:2
 msgid "SureForms could not derive any fields from this form."
-msgstr ""
-
-#: assets/build/htmlFormDetector.js:2
-msgid "Please reconnect your SureForms account from the AI form builder, then try again."
 msgstr ""
 
 #: assets/build/htmlFormDetector.js:2
@@ -25800,7 +25694,6 @@ msgid "1 minute"
 msgstr ""
 
 #: assets/build/learn.js:172
-#, js-format
 msgid "%d minutes"
 msgstr ""
 
@@ -25858,7 +25751,6 @@ msgid "Learn how"
 msgstr ""
 
 #: assets/build/learn.js:172
-#, js-format
 msgid "%1$d of %2$d steps completed"
 msgstr ""
 
@@ -26012,7 +25904,6 @@ msgid "Delete Payments"
 msgstr ""
 
 #: assets/build/payments.js:172
-#, js-format
 msgid "Are you sure you want to delete %d payments? This action cannot be undone and will permanently remove all associated data including notes, logs, and transaction information."
 msgstr ""
 
@@ -26049,7 +25940,6 @@ msgid "Submit Note"
 msgstr ""
 
 #: assets/build/payments.js:172
-#, js-format
 msgid "Submitted by %1$s - %2$s"
 msgstr ""
 
@@ -26086,7 +25976,6 @@ msgid "Delete log"
 msgstr ""
 
 #: assets/build/payments.js:172
-#, js-format
 msgid "%1$s %2$s"
 msgstr ""
 
@@ -26111,17 +26000,14 @@ msgid "Please enter a valid refund amount."
 msgstr ""
 
 #: assets/build/payments.js:172
-#, js-format
 msgid "Amount cannot exceed %s."
 msgstr ""
 
 #: assets/build/payments.js:172
-#, js-format
 msgid "This will issue a complete refund of %s. The entire payment will be refunded."
 msgstr ""
 
 #: assets/build/payments.js:172
-#, js-format
 msgid "This will issue a partial refund of %1$s. Remaining balance of %2$s will still be valid."
 msgstr ""
 
@@ -26130,7 +26016,6 @@ msgid "Refund payment"
 msgstr ""
 
 #: assets/build/payments.js:172
-#, js-format
 msgid "Process refund for payment #%s. The refunded amount will be sent to the customer's original payment method."
 msgstr ""
 
@@ -26139,12 +26024,10 @@ msgid "Refund amount"
 msgstr ""
 
 #: assets/build/payments.js:172
-#, js-format
 msgid "Max: %s"
 msgstr ""
 
 #: assets/build/payments.js:172
-#, js-format
 msgid "Maximum refundable amount: %s"
 msgstr ""
 
@@ -26165,7 +26048,6 @@ msgid "Refund failed. Please try again."
 msgstr ""
 
 #: assets/build/payments.js:172
-#, js-format
 msgid "Already refunded: %s"
 msgstr ""
 
@@ -26235,7 +26117,6 @@ msgid "Failed to pause subscription. Please try again."
 msgstr ""
 
 #: assets/build/payments.js:172
-#, js-format
 msgid "Are you sure you want to cancel subscription #%s? This action cannot be undone and the customer will lose access to their subscription benefits."
 msgstr ""
 
@@ -26252,7 +26133,6 @@ msgid "Pause Subscription"
 msgstr ""
 
 #: assets/build/payments.js:172
-#, js-format
 msgid "Are you sure you want to pause subscription #%s? The customer will not be charged until you resume the subscription."
 msgstr ""
 
@@ -26293,12 +26173,10 @@ msgid "No paid EMI found to refund."
 msgstr ""
 
 #: assets/build/payments.js:172
-#, js-format
 msgid "Subscription #%s"
 msgstr ""
 
 #: assets/build/payments.js:172
-#, js-format
 msgid "Payment #%s"
 msgstr ""
 
@@ -26587,7 +26465,6 @@ msgid "Number Minimum Value"
 msgstr ""
 
 #: assets/build/settings.js:172
-#, js-format
 msgid "%s represents the minimum input value. For example: \"Minimum value is 10.\""
 msgstr ""
 
@@ -26596,7 +26473,6 @@ msgid "Number Maximum Value"
 msgstr ""
 
 #: assets/build/settings.js:172
-#, js-format
 msgid "%s represents the maximum input value. For example: \"Maximum value is 100.\""
 msgstr ""
 
@@ -26605,7 +26481,6 @@ msgid "Dropdown Minimum Selections"
 msgstr ""
 
 #: assets/build/settings.js:172
-#, js-format
 msgid "%s represents the minimum selections needed. For example: “Minimum 2 selections are required.”"
 msgstr ""
 
@@ -26614,7 +26489,6 @@ msgid "Dropdown Maximum Selections"
 msgstr ""
 
 #: assets/build/settings.js:172
-#, js-format
 msgid "%s represents the maximum selections allowed. For example: “Maximum 4 selections are allowed.”"
 msgstr ""
 
@@ -26623,7 +26497,6 @@ msgid "Multiple Choice Minimum Selections"
 msgstr ""
 
 #: assets/build/settings.js:172
-#, js-format
 msgid "%s represents the minimum choices needed. For example: “Minimum 1 selection is required.”"
 msgstr ""
 
@@ -26632,7 +26505,6 @@ msgid "Multiple Choice Maximum Selections"
 msgstr ""
 
 #: assets/build/settings.js:172
-#, js-format
 msgid "%s represents the maximum choices allowed. For example: “Maximum 3 selections are allowed.”"
 msgstr ""
 
@@ -26705,7 +26577,6 @@ msgid "Get Keys"
 msgstr ""
 
 #: assets/build/settings.js:172
-#, js-format
 msgid "Enter your %s here"
 msgstr ""
 
@@ -26798,7 +26669,6 @@ msgid "2.9% transaction and payment gateway fees apply."
 msgstr ""
 
 #: assets/build/settings.js:172
-#, js-format
 msgid "Please visit %1$s, delete an unused webhook, then click below to retry."
 msgstr ""
 
@@ -27131,12 +27001,10 @@ msgid "Could not save the features."
 msgstr ""
 
 #: assets/build/settings.js:172
-#, js-format
 msgid "Needs %s."
 msgstr ""
 
 #: assets/build/settings.js:172
-#, js-format
 msgid "Turning this off also turns off %s."
 msgstr ""
 
@@ -27157,7 +27025,6 @@ msgid "Plugin"
 msgstr ""
 
 #: assets/build/settings.js:172
-#, js-format
 msgid "%d form"
 msgid_plural "%d forms"
 msgstr[0] ""
@@ -27204,7 +27071,6 @@ msgid "No forms found in this plugin."
 msgstr ""
 
 #: assets/build/settings.js:172
-#, js-format
 msgid "%1$d of %2$d form selected"
 msgid_plural "%1$d of %2$d forms selected"
 msgstr[0] ""
@@ -27251,12 +27117,10 @@ msgid "Confirm & import"
 msgstr ""
 
 #: assets/build/settings.js:172
-#, js-format
 msgid "Form #%s"
 msgstr ""
 
 #: assets/build/settings.js:172
-#, js-format
 msgid "%d field will import"
 msgid_plural "%d fields will import"
 msgstr[0] ""
@@ -27283,7 +27147,6 @@ msgid "Nothing was imported"
 msgstr ""
 
 #: assets/build/settings.js:172
-#, js-format
 msgid "%d form was imported into SureForms."
 msgid_plural "%d forms were imported into SureForms."
 msgstr[0] ""
@@ -27486,7 +27349,6 @@ msgid "Failed sends retry automatically, and you can swap to your own SMTP provi
 msgstr ""
 
 #: assets/build/suremail.js:172
-#, js-format
 msgid "Start with %d free email"
 msgid_plural "Start with %d free emails"
 msgstr[0] ""
@@ -27509,7 +27371,6 @@ msgid "Top up only if you need more"
 msgstr ""
 
 #: assets/build/suremail.js:172
-#, js-format
 msgid "%d free email"
 msgid_plural "%d free emails"
 msgstr[0] ""
@@ -27536,7 +27397,6 @@ msgid "Install SureMail and Set Up SureContact"
 msgstr ""
 
 #: assets/build/suremail.js:172
-#, js-format
 msgid "Every form submission reaches the inbox. Starting with %d free email."
 msgid_plural "Every form submission reaches the inbox. Starting with %d free emails."
 msgstr[0] ""
@@ -27547,7 +27407,6 @@ msgid "Every form submission reaches the inbox."
 msgstr ""
 
 #: assets/build/suremail.js:172
-#, js-format
 msgid "SureForms collects the entry. SureMail takes over your site's email. SureContact does the sending. One click installs SureMail and opens SureContact's setup, and the first %d email is on us."
 msgid_plural "SureForms collects the entry. SureMail takes over your site's email. SureContact does the sending. One click installs SureMail and opens SureContact's setup, and the first %d emails are on us."
 msgstr[0] ""
@@ -27566,7 +27425,6 @@ msgid "Watch how it works"
 msgstr ""
 
 #: assets/build/suremail.js:172
-#, js-format
 msgid "%d minute"
 msgid_plural "%d minutes"
 msgstr[0] ""
@@ -27642,10 +27500,6 @@ msgstr ""
 
 #: assets/build/templatePicker.js:172
 msgid "Unable to create form"
-msgstr ""
-
-#: assets/build/templatePicker.js:172
-msgid "Reconnect"
 msgstr ""
 
 #: assets/build/templatePicker.js:172
@@ -27789,22 +27643,15 @@ msgid "Perfect for feedback, polls, and research"
 msgstr ""
 
 #: assets/build/templatePicker.js:172
-#, js-format
 msgid "%d AI Generations Left. SureForms Premium allows:"
 msgstr ""
 
 #: assets/build/templatePicker.js:172
-#, js-format
 msgid "%d AI Generations Left, Connect to SureForms AI to Get 10 More"
 msgstr ""
 
 #: assets/build/templatePicker.js:172
-#, js-format
 msgid "%d AI Generations Left. Upgrade to SureForms Premium"
-msgstr ""
-
-#: assets/build/templatePicker.js:172
-msgid "Reconnect your SureForms account to keep using AI. Your remaining AI credits carry over."
 msgstr ""
 
 #: assets/build/templatePicker.js:172
@@ -27916,12 +27763,10 @@ msgid "Example unselected. Your edits were kept."
 msgstr ""
 
 #: assets/build/templatePicker.js:172
-#, js-format
 msgid "%s example replaced your prompt. Press Undo to get your text back."
 msgstr ""
 
 #: assets/build/templatePicker.js:172
-#, js-format
 msgid "%s example added to the prompt. Edit it or press Generate."
 msgstr ""
 
@@ -28062,7 +27907,6 @@ msgid "You've reached your daily limit for AI form generations."
 msgstr ""
 
 #: assets/build/templatePicker.js:172
-#, js-format
 msgid "Please try again after %s."
 msgstr ""
 
@@ -28071,7 +27915,6 @@ msgid "You have reached the maximum number of form generations in your Free Plan
 msgstr ""
 
 #: assets/build/templatePicker.js:172
-#, js-format
 msgid "%s AI Generations Left."
 msgstr ""
 
@@ -28577,7 +28420,6 @@ msgstr ""
 
 #. translators: %s: file name
 #: modules/gutenberg/build/blocks.js:9
-#, js-format
 msgid "This image has an empty alt attribute; its file name is %s"
 msgstr ""
 

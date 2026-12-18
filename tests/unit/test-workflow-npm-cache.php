@@ -8,7 +8,7 @@
  * dependencies from the registry against package-lock.json.
  *
  * @package sureforms
- * @since x.x.x
+ * @since 2.14.7
  */
 
 use Yoast\PHPUnitPolyfills\TestCases\TestCase;
@@ -16,7 +16,7 @@ use Yoast\PHPUnitPolyfills\TestCases\TestCase;
 /**
  * Class Test_Workflow_Npm_Cache
  *
- * @since x.x.x
+ * @since 2.14.7
  */
 class Test_Workflow_Npm_Cache extends TestCase {
 

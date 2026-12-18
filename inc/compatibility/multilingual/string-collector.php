@@ -161,7 +161,7 @@ class String_Collector {
 	 * request's meta is written.
 	 *
 	 * @param mixed $post The inserted or updated form post.
-	 * @since x.x.x
+	 * @since 2.14.7
 	 * @return void
 	 */
 	public function on_rest_form_save( $post ): void {
@@ -563,7 +563,7 @@ class String_Collector {
 	 * {@see String_Translator::translate_form_string()} under the same name.
 	 *
 	 * @param int $form_id Form post ID.
-	 * @since x.x.x
+	 * @since 2.14.7
 	 * @return void
 	 */
 	private function collect_add_on_strings( int $form_id ): void {
@@ -574,7 +574,7 @@ class String_Collector {
 		 * (e.g. `page_break_next_button_text`). Names may hold lowercase letters, digits and
 		 * underscores; any other name, and one SureForms uses itself, is skipped.
 		 *
-		 * @since x.x.x
+		 * @since 2.14.7
 		 * @param array<string, array{value: string, title?: string, type?: string}> $strings Name => value, Translation Editor title, and editor type (LINE, AREA or VISUAL).
 		 * @param int                                                                $form_id Form post ID.
 		 */
@@ -695,7 +695,7 @@ class String_Collector {
 		/**
 		 * Filters the block attribute labels shown in the Translation Editor.
 		 *
-		 * @since x.x.x
+		 * @since 2.14.7
 		 * @param array<string, string> $labels Block attribute key => label.
 		 */
 		$labels = apply_filters( 'srfm_multilingual_attribute_labels', $labels );

@@ -560,7 +560,7 @@ class Email_Summary {
 	 * recipient and enabled state are always the saved ones. Takes no parameters: arguments
 	 * that actions queued by older versions still carry are passed in by do_action() and ignored.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.7
 	 * @return void
 	 */
 	public function send_scheduled_summary() {

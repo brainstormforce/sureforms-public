@@ -7,7 +7,7 @@
  * digest), so that code cannot change without a reviewed commit here.
  *
  * @package sureforms
- * @since x.x.x
+ * @since 2.14.7
  */
 
 use Yoast\PHPUnitPolyfills\TestCases\TestCase;
@@ -15,7 +15,7 @@ use Yoast\PHPUnitPolyfills\TestCases\TestCase;
 /**
  * Class Test_Release_Workflows
  *
- * @since x.x.x
+ * @since 2.14.7
  */
 class Test_Release_Workflows extends TestCase {
 

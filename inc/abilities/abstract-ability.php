@@ -34,7 +34,7 @@ abstract class Abstract_Ability {
 	/**
 	 * Admin screens an AI agent should favour each resource's abilities on.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.7
 	 */
 	private const BOOST_SCREENS = [
 		'forms'     => [ 'toplevel_page_sureforms_menu', 'sureforms_page_sureforms_forms', SRFM_FORMS_POST_TYPE ],
@@ -100,7 +100,7 @@ abstract class Abstract_Ability {
 	 * Left empty, get_tool_type() derives it from the readonly annotation.
 	 *
 	 * @var string
-	 * @since x.x.x
+	 * @since 2.14.7
 	 */
 	protected $tool_type = '';
 
@@ -110,7 +110,7 @@ abstract class Abstract_Ability {
 	 * Abilities sharing a resource let an agent read before it writes.
 	 *
 	 * @var string
-	 * @since x.x.x
+	 * @since 2.14.7
 	 */
 	protected $resource = '';
 
@@ -215,7 +215,7 @@ abstract class Abstract_Ability {
 	 * Falls back to `write` for any ability not annotated readonly, so a
 	 * state-changing ability is never classed as a read by omission.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.7
 	 * @return string
 	 */
 	public function get_tool_type() {
@@ -231,7 +231,7 @@ abstract class Abstract_Ability {
 	/**
 	 * Natural-language requests this ability answers, for AI tool search.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.7
 	 * @return array<int,string>
 	 */
 	public function get_examples() {
@@ -241,7 +241,7 @@ abstract class Abstract_Ability {
 	/**
 	 * Data the ability operates on.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.7
 	 * @return string
 	 */
 	public function get_resource() {
@@ -251,7 +251,7 @@ abstract class Abstract_Ability {
 	/**
 	 * Admin screen ids where this ability is most relevant.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.7
 	 * @return array<int,string>
 	 */
 	public function get_boost_screens() {
@@ -291,7 +291,7 @@ abstract class Abstract_Ability {
 			 * @param array<string,mixed> $output Output data.
 			 * @param string              $id     Ability ID.
 			 * @param array<string,mixed> $input  Input data.
-			 * @since x.x.x
+			 * @since 2.14.7
 			 */
 			$filtered = apply_filters( 'srfm_ability_output', $output, $this->id, $input );
 			// @phpstan-ignore-next-line -- a filter may return anything, not only the array it was given.
@@ -350,7 +350,7 @@ abstract class Abstract_Ability {
 		 * @param array<string,mixed> $meta    Ability meta.
 		 * @param string              $id      Ability ID.
 		 * @param Abstract_Ability    $ability Ability instance.
-		 * @since x.x.x
+		 * @since 2.14.7
 		 */
 		$filtered_meta = apply_filters( 'srfm_ability_meta', $meta, $this->id, $this );
 		$filtered_meta = is_array( $filtered_meta ) ? $filtered_meta : $meta;
@@ -364,7 +364,7 @@ abstract class Abstract_Ability {
 		 *
 		 * @param array<string,mixed> $schema Input JSON schema.
 		 * @param string              $id     Ability ID.
-		 * @since x.x.x
+		 * @since 2.14.7
 		 */
 		$input_schema = apply_filters( 'srfm_ability_input_schema', $this->get_input_schema(), $this->id );
 
@@ -373,7 +373,7 @@ abstract class Abstract_Ability {
 		 *
 		 * @param array<string,mixed> $schema Output JSON schema.
 		 * @param string              $id     Ability ID.
-		 * @since x.x.x
+		 * @since 2.14.7
 		 */
 		$output_schema = apply_filters( 'srfm_ability_output_schema', $this->get_output_schema(), $this->id );
 
@@ -414,7 +414,7 @@ abstract class Abstract_Ability {
 	 * Only a truthy stored value allows it; an absent or falsy option denies,
 	 * matching how the settings page displays the switch.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.7
 	 * @return \WP_Error|null Error when removal is not allowed, null otherwise.
 	 */
 	protected function get_removal_gate_error() {

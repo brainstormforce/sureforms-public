@@ -256,7 +256,7 @@ class Form_Styling {
 	 *
 	 * @param mixed $position Raw position, expected as [ 'x' => float, 'y' => float ].
 	 * @return array{x:float,y:float} Normalised position.
-	 * @since x.x.x
+	 * @since 2.14.7
 	 */
 	public static function sanitize_bg_position( $position ) {
 		$position = is_array( $position ) ? $position : [];

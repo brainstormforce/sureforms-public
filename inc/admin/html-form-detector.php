@@ -67,7 +67,7 @@ class Html_Form_Detector {
 	 * Any other element is unwrapped: its tag and attributes are dropped,
 	 * its text is kept.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.7
 	 */
 	protected const AI_ALLOWED_TAGS = [ 'form', 'fieldset', 'legend', 'label', 'input', 'select', 'optgroup', 'option', 'textarea', 'button' ];
 
@@ -75,7 +75,7 @@ class Html_Form_Detector {
 	 * Elements dropped from the AI payload together with their contents,
 	 * because nothing inside them is a visible field label.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.7
 	 */
 	protected const AI_DROPPED_TAGS = [ 'script', 'style', 'template', 'noscript', 'iframe', 'object', 'embed', 'svg', 'math', 'canvas', 'audio', 'video', 'datalist' ];
 
@@ -84,7 +84,7 @@ class Html_Form_Detector {
 	 * field type, label association / radio grouping, validation
 	 * constraints and label-like hints. Every other attribute is dropped.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.7
 	 */
 	protected const AI_ALLOWED_ATTRIBUTES = [ 'type', 'name', 'id', 'for', 'label', 'aria-label', 'placeholder', 'autocomplete', 'inputmode', 'required', 'multiple', 'min', 'max', 'step', 'minlength', 'maxlength', 'pattern', 'accept' ];
 
@@ -774,7 +774,7 @@ class Html_Form_Detector {
 	 * `srfm_html_form_detector_refine_fields` paths unchanged.
 	 *
 	 * @since 2.10.0
-	 * @since x.x.x Rebuilds the first form from an allowlist instead of
+	 * @since 2.14.7 Rebuilds the first form from an allowlist instead of
 	 *              regex-stripping the whole block.
 	 * @param string $html Source HTML markup (the whole `core/html` block).
 	 * @return string Minimal form markup, or '' when no `<form>` can be read.
@@ -800,7 +800,7 @@ class Html_Form_Detector {
 	 * The whole document is searched rather than only the wrapper, so a
 	 * stray end tag that closes the wrapper early does not hide the form.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.7
 	 * @param \DOMElement $root Wrapper returned by `load_html_root()`.
 	 * @return \DOMElement|null
 	 */
@@ -830,7 +830,7 @@ class Html_Form_Detector {
 	 * Only element and text nodes produce output; every other node type
 	 * (comments, CDATA, processing instructions) yields ''.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.7
 	 * @param \DOMNode $node Node to serialize.
 	 * @return string
 	 */
@@ -888,7 +888,7 @@ class Html_Form_Detector {
 	 * markup with the same libxml hardening: no network access, no
 	 * default DTD, and parse warnings suppressed without `@`.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.7
 	 * @param mixed  $html    Fragment to parse; non-strings and '' yield null.
 	 * @param string $root_id Id given to the wrapper element.
 	 * @return \DOMElement|null
