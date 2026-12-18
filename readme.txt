@@ -437,15 +437,11 @@ You can report security issues through our [Bug Bounty Program](https://brainsto
 == Changelog ==
 = 2.14.7 - 21st December 2026 =
 * New: Choose whether the radio button or checkbox sits on the left or right in the Multiple Choice field.
-* Improvement: Added multilingual translation support for SureForms Pro form strings.
-* Improvement: AI agents can now read form settings, notifications and payments, and set spam protection, field width and individual fields.
 * Improvement: The Dropdown field now announces the visible option text to screen readers.
-* Fix: Hardened security across forms, entries, settings and visitor IP detection.
-* Fix: Resolved an issue where a form shrank inside Spectra containers and stacked flex layouts.
-* Fix: Resolved an issue where a payment amount from a Dropdown was matched by its visible text instead of its value.
 * Fix: Resolved an issue where the AI form builder dropped fields whose labels contained quotes.
 * Fix: Resolved an issue where the Phone field started on a disallowed country in the editor.
 * Fix: Resolved an issue where the srfm_payment_completed hook did not fire for the first charge of a Stripe subscription.
+* Fix: Security hardening improvements.
 = 2.14.6 - 16th December 2026 =
 * Improvement: Phone field country detection now waits for visitor consent when your consent plugin supports the WP Consent API.
 * Improvement: Reduced the scripts and styles the Bricks element loads on the frontend.
