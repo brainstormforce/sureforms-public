@@ -768,8 +768,41 @@ class Test_Smart_Tags extends TestCase {
 		$output = apply_filters( 'the_content', '<!-- wp:srfm/form {"id":' . $form_id . '} /-->' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- core hook.
 		remove_shortcode( 'srfm_probe' );
 
-		$this->assertStringContainsString( 'AA&#91;srfm_probe&#93;BB', $output, 'the prefilled value still renders' );
+		$this->assertStringContainsString( 'AA&#091;srfm_probe&#093;BB', $output, 'the prefilled value still renders' );
 		$this->assertStringNotContainsString( 'EXECUTED', $output );
+	}
+
+	/**
+	 * A form rendered inside a shortcode callback, with another shortcode pass over
+	 * the result, still never runs a shortcode from the query string.
+	 *
+	 * Page builders do this: Elementor's element cache renders each widget in its
+	 * own [elementor-element] shortcode and the page's the_content then runs
+	 * do_shortcode() again. Core's unescape_invalid_shortcodes() turns &#91; and
+	 * &#93; back into brackets at the end of every pass, so the encoding has to
+	 * survive one.
+	 */
+	public function test_form_rendered_inside_a_shortcode_does_not_run_a_shortcode_from_the_query_string() {
+		$form_id          = wp_insert_post(
+			[
+				'post_type'    => SRFM_FORMS_POST_TYPE,
+				'post_status'  => 'publish',
+				'post_title'   => 'Prefill',
+				'post_content' => '<!-- wp:srfm/textarea {"block_id":"ta654321","slug":"message","label":"Message","defaultValue":"{get_input:msg}"} /-->',
+			]
+		);
+		$this->post_ids[] = $form_id;
+		$this->make_current_post( 'page' );
+		$_SERVER['QUERY_STRING'] = 'msg=AA[srfm_probe]BB';
+		add_shortcode( 'srfm_probe', static fn() => 'EXECUTED' );
+		add_shortcode( 'srfm_builder_element', static fn() => do_blocks( '<!-- wp:srfm/form {"id":' . $form_id . '} /-->' ) );
+
+		$output = do_shortcode( do_shortcode( '[srfm_builder_element]' ) );
+		remove_shortcode( 'srfm_probe' );
+		remove_shortcode( 'srfm_builder_element' );
+
+		$this->assertStringNotContainsString( 'EXECUTED', $output );
+		$this->assertStringContainsString( 'AA&#091;srfm_probe&#093;BB', $output, 'the prefilled value still renders' );
 	}
 
 	/**
