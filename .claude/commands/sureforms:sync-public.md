@@ -15,6 +15,11 @@ Edit this list when the leak surface changes — there is no other place to upda
 
 ```
 .claude
+.agents
+_bmad
+_bmad-output      # BMad plans and review notes: may describe unfixed security issues
+skills-lock.json
+AGENTS.md
 .scripts/git-hooks
 internal-docs
 docs
@@ -121,6 +126,11 @@ For each path in the **Stripped paths** list above, only act if it exists:
 ```bash
 for p in \
   .claude \
+  .agents \
+  _bmad \
+  _bmad-output \
+  skills-lock.json \
+  AGENTS.md \
   .scripts/git-hooks \
   internal-docs \
   docs \
