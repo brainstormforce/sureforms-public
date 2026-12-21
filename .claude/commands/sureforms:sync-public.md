@@ -26,6 +26,7 @@ TECHNICAL_OVERVIEW.md
 tests/play/specs/TODO.md
 .github/workflows/push-to-deploy.yml
 .github/workflows/push-asset-readme-update.yml
+tests/unit/test-release-workflows.php
 .github/workflows/release-tag-draft.yml
 .github/workflows/update-translations.yml
 .github/workflows/release-pr-template.yml
@@ -131,6 +132,7 @@ for p in \
   tests/play/specs/TODO.md \
   .github/workflows/push-to-deploy.yml \
   .github/workflows/push-asset-readme-update.yml \
+  tests/unit/test-release-workflows.php \
   .github/workflows/release-tag-draft.yml \
   .github/workflows/update-translations.yml \
   .github/workflows/release-pr-template.yml \

@@ -249,17 +249,14 @@ class Field_Mapping {
 					// Update-flow caveat (pre-existing, not specific to "both" mode):
 					// generate_gutenberg_fields_from_questions() is also called by the
 					// update-form ability (inc/abilities/forms/update-form.php) which
-					// regenerates the entire post_content from the AI's input. There is
-					// no merge with the form's currently-saved attributes — every field
-					// type's default-on-omit behavior applies. If an AI partial update
+					// regenerates the entire post_content from the AI's input. This
+					// mapper does not see the form's currently-saved attributes — every
+					// field type's default-on-omit behavior applies. If an AI partial update
 					// omits a field attribute (e.g. a previously-saved subscriptionFixedAmount
-					// of $15), the default kicks in and overwrites the saved value. This
-					// is a long-standing characteristic of the update flow, affecting all
-					// fields equally; it is not a regression introduced by the "both"
-					// payment-type work and should be addressed (if at all) by teaching
-					// generate_gutenberg_fields_from_questions to merge with existing block
-					// attrs — a broader refactor outside this scope. Reviewers: do not
-					// flag this as a payment-specific bug.
+					// of $15), the default kicks in and overwrites the saved value. Only
+					// attributes the ability has no input for are kept, by
+					// Update_Form::keep_other_settings(). Reviewers: do not flag this as
+					// a payment-specific bug.
 					//
 					// Schema "required" scope (sureforms-ai-templates/payment.json):
 					// the JSON schema lists every payment property — including all 11
@@ -337,6 +334,8 @@ class Field_Mapping {
 					}
 				}
 				if ( 'multi-choice' === $field_type ) {
+					// Without options the block keeps its default ones.
+					$question['fieldOptions'] = isset( $question['fieldOptions'] ) && is_array( $question['fieldOptions'] ) ? $question['fieldOptions'] : [];
 
 					// Remove duplicate icons and clear icons if all are the same.
 					$icons        = array_column( $question['fieldOptions'], 'icon' );
@@ -415,7 +414,7 @@ class Field_Mapping {
 					break;
 				}
 
-				$post_content .= '<!-- wp:srfm/' . $field_type . ' ' . Helper::encode_json( $merged_attributes ) . ' /-->' . PHP_EOL;
+				$post_content .= '<!-- wp:srfm/' . $field_type . ' ' . serialize_block_attributes( $merged_attributes ) . ' /-->' . PHP_EOL;
 				break;
 			case 'slider':
 			case 'page-break':
@@ -438,9 +437,9 @@ class Field_Mapping {
 
 				// Handle specific attributes for certain pro fields.
 				if ( 'slider' === $field_type ) {
-					$merged_attributes['min']  = ! empty( $question['min'] ) ? filter_var( $question['min'], FILTER_VALIDATE_INT ) : 0;
-					$merged_attributes['max']  = ! empty( $question['max'] ) ? filter_var( $question['max'], FILTER_VALIDATE_INT ) : 100;
-					$merged_attributes['step'] = ! empty( $question['step'] ) ? filter_var( $question['step'], FILTER_VALIDATE_INT ) : 1;
+					$merged_attributes['min']  = ! empty( $question['min'] ) ? filter_var( $question['min'], FILTER_VALIDATE_FLOAT ) : 0;
+					$merged_attributes['max']  = ! empty( $question['max'] ) ? filter_var( $question['max'], FILTER_VALIDATE_FLOAT ) : 100;
+					$merged_attributes['step'] = ! empty( $question['step'] ) ? filter_var( $question['step'], FILTER_VALIDATE_FLOAT ) : 1;
 
 					$merged_attributes['prefixTooltip'] = ! empty( $question['prefixTooltip'] ) ? $question['prefixTooltip'] : '';
 					$merged_attributes['suffixTooltip'] = ! empty( $question['suffixTooltip'] ) ? $question['suffixTooltip'] : '';
@@ -474,7 +473,7 @@ class Field_Mapping {
 					$merged_attributes['defaultRating'] = ! empty( $question['defaultRating'] ) ? filter_var( $question['defaultRating'], FILTER_VALIDATE_INT ) : 0;
 
 					if ( ! empty( $merged_attributes['showText'] ) ) {
-						foreach ( $question['tooltipValues'] as $tooltips ) {
+						foreach ( Helper::get_array_value( $question['tooltipValues'] ?? [] ) as $tooltips ) {
 							$i = 0;
 							foreach ( $tooltips as $value ) {
 								$merged_attributes['ratingText'][ $i ] = ! empty( $value ) ? sanitize_text_field( $value ) : '';
@@ -540,7 +539,7 @@ class Field_Mapping {
 				// Same filter as the free fields, so callers can set widths and other block attributes on Pro fields too.
 				$merged_attributes = apply_filters( 'srfm_ai_form_builder_modify_merged_attributes', $merged_attributes, $question, $is_conversational, $form_type );
 
-				$post_content .= '<!-- wp:srfm/' . $field_type . ' ' . Helper::encode_json( $merged_attributes ) . ' /-->' . PHP_EOL;
+				$post_content .= '<!-- wp:srfm/' . $field_type . ' ' . serialize_block_attributes( $merged_attributes ) . ' /-->' . PHP_EOL;
 				break;
 			case 'register':
 				// SureForms Business's sign-up block: the account fields inside it.
@@ -643,13 +642,6 @@ class Field_Mapping {
 					break;
 				}
 
-				if ( 'html' === $field_type ) {
-					// HTML content can hold `-->`, which would end the block comment early.
-					// serialize_block_attributes() escapes it, and parse_blocks() reads it back.
-					$post_content .= '<!-- wp:srfm/html ' . serialize_block_attributes( $merged_attributes ) . ' /-->' . PHP_EOL;
-					break;
-				}
-
 				$post_content .= self::block_markup( $field_type, $merged_attributes );
 				break;
 			default:
@@ -657,7 +649,7 @@ class Field_Mapping {
 				// Same filter as the other fields, so callers' block attributes are kept.
 				$merged_attributes = apply_filters( 'srfm_ai_form_builder_modify_merged_attributes', $merged_attributes, $question, $is_conversational, $form_type );
 
-				$post_content .= '<!-- wp:srfm/input ' . Helper::encode_json( $merged_attributes ) . ' /-->' . PHP_EOL;
+				$post_content .= '<!-- wp:srfm/input ' . serialize_block_attributes( $merged_attributes ) . ' /-->' . PHP_EOL;
 		}
 
 		return $post_content;
@@ -810,13 +802,15 @@ class Field_Mapping {
 	/**
 	 * Self-closing block markup.
 	 *
+	 * Any text stays inside the block comment: serialize_block_attributes() escapes it and parse_blocks() reads it back.
+	 *
 	 * @param string               $field_type Block name without the `srfm/` prefix.
 	 * @param array<string, mixed> $attributes Block attributes.
 	 * @since 2.13.0
 	 * @return string
 	 */
 	private static function block_markup( $field_type, $attributes ) {
-		return '<!-- wp:srfm/' . $field_type . ' ' . Helper::encode_json( $attributes ) . ' /-->' . PHP_EOL;
+		return '<!-- wp:srfm/' . $field_type . ' ' . serialize_block_attributes( $attributes ) . ' /-->' . PHP_EOL;
 	}
 
 	/**
@@ -829,7 +823,7 @@ class Field_Mapping {
 	 * @return string
 	 */
 	private static function wrap_inner_blocks( $field_type, $attributes, $inner_content ) {
-		return '<!-- wp:srfm/' . $field_type . ' ' . Helper::encode_json( $attributes ) . ' -->' . PHP_EOL . $inner_content . '<!-- /wp:srfm/' . $field_type . ' -->' . PHP_EOL;
+		return '<!-- wp:srfm/' . $field_type . ' ' . serialize_block_attributes( $attributes ) . ' -->' . PHP_EOL . $inner_content . '<!-- /wp:srfm/' . $field_type . ' -->' . PHP_EOL;
 	}
 
 	/**

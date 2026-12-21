@@ -88,6 +88,15 @@ class Export {
 			if ( is_array( $post_meta ) ) {
 				unset( $post_meta[ \SRFM\Inc\Form_Views::META_KEY ] );
 			}
+
+			// A form's access password is a site-local secret, not part of the form
+			// definition, and import_forms_with_meta() never reads it. Blank it on a
+			// clone so the cached WP_Post (and the live form) keep their password,
+			// and the payload keeps its shape for existing consumers.
+			if ( $post instanceof \WP_Post ) {
+				$post                = clone $post;
+				$post->post_password = '';
+			}
 			$posts[] = [
 				'post'      => $post,
 				'post_meta' => $post_meta,

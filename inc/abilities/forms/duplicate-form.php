@@ -31,10 +31,26 @@ class Duplicate_Form extends Abstract_Ability {
 	 */
 	public function __construct() {
 		$this->id          = 'sureforms/duplicate-form';
+		$this->tool_type   = 'write';
+		$this->resource    = 'forms';
 		$this->label       = __( 'Duplicate SureForms Form', 'sureforms' );
 		$this->description = __( 'Duplicate an existing SureForms form with all its fields, metadata, and settings. The new form is created as a draft.', 'sureforms' );
 		$this->capability  = 'manage_options';
 		$this->gated       = 'srfm_abilities_api_edit';
+	}
+
+	/**
+	 * {@inheritDoc}
+	 *
+	 * @since 2.14.7
+	 */
+	public function get_examples() {
+		return [
+			'Duplicate my contact form',
+			'Make a copy of the registration form',
+			'Clone form 8 as a starting point',
+			'Copy the feedback form and call it Feedback 2026',
+		];
 	}
 
 	/**

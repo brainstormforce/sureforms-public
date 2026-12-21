@@ -84,9 +84,10 @@ class Dropdown_Markup extends Base {
 		$this->set_properties( $attributes );
 		$this->set_input_label( __( 'Dropdown', 'sureforms' ) );
 		$this->set_error_msg( $attributes, 'srfm_dropdown_block_required_text' );
-		$this->multi_select_attr   = ! empty( $attributes['multiSelect'] ) ? 'true' : 'false';
-		$this->search_attr         = ! empty( $attributes['searchable'] ) ? 'true' : 'false';
-		$this->preselected_options = $attributes['preselectedOptions'] ?? [];
+		$this->multi_select_attr = ! empty( $attributes['multiSelect'] ) ? 'true' : 'false';
+		$this->search_attr       = ! empty( $attributes['searchable'] ) ? 'true' : 'false';
+		// Only int/string entries can address an option, so anything else is dropped before markup() uses them as array keys.
+		$this->preselected_options = array_values( array_filter( (array) ( $attributes['preselectedOptions'] ?? [] ), static fn( $i ) => is_int( $i ) || is_string( $i ) ) );
 		$this->resolve_dynamic_default( $attributes );
 		$this->set_markup_properties();
 		$this->set_aria_described_by();

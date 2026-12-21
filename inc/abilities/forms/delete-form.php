@@ -30,10 +30,26 @@ class Delete_Form extends Abstract_Ability {
 	 */
 	public function __construct() {
 		$this->id          = 'sureforms/delete-form';
+		$this->tool_type   = 'delete';
+		$this->resource    = 'forms';
 		$this->label       = __( 'Delete SureForms Form', 'sureforms' );
 		$this->description = __( 'Move a SureForms form to trash. When force is true, the form and all its metadata are permanently deleted — this cannot be undone.', 'sureforms' );
 		$this->capability  = 'manage_options';
 		$this->gated       = 'srfm_abilities_api_delete';
+	}
+
+	/**
+	 * {@inheritDoc}
+	 *
+	 * @since 2.14.7
+	 */
+	public function get_examples() {
+		return [
+			'Delete the old survey form',
+			'Move the test form to trash',
+			'Permanently remove form 15',
+			'Get rid of my duplicate contact form',
+		];
 	}
 
 	/**

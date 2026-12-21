@@ -84,8 +84,7 @@ class AI_Form_Builder {
 			// If the response has an error, handle it and report it back.
 			// We sanitize before returning so OpenAI / middleware infra details
 			// (URLs, request IDs, model names, account IDs) do not leak to the
-			// client; the raw message is preserved in the debug log via
-			// AI_Helper::sanitize_ai_error_message() when WP_DEBUG[_LOG] is on.
+			// client. A redacted copy is logged when WP_DEBUG and WP_DEBUG_LOG are on.
 			$raw = '';
 			if ( is_array( $response['error'] ) && ! empty( $response['error']['message'] ) ) {
 				// If any error message received from OpenAI.

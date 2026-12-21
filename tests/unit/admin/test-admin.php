@@ -2886,16 +2886,20 @@ class Test_Admin extends TestCase {
 		Admin::get_instance()->enqueue_scripts();
 		$this->assertNotEmpty( $captured, 'The dashboard localization must run.' );
 		$this->assertTrue( $captured[0]['can_install_plugins'] );
+		$this->assertTrue( $captured[0]['can_activate_plugins'] );
 
-		// Same as a multisite subsite admin or a DISALLOW_FILE_MODS site.
-		$deny = static function ( $caps, $cap ) {
-			return 'install_plugins' === $cap ? [ 'do_not_allow' ] : $caps;
-		};
-		add_filter( 'map_meta_cap', $deny, 10, 2 );
-		$captured = [];
-		Admin::get_instance()->enqueue_scripts();
-		remove_filter( 'map_meta_cap', $deny, 10 );
-		$this->assertFalse( $captured[0]['can_install_plugins'] );
+		// DISALLOW_FILE_MODS denies only installing; a multisite subsite admin may not activate either.
+		foreach ( [ 'install_plugins', 'activate_plugins' ] as $denied ) {
+			$deny = static function ( $caps, $cap ) use ( $denied ) {
+				return $denied === $cap ? [ 'do_not_allow' ] : $caps;
+			};
+			add_filter( 'map_meta_cap', $deny, 10, 2 );
+			$captured = [];
+			Admin::get_instance()->enqueue_scripts();
+			remove_filter( 'map_meta_cap', $deny, 10 );
+			$this->assertSame( 'install_plugins' !== $denied, $captured[0]['can_install_plugins'] );
+			$this->assertSame( 'activate_plugins' !== $denied, $captured[0]['can_activate_plugins'] );
+		}
 	}
 
 	/**
@@ -2959,6 +2963,57 @@ class Test_Admin extends TestCase {
 		$this->assertMatchesRegularExpression( '/class="button"[^>]*data-srfm-button="help_me_fix"/', $html );
 		$this->assertMatchesRegularExpression( '/class="button"[^>]*data-srfm-button="contact_support"/', $html );
 		$this->assertLessThan( strpos( $html, 'help_me_fix' ), strpos( $html, 'connect_surecontact' ) );
+	}
+
+	/**
+	 * Plugin state reports a missing plugin as not installed.
+	 */
+	public function test_get_plugin_state_missing_plugin() {
+		$this->assertSame( 'not_installed', Admin::get_plugin_state( 'srfm-no-such-plugin/srfm-no-such-plugin.php' ) );
+	}
+
+	/**
+	 * Plugin state reports an installed but inactive plugin as installed.
+	 */
+	public function test_get_plugin_state_inactive_plugin() {
+		$dir = WP_PLUGIN_DIR . '/srfm-test-inactive';
+		wp_mkdir_p( $dir );
+		file_put_contents( $dir . '/srfm-test-inactive.php', "<?php\n/* Plugin Name: SRFM Test Inactive */\n" ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+
+		$state = Admin::get_plugin_state( 'srfm-test-inactive/srfm-test-inactive.php' );
+
+		unlink( $dir . '/srfm-test-inactive.php' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink
+		rmdir( $dir ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir
+
+		$this->assertSame( 'installed', $state );
+	}
+
+	/**
+	 * Without the adapter plugin or library, the adapter is not active.
+	 */
+	public function test_get_mcp_adapter_status_without_adapter() {
+		if ( class_exists( 'WP\MCP\Plugin' ) ) {
+			$this->markTestSkipped( 'An MCP adapter is loaded in this environment.' );
+		}
+
+		$this->assertNotSame( 'active', Admin::get_mcp_adapter_status() );
+	}
+
+	/**
+	 * An adapter library loaded by another plugin (ZIP AI bundles one) counts as active.
+	 *
+	 * Runs in its own process so the stand-in adapter class does not leak into
+	 * tests that skip when no adapter is loaded.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	public function test_get_mcp_adapter_status_with_bundled_adapter() {
+		if ( ! class_exists( 'WP\MCP\Plugin' ) ) {
+			eval( 'namespace WP\MCP; class Plugin {}' ); // phpcs:ignore Squiz.PHP.Eval.Discouraged -- Test-only stand-in for the adapter class.
+		}
+
+		$this->assertSame( 'active', Admin::get_mcp_adapter_status() );
 	}
 
 	/**

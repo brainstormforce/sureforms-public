@@ -38,9 +38,25 @@ class Get_Form_Analytics extends Abstract_Ability {
 	 */
 	public function __construct() {
 		$this->id          = 'sureforms/get-form-analytics';
+		$this->tool_type   = 'read';
+		$this->resource    = 'analytics';
 		$this->label       = __( 'Get Form Analytics', 'sureforms' );
 		$this->description = __( 'Retrieve form submission analytics data for a specified date range, optionally filtered by form ID.', 'sureforms' );
 		$this->capability  = 'manage_options';
+	}
+
+	/**
+	 * {@inheritDoc}
+	 *
+	 * @since 2.14.7
+	 */
+	public function get_examples() {
+		return [
+			'How many submissions did I get this month?',
+			'Show submissions per day for the last 30 days',
+			'Which days had the most entries last week?',
+			'How is the contact form performing this year?',
+		];
 	}
 
 	/**

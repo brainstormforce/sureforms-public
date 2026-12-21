@@ -197,7 +197,8 @@ class Entries {
 		foreach ( $entry_ids as $entry_id ) {
 			$result = EntriesTable::update( $entry_id, [ 'status' => $actual_status ] );
 
-			if ( false === $result ) {
+			// 0 rows: the entry already has the status, or there is no such entry.
+			if ( false === $result || ( 0 === $result && empty( EntriesTable::get( $entry_id ) ) ) ) {
 				$errors[] = sprintf(
 					// translators: %d is the entry ID.
 					__( 'Failed to update entry #%d.', 'sureforms' ),
@@ -245,7 +246,8 @@ class Entries {
 		foreach ( $entry_ids as $entry_id ) {
 			$result = EntriesTable::delete( $entry_id );
 
-			if ( false === $result ) {
+			// 0 rows: there is no such entry.
+			if ( ! $result ) {
 				$errors[] = sprintf(
 					// translators: %d is the entry ID.
 					__( 'Failed to delete entry #%d.', 'sureforms' ),

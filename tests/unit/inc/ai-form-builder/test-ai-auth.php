@@ -172,6 +172,70 @@ class Test_AI_Auth extends TestCase {
 	}
 
 	/**
+	 * Data provider for the usage opt-in written by the access-key handshake.
+	 *
+	 * Each row: stored opt-in before the handshake (null = never set),
+	 * is_subscribed in the payload (null = key absent), expected stored opt-in after.
+	 *
+	 * @return array<string, array{0: string|null, 1: mixed, 2: string|false}>
+	 */
+	public function usage_optin_handshake_provider() {
+		return [
+			'local opt-out kept on remote true'        => [ 'no', 'true', 'no' ],
+			'local opt-out kept on remote bool true'   => [ 'no', true, 'no' ],
+			'settings toggle off kept on remote true'  => [ '', 'true', '' ],
+			'unset preference filled by remote true'   => [ null, 'true', 'yes' ],
+			'unset preference filled by remote false'  => [ null, 'false', '' ],
+			'local opt-in turned off by remote false'  => [ 'yes', 'false', '' ],
+			'local opt-in kept on remote true'         => [ 'yes', 'true', 'yes' ],
+			'missing is_subscribed leaves opt-out'     => [ 'no', null, 'no' ],
+			'missing is_subscribed leaves unset'       => [ null, null, false ],
+		];
+	}
+
+	/**
+	 * The handshake may fill an unset usage opt-in or turn it off, but never turn on a stored refusal.
+	 *
+	 * @dataProvider usage_optin_handshake_provider
+	 *
+	 * @param string|null  $before        Stored opt-in before the handshake, null for none.
+	 * @param mixed        $is_subscribed Payload is_subscribed value, null to omit the key.
+	 * @param string|false $expected      Stored opt-in after the handshake.
+	 */
+	public function test_decrypt_access_key_usage_optin_respects_local_choice( $before, $is_subscribed, $expected ) {
+		wp_set_current_user( $this->admin_id );
+		delete_option( 'sureforms_usage_optin' );
+		if ( null !== $before ) {
+			update_option( 'sureforms_usage_optin', $before );
+		}
+
+		$payload = [
+			'nonce'       => wp_create_nonce( 'ai_auth_nonce' ),
+			'user_email'  => 'admin@example.com',
+			'account_ref' => wp_generate_uuid4(),
+		];
+		if ( null !== $is_subscribed ) {
+			$payload['is_subscribed'] = $is_subscribed;
+		}
+
+		$key  = 'abcdefghijklmnop';
+		$iv   = '0123456789abcdef';
+		$blob = base64_encode( $iv . '::' . openssl_encrypt( wp_json_encode( $payload ), 'AES-256-CBC', $key, 0, $iv ) ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode
+
+		ob_start();
+		try {
+			$this->ai_auth->decrypt_access_key( $blob, $key );
+		} catch ( \WPDieException $e ) {
+			$data = json_decode( (string) ob_get_clean(), true );
+			$this->assertTrue( $data['success'] );
+			$this->assertSame( $expected, get_option( 'sureforms_usage_optin', false ) );
+			return;
+		}
+		ob_end_clean();
+		$this->fail( 'Expected WPDieException was not thrown.' );
+	}
+
+	/**
 	 * Build an access key exactly as the billing portal does: random 16-char IV,
 	 * AES-256-CBC with the site's own key, "IV::ciphertext", base64.
 	 *

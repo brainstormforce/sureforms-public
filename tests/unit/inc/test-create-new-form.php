@@ -134,4 +134,61 @@ class Test_Create_New_Form extends TestCase {
 		$this->assertSame( 1, $usage['edited'] ?? 0 );
 		$this->assertSame( [ 'contact' => 1 ], $usage['starters'] ?? [] );
 	}
+
+	/**
+	 * create_form() saves the title, fields and metas exactly as sent, and points the fields at the new form.
+	 */
+	public function test_create_form_keeps_quotes_and_sets_the_form_id() {
+		$user_id = wp_insert_user(
+			[
+				'user_login' => 'srfm_test_admin_' . uniqid(),
+				'user_pass'  => 'password',
+				'user_email' => 'srfm_test_' . uniqid() . '@example.com',
+				'role'       => 'administrator',
+			]
+		);
+		wp_set_current_user( $user_id );
+
+		$fields = '';
+		foreach ( [ 'Company "Inc"', 'Path C:\\new' ] as $index => $label ) {
+			$fields .= '<!-- wp:srfm/input ' . Helper::encode_json(
+				[
+					'block_id' => 'abcd123' . $index,
+					'formId'   => 0,
+					'label'    => $label,
+				]
+			) . ' /-->' . PHP_EOL;
+		}
+		$meta      = wp_json_encode( [ 'answer' => 'The "Best"' ] );
+		$add_metas = static function () use ( $meta ) {
+			return [ '_srfm_test_meta' => $meta ];
+		};
+		add_filter( 'srfm_modify_ai_post_metas', $add_metas );
+
+		$request = new WP_REST_Request( 'POST' );
+		$request->set_header( 'X-WP-Nonce', wp_create_nonce( 'wp_rest' ) );
+		$request->set_body(
+			wp_json_encode(
+				[
+					'template_name' => 'C:\\new "Form"',
+					'form_data'     => $fields,
+				]
+			)
+		);
+		$form_id = Create_New_Form::create_form( $request )->get_data()['id'];
+
+		remove_filter( 'srfm_modify_ai_post_metas', $add_metas );
+		$post   = get_post( $form_id );
+		$saved  = get_post_meta( $form_id, '_srfm_test_meta', true );
+		$blocks = array_values( array_filter( parse_blocks( $post->post_content ), static fn( $block ) => 'srfm/input' === $block['blockName'] ) );
+		wp_delete_post( $form_id, true );
+		wp_delete_user( $user_id );
+
+		$this->assertSame( [ 'Company "Inc"', 'Path C:\\new' ], array_map( static fn( $block ) => $block['attrs']['label'] ?? null, $blocks ) );
+		$this->assertSame( [ $form_id, $form_id ], array_map( static fn( $block ) => $block['attrs']['formId'] ?? null, $blocks ) );
+		$this->assertSame( [ 'abcd1230', 'abcd1231' ], array_map( static fn( $block ) => $block['attrs']['block_id'] ?? null, $blocks ) );
+		$this->assertNotEmpty( $blocks[0]['attrs']['slug'] ?? '' );
+		$this->assertSame( 'C:\\new "Form"', $post->post_title );
+		$this->assertSame( $meta, $saved );
+	}
 }

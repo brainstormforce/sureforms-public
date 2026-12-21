@@ -347,3 +347,13 @@ body.post-type-sureforms_form .is-root-container,
 		}
 	}
 }
+
+// A stacked flex container with left, center or right justification shrinks its children to
+// their content. Fill the stack instead, as the form does in normal block flow. Row layouts are
+// left alone, where a full-width form would squeeze the blocks beside it. Core marks a stack with
+// .is-vertical only when its layout is saved; Spectra always prints data-orientation.
+// :where() keeps the specificity low, so a site's own form width still wins.
+:where( .is-layout-flex ):where( .is-vertical, [data-orientation="vertical"] ) > .srfm-form-container {
+	box-sizing: border-box;
+	width: 100%;
+}

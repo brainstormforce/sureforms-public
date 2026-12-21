@@ -149,4 +149,17 @@ class Test_Get_Shortcode extends TestCase {
 		$result = $this->ability->execute( [ 'form_id' => 0 ] );
 		$this->assertTrue( is_array( $result ) || $result instanceof \WP_Error );
 	}
+
+	/**
+	 * The ability describes itself for AI tool search.
+	 */
+	public function test_get_examples() {
+		$ability  = new \SRFM\Inc\Abilities\Forms\Get_Shortcode();
+		$examples = $ability->get_examples();
+
+		$this->assertGreaterThanOrEqual( 3, count( $examples ) );
+		$this->assertContainsOnly( 'string', $examples );
+		$this->assertSame( 'read', $ability->get_tool_type() );
+		$this->assertSame( 'forms', $ability->get_resource() );
+	}
 }

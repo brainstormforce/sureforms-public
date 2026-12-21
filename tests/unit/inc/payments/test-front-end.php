@@ -705,6 +705,25 @@ class Test_Front_End_Payments extends TestCase {
 	}
 
 	/**
+	 * Stripe metadata never carries a private or reserved address: a request with no
+	 * public client address falls back to 127.0.0.1, as before the shared resolver.
+	 */
+	public function test_get_user_ip_rejects_private_addresses() {
+		$original_remote        = $_SERVER['REMOTE_ADDR'] ?? null;
+		$_SERVER['REMOTE_ADDR'] = '10.0.0.2';
+
+		try {
+			$this->assertSame( '127.0.0.1', $this->call_private_method( $this->front_end, 'get_user_ip', [] ) );
+		} finally {
+			if ( null === $original_remote ) {
+				unset( $_SERVER['REMOTE_ADDR'] );
+			} else {
+				$_SERVER['REMOTE_ADDR'] = $original_remote;
+			}
+		}
+	}
+
+	/**
 	 * A form with no payment block is unaffected.
 	 */
 	public function test_validate_payment_fields_form_without_payment_block_unchanged() {
@@ -786,6 +805,25 @@ class Test_Front_End_Payments extends TestCase {
 		// Restore.
 		if ( null !== $original_remote ) {
 			$_SERVER['REMOTE_ADDR'] = $original_remote;
+		}
+	}
+
+	public function test_get_user_ip_ignores_forwarded_headers_without_opt_in() {
+		$original_remote                 = $_SERVER['REMOTE_ADDR'] ?? null;
+		$_SERVER['REMOTE_ADDR']          = '203.0.113.45';
+		$_SERVER['HTTP_X_FORWARDED_FOR'] = '198.51.100.11';
+		$_SERVER['HTTP_X_REAL_IP']       = '198.51.100.12';
+		$_SERVER['HTTP_CLIENT_IP']       = '198.51.100.10';
+
+		try {
+			$this->assertSame( '203.0.113.45', $this->call_private_method( $this->front_end, 'get_user_ip', [] ) );
+		} finally {
+			unset( $_SERVER['HTTP_X_FORWARDED_FOR'], $_SERVER['HTTP_X_REAL_IP'], $_SERVER['HTTP_CLIENT_IP'] );
+			if ( null === $original_remote ) {
+				unset( $_SERVER['REMOTE_ADDR'] );
+			} else {
+				$_SERVER['REMOTE_ADDR'] = $original_remote;
+			}
 		}
 	}
 

@@ -1,32 +1,54 @@
 # SureForms Abilities API Reference
 
-Complete reference for all 15 abilities registered with the WordPress Abilities API.
+Complete reference for all 16 abilities registered with the WordPress Abilities API.
 
 **Category:** `sureforms`
 **Requires:** WordPress 6.9+ (Abilities API)
 **Namespace:** `SRFM\Inc\Abilities`
+**Capability:** every ability requires `manage_options` (enforced by the registrar).
 
 ---
 
 ## Quick Reference
 
-| # | Ability ID | Capability | Annotations | Module |
-|---|-----------|-----------|-------------|--------|
-| 1 | `sureforms/list-forms` | `edit_posts` | readonly, idempotent | Forms |
-| 2 | `sureforms/create-form` | `edit_posts` | write, not idempotent | Forms |
-| 3 | `sureforms/get-form` | `edit_posts` | readonly, idempotent | Forms |
-| 4 | `sureforms/update-form` | `edit_posts` | write, idempotent | Forms |
-| 5 | `sureforms/delete-form` | `delete_posts` | destructive | Forms |
-| 6 | `sureforms/duplicate-form` | `edit_posts` | write, not idempotent | Forms |
-| 7 | `sureforms/get-form-stats` | `edit_posts` | readonly, idempotent | Forms |
-| 8 | `sureforms/get-shortcode` | `edit_posts` | readonly, idempotent | Embedding |
-| 9 | `sureforms/list-entries` | `manage_options` | readonly, idempotent | Entries |
-| 10 | `sureforms/get-entry` | `manage_options` | readonly, idempotent | Entries |
-| 11 | `sureforms/update-entry-status` | `manage_options` | write, idempotent | Entries |
-| 12 | `sureforms/delete-entry` | `manage_options` | destructive | Entries |
-| 13 | `sureforms/get-global-settings` | `manage_options` | readonly, idempotent | Settings |
-| 14 | `sureforms/update-global-settings` | `manage_options` | write, idempotent | Settings |
-| 15 | `sureforms/get-form-analytics` | `manage_options` | readonly, idempotent | Analytics |
+| # | Ability ID | Tool type | Resource | Annotations |
+|---|-----------|-----------|----------|-------------|
+| 1 | `sureforms/list-forms` | list | forms | readonly, idempotent |
+| 2 | `sureforms/create-form` | write | forms | write, not idempotent |
+| 3 | `sureforms/get-form` | read | forms | readonly, idempotent |
+| 4 | `sureforms/update-form` | write | forms | write, destructive (can delete notifications), not idempotent |
+| 5 | `sureforms/delete-form` | delete | forms | destructive |
+| 6 | `sureforms/duplicate-form` | write | forms | write, not idempotent |
+| 7 | `sureforms/get-form-stats` | read | forms | readonly, idempotent |
+| 8 | `sureforms/get-shortcode` | read | forms | readonly, idempotent |
+| 9 | `sureforms/list-entries` | list | entries | readonly, idempotent |
+| 10 | `sureforms/get-entry` | read | entries | readonly, idempotent |
+| 11 | `sureforms/bulk-get-entries` | read | entries | readonly, idempotent |
+| 12 | `sureforms/update-entry-status` | write | entries | write, idempotent |
+| 13 | `sureforms/delete-entry` | delete | entries | destructive |
+| 14 | `sureforms/get-global-settings` | read | settings | readonly, idempotent |
+| 15 | `sureforms/update-global-settings` | write | settings | write, idempotent |
+| 16 | `sureforms/get-form-analytics` | read | analytics | readonly, idempotent |
+
+## Agent Meta
+
+Every ability registers this meta, read by AI agents such as ZIP AI to pick and classify tools:
+
+| Key | Value |
+|-----|-------|
+| `tool_type` | `read`, `list`, `write` or `delete`. An ability with no declared type is `write` unless annotated readonly. |
+| `resource` | `forms`, `entries`, `settings` or `analytics`. |
+| `examples` | Natural-language requests the ability answers (`get_examples()`). |
+| `boost_screens` | SureForms admin screen ids where the ability is most relevant. |
+| `required_plugin` / `required_plugin_version` | `sureforms` / `SRFM_VER`. |
+| `mcp.public` | Always `false`: abilities are served by the SureForms MCP server, not the adapter's default server. |
+
+## MCP Server
+
+SureForms registers its own MCP server with the MCP Adapter at `https://example.com/wp-json/sureforms/v1/mcp`. Point the client at that URL. The abilities are intentionally not listed on the adapter's default server (`/wp-json/mcp/mcp-adapter-default-server`), so a client connected only there does not see them.
+
+The server exists while the MCP Adapter (or ZIP AI, which includes it) is active and the MCP server is switched on in SureForms > Settings > MCP, which also shows the ready-made client configuration.
+
 ---
 
 ## Forms Module
@@ -88,11 +110,19 @@ Complete reference for all 15 abilities registered with the WordPress Abilities 
 - `singleSelection` (boolean) — Single selection for multi-choice
 - `isUnique` (boolean) — Unique value constraint
 - `textLength` (integer) — Max character length
+- `placeholder` (string), `className` (string)
+- `fieldWidth` (number) — Width in percent: `25`, `33.33`, `50`, `66.66`, `75` or `100`
+- `slug` (string) — Unique field slug; other fields refer to the field by it
+- Payment field only: `paymentType` (`one-time`, `subscription`, `both`), `amountType` (`fixed`, `variable`), `fixedAmount`, `minimumAmount` (floor for `variable`), `variableAmountField` (slug of a number field), `customerNameField` / `customerEmailField` (field slugs), `subscriptionPlan` `{name, interval, billingCycles}`, and for `both`: `oneTimeLabel`, `subscriptionLabel`, `defaultPaymentChoice`, `oneTime*` / `subscription*` amount settings. Amounts are in major currency units (e.g. `49.99`).
 
 **formMetaData sub-objects:**
 - `general` — `{useLabelAsPlaceholder, submitText}`
-- `formConfirmation` — `{confirmationMessage}`
-- `emailConfirmation` — `{name, subject, emailBody}`
+- `formConfirmation` — `{confirmationMessage, confirmationType, pageUrl, customUrl, submissionAction}` — `confirmationType` is `same page`, `different page` or `custom url`; `submissionAction` is `hide form` or `reset form`
+- `emailNotification` — `{status, name, emailTo, emailReplyTo, fromName, fromEmail, emailCc, emailBcc, subject, emailBody}` — merges into the first notification
+- `emailNotifications` — array of the same objects plus `id` and `delete`. An item whose `id` matches a notification (from get-form) edits it, or deletes it with `delete: true`; an item without a known `id` adds a new notification, up to 20 per form. Adds past that are not made, and update-form's `deliverySettings.notificationsNotAdded` says how many
+- `formRestriction` — `{status, maxEntries, date, hours, minutes, meridiem, message, schedulingStatus, startDate, startHours, startMinutes, startMeridiem, schedulingNotStartedMessage, schedulingEndedMessage}`
+- `formCustomCss` — string
+- `spamProtection` — `none`, `recaptcha-v2-checkbox`, `recaptcha-v2-invisible`, `recaptcha-v3`, `turnstile` or `hcaptcha`. Without its site key and secret key in the security settings the form keeps what it had, and `deliverySettings.spamProtectionNotChanged` says so
 - `compliance` — `{enableCompliance, neverStoreEntries, autoDeleteEntries, autoDeleteEntriesDays}`
 - `instantForm` — `{instantForm, showTitle, bannerColor, useBannerColorAsBackground, formBackgroundColor, formWidth, formSlug}`
 - `styling` — `{submitAlignment}`
@@ -114,7 +144,7 @@ Complete reference for all 15 abilities registered with the WordPress Abilities 
 
 ### 3. `sureforms/get-form`
 
-**Get SureForms Form Details** — Retrieve detailed information about a specific form including fields, settings, and shortcode.
+**Get SureForms Form Details** — Retrieve detailed information about a specific form including fields, settings, and shortcode. `formMetaData` returns every form setting in the shape create-form and update-form accept, so an agent can read a setting, change it, and send it back.
 
 **File:** `inc/abilities/forms/get-form.php`
 
@@ -145,6 +175,20 @@ Complete reference for all 15 abilities registered with the WordPress Abilities 
     "submit_alignment": "left",
     "form_recaptcha": ""
   },
+  "formMetaData": {
+    "general": { "submitText": "Submit", "useLabelAsPlaceholder": false },
+    "formConfirmation": { "confirmationMessage": "<p>Thank you</p>", "confirmationType": "same page", "pageUrl": "", "customUrl": "", "submissionAction": "hide form" },
+    "compliance": { "enableCompliance": false, "neverStoreEntries": false, "autoDeleteEntries": false, "autoDeleteEntriesDays": "" },
+    "instantForm": { "instantForm": false, "showTitle": true, "formBackgroundColor": "#ffffff", "formWidth": 620 },
+    "styling": { "submitAlignment": "left" },
+    "formStyling": { "primaryColor": "#111C44", "textColor": "#1E1E1E", "textColorOnPrimary": "#FFFFFF", "fieldSpacing": "medium", "disableDefaultStyles": false },
+    "emailNotifications": [
+      { "id": 1, "status": true, "name": "Admin Notification", "emailTo": "{admin_email}", "emailReplyTo": "{admin_email}", "fromName": "{site_title}", "fromEmail": "{admin_email}", "emailCc": "", "emailBcc": "", "subject": "New Form Submission", "emailBody": "{all_data}" }
+    ],
+    "formRestriction": { "status": false, "maxEntries": 0, "schedulingStatus": false },
+    "formCustomCss": "",
+    "spamProtection": "none"
+  },
   "shortcode": "[sureforms id=\"123\"]"
 }
 ```
@@ -153,7 +197,7 @@ Complete reference for all 15 abilities registered with the WordPress Abilities 
 
 ### 4. `sureforms/update-form`
 
-**Update SureForms Form** — Update form title, status, and/or metadata. Use `status: "trash"` to trash, or change from trash to restore.
+**Update SureForms Form** — Update form title, status, and/or metadata. Use `status: "trash"` to trash (requires Delete Abilities), or change from trash to restore.
 
 **File:** `inc/abilities/forms/update-form.php`
 
@@ -163,7 +207,9 @@ Complete reference for all 15 abilities registered with the WordPress Abilities 
 | `form_id` | integer | **Yes** | Form ID |
 | `title` | string | No | New form title |
 | `status` | string | No | Enum: `publish`, `draft`, `private`, `trash` |
-| `formMetaData` | object | No | Same schema as create-form |
+| `updateFields` | array | No | Changes to existing fields: `[{"slug": "email", "required": true, "fieldWidth": 50}]`. Each item has the field's `slug` from get-form and only the properties to change. The fields keep their place and block ids, and the rest of the form is untouched. If any item is invalid, nothing is saved. Not together with `formFields` |
+| `formFields` | array | No | Replaces all fields, to add, remove or reorder them; same field definitions as create-form |
+| `formMetaData` | object | No | Same schema as create-form; only the keys sent change |
 
 **Output:**
 ```json
@@ -321,7 +367,7 @@ Complete reference for all 15 abilities registered with the WordPress Abilities 
 
 ### 10. `sureforms/get-entry`
 
-**Get Entry Details** — Retrieve detailed entry information including submitted field data with decoded labels.
+**Get Entry Details** — Retrieve detailed entry information including submitted field data with decoded labels. Each field's `key` identifies it for SureForms Pro's `sureforms/update-entry` ability, which edits entry values.
 
 **File:** `inc/abilities/entries/get-entry.php`
 
@@ -340,6 +386,7 @@ Complete reference for all 15 abilities registered with the WordPress Abilities 
   "created_at": "2025-01-15 10:30:00",
   "form_data": [
     {
+      "key": "srfm-input-a1b2c3d4-lbl-RnVsbCBOYW1l-full-name",
       "label": "Full Name",
       "value": "John Doe",
       "block_name": "input"
@@ -371,7 +418,7 @@ Complete reference for all 15 abilities registered with the WordPress Abilities 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
 | `entry_ids` | array\<integer\> | **Yes** | Entry IDs to update |
-| `status` | string | **Yes** | Enum: `read`, `unread`, `trash`, `restore` |
+| `status` | string | **Yes** | Enum: `read`, `unread`, `trash`, `restore`. `trash` requires Delete Abilities |
 
 **Output:**
 ```json
@@ -521,6 +568,9 @@ Complete reference for all 15 abilities registered with the WordPress Abilities 
 
 - **Filter:** `srfm_register_abilities` — Third-party plugins can add abilities (must extend `Abstract_Ability`)
 - **Hooks:** `srfm_before_ability_execute` / `srfm_after_ability_execute` — Fire around every execution
+- **Filter:** `srfm_ability_output` `( $output, $id, $input )` — Filters a successful result after `execute()`; never receives a `WP_Error`, but may return one to report a failed follow-up write. Declare any added keys through `srfm_ability_output_schema`, or core returns `ability_invalid_output` after `execute()` has already made its changes
+- **Filters:** `srfm_ability_input_schema` / `srfm_ability_output_schema` `( $schema, $id )` — Extend any ability's schemas at registration
+- **Filter:** `srfm_ability_meta` `( $meta, $id, $ability )` — Extend the registered meta (e.g. more examples). `tool_type`, `annotations`, `mcp` and `show_in_rest` cannot be changed here
 - **Collision guard:** Registrar checks `wp_has_ability()` before registering to avoid duplicates
-- **Field types filter:** `srfm_ability_create_form_field_types` — Pro plugins can add field types to create-form
-- **Field properties filter:** `srfm_ability_create_form_field_properties` — Pro plugins can add field properties
+- **Field types filter:** `srfm_ability_form_field_types` — Pro plugins can add field types to create-form and update-form
+- **Field properties filter:** `srfm_ability_form_field_properties` — Pro plugins can add field properties

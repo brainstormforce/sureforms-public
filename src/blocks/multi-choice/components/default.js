@@ -22,6 +22,7 @@ export const MultiChoiceComponent = ( {
 		help,
 		singleSelection,
 		verticalLayout,
+		indicatorPosition,
 		optionType,
 		showDescriptions,
 	} = attributes;
@@ -55,6 +56,8 @@ export const MultiChoiceComponent = ( {
 			<div
 				className={ `srfm-block-wrap srfm-choice-width-${ choiceWidthClass }${
 					verticalLayout ? ' srfm-vertical-layout' : ''
+				}${
+					indicatorPosition === 'left' ? ' srfm-indicator-left' : ''
 				}${ showDescriptions ? ' srfm-descriptions-on' : '' }` }
 			>
 				{ options.map( ( option, key ) => {

@@ -109,10 +109,26 @@ class Update_Global_Settings extends Abstract_Ability {
 	 */
 	public function __construct() {
 		$this->id          = 'sureforms/update-global-settings';
+		$this->tool_type   = 'write';
+		$this->resource    = 'settings';
 		$this->label       = __( 'Update Global Settings', 'sureforms' );
 		$this->description = __( 'Update SureForms global settings for a specific category: general, validation-messages, email-summary, or security.', 'sureforms' );
 		$this->capability  = 'manage_options';
 		$this->gated       = 'srfm_abilities_api_edit';
+	}
+
+	/**
+	 * {@inheritDoc}
+	 *
+	 * @since 2.14.7
+	 */
+	public function get_examples() {
+		return [
+			'Turn on the weekly email summary',
+			'Change the required field error message',
+			'Send the email summary to admin@example.com',
+			'Enable honeypot spam protection',
+		];
 	}
 
 	/**
@@ -210,6 +226,16 @@ class Update_Global_Settings extends Abstract_Ability {
 
 		// Sanitize settings per category before saving.
 		$settings = $this->sanitize_settings( $category, $settings );
+
+		// The savers reset the keys they are not given, so start from the current values.
+		// save_security_settings() does this itself: the reader masks the secret keys.
+		if ( 'security' !== $category ) {
+			$current = ( new Get_Global_Settings() )->execute( [ 'categories' => [ $category ] ] );
+			if ( is_wp_error( $current ) ) {
+				return $current;
+			}
+			$settings = wp_parse_args( $settings, Helper::get_array_value( $current[ $category ] ?? [] ) );
+		}
 
 		$saved = false;
 

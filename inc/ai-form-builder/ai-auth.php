@@ -198,10 +198,16 @@ class AI_Auth {
 				$is_subscribed = (bool) $decrypted_data_array['is_subscribed'];
 			}
 
-			// Update the analytics option based on the preference.
-			// Set 'yes' if opted in, empty string if not.
-			$enable_contribution = $is_subscribed ? 'yes' : '';
-			update_option( 'sureforms_usage_optin', $enable_contribution );
+			/*
+			 * The handshake may turn usage tracking off, or record an opt-in when the site has
+			 * never stored a preference. It never turns on tracking over a stored local choice
+			 * ('no' from the BSF notice, '' from the settings toggle); only the admin can.
+			 */
+			if ( ! $is_subscribed ) {
+				update_option( 'sureforms_usage_optin', '' );
+			} elseif ( false === get_option( 'sureforms_usage_optin', false ) ) {
+				update_option( 'sureforms_usage_optin', 'yes' );
+			}
 
 			// Remove is_subscribed from the decrypted data.
 			unset( $decrypted_data_array['is_subscribed'] );

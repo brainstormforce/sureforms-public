@@ -37,10 +37,26 @@ class Delete_Entry extends Abstract_Ability {
 	 */
 	public function __construct() {
 		$this->id          = 'sureforms/delete-entry';
+		$this->tool_type   = 'delete';
+		$this->resource    = 'entries';
 		$this->label       = __( 'Delete Entry', 'sureforms' );
 		$this->description = __( 'Permanently delete one or more SureForms form submission entries. This action cannot be undone.', 'sureforms' );
 		$this->capability  = 'manage_options';
 		$this->gated       = 'srfm_abilities_api_delete';
+	}
+
+	/**
+	 * {@inheritDoc}
+	 *
+	 * @since 2.14.7
+	 */
+	public function get_examples() {
+		return [
+			'Permanently delete entry 44',
+			'Delete these spam submissions',
+			'Remove the test entries for good',
+			'Delete entries 3, 4 and 5',
+		];
 	}
 
 	/**
