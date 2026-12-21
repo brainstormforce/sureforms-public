@@ -38,4 +38,24 @@ class Test_Entry_Parser extends TestCase {
 		$reflection->setAccessible( true );
 		$this->assertTrue( $reflection->isProtected() );
 	}
+
+	/**
+	 * Test parse_entry returns each field's key so update-entry can target it.
+	 */
+	public function test_parse_entry_returns_field_key() {
+		$reflection = new \ReflectionMethod( $this->ability, 'parse_entry' );
+		$reflection->setAccessible( true );
+		$parsed = $reflection->invoke(
+			$this->ability,
+			[
+				'form_id'   => 0,
+				'form_data' => [
+					'srfm-email-c867d9d9-lbl-RW1haWw-email' => 'jane@example.com',
+				],
+			]
+		);
+
+		$this->assertSame( 'srfm-email-c867d9d9-lbl-RW1haWw-email', $parsed['form_data'][0]['key'] );
+		$this->assertSame( 'jane@example.com', $parsed['form_data'][0]['value'] );
+	}
 }

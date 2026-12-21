@@ -62,6 +62,7 @@ const Edit = ( props ) => {
 		formId,
 		preview,
 		verticalLayout,
+		indicatorPosition,
 		optionType,
 		minValue,
 		maxValue,
@@ -623,6 +624,34 @@ const Edit = ( props ) => {
 						{
 							value: 25,
 							label: '4',
+						},
+					] }
+					showIcons={ false }
+				/>
+			),
+		},
+		{
+			id: 'indicatorPosition',
+			component: (
+				<MultiButtonsControl
+					setAttributes={ setAttributes }
+					label={
+						singleSelection
+							? __( 'Radio Button Position', 'sureforms' )
+							: __( 'Checkbox Position', 'sureforms' )
+					}
+					data={ {
+						value: indicatorPosition,
+						label: 'indicatorPosition',
+					} }
+					options={ [
+						{
+							value: 'left',
+							label: __( 'Left', 'sureforms' ),
+						},
+						{
+							value: 'right',
+							label: __( 'Right', 'sureforms' ),
 						},
 					] }
 					showIcons={ false }

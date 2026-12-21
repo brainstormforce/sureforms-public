@@ -71,6 +71,10 @@ class String_Collector {
 	public function __construct() {
 		add_action( 'save_post_' . SRFM_FORMS_POST_TYPE, [ $this, 'on_form_save' ], 20, 1 );
 
+		// The REST posts controller (block editor saves) writes meta after save_post has
+		// fired, so collect again once the meta holds the values just saved.
+		add_action( 'rest_after_insert_' . SRFM_FORMS_POST_TYPE, [ $this, 'on_rest_form_save' ], 10, 1 );
+
 		// Prune the form's String Package when the form is permanently deleted so
 		// orphaned packages and their translations don't linger. Fires only on
 		// permanent delete, not on trash (a trashed form may be restored).
@@ -153,6 +157,20 @@ class String_Collector {
 	}
 
 	/**
+	 * Entry point hooked to rest_after_insert_{post_type}, which fires after the
+	 * request's meta is written.
+	 *
+	 * @param mixed $post The inserted or updated form post.
+	 * @since 2.14.7
+	 * @return void
+	 */
+	public function on_rest_form_save( $post ): void {
+		if ( $post instanceof \WP_Post ) {
+			$this->on_form_save( $post->ID );
+		}
+	}
+
+	/**
 	 * Delete the form's String Package when the form is permanently deleted.
 	 *
 	 * Hooked to before_delete_post (not trash) so a package is only removed when
@@ -226,109 +244,116 @@ class String_Collector {
 			$provider->start_package( $package );
 		}
 
-		// Form title (post title) — shown as a heading on the form and as the
-		// instant-form banner, so it is translatable like any other string.
-		$this->register_form_string(
-			$form_id,
-			String_Translator::title_name(),
-			Helper::get_string_value( get_the_title( $form_id ) ),
-			// "Group: Leaf" — WPML splits on ': ' to nest this under a Settings group.
-			__( 'Settings', 'sureforms' ) . ': ' . __( 'Form title', 'sureforms' )
-		);
-
-		// Submit button text.
-		$this->register_form_string(
-			$form_id,
-			String_Translator::submit_button_name(),
-			$this->get_meta_string( $form_id, '_srfm_submit_button_text' ),
-			// "Group: Leaf" — WPML splits on ': ' to nest this under a Settings group.
-			__( 'Settings', 'sureforms' ) . ': ' . __( 'Submit button text', 'sureforms' )
-		);
-
-		// Form confirmations — stored as a nested array (get_post_meta without $single = true).
-		$confirmations_raw = get_post_meta( $form_id, '_srfm_form_confirmation' );
-		$confirmations     = is_array( $confirmations_raw ) && isset( $confirmations_raw[0] ) && is_array( $confirmations_raw[0] )
-			? $confirmations_raw[0]
-			: [];
-
-		foreach ( $confirmations as $index => $confirmation ) {
-			if ( ! is_array( $confirmation ) ) {
-				continue;
-			}
-
-			$message = isset( $confirmation['message'] ) ? Helper::get_string_value( $confirmation['message'] ) : '';
+		try {
+			// Form title (post title) — shown as a heading on the form and as the
+			// instant-form banner, so it is translatable like any other string.
 			$this->register_form_string(
 				$form_id,
-				String_Translator::confirmation_name( (int) $index ),
-				$message,
-				/* translators: %d is the confirmation number. */
-				__( 'Confirmations', 'sureforms' ) . '/' . sprintf( __( 'Confirmation #%d', 'sureforms' ), (int) $index + 1 ) . ': ' . __( 'Message', 'sureforms' ),
-				'AREA'
+				String_Translator::title_name(),
+				Helper::get_string_value( get_the_title( $form_id ) ),
+				// "Group: Leaf" — WPML splits on ': ' to nest this under a Settings group.
+				__( 'Settings', 'sureforms' ) . ': ' . __( 'Form title', 'sureforms' )
 			);
-		}
 
-		// Email notifications — same nested-array shape as confirmations.
-		$notifications_raw = get_post_meta( $form_id, '_srfm_email_notification' );
-		$notifications     = is_array( $notifications_raw ) && isset( $notifications_raw[0] ) && is_array( $notifications_raw[0] )
-			? $notifications_raw[0]
-			: [];
+			// Submit button text.
+			$this->register_form_string(
+				$form_id,
+				String_Translator::submit_button_name(),
+				$this->get_meta_string( $form_id, '_srfm_submit_button_text' ),
+				// "Group: Leaf" — WPML splits on ': ' to nest this under a Settings group.
+				__( 'Settings', 'sureforms' ) . ': ' . __( 'Submit button text', 'sureforms' )
+			);
 
-		foreach ( $notifications as $index => $notification ) {
-			if ( ! is_array( $notification ) ) {
-				continue;
-			}
+			// Form confirmations — stored as a nested array (get_post_meta without $single = true).
+			$confirmations_raw = get_post_meta( $form_id, '_srfm_form_confirmation' );
+			$confirmations     = is_array( $confirmations_raw ) && isset( $confirmations_raw[0] ) && is_array( $confirmations_raw[0] )
+				? $confirmations_raw[0]
+				: [];
 
-			// reply_to is an email address (or a smart tag resolving to one), not
-			// human-readable copy, so it is intentionally excluded from the
-			// translatable set. from_name can legitimately be a localized display name.
-			// [ meta key, label, editor type ]. The string name stays keyed on
-			// 'body' for continuity, but the value has to be read from
-			// `email_body` - that is what _srfm_email_notification's sanitize
-			// callback stores, so reading 'body' always found nothing and the
-			// message body was never registered for translation at all.
-			$fields = [
-				'subject'   => [ 'subject', __( 'Subject', 'sureforms' ), 'LINE' ],
-				'body'      => [ 'email_body', __( 'Message body', 'sureforms' ), 'AREA' ],
-				'from_name' => [ 'from_name', __( '"From" name', 'sureforms' ), 'LINE' ],
-			];
-			/* translators: %d is the notification number. */
-			$notification_group = __( 'Notifications', 'sureforms' ) . '/' . sprintf( __( 'Notification #%d', 'sureforms' ), (int) $index + 1 );
-			foreach ( $fields as $field => $meta ) {
-				$meta_key = $meta[0];
-				$value    = isset( $notification[ $meta_key ] ) ? Helper::get_string_value( $notification[ $meta_key ] ) : '';
+			foreach ( $confirmations as $index => $confirmation ) {
+				if ( ! is_array( $confirmation ) ) {
+					continue;
+				}
+
+				$message = isset( $confirmation['message'] ) ? Helper::get_string_value( $confirmation['message'] ) : '';
 				$this->register_form_string(
 					$form_id,
-					String_Translator::notification_name( (int) $index, $field ),
-					$value,
-					$notification_group . ': ' . $meta[1],
-					$meta[2]
-				);
-			}
-		}
-
-		// Form restriction — JSON-encoded string in single meta.
-		$restriction_raw = $this->get_meta_string( $form_id, '_srfm_form_restriction' );
-		if ( '' !== $restriction_raw ) {
-			$restriction = json_decode( $restriction_raw, true );
-			if ( is_array( $restriction ) && isset( $restriction['message'] ) ) {
-				$message = Helper::get_string_value( $restriction['message'] );
-				$this->register_form_string(
-					$form_id,
-					String_Translator::restriction_name(),
+					String_Translator::confirmation_name( (int) $index ),
 					$message,
-					__( 'Settings', 'sureforms' ) . ': ' . __( 'Form restriction message', 'sureforms' ),
+					/* translators: %d is the confirmation number. */
+					__( 'Confirmations', 'sureforms' ) . '/' . sprintf( __( 'Confirmation #%d', 'sureforms' ), (int) $index + 1 ) . ': ' . __( 'Message', 'sureforms' ),
 					'AREA'
 				);
 			}
-		}
 
-		// Block-attribute strings (field labels, placeholders, option labels, etc.).
-		$this->collect_block_strings( $form_id );
+			// Email notifications — same nested-array shape as confirmations.
+			$notifications_raw = get_post_meta( $form_id, '_srfm_email_notification' );
+			$notifications     = is_array( $notifications_raw ) && isset( $notifications_raw[0] ) && is_array( $notifications_raw[0] )
+				? $notifications_raw[0]
+				: [];
 
-		if ( $this->packages_supported ) {
-			$provider->finish_package( $package );
+			foreach ( $notifications as $index => $notification ) {
+				if ( ! is_array( $notification ) ) {
+					continue;
+				}
+
+				// reply_to is an email address (or a smart tag resolving to one), not
+				// human-readable copy, so it is intentionally excluded from the
+				// translatable set. from_name can legitimately be a localized display name.
+				// [ meta key, label, editor type ]. The string name stays keyed on
+				// 'body' for continuity, but the value has to be read from
+				// `email_body` - that is what _srfm_email_notification's sanitize
+				// callback stores, so reading 'body' always found nothing and the
+				// message body was never registered for translation at all.
+				$fields = [
+					'subject'   => [ 'subject', __( 'Subject', 'sureforms' ), 'LINE' ],
+					'body'      => [ 'email_body', __( 'Message body', 'sureforms' ), 'AREA' ],
+					'from_name' => [ 'from_name', __( '"From" name', 'sureforms' ), 'LINE' ],
+				];
+				/* translators: %d is the notification number. */
+				$notification_group = __( 'Notifications', 'sureforms' ) . '/' . sprintf( __( 'Notification #%d', 'sureforms' ), (int) $index + 1 );
+				foreach ( $fields as $field => $meta ) {
+					$meta_key = $meta[0];
+					$value    = isset( $notification[ $meta_key ] ) ? Helper::get_string_value( $notification[ $meta_key ] ) : '';
+					$this->register_form_string(
+						$form_id,
+						String_Translator::notification_name( (int) $index, $field ),
+						$value,
+						$notification_group . ': ' . $meta[1],
+						$meta[2]
+					);
+				}
+			}
+
+			// Form restriction — JSON-encoded string in single meta.
+			$restriction_raw = $this->get_meta_string( $form_id, '_srfm_form_restriction' );
+			if ( '' !== $restriction_raw ) {
+				$restriction = json_decode( $restriction_raw, true );
+				if ( is_array( $restriction ) && isset( $restriction['message'] ) ) {
+					$message = Helper::get_string_value( $restriction['message'] );
+					$this->register_form_string(
+						$form_id,
+						String_Translator::restriction_name(),
+						$message,
+						__( 'Settings', 'sureforms' ) . ': ' . __( 'Form restriction message', 'sureforms' ),
+						'AREA'
+					);
+				}
+			}
+
+			$this->collect_add_on_strings( $form_id );
+
+			// Block-attribute strings (field labels, placeholders, option labels, etc.).
+			$this->collect_block_strings( $form_id );
+
+			// Reached only when every string was registered: finishing deletes the strings
+			// that were not, and their translations with them.
+			if ( $this->packages_supported ) {
+				$provider->finish_package( $package );
+			}
+		} finally {
+			$this->active_package = null;
 		}
-		$this->active_package = null;
 
 		return true;
 	}
@@ -416,14 +441,17 @@ class String_Collector {
 			}
 		}
 
-		$this->field_index = 0;
-		$this->walk_blocks_for_collection( $form_id, $blocks );
+		try {
+			$this->field_index = 0;
+			$this->walk_blocks_for_collection( $form_id, $blocks );
 
-		if ( $standalone ) {
-			if ( $this->packages_supported && is_array( $this->active_package ) ) {
+			if ( $standalone && $this->packages_supported && is_array( $this->active_package ) ) {
 				Multilingual_Manager::get_instance()->provider()->finish_package( $this->active_package );
 			}
-			$this->active_package = null;
+		} finally {
+			if ( $standalone ) {
+				$this->active_package = null;
+			}
 		}
 	}
 
@@ -464,6 +492,23 @@ class String_Collector {
 
 			if ( $has_attributes ) {
 				foreach ( $attribute_map[ $block_name ] as $attribute_key ) {
+					// A list of strings (e.g. rating tooltips) registers one string per item.
+					if ( isset( $attrs[ $attribute_key ] ) && is_array( $attrs[ $attribute_key ] ) ) {
+						foreach ( $attrs[ $attribute_key ] as $item_index => $item ) {
+							if ( ! is_int( $item_index ) || ! is_string( $item ) ) {
+								continue;
+							}
+							$this->register_form_string(
+								$form_id,
+								String_Translator::block_attribute_name( $block_id, $attribute_key . '_' . $item_index ),
+								$item,
+								/* translators: 1: name of a list setting, e.g. "Rating text". 2: number of the item in the list. */
+								$field_group . ': ' . sprintf( __( '%1$s %2$d', 'sureforms' ), $this->attribute_label( $attribute_key ), $item_index + 1 )
+							);
+						}
+						continue;
+					}
+
 					$this->register_form_string(
 						$form_id,
 						String_Translator::block_attribute_name( $block_id, $attribute_key ),
@@ -507,6 +552,52 @@ class String_Collector {
 			if ( ! empty( $block['innerBlocks'] ) && is_array( $block['innerBlocks'] ) ) {
 				$this->walk_blocks_for_collection( $form_id, $block['innerBlocks'] );
 			}
+		}
+	}
+
+	/**
+	 * Register the per-form strings that add-ons store in their own settings.
+	 *
+	 * Runs inside collect()'s package bracket, so finish_package() keeps these
+	 * strings and their translations. An add-on reads them back at render time with
+	 * {@see String_Translator::translate_form_string()} under the same name.
+	 *
+	 * @param int $form_id Form post ID.
+	 * @since 2.14.7
+	 * @return void
+	 */
+	private function collect_add_on_strings( int $form_id ): void {
+		/**
+		 * Filters the add-on strings registered in a form's string package.
+		 *
+		 * Names are package-scoped, so prefix them with the feature they belong to
+		 * (e.g. `page_break_next_button_text`). Names may hold lowercase letters, digits and
+		 * underscores; any other name, and one SureForms uses itself, is skipped.
+		 *
+		 * @since 2.14.7
+		 * @param array<string, array{value: string, title?: string, type?: string}> $strings Name => value, Translation Editor title, and editor type (LINE, AREA or VISUAL).
+		 * @param int                                                                $form_id Form post ID.
+		 */
+		$strings = apply_filters( 'srfm_multilingual_form_strings', [], $form_id );
+
+		if ( ! is_array( $strings ) ) {
+			return;
+		}
+
+		foreach ( $strings as $name => $string ) {
+			if ( ! is_string( $name ) || ! is_array( $string ) || ! isset( $string['value'] ) || ! is_string( $string['value'] ) ) {
+				continue;
+			}
+
+			// Names SureForms registers itself: the String_Translator *_name() builders.
+			if ( 1 !== preg_match( '/^[a-z0-9_]+$/D', $name ) || 1 === preg_match( '/^(form_title$|submit_button$|restriction_message$|confirmation_\d|notification_\d|block_|validation_)/', $name ) ) {
+				continue;
+			}
+
+			$title = isset( $string['title'] ) && is_string( $string['title'] ) ? $string['title'] : '';
+			$type  = isset( $string['type'] ) && in_array( $string['type'], [ 'LINE', 'AREA', 'VISUAL' ], true ) ? $string['type'] : 'LINE';
+
+			$this->register_form_string( $form_id, $name, $string['value'], $title, $type );
 		}
 	}
 
@@ -593,8 +684,22 @@ class String_Collector {
 			'paymentDescription' => __( 'Payment description', 'sureforms' ),
 			'oneTimeLabel'       => __( 'One-time label', 'sureforms' ),
 			'subscriptionLabel'  => __( 'Subscription label', 'sureforms' ),
+			'ratingText'         => __( 'Rating text', 'sureforms' ),
+			'thumbsText'         => __( 'Thumbs text', 'sureforms' ),
+			'lowLabel'           => __( 'Low label', 'sureforms' ),
+			'highLabel'          => __( 'High label', 'sureforms' ),
+			'leftLabel'          => __( 'Left label', 'sureforms' ),
+			'rightLabel'         => __( 'Right label', 'sureforms' ),
 		];
 
-		return $labels[ $attribute ] ?? $attribute;
+		/**
+		 * Filters the block attribute labels shown in the Translation Editor.
+		 *
+		 * @since 2.14.7
+		 * @param array<string, string> $labels Block attribute key => label.
+		 */
+		$labels = apply_filters( 'srfm_multilingual_attribute_labels', $labels );
+
+		return is_array( $labels ) && isset( $labels[ $attribute ] ) && is_string( $labels[ $attribute ] ) ? $labels[ $attribute ] : $attribute;
 	}
 }

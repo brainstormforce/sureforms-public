@@ -38,7 +38,49 @@
 	container.appendChild( overrideStyle );
 
 	/**
+	 * Sanitize a CSS value so it stays inside its own declaration.
+	 *
+	 * Mirrors Helper::sanitize_css_value() (inc/helper.php), which the server
+	 * render path applies to the same block attributes. The result never
+	 * contains a comment marker (`/*` or `*\/`), so a value cannot comment out
+	 * the declarations that follow it.
+	 *
+	 * @param {*} value Raw CSS value.
+	 * @return {string} Sanitized CSS value.
+	 * @since 2.14.7
+	 */
+	function sanitizeCssValue( value ) {
+		let sanitized = String( value ).replace( /[{}<>;\\"'`]/g, '' );
+		while ( /\/\*|\*\//.test( sanitized ) ) {
+			sanitized = sanitized.replace(
+				/\/\*|\*\//g,
+				( marker ) => marker[ 0 ] + ' ' + marker[ 1 ]
+			);
+		}
+		return sanitized.replace(
+			/\b(url|expression|import|javascript)\s*\(/gi,
+			'('
+		);
+	}
+
+	// Holds a raw URL; applyCssVarOverrides() wraps it in url("") itself.
+	const BG_IMAGE_VAR = '--srfm-bg-image';
+
+	// Server allowlist for padding/border-radius units (Form_Styling::map_dimension_attrs()).
+	const CSS_UNITS = [ 'px', 'em', 'rem', '%', 'vw', 'vh' ];
+
+	// Server allowlists for the background image keywords (Form_Styling, inc/form-styling.php).
+	const BG_IMAGE_ENUMS = {
+		bgImageSize: [ 'auto', 'cover', 'contain' ],
+		bgImageRepeat: [ 'repeat', 'no-repeat', 'repeat-x', 'repeat-y' ],
+		bgImageAttachment: [ 'scroll', 'fixed', 'local' ],
+	};
+
+	/**
 	 * Build CSS text for all variable overrides and apply via the dynamic <style> tag.
+	 *
+	 * Every value is sanitized here, so each one stays a single declaration of
+	 * the container rule whatever the caller put in cssVars.
 	 *
 	 * @param {Object} cssVars Key-value pairs of CSS variable names to values.
 	 * @since 2.7.0
@@ -46,9 +88,28 @@
 	function applyCssVarOverrides( cssVars ) {
 		let cssText = '.' + containerId + ' {\n';
 		for ( const key in cssVars ) {
-			if ( cssVars[ key ] !== undefined && cssVars[ key ] !== null ) {
-				cssText += '\t' + key + ': ' + cssVars[ key ] + ';\n';
+			if ( cssVars[ key ] === undefined || cssVars[ key ] === null ) {
+				continue;
 			}
+			let value;
+			if ( key === BG_IMAGE_VAR ) {
+				// Quotes, backslashes and line breaks are the only ways out of a quoted CSS
+				// string; braces, `;` and `*` are percent-encoded so the URL holds no
+				// character that can close a comment or a rule opened before it.
+				value =
+					'url("' +
+					String( cssVars[ key ] )
+						.replace( /["\\\n\r\f]/g, '' )
+						.replace(
+							/[{};*]/g,
+							( c ) =>
+								'%' + c.charCodeAt( 0 ).toString( 16 ).toUpperCase()
+						) +
+					'")';
+			} else {
+				value = sanitizeCssValue( cssVars[ key ] );
+			}
+			cssText += '\t' + key + ': ' + value + ';\n';
 		}
 		cssText += '}\n';
 		overrideStyle.textContent = cssText;
@@ -187,8 +248,14 @@
 		}
 
 		// Padding and border radius.
-		const paddingUnit = styling.formPaddingUnit || 'px';
-		const borderRadiusUnit = styling.formBorderRadiusUnit || 'px';
+		const paddingUnit = CSS_UNITS.includes( styling.formPaddingUnit )
+			? styling.formPaddingUnit
+			: 'px';
+		const borderRadiusUnit = CSS_UNITS.includes(
+			styling.formBorderRadiusUnit
+		)
+			? styling.formBorderRadiusUnit
+			: 'px';
 
 		if ( styling.formPaddingTop !== undefined ) {
 			cssVars[ '--srfm-form-padding-top' ] =
@@ -243,13 +310,13 @@
 		} else if ( styling.bgType === 'image' ) {
 			container.classList.add( 'srfm-bg-image' );
 			if ( styling.bgImage ) {
-				// Validate URL protocol and strip double-quotes to prevent CSS injection.
-				const bgImageUrl = styling.bgImage.replace( /"/g, '' );
+				// Only http(s) URLs; applyCssVarOverrides() quotes and escapes it.
+				const bgImageUrl = String( styling.bgImage );
 				if (
 					bgImageUrl.startsWith( 'https://' ) ||
 					bgImageUrl.startsWith( 'http://' )
 				) {
-					cssVars[ '--srfm-bg-image' ] = 'url("' + bgImageUrl + '")';
+					cssVars[ BG_IMAGE_VAR ] = bgImageUrl;
 				}
 			}
 			if ( styling.bgImagePosition ) {
@@ -257,13 +324,19 @@
 				const posY = ( styling.bgImagePosition.y ?? 0.5 ) * 100;
 				cssVars[ '--srfm-bg-position' ] = posX + '% ' + posY + '%';
 			}
-			if ( styling.bgImageSize ) {
+			if ( BG_IMAGE_ENUMS.bgImageSize.includes( styling.bgImageSize ) ) {
 				cssVars[ '--srfm-bg-size' ] = styling.bgImageSize;
 			}
-			if ( styling.bgImageRepeat ) {
+			if (
+				BG_IMAGE_ENUMS.bgImageRepeat.includes( styling.bgImageRepeat )
+			) {
 				cssVars[ '--srfm-bg-repeat' ] = styling.bgImageRepeat;
 			}
-			if ( styling.bgImageAttachment ) {
+			if (
+				BG_IMAGE_ENUMS.bgImageAttachment.includes(
+					styling.bgImageAttachment
+				)
+			) {
 				cssVars[ '--srfm-bg-attachment' ] = styling.bgImageAttachment;
 			}
 		}
@@ -309,10 +382,18 @@
 			}
 		}
 
-		// Allow Pro to extend styling via custom event.
+		// Allow Pro to extend styling via custom event. Listeners apply these
+		// values directly, so every string goes out already through sanitizeCssValue().
+		const sanitizedStyling = {};
+		for ( const key in styling ) {
+			sanitizedStyling[ key ] =
+				typeof styling[ key ] === 'string'
+					? sanitizeCssValue( styling[ key ] )
+					: styling[ key ];
+		}
 		const customEvent = new CustomEvent( 'srfm-preview-styling-update', {
 			detail: {
-				styling,
+				styling: sanitizedStyling,
 				container,
 			},
 		} );

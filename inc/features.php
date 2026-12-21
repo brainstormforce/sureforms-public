@@ -519,7 +519,7 @@ class Features {
 			],
 			'ai_builder' => [
 				'label'       => __( 'AI form builder', 'sureforms' ),
-				'description' => __( 'Turning this off hides Create with AI on the New Form screen and the AI dashboard widget.', 'sureforms' ),
+				'description' => __( 'Turning this off hides Create with AI on the New Form screen.', 'sureforms' ),
 			],
 			'ottokit'    => [
 				'label'       => __( 'OttoKit automations', 'sureforms' ),

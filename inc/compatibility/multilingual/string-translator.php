@@ -34,6 +34,8 @@ if ( ! defined( 'ABSPATH' ) ) {
  *  - Form restriction message: `restriction_message`
  *  - Block string attribute:   `block_{block_id}_{attribute}`
  *  - Block option label:       `block_{block_id}_option_{N}_label`
+ *  - Block list-attribute item: `block_{block_id}_{attribute}_{N}`
+ *  - Add-on string:            a name from `srfm_multilingual_form_strings`, except the ones above
  *
  * Built-in validation messages stay flat global strings (domain `sureforms`,
  * `validation_{key}`) since they are not per-form. When the provider can't do
@@ -64,12 +66,15 @@ class String_Translator {
 	 * Keys correspond to the `name` field in each block's `block.json`. Values
 	 * are the attribute keys whose `string` value is shown to the visitor and
 	 * therefore needs to be registered with WPML and translated at render time.
+	 * An attribute holding a list of strings is handled item by item, as
+	 * `block_{block_id}_{attribute}_{N}`.
 	 *
 	 * Blocks that store option lists (dropdown, multi-choice) declare ONLY their
 	 * scalar attributes here; their `options[*].label` strings are walked
 	 * separately by {@see translatable_option_blocks()}.
 	 *
 	 * @since 2.11.0
+	 * @since 2.14.7 List-of-strings attributes are supported.
 	 * @return array<string, array<int, string>>
 	 */
 	public static function translatable_block_attributes(): array {
@@ -543,6 +548,24 @@ class String_Translator {
 	}
 
 	/**
+	 * Translate a per-form string an add-on registered through the
+	 * `srfm_multilingual_form_strings` filter.
+	 *
+	 * @param int    $form_id Form post ID.
+	 * @param string $name    Package-scoped name the string was registered under.
+	 * @param string $value   Original value.
+	 * @since 2.14.7
+	 * @return string Translated value, or the original when no provider/translation is available.
+	 */
+	public function translate_form_string( int $form_id, string $name, string $value ): string {
+		if ( '' === $value || '' === $name ) {
+			return $value;
+		}
+
+		return $this->dispatch_package( $form_id, $name, $value );
+	}
+
+	/**
 	 * Translate a single option label inside a dropdown / multi-choice block.
 	 *
 	 * @param int    $form_id      Form post ID.
@@ -589,10 +612,10 @@ class String_Translator {
 	 * substitutes the translated value where the active multilingual provider has one,
 	 * and re-serialises the markup. Inner blocks are walked recursively.
 	 *
-	 * This is the canonical, idempotent entry point that every render path (the
-	 * standard form markup, and Pro multi-step / conversational renderers) should
-	 * call AFTER applying the `srfm_get_form_post_content` filter and AFTER any
-	 * path-specific marker injection — never before.
+	 * This is the canonical entry point for every render path (the standard form
+	 * markup, and Pro multi-step / conversational renderers). Option translations are
+	 * stored by position, so callers that let `srfm_get_form_post_content` reorder
+	 * options should translate before applying it.
 	 *
 	 * The translated markup is cached per (form, language, post-modified, content)
 	 * in the object cache: `post_modified_gmt` auto-invalidates on every form edit,
@@ -614,10 +637,10 @@ class String_Translator {
 			return [ $post_content, [] ];
 		}
 
-		// The `v2` in the key changes with how translations are processed, so markup cached by an older version is not served.
+		// The `v3` in the key changes with how translations are processed, so markup cached by an older version is not served.
 		$language  = $provider->current_language();
 		$modified  = $post instanceof \WP_Post ? (string) $post->post_modified_gmt : '';
-		$cache_key = 'srfm_xl_form_v2_' . $form_id . '_' . md5( $language . '|' . $modified . '|' . md5( $post_content ) );
+		$cache_key = 'srfm_xl_form_v3_' . $form_id . '_' . md5( $language . '|' . $modified . '|' . md5( $post_content ) );
 
 		$cached = wp_cache_get( $cache_key, 'srfm_multilingual' );
 		if ( is_string( $cached ) ) {
@@ -687,6 +710,16 @@ class String_Translator {
 			// Translate scalar attributes for known SureForms blocks.
 			if ( '' !== $block_id && isset( $attribute_map[ $block_name ] ) ) {
 				foreach ( $attribute_map[ $block_name ] as $attribute_key ) {
+					// A list of strings is translated item by item, as the collector registers it.
+					if ( isset( $attrs[ $attribute_key ] ) && is_array( $attrs[ $attribute_key ] ) ) {
+						foreach ( $attrs[ $attribute_key ] as $item_index => $item ) {
+							if ( is_int( $item_index ) && is_string( $item ) ) {
+								$attrs[ $attribute_key ][ $item_index ] = $this->translate_block_attribute( $form_id, $block_id, $attribute_key . '_' . $item_index, $item );
+							}
+						}
+						continue;
+					}
+
 					$value = self::block_attribute_value( $block_name, $attrs, $attribute_key );
 					if ( '' === $value ) {
 						continue;

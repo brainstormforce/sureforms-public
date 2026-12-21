@@ -1231,16 +1231,7 @@ class Stripe_Webhook {
 			// Notify consumers that the initial subscription charge succeeded.
 			$payment = Payments::get( $subscription_id );
 			if ( is_array( $payment ) ) {
-				/**
-				 * Fires when a SureForms payment reaches the `succeeded` state — a
-				 * one-time payment, or the initial charge of a subscription.
-				 *
-				 * @param array<string, mixed> $payment Payment record (a `sureforms_payments` row).
-				 * @param array<string, mixed> $context Resolved context: form_id, entry_id,
-				 *                                       user_id (0 for guests), customer_email,
-				 *                                       type, gateway, mode.
-				 * @since 2.12.0
-				 */
+				/** This action is documented in inc/payments/front-end.php */
 				do_action( 'srfm_payment_completed', $payment, Payment_Helper::build_payment_context( $payment ) );
 			}
 		}

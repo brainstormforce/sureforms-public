@@ -122,10 +122,15 @@ class Forms_Data {
 		$data = [];
 
 		foreach ( $form_posts as $post ) {
+			// The route is open to edit_posts so any author can pick a form, but the
+			// stored block markup carries attributes the published form never renders.
+			// It is returned only to a user who can edit the form (manage_options for
+			// this post type); everyone else gets the id and title, and `content` stays
+			// present but empty so the response shape is unchanged.
 			$data[] = [
 				'id'      => $post->ID,
 				'title'   => $post->post_title,
-				'content' => $post->post_content,
+				'content' => Helper::current_user_can( 'edit_post', [ $post->ID ] ) ? $post->post_content : '',
 			];
 		}
 

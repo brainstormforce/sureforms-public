@@ -31,9 +31,27 @@ class List_Forms extends Abstract_Ability {
 	 */
 	public function __construct() {
 		$this->id          = 'sureforms/list-forms';
+		$this->tool_type   = 'list';
+		$this->resource    = 'forms';
 		$this->label       = __( 'List SureForms Forms', 'sureforms' );
 		$this->description = __( 'Retrieve a list of SureForms forms with optional filtering by status, search query, and pagination.', 'sureforms' );
 		$this->capability  = 'manage_options';
+	}
+
+	/**
+	 * {@inheritDoc}
+	 *
+	 * @since 2.14.7
+	 */
+	public function get_examples() {
+		return [
+			'Show me all my forms',
+			'How many forms do I have?',
+			'List my draft forms',
+			'Find the form called Contact Us',
+			'Which forms are published?',
+			'Search my forms for newsletter',
+		];
 	}
 
 	/**

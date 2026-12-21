@@ -61,7 +61,7 @@ class Test_Create_Form extends TestCase {
 		$this->assertFalse( $annotations['destructive'] );
 		$this->assertFalse( $annotations['idempotent'] );
 		$this->assertEquals( 2.0, $annotations['priority'] );
-		$this->assertFalse( $annotations['openWorldHint'] );
+		$this->assertTrue( $annotations['openWorldHint'] );
 	}
 
 	/**
@@ -222,6 +222,36 @@ class Test_Create_Form extends TestCase {
 	}
 
 	/**
+	 * Test execute reports the notification recipients and redirect the new form was saved with.
+	 */
+	public function test_execute_reports_delivery_settings() {
+		$result = $this->ability->execute(
+			[
+				'formTitle'    => 'Delivery Form',
+				'formFields'   => [
+					[
+						'label'     => 'Email',
+						'fieldType' => 'email',
+					],
+				],
+				'formMetaData' => [
+					'emailNotification' => [ 'emailTo' => 'owner@example.com' ],
+					'formConfirmation'  => [
+						'confirmationType' => 'custom url',
+						'customUrl'        => 'https://example.com/next',
+					],
+				],
+			]
+		);
+
+		$this->assertIsArray( $result );
+		$this->created_forms[] = $result['form_id'];
+		$this->assertSame( 'owner@example.com', $result['deliverySettings']['emailNotifications'][0]['emailTo'] );
+		$this->assertSame( 'https://example.com/next', $result['deliverySettings']['confirmation']['customUrl'] );
+		$this->assertArrayHasKey( 'deliverySettings', $this->ability->get_output_schema()['properties'] );
+	}
+
+	/**
 	 * Test get_annotations returns array with annotation keys.
 	 */
 	public function test_get_annotations() {
@@ -276,4 +306,126 @@ class Test_Create_Form extends TestCase {
 	}
 
 
+
+	/**
+	 * The ability describes itself for AI tool search.
+	 */
+	public function test_get_examples() {
+		$ability  = new \SRFM\Inc\Abilities\Forms\Create_Form();
+		$examples = $ability->get_examples();
+
+		$this->assertGreaterThanOrEqual( 3, count( $examples ) );
+		$this->assertContainsOnly( 'string', $examples );
+		$this->assertSame( 'write', $ability->get_tool_type() );
+		$this->assertSame( 'forms', $ability->get_resource() );
+	}
+
+	/**
+	 * Options work under either name, whatever the choice field.
+	 */
+	public function test_options_accept_label_or_option_title() {
+		$result  = ( new Create_Form() )->execute(
+			[
+				'formTitle'  => 'Options',
+				'formFields' => [
+					[
+						'label'        => 'Colour',
+						'fieldType'    => 'multi-choice',
+						'fieldOptions' => [ [ 'label' => 'Red' ], [ 'label' => 'Blue' ] ],
+					],
+					[
+						'label'        => 'Size',
+						'fieldType'    => 'dropdown',
+						'fieldOptions' => [
+							[
+								'label'       => '',
+								'optionTitle' => 'Small',
+							],
+						],
+					],
+				],
+			]
+		);
+		$blocks = array_values( array_filter( parse_blocks( get_post( $result['form_id'] )->post_content ), static fn( $block ) => ! empty( $block['blockName'] ) ) );
+		wp_delete_post( $result['form_id'], true );
+
+		$this->assertSame( [ 'Red', 'Blue' ], array_column( $blocks[0]['attrs']['options'] ?? [], 'optionTitle' ) );
+		$this->assertSame( [ 'Small' ], array_column( $blocks[1]['attrs']['options'] ?? [], 'label' ) );
+	}
+
+	/**
+	 * Saved fields belong to their form and keep quotes and backslashes, on create and on update.
+	 */
+	public function test_saved_fields_point_at_the_form_and_keep_special_characters() {
+		$fields  = [
+			[
+				'label'     => 'Size 5" C:\\new',
+				'helpText'  => 'Say "hi"',
+				'fieldType' => 'input',
+				'slug'      => 'size',
+			],
+		];
+		$form_id = ( new Create_Form() )->execute(
+			[
+				'formTitle'  => 'Say "hi" C:\\new',
+				'formFields' => $fields,
+			]
+		)['form_id'];
+		$created = get_post( $form_id );
+		( new \SRFM\Inc\Abilities\Forms\Update_Form() )->execute(
+			[
+				'form_id'    => $form_id,
+				'formFields' => $fields,
+			]
+		);
+		$updated = get_post( $form_id );
+		wp_delete_post( $form_id, true );
+
+		$this->assertSame( 'Say "hi" C:\\new', $created->post_title );
+		foreach ( [ $created, $updated ] as $post ) {
+			$attrs = parse_blocks( $post->post_content )[0]['attrs'];
+			$this->assertSame( 'Size 5" C:\\new', $attrs['label'] ?? null );
+			$this->assertSame( 'Say "hi"', $attrs['help'] ?? null );
+			$this->assertSame( $form_id, $attrs['formId'] ?? null );
+		}
+	}
+
+	/**
+	 * Quotes in a restriction message leave the limit itself intact, on create and on update.
+	 */
+	public function test_restriction_message_with_quotes_keeps_the_limit() {
+		$meta    = [
+			'formRestriction' => [
+				'status'     => true,
+				'maxEntries' => 3,
+				'message'    => 'We are "full"',
+			],
+		];
+		$form_id = ( new Create_Form() )->execute(
+			[
+				'formTitle'    => 'Limit',
+				'formFields'   => [
+					[
+						'label'     => 'Name',
+						'fieldType' => 'input',
+					],
+				],
+				'formMetaData' => $meta,
+			]
+		)['form_id'];
+		$created = json_decode( get_post_meta( $form_id, '_srfm_form_restriction', true ), true );
+
+		$meta['formRestriction']['message'] = 'Still "full"';
+		( new \SRFM\Inc\Abilities\Forms\Update_Form() )->execute(
+			[
+				'form_id'      => $form_id,
+				'formMetaData' => $meta,
+			]
+		);
+		$updated = json_decode( get_post_meta( $form_id, '_srfm_form_restriction', true ), true );
+		wp_delete_post( $form_id, true );
+
+		$this->assertSame( [ 3, 'We are "full"' ], [ $created['maxEntries'] ?? null, $created['message'] ?? null ] );
+		$this->assertSame( [ 3, 'Still "full"' ], [ $updated['maxEntries'] ?? null, $updated['message'] ?? null ] );
+	}
 }

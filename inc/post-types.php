@@ -176,13 +176,26 @@ class Post_Types {
 	 * Normalize the _srfm_form_confirmation meta before it's sent to the REST API.
 	 * Ensures the meta data is type-safe and includes necessary defaults like `hide_copy`.
 	 *
+	 * Only replaces a `_srfm_form_confirmation` key that core already placed in the
+	 * prepared response. Core drops that key when the request's context or `_fields`
+	 * excludes it (the meta is registered for the edit context only), and this filter
+	 * runs after that, so a response without the key is returned unchanged.
+	 *
 	 * @param WP_REST_Response $response The REST response object.
 	 * @param WP_Post          $post     The post object.
 	 *
 	 * @return WP_REST_Response Modified REST response with normalized meta.
 	 * @since 1.7.3
+	 * @since 2.14.7 Leaves responses without the confirmation key untouched.
 	 */
 	public function sureforms_normalize_meta_for_rest( $response, $post ) {
+		$response_data = $response->get_data();
+
+		// array_key_exists, not isset: core reports legacy string-stored values as null.
+		if ( ! is_array( $response_data ) || ! isset( $response_data['meta'] ) || ! is_array( $response_data['meta'] ) || ! array_key_exists( '_srfm_form_confirmation', $response_data['meta'] ) ) {
+			return $response;
+		}
+
 		$meta_raw = get_post_meta( $post->ID, '_srfm_form_confirmation', true );
 		// Meta may be a PHP array (new forms stored via update_post_meta with an array)
 		// or a serialized/JSON string (legacy forms). Handle both.
@@ -220,15 +233,9 @@ class Post_Types {
 			}
 		}
 
-		$response_data = $response->get_data();
-		if ( is_array( $response_data ) ) {
-			if ( ! isset( $response_data['meta'] ) || ! is_array( $response_data['meta'] ) ) {
-				$response_data['meta'] = [];
-			}
+		$response_data['meta']['_srfm_form_confirmation'] = $form_confirmation;
+		$response->set_data( $response_data );
 
-			$response_data['meta']['_srfm_form_confirmation'] = $form_confirmation;
-			$response->set_data( $response_data );
-		}
 		return $response;
 	}
 
@@ -1396,28 +1403,26 @@ class Post_Types {
 	 * @return void
 	 */
 	public function srfm_instant_form_redirect() {
+		if ( ! is_singular( SRFM_FORMS_POST_TYPE ) ) {
+			return;
+		}
 
 		$form_id = Helper::get_integer_value( get_the_ID() );
 
 		$instant_form_settings = Helper::get_array_value( Helper::get_post_meta( $form_id, '_srfm_instant_form_settings' ) );
-		$enable_instant_form   = ! empty( $instant_form_settings['enable_instant_form'] ) ? boolval( $instant_form_settings['enable_instant_form'] ) : false;
 
-		if ( $enable_instant_form ) {
+		if ( ! empty( $instant_form_settings['enable_instant_form'] ) ) {
 			return;
 		}
 
-		$form_preview = '';
-
-		$form_preview_attr = isset( $_GET['preview'] ) ? sanitize_text_field( wp_unslash( $_GET['preview'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce verification is not needed here.
-
-		if ( $form_preview_attr ) {
-			$form_preview = filter_var( $form_preview_attr, FILTER_VALIDATE_BOOLEAN );
-		}
-
-		if ( is_singular( 'sureforms_form' ) && ! $form_preview && ! Helper::current_user_can() ) {
-			wp_safe_redirect( home_url() );
+		// With Instant Form disabled the standalone page is served only to users who can
+		// edit the form; the editor previews load it with `?preview=true`, which grants nothing.
+		if ( Helper::current_user_can() || current_user_can( 'edit_post', $form_id ) ) {
 			return;
 		}
+
+		wp_safe_redirect( home_url() );
+		exit; // End the request here so no form markup is rendered into the redirect response.
 	}
 
 	/**

@@ -754,26 +754,22 @@ class Form_Submit {
 			/** This action is documented below, where the stored-entry path fires it. */
 			do_action( 'srfm_submission_accepted', 0, Helper::get_integer_value( $id ), self::drop_fields_removed_by_processing( $form_data, $submission_data ) );
 
-			// Same language switch as the stored-entry path below, so the notification,
-			// confirmation and redirect follow the visitor's language here too.
-			$provider = Multilingual_Manager::get_instance()->provider();
-			if ( $provider->is_active() && '' !== $entry_language ) {
-				$provider->switch_language( $entry_language );
-			}
-
 			// Send email before early return. No entry is created in this path so {entry_id} will be empty — that is expected.
 			// The email is the only copy of this submission, so a failure is recorded as such.
-			$send_email = $this->send_email( $id, $submission_data, $form_data, [ 'entry_saved' => false ] );
+			$send_email = $this->send_email(
+				$id,
+				$submission_data,
+				$form_data,
+				[
+					'entry_saved' => false,
+					'language'    => $entry_language,
+				]
+			);
 			if ( $send_email ) {
 				$emails = $send_email['emails'];
 			}
 
-			$confirmation_message = Generate_Form_Markup::get_confirmation_markup( $form_data, $submission_data );
-			$redirect_url         = Generate_Form_Markup::get_redirect_url( $form_data, $submission_data );
-
-			if ( $provider->is_active() && '' !== $entry_language ) {
-				$provider->restore_language();
-			}
+			[ $confirmation_message, $redirect_url ] = self::get_confirmation_in_language( $form_data, $submission_data, $entry_language );
 
 			$form_submit_response = [
 				'success'   => true,
@@ -903,17 +899,6 @@ class Form_Submit {
 			 */
 			do_action( 'srfm_submission_accepted', intval( $entry_id ), Helper::get_integer_value( $id ), self::drop_fields_removed_by_processing( $form_data, $submission_data ) );
 
-			// Switch the multilingual provider to the entry's language so the
-			// confirmation message, redirect URL, and email notifications render
-			// in the language the visitor saw at submit time. The REST submit
-			// endpoint doesn't carry the ?lang= URL parameter, so without this
-			// switch the provider would return strings in its default language
-			// even though the visitor filled the form in another language.
-			$provider = Multilingual_Manager::get_instance()->provider();
-			if ( $provider->is_active() && '' !== $entry_language ) {
-				$provider->switch_language( $entry_language );
-			}
-
 			// Entries::add() has stored the logs collected so far. Start the instance
 			// empty so the update below writes only what send_email() records --
 			// Entries::update() merges with the stored logs, so anything left here
@@ -922,7 +907,23 @@ class Form_Submit {
 			$entries_db_instance->reset_logs();
 
 			// Send email after entry creation so {entry_id} is available when smart tags are processed.
-			$send_email = $this->send_email( $id, $submission_data, $form_data, [ 'entry_saved' => true ] );
+			// The submit request can itself be in the visitor's language, so the logs send_email()
+			// records are written in the site's default one; the email uses $entry_language.
+			$multilingual = Multilingual_Manager::get_instance();
+			$send_email   = $multilingual->run_in_language(
+				$multilingual->provider()->default_language(),
+				function () use ( $id, $submission_data, $form_data, $entry_language ) {
+					return $this->send_email(
+						$id,
+						$submission_data,
+						$form_data,
+						[
+							'entry_saved' => true,
+							'language'    => $entry_language,
+						]
+					);
+				}
+			);
 			if ( $send_email ) {
 				$emails = $send_email['emails'];
 			}
@@ -934,12 +935,7 @@ class Form_Submit {
 				Entries::update( Helper::get_integer_value( $entry_id ), [ 'logs' => $notification_logs ] );
 			}
 
-			$confirmation_message = Generate_Form_Markup::get_confirmation_markup( $form_data, $submission_data );
-			$redirect_url         = Generate_Form_Markup::get_redirect_url( $form_data, $submission_data );
-
-			if ( $provider->is_active() && '' !== $entry_language ) {
-				$provider->restore_language();
-			}
+			[ $confirmation_message, $redirect_url ] = self::get_confirmation_in_language( $form_data, $submission_data, $entry_language );
 
 			$after_submit_nonce = wp_create_nonce( 'srfm_after_submission_' . Helper::get_string_value( $entry_id ) );
 
@@ -1135,8 +1131,11 @@ class Form_Submit {
 	 * @param array<string> $form_data Request object or array containing form data.
 	 * @param array<mixed>  $context   Optional. 'entry_saved' => false when the form does not store entries,
 	 *                                 so a failed notification is the loss of the submission itself.
+	 *                                 'language' => language the notifications are written in; the
+	 *                                 entry's logs stay in the caller's language.
 	 * @since 0.0.1
 	 * @since 2.12.9 Added $context.
+	 * @since 2.14.7 Added $context['language'].
 	 * @return array<mixed> Array containing the response data.
 	 */
 	public static function send_email( $id, $submission_data, $form_data = [], $context = [] ) {
@@ -1144,6 +1143,7 @@ class Form_Submit {
 		// read from the request ($form_data is the visitor's POST on the
 		// no-store path, so an entry_id there proves nothing).
 		$entry_saved        = ! is_array( $context ) || ! isset( $context['entry_saved'] ) || (bool) $context['entry_saved'];
+		$language           = is_array( $context ) ? Helper::get_string_value( $context['language'] ?? '' ) : '';
 		$email_notification = get_post_meta( intval( $id ), '_srfm_email_notification' );
 		$is_mail_sent       = false;
 		// Whether any notification was accepted: on a form that stores no entries,
@@ -1174,42 +1174,49 @@ class Form_Submit {
 				foreach ( $notification as $index => $item ) {
 					if ( true === $item['status'] ) {
 
-						// Translations are registered per notification index (see String_Collector),
-						// so each notification reads its own. Smart tags are resolved afterwards, so
-						// translated text keeps working tags.
-						$form_id = intval( $id );
-						$index   = Helper::get_integer_value( $index );
-						if ( isset( $item['subject'] ) && is_string( $item['subject'] ) ) {
-							$item['subject'] = $translator->translate_notification_subject( $form_id, $index, $item['subject'] );
-						}
-						if ( isset( $item['email_body'] ) && is_string( $item['email_body'] ) ) {
-							$item['email_body'] = $translator->translate_notification_body( $form_id, $index, $item['email_body'] );
-						}
-						if ( isset( $item['from_name'] ) && is_string( $item['from_name'] ) ) {
-							$item['from_name'] = $translator->translate_notification_from_name( $form_id, $index, $item['from_name'] );
-						}
+						// Only the email itself is built in the visitor's language. Sending it and
+						// logging the result stay in the caller's, as site admins read the logs.
+						[ $item, $parsed, $should_send_email ] = Multilingual_Manager::get_instance()->run_in_language(
+							$language,
+							static function () use ( $id, $index, $item, $submission_data, $form_data, $translator ) {
+								// Translations are registered per notification index (see String_Collector),
+								// so each notification reads its own. Smart tags are resolved afterwards, so
+								// translated text keeps working tags.
+								$form_id = intval( $id );
+								$index   = Helper::get_integer_value( $index );
+								if ( isset( $item['subject'] ) && is_string( $item['subject'] ) ) {
+									$item['subject'] = $translator->translate_notification_subject( $form_id, $index, $item['subject'] );
+								}
+								if ( isset( $item['email_body'] ) && is_string( $item['email_body'] ) ) {
+									$item['email_body'] = $translator->translate_notification_body( $form_id, $index, $item['email_body'] );
+								}
+								if ( isset( $item['from_name'] ) && is_string( $item['from_name'] ) ) {
+									$item['from_name'] = $translator->translate_notification_from_name( $form_id, $index, $item['from_name'] );
+								}
 
-						$parsed = self::parse_email_notification_template( $submission_data, $item, $form_data );
+								$parsed = self::parse_email_notification_template( $submission_data, $item, $form_data );
 
-						// Allow filtering of the email data before it is sent.
-						$parsed = apply_filters( 'srfm_email_notification', $parsed, $submission_data, $item, $form_data );
+								// Allow filtering of the email data before it is sent.
+								$parsed = apply_filters( 'srfm_email_notification', $parsed, $submission_data, $item, $form_data );
 
-						// Trigger an action before sending the email, allowing additional processing or logging.
-						do_action( 'srfm_before_email_send', $parsed, $submission_data, $item, $form_data );
+								// Trigger an action before sending the email, allowing additional processing or logging.
+								do_action( 'srfm_before_email_send', $parsed, $submission_data, $item, $form_data );
 
-						$notification_id = isset( $item['id'] ) ? intval( $item['id'] ) : 0;
+								/**
+								 * Filter to determine whether the email should be sent.
+								 *
+								 * @since 1.10.1
+								 */
+								$should_send_email = apply_filters(
+									'srfm_should_send_email',
+									true,
+									isset( $item['id'] ) ? intval( $item['id'] ) : 0,
+									$id,
+									$form_data
+								);
 
-						/**
-						 * Filter to determine whether the email should be sent.
-						 *
-						 * @since 1.10.1
-						 */
-						$should_send_email = apply_filters(
-							'srfm_should_send_email',
-							true,
-							$notification_id,
-							$id,
-							$form_data,
+								return [ $item, $parsed, $should_send_email ];
+							}
 						);
 
 						if ( ! wp_validate_boolean( $should_send_email ) ) {
@@ -1804,25 +1811,31 @@ class Form_Submit {
 			return true;
 		}
 
-		// Default language is always considered known.
-		if ( $language === $provider->default_language() ) {
-			return true;
-		}
+		return Multilingual_Manager::is_known_language( $provider, $language );
+	}
 
-		// Use WPML's filter when available — works regardless of which
-		// multilingual plugin is the active provider, as Polylang implements
-		// the same filter for compatibility.
-		$active = apply_filters( 'wpml_active_languages', null, 'skip_missing=0' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WPML's own filter; the name must match WPML/Polylang exactly to integrate.
-		if ( is_array( $active ) && ! empty( $active ) ) {
-			return array_key_exists( $language, $active );
-		}
-
-		// A provider IS active but its language list is unavailable. Rather than
-		// fail open and trust an arbitrary client-supplied code, accept it only when
-		// it matches the server-resolved current language. The caller already
-		// defaults $entry_language to current_language(), so this keeps mis-tagging
-		// to the server's own determination instead of the (cacheable) client value.
-		return $language === $provider->current_language();
+	/**
+	 * The confirmation message and redirect URL in the language the visitor submitted in.
+	 *
+	 * The REST submit endpoint doesn't carry the ?lang= URL parameter, so without the switch
+	 * the provider would return strings in its default language.
+	 *
+	 * @param array<mixed> $form_data       Submitted form data.
+	 * @param array<mixed> $submission_data Submission data.
+	 * @param string       $language        Validated submission language.
+	 * @since 2.14.7
+	 * @return array{0: mixed, 1: mixed} Confirmation markup, redirect URL.
+	 */
+	private static function get_confirmation_in_language( $form_data, $submission_data, $language ) {
+		return Multilingual_Manager::get_instance()->run_in_language(
+			$language,
+			static function () use ( $form_data, $submission_data ) {
+				return [
+					Generate_Form_Markup::get_confirmation_markup( $form_data, $submission_data ),
+					Generate_Form_Markup::get_redirect_url( $form_data, $submission_data ),
+				];
+			}
+		);
 	}
 
 	/**

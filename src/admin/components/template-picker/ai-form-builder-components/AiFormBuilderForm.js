@@ -401,7 +401,7 @@ export default ( props ) => {
 		}
 	}, [ showGenerateTip ] );
 
-	// Prefill prompt when coming from WordPress dashboard widget.
+	// Prefill the prompt passed in from the URL.
 	useEffect( () => {
 		if ( ! prefilledPrompt ) {
 			return;
@@ -826,7 +826,9 @@ export default ( props ) => {
 					</Container.Item>
 
 					{ page === 'add-new-form' &&
-						! srfm_admin?.is_pro_active && (
+						( ! srfm_admin?.is_pro_active ||
+							srfm_admin?.srfm_ai_usage_details
+								?.needs_reconnect ) && (
 						<CreditDetailsPopup
 							finalFormCreationCountRemaining={
 								finalFormCreationCountRemaining

@@ -181,6 +181,25 @@ if ( ! class_exists( 'Spec_Gb_Helper' ) ) {
 		}
 
 		/**
+		 * Get a block's default attributes.
+		 *
+		 * Blocks can render before init_block_attributes() runs on `init` (the
+		 * `render_block` filter is live from plugin load, so another plugin may
+		 * render content earlier), so the list is loaded here on first use when
+		 * it is still empty.
+		 *
+		 * @since 2.14.6
+		 * @param string $block_name Block name, e.g. 'srfm/image'.
+		 * @return array<string, mixed>
+		 */
+		public static function get_block_defaults( $block_name ) {
+			if ( empty( self::$block_list ) ) {
+				self::init_block_attributes();
+			}
+			return self::$block_list[ $block_name ]['attributes'] ?? [];
+		}
+
+		/**
 		 * Get form id content.
 		 *
 		 * @param string $id form id.
@@ -557,22 +576,7 @@ if ( ! class_exists( 'Spec_Gb_Helper' ) ) {
 						continue;
 					}
 					if ( 'core/block' === $block['blockName'] ) {
-						$id = ( isset( $block['attrs']['ref'] ) ) ? $block['attrs']['ref'] : 0;
-
-						$is_block_seen = in_array( $id, self::$seen_refs, true );
-
-						if ( $id && ! $is_block_seen ) {
-							self::$seen_refs[] = $id;
-							$content           = get_post_field( 'post_content', $id );
-
-							$reusable_blocks = $this->parse( $content );
-
-							$assets = $this->get_assets( $reusable_blocks );
-
-							self::$stylesheet .= $assets['css'];
-							self::$script     .= $assets['js'];
-
-						}
+						$this->add_block_ref_assets( $block );
 					} else {
 
 						$block_assets = $this->get_block_css_and_js( $block );
@@ -611,6 +615,38 @@ if ( ! class_exists( 'Spec_Gb_Helper' ) ) {
 				'css' => $desktop . $tab_styling_css . $mob_styling_css,
 				'js'  => $js,
 			];
+		}
+
+		/**
+		 * Append the assets of the synced pattern a core/block references.
+		 *
+		 * Every core/block ref, top-level or nested, goes through here. Each ref
+		 * is expanded at most once per request (self::$seen_refs), which bounds
+		 * the walk for refs that cycle back to themselves, and only a published,
+		 * non-password wp_block is expanded, matching what core's
+		 * render_block_core_block() will render.
+		 *
+		 * @param array $block A core/block block.
+		 * @since 2.14.7
+		 * @return void
+		 */
+		private function add_block_ref_assets( $block ) {
+			$ref = isset( $block['attrs']['ref'] ) && is_scalar( $block['attrs']['ref'] ) ? absint( $block['attrs']['ref'] ) : 0;
+
+			if ( ! $ref || in_array( $ref, self::$seen_refs, true ) ) {
+				return;
+			}
+			self::$seen_refs[] = $ref;
+
+			$ref_post = get_post( $ref );
+			if ( ! $ref_post instanceof \WP_Post || 'wp_block' !== $ref_post->post_type || 'publish' !== $ref_post->post_status || ! empty( $ref_post->post_password ) ) {
+				return;
+			}
+
+			$assets = $this->get_assets( $this->parse( $ref_post->post_content ) );
+
+			self::$stylesheet .= $assets['css'];
+			self::$script     .= $assets['js'];
 		}
 
 		/**
@@ -889,24 +925,32 @@ if ( ! class_exists( 'Spec_Gb_Helper' ) ) {
 		/**
 		 * Adds Google fonts all blocks.
 		 *
-		 * @param array  $load_google_font the blocks attr.
-		 * @param string $font_family the blocks attr.
-		 * @param array  $font_weight the blocks attr.
+		 * The arguments are raw block attributes, so their JSON type is not
+		 * guaranteed: a font is registered only for a non-empty string family,
+		 * and a weight that is not a string or integer is dropped.
+		 *
+		 * @param mixed $load_google_font Whether to load the font; only boolean true loads it.
+		 * @param mixed $font_family      Font family.
+		 * @param mixed $font_weight      Font weight.
+		 * @since 0.0.1
+		 * @since 2.14.7 Ignores a non-string font family and a non-scalar font weight.
 		 */
 		public static function blocks_google_font( $load_google_font, $font_family, $font_weight ) {
 
-			if ( true === $load_google_font ) {
-				if ( ! array_key_exists( $font_family, self::$gfonts ) ) {
-					$add_font                     = [
-						'fontfamily'   => $font_family,
-						'fontvariants' => ( isset( $font_weight ) && ! empty( $font_weight ) ? [ $font_weight ] : [] ),
-					];
-					self::$gfonts[ $font_family ] = $add_font;
-				} else {
-					if ( isset( $font_weight ) && ! empty( $font_weight ) && ! in_array( $font_weight, self::$gfonts[ $font_family ]['fontvariants'], true ) ) {
-						array_push( self::$gfonts[ $font_family ]['fontvariants'], $font_weight );
-					}
-				}
+			if ( true !== $load_google_font || ! is_string( $font_family ) || '' === $font_family ) {
+				return;
+			}
+
+			$font_weight = is_string( $font_weight ) || is_int( $font_weight ) ? (string) $font_weight : '';
+
+			if ( ! array_key_exists( $font_family, self::$gfonts ) ) {
+				$add_font                     = [
+					'fontfamily'   => $font_family,
+					'fontvariants' => ( ! empty( $font_weight ) ? [ $font_weight ] : [] ),
+				];
+				self::$gfonts[ $font_family ] = $add_font;
+			} elseif ( ! empty( $font_weight ) && ! in_array( $font_weight, self::$gfonts[ $font_family ]['fontvariants'], true ) ) {
+				array_push( self::$gfonts[ $font_family ]['fontvariants'], $font_weight );
 			}
 		}
 
@@ -977,18 +1021,7 @@ if ( ! class_exists( 'Spec_Gb_Helper' ) ) {
 				if ( isset( $block['innerBlocks'] ) ) {
 					foreach ( $block['innerBlocks'] as $j => $inner_block ) {
 						if ( 'core/block' === $inner_block['blockName'] ) {
-							$id = ( isset( $inner_block['attrs']['ref'] ) ) ? $inner_block['attrs']['ref'] : 0;
-
-							if ( $id ) {
-								$content = get_post_field( 'post_content', $id );
-
-								$reusable_blocks = $this->parse( $content );
-
-								$assets = $this->get_assets( $reusable_blocks );
-
-								self::$stylesheet .= $assets['css'];
-								self::$script     .= $assets['js'];
-							}
+							$this->add_block_ref_assets( $inner_block );
 						} else {
 							// Get CSS for the Block.
 							$inner_assets    = $this->get_block_css_and_js( $inner_block );

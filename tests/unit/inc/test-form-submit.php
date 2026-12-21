@@ -4004,6 +4004,103 @@ class Test_Form_Submit extends SRFM_Unit_Test_Case {
 	}
 
 	/**
+	 * An exception thrown while the visitor's language is switched in must not
+	 * leave the request in that language, on either submission path.
+	 *
+	 * @dataProvider stores_entries_provider
+	 * @param bool $store_entries Whether the form stores entries.
+	 */
+	public function test_handle_form_entry_restores_the_language_when_sending_throws( $store_entries ) {
+		$stub    = $this->use_language_stub();
+		$form_id = $this->create_multilingual_form( $store_entries );
+		$throw   = static function () {
+			throw new \RuntimeException( 'mailer failed' );
+		};
+		// Runs while the email is built, which is when the language is switched.
+		add_filter( 'srfm_email_notification', $throw, 100 );
+
+		$thrown = null;
+		try {
+			$this->submit_in_spanish( $form_id );
+		} catch ( \RuntimeException $e ) {
+			$thrown = $e;
+		}
+		remove_filter( 'srfm_email_notification', $throw, 100 );
+
+		$this->assertInstanceOf( \RuntimeException::class, $thrown );
+		$this->assertSame( 'en', $stub->language, 'The request language must be restored when sending throws.' );
+
+		wp_delete_post( $form_id, true );
+	}
+
+	/**
+	 * Entry logs are read by the site's admins, so they are written in the site's default
+	 * language while the email itself is in the visitor's, whatever the request's own is.
+	 *
+	 * @dataProvider mail_result_provider
+	 * @param bool   $sent     Whether the mailer accepts the email.
+	 * @param string $request  Language of the submit request.
+	 * @param string $expected Start of the logged result.
+	 */
+	public function test_handle_form_entry_logs_in_the_default_language( $sent, $request, $expected ) {
+		$stub           = $this->use_language_stub();
+		$stub->language = $request;
+
+		$form_id = $this->create_multilingual_form( true );
+		$gettext = static function ( $translation ) use ( $stub ) {
+			return 'es' === $stub->language ? 'ES: ' . $translation : $translation;
+		};
+		$result  = static function () use ( $sent ) {
+			return $sent;
+		};
+		add_filter( 'gettext', $gettext );
+		add_filter( 'pre_wp_mail', $result, 100 );
+
+		[ $response, $mail ] = $this->submit_in_spanish( $form_id );
+
+		remove_filter( 'pre_wp_mail', $result, 100 );
+		remove_filter( 'gettext', $gettext );
+
+		$entry_id = Helper::get_integer_value( $response['data']['submission_id'] );
+		$logs     = EntriesTable::get( $entry_id )['logs'];
+
+		$this->assertSame( 'ES: notification_0_subject', $mail[0]['subject'] );
+		$this->assertSame( 'Email notification passed to the sending server', $logs[0]['title'] );
+		$this->assertStringStartsWith( $expected, $logs[0]['messages'][0] );
+		$this->assertStringNotContainsString( 'ES: ', wp_json_encode( $logs ) );
+		$this->assertSame( $request, $stub->language, 'The request language must be restored.' );
+
+		EntriesTable::delete( $entry_id );
+		wp_delete_post( $form_id, true );
+	}
+
+	/**
+	 * Whether the mailer accepts the email, the request's language, and how the logged result starts.
+	 *
+	 * @return array<string,array{0:bool,1:string,2:string}>
+	 */
+	public function mail_result_provider() {
+		return [
+			'sent'                           => [ true, 'en', 'Email notification recipient:' ],
+			'rejected'                       => [ false, 'en', 'Email server was unable to send the email notification.' ],
+			'sent, request in Spanish'       => [ true, 'es', 'Email notification recipient:' ],
+			'rejected, request in Spanish'   => [ false, 'es', 'Email server was unable to send the email notification.' ],
+		];
+	}
+
+	/**
+	 * Both submission paths: entries stored and not stored.
+	 *
+	 * @return array<string,array{0:bool}>
+	 */
+	public function stores_entries_provider() {
+		return [
+			'entry stored'     => [ true ],
+			'entry not stored' => [ false ],
+		];
+	}
+
+	/**
 	 * The submission language is stored on the entry, so a later resend can
 	 * send the notification in the same language.
 	 */
