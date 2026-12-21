@@ -128,4 +128,17 @@ class Test_Duplicate_Form_Ability extends TestCase {
 	}
 
 
+
+	/**
+	 * The ability describes itself for AI tool search.
+	 */
+	public function test_get_examples() {
+		$ability  = new \SRFM\Inc\Abilities\Forms\Duplicate_Form();
+		$examples = $ability->get_examples();
+
+		$this->assertGreaterThanOrEqual( 3, count( $examples ) );
+		$this->assertContainsOnly( 'string', $examples );
+		$this->assertSame( 'write', $ability->get_tool_type() );
+		$this->assertSame( 'forms', $ability->get_resource() );
+	}
 }

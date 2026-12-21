@@ -30,9 +30,25 @@ class Get_Shortcode extends Abstract_Ability {
 	 */
 	public function __construct() {
 		$this->id          = 'sureforms/get-shortcode';
+		$this->tool_type   = 'read';
+		$this->resource    = 'forms';
 		$this->label       = __( 'Get Form Shortcode', 'sureforms' );
 		$this->description = __( 'Get the shortcode and block markup needed to embed a SureForms form on any page or post.', 'sureforms' );
 		$this->capability  = 'manage_options';
+	}
+
+	/**
+	 * {@inheritDoc}
+	 *
+	 * @since 2.14.7
+	 */
+	public function get_examples() {
+		return [
+			'Give me the shortcode for my contact form',
+			'How do I embed this form on a page?',
+			'Get the block markup for form 12',
+			'What shortcode shows the newsletter form?',
+		];
 	}
 
 	/**

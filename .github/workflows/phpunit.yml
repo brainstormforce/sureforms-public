@@ -8,7 +8,12 @@ on:
       - 'composer.lock'
       - 'phpunit.xml'
       - 'bin/install-wp-tests.sh'
-      - '.github/workflows/phpunit.yml'
+      # Workflow files have PHPUnit guards under tests/unit/.
+      - '.github/workflows/**'
+
+# Read-only GITHUB_TOKEN: these jobs run pull request code.
+permissions:
+  contents: read
 
 concurrency:
     group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.head_ref || github.sha }}
@@ -72,7 +77,7 @@ jobs:
       - name: Install dependencies
         env:
             COMPOSER_AUTH: '{"github-oauth": {"github.com": "${{ secrets.BSF_PRODUCTS_REPO_TOKEN }}"}}'
-        run: composer install --prefer-dist --no-progress --optimize-autoloader
+        run: composer install --prefer-dist --no-progress --optimize-autoloader --no-scripts
 
       - name: Setup problem matchers for PHPUnit
         run: echo "::add-matcher::${{ runner.tool_cache }}/phpunit.json"

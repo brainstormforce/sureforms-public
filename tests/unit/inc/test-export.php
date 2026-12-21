@@ -54,6 +54,55 @@ class Test_Export extends TestCase {
 		wp_delete_post( $post_id, true );
 	}
 
+	public function test_get_forms_with_meta_omits_post_password() {
+		$marker  = 'srfm-export-marker-3436';
+		$post_id = wp_insert_post( [
+			'post_title'    => 'Protected Export Form',
+			'post_type'     => 'sureforms_form',
+			'post_status'   => 'publish',
+			'post_content'  => 'simple content',
+			'post_password' => $marker,
+		] );
+
+		try {
+			$result = $this->export->get_forms_with_meta( [ $post_id ] );
+
+			$this->assertInstanceOf( WP_Post::class, $result[0]['post'] );
+			$this->assertSame( '', $result[0]['post']->post_password );
+			$this->assertStringNotContainsString( $marker, (string) wp_json_encode( $result ) );
+
+			// The live (cached) post keeps its password and stays protected.
+			$this->assertSame( $marker, get_post( $post_id )->post_password );
+			$this->assertSame( $marker, get_post_field( 'post_password', $post_id, 'raw' ) );
+		} finally {
+			wp_delete_post( $post_id, true );
+		}
+	}
+
+	public function test_handle_export_form_rest_omits_post_password() {
+		$marker  = 'srfm-export-marker-3436-rest';
+		$post_id = wp_insert_post( [
+			'post_title'    => 'Protected REST Export Form',
+			'post_type'     => 'sureforms_form',
+			'post_status'   => 'publish',
+			'post_content'  => 'simple content',
+			'post_password' => $marker,
+		] );
+
+		try {
+			$request = new WP_REST_Request( 'POST', '/sureforms/v1/forms/export' );
+			$request->set_header( 'X-WP-Nonce', wp_create_nonce( 'wp_rest' ) );
+			$request->set_param( 'post_ids', [ $post_id ] );
+
+			$response = $this->export->handle_export_form_rest( $request );
+
+			$this->assertInstanceOf( WP_REST_Response::class, $response );
+			$this->assertStringNotContainsString( $marker, (string) wp_json_encode( $response->get_data() ) );
+		} finally {
+			wp_delete_post( $post_id, true );
+		}
+	}
+
 	public function test_import_forms_with_meta_success() {
 		// Remove gutenberg hooks that interfere with test
 		remove_all_actions( 'wp_insert_post_data' );

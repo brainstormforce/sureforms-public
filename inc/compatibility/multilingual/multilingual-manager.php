@@ -59,6 +59,53 @@ class Multilingual_Manager {
 	}
 
 	/**
+	 * Whether the site has a language: its default or current one, or one the multilingual
+	 * plugin lists as active.
+	 *
+	 * @param Provider $provider Active multilingual provider.
+	 * @param string   $language Language code.
+	 * @since 2.14.7
+	 * @return bool
+	 */
+	public static function is_known_language( Provider $provider, string $language ): bool {
+		if ( '' === $language ) {
+			return false;
+		}
+
+		if ( $language === $provider->default_language() || $language === $provider->current_language() ) {
+			return true;
+		}
+
+		// Polylang implements the same filter for compatibility.
+		$active = apply_filters( 'wpml_active_languages', null, 'skip_missing=0' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WPML's own filter; the name must match WPML/Polylang exactly to integrate.
+
+		return is_array( $active ) && array_key_exists( $language, $active );
+	}
+
+	/**
+	 * Run a callback with the provider switched to a language, then switch back, also when
+	 * the callback throws. Without an active provider or a language, only runs the callback.
+	 *
+	 * @param string        $language Language code.
+	 * @param callable(): T $callback Callback to run.
+	 * @template T
+	 * @since 2.14.7
+	 * @return T The callback's return value.
+	 */
+	public function run_in_language( string $language, callable $callback ) {
+		if ( '' === $language || ! $this->provider->is_active() ) {
+			return $callback();
+		}
+
+		$this->provider->switch_language( $language );
+		try {
+			return $callback();
+		} finally {
+			$this->provider->restore_language();
+		}
+	}
+
+	/**
 	 * Resolve which provider to use based on the active multilingual plugin.
 	 *
 	 * Resolution order:

@@ -60,32 +60,28 @@ function initializeDropdown() {
 					[ 'aria-describedby', 'aria-invalid' ].forEach( ( attr ) => {
 						const value = element.getAttribute( attr );
 						if ( value ) {
-							tomInputInstance.control_input.setAttribute(
-								attr,
-								value
-							);
+							this.control_input.setAttribute( attr, value );
 						} else {
-							tomInputInstance.control_input.removeAttribute(
-								attr
-							);
+							this.control_input.removeAttribute( attr );
 						}
 					} );
-					if (
-						tomInputInstance.hasOptions &&
-						tomInputInstance.items
-					) {
-						wp.a11y.speak( tomInputInstance.items.toString() );
+					if ( this.hasOptions && this.items ) {
+						wp.a11y.speak(
+							this.items
+								.map(
+									( item ) =>
+										this.options[ item ]?.text || item
+								)
+								.toString()
+						);
 					}
 				},
 				onChange( value ) {
 					// In case of multi-select dropdown, the value will be an array.
-					if ( Array.isArray( value ) ) {
-						value.forEach( ( item ) => {
-							wp.a11y.speak( item );
-						} );
-					} else {
-						wp.a11y.speak( value );
-					}
+					// Announce the visible text: it may be a translation of the value.
+					[].concat( value ).forEach( ( item ) => {
+						wp.a11y.speak( this.options[ item ]?.text || item );
+					} );
 
 					// Update the hidden input field with the selected values.
 					const hiddenInputField = element

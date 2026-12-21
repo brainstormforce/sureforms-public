@@ -1,8 +1,23 @@
 import { RichText } from '@wordpress/block-editor';
 import IntlTelInput from 'intl-tel-input/reactWithUtils';
-import { useCallback, useEffect, useState } from '@wordpress/element';
 import { decodeHtmlEntities } from '@Blocks/util';
 import HelpText from '@Components/misc/HelpText';
+import countries from '../countries.json';
+
+const countryCodes = Object.keys( countries );
+
+// The stored codes intl-tel-input can list, in lowercase as it does.
+const toCountryCodes = ( codes ) =>
+	( Array.isArray( codes ) ? codes : [] )
+		.map( ( code ) => String( code ).toLowerCase() )
+		.filter( ( code ) => countryCodes.includes( code ) );
+
+// Country from the site locale set on <html lang="en-US">. Only a final 2-letter
+// subtag is a region: sr-Latn, zh-Hans and the like have none.
+const getLocaleCountry = () => {
+	const region = document.documentElement.lang?.split( '-' ).slice( 1 ).pop();
+	return region?.length === 2 ? region.toLowerCase() : 'us';
+};
 
 export const PhoneComponent = ( { setAttributes, attributes, blockID } ) => {
 	const {
@@ -17,97 +32,41 @@ export const PhoneComponent = ( { setAttributes, attributes, blockID } ) => {
 		includeCountries,
 		excludeCountries,
 	} = attributes;
-	const [ country, setCountry ] = useState( '' );
 
 	const isRequired = required ? ' srfm-required' : '';
 	const slug = 'phone';
 
-	// Determine initial country based on filter settings.
-	// Memoised so the useEffect below can safely list it as a dependency without
-	// re-running on every render.
-	const getValidCountry = useCallback(
-		( detectedCountry ) => {
-			let validCountry = detectedCountry;
+	const included =
+		enableCountryFilter && countryFilterType === 'include'
+			? toCountryCodes( includeCountries )
+			: [];
+	const excluded =
+		enableCountryFilter && countryFilterType === 'exclude'
+			? toCountryCodes( excludeCountries )
+			: [];
 
-			if (
-				enableCountryFilter &&
-				countryFilterType === 'include' &&
-				includeCountries?.length > 0
-			) {
-				// If include filter is active, check if country is in the list
-				const countryLower = validCountry.toLowerCase();
-				if ( ! includeCountries.includes( countryLower ) ) {
-					// Country not in include list, use first country from the list
-					validCountry = includeCountries[ 0 ];
-				}
-			} else if (
-				enableCountryFilter &&
-				countryFilterType === 'exclude' &&
-				excludeCountries?.length > 0
-			) {
-				// If exclude filter is active, check if country is excluded
-				const countryLower = validCountry.toLowerCase();
-				if ( excludeCountries.includes( countryLower ) ) {
-					// Country is excluded, use fallback
-					validCountry = excludeCountries.includes( 'us' ) ? 'gb' : 'us';
-				}
-			}
-
-			return validCountry;
-		},
+	// intl-tel-input throws when its initial country is not one it may list, so this
+	// has to hold on the first render. Keep in step with validateCountryWithFilters()
+	// in assets/js/unminified/blocks/phone.js, which does the same on the form.
+	const isAllowed = ( code ) =>
+		included.length ? included.includes( code ) : ! excluded.includes( code );
+	const initialCountry =
 		[
-			enableCountryFilter,
-			countryFilterType,
-			includeCountries,
-			excludeCountries,
-		]
-	);
+			( autoCountry ? getLocaleCountry() : defaultCountry || 'us' ).toLowerCase(),
+			...included,
+			...[ 'us', 'gb', 'ca', 'au', 'de', 'fr', 'in', 'jp' ],
+		].find( ( code ) => countryCodes.includes( code ) && isAllowed( code ) ) || '';
 
-	useEffect( () => {
-		if ( autoCountry && country === '' ) {
-			// Derive country from WP site locale set on <html lang="en-US">.
-			// Guard against BCP 47 script subtags (sr-Latn, zh-Hans, zh-Hant,
-			// az-Latn) — only accept a final 2-char region subtag, else fall back.
-			const htmlLang = document.documentElement.lang || '';
-			let detectedCountry = 'us';
-			if ( htmlLang.includes( '-' ) ) {
-				const parts = htmlLang.split( '-' );
-				const lastPart = parts[ parts.length - 1 ] || '';
-				if ( lastPart.length === 2 ) {
-					detectedCountry = lastPart.toLowerCase();
-				}
-			}
-			detectedCountry = getValidCountry( detectedCountry );
-			setCountry( detectedCountry );
-		}
-	}, [ autoCountry, country, getValidCountry ] );
-
-	// Calculate the country to display
-	const displayCountry = autoCountry
-		? country
-		: getValidCountry( defaultCountry || 'us' );
-
-	// Build initOptions with country filtering
 	const initOptions = {
-		initialCountry: displayCountry || 'us',
+		initialCountry,
 		separateDialCode: true,
 		autoPlaceholder: 'off',
 		countrySearch: true,
 		formatOnDisplay: true,
 		allowPhonewords: true,
+		onlyCountries: included,
+		excludeCountries: excluded,
 	};
-
-	// Apply country filtering if enabled
-	if ( enableCountryFilter ) {
-		if ( countryFilterType === 'include' && includeCountries?.length > 0 ) {
-			initOptions.onlyCountries = includeCountries;
-		} else if (
-			countryFilterType === 'exclude' &&
-			excludeCountries?.length > 0
-		) {
-			initOptions.excludeCountries = excludeCountries;
-		}
-	}
 
 	return (
 		<>

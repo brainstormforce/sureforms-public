@@ -1683,27 +1683,16 @@ class Front_End {
 	/**
 	 * Get user IP address
 	 *
+	 * Resolved by Helper::get_visitor_ip(); '127.0.0.1' when that is not a public
+	 * address.
+	 *
 	 * @since 2.0.0
 	 * @return string User IP address.
 	 */
 	private function get_user_ip() {
-		// Check for various IP address headers.
-		$ip_keys = [ 'HTTP_X_FORWARDED_FOR', 'HTTP_X_REAL_IP', 'HTTP_CLIENT_IP', 'REMOTE_ADDR' ];
+		$ip = Helper::get_visitor_ip();
 
-		foreach ( $ip_keys as $key ) {
-			if ( ! empty( $_SERVER[ $key ] ) ) {
-				$ip = sanitize_text_field( wp_unslash( $_SERVER[ $key ] ) );
-				// Handle comma-separated IPs (from proxies).
-				if ( strpos( $ip, ',' ) !== false ) {
-					$ip = trim( explode( ',', $ip )[0] );
-				}
-				if ( filter_var( $ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE ) ) {
-					return $ip;
-				}
-			}
-		}
-
-		return '127.0.0.1'; // Fallback.
+		return false !== filter_var( $ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE ) ? $ip : '127.0.0.1';
 	}
 
 	/**
@@ -1742,9 +1731,14 @@ class Front_End {
 	 * Fire the `srfm_payment_completed` action for a freshly linked payment.
 	 *
 	 * Called right after a payment row is linked to its form entry, so `entry_id`
-	 * (and therefore the submitting user) is resolvable. Gated on the `succeeded`
-	 * status so consumers never grant access for pending, failed or refunded
-	 * payments.
+	 * (and therefore the submitting user) is resolvable. Fires only for a paid
+	 * row, so consumers never grant access for pending, failed or refunded
+	 * payments. A row is paid when its status is `succeeded`, or when it is a
+	 * Stripe subscription stored as `active`:
+	 * verify_stripe_subscription_intent_and_save() writes that row only after the
+	 * first invoice's PaymentIntent has succeeded. Subscription rows from other
+	 * gateways can be `active` before the first payment is collected, so they
+	 * fire from their own gateway webhook instead.
 	 *
 	 * @param int $payment_entry_id Primary key of the linked `sureforms_payments` row.
 	 * @since 2.12.0
@@ -1756,15 +1750,21 @@ class Front_End {
 			return;
 		}
 
-		$status = ! empty( $payment['status'] ) && is_string( $payment['status'] ) ? $payment['status'] : '';
-		if ( 'succeeded' !== $status ) {
+		$status  = ! empty( $payment['status'] ) && is_string( $payment['status'] ) ? $payment['status'] : '';
+		$gateway = ! empty( $payment['gateway'] ) && is_string( $payment['gateway'] ) ? $payment['gateway'] : '';
+		$type    = ! empty( $payment['type'] ) && is_string( $payment['type'] ) ? $payment['type'] : '';
+
+		$is_paid_stripe_subscription = 'stripe' === $gateway && 'subscription' === $type && 'active' === $status;
+		if ( 'succeeded' !== $status && ! $is_paid_stripe_subscription ) {
 			return;
 		}
 
 		/**
-		 * Fires when a SureForms payment reaches the `succeeded` state and has been
-		 * linked to its form entry — a one-time payment, or the initial charge of a
-		 * subscription.
+		 * Fires when a SureForms payment has been paid and linked to its form
+		 * entry — a one-time payment, or the initial charge of a subscription.
+		 * Firing already means the payment is paid; the record's `status` is not
+		 * always `succeeded` (a Stripe subscription's first charge arrives as
+		 * `active`), so use `type` rather than `status` to tell payments apart.
 		 *
 		 * @param array<string, mixed> $payment Payment record (a `sureforms_payments` row).
 		 * @param array<string, mixed> $context Resolved context: form_id, entry_id,

@@ -417,6 +417,13 @@ class Generate_Form_Markup {
 		// Check for any form restrictions.
 		$form_id = Helper::get_integer_value( $id );
 
+		// Only a SureForms form is ever rendered: every embed path (shortcode, block,
+		// page builders, the form template) routes through here, and an ID of 0 would
+		// make get_post() fall back to the global post.
+		if ( $form_id <= 0 || SRFM_FORMS_POST_TYPE !== get_post_type( $form_id ) ) {
+			return esc_html__( 'This form has been deleted or is unavailable.', 'sureforms' );
+		}
+
 		// Additively record the form for the admin-bar "Entries" node. The registry
 		// is primarily seeded at `wp` (collect_queried_form_ids) because the bar
 		// renders before the_content; this render-time write is what covers paths a
@@ -454,14 +461,19 @@ class Generate_Form_Markup {
 		}
 
 		if ( $post && ! empty( $post->post_content ) ) {
-			// Filter to get the post content for the form.
-			$post_content = apply_filters( 'srfm_get_form_post_content', $post->post_content, $id );
-
 			// Pre-translate block-attribute strings (labels, placeholders, options, etc.)
 			// before rendering, so the visitor's chosen language is honoured. Returns the
 			// translated markup plus the parsed top-level blocks so we can derive the block
 			// count without re-parsing the rendered HTML. No-op when no provider is active.
-			[ $post_content, $form_blocks ] = String_Translator::get_instance()->translate_form_content_with_blocks( (int) $id, Helper::get_string_value( $post_content ), $post );
+			// Runs before the filter below: option translations are stored by position, and
+			// the filter can reorder options.
+			[ $translated_content, $form_blocks ] = String_Translator::get_instance()->translate_form_content_with_blocks( (int) $id, $post->post_content, $post );
+
+			// Filter to get the post content for the form.
+			$post_content = Helper::get_string_value( apply_filters( 'srfm_get_form_post_content', $translated_content, $id ) );
+			if ( ! empty( $form_blocks ) && $post_content !== $translated_content ) {
+				$form_blocks = parse_blocks( $post_content );
+			}
 
 			if ( ! empty( $do_blocks ) ) {
 				$content = do_blocks( $post_content );
@@ -471,7 +483,7 @@ class Generate_Form_Markup {
 		}
 
 		// Reuse the translator's parse on the multilingual path; otherwise parse once here
-		// (single-language path). Either way the content is parsed exactly once, never three times.
+		// (single-language path).
 		$form_blocks       = ! empty( $form_blocks ) ? $form_blocks : parse_blocks( $content );
 		$block_count       = count( $form_blocks );
 		$current_post_type = get_post_type();
@@ -509,7 +521,7 @@ class Generate_Form_Markup {
 			$bg_type                   = $form_styling['bg_type'] ?? 'color';
 			$bg_color                  = $form_styling['bg_color'] ?? '';
 			$bg_image                  = $form_styling['bg_image'] ?? '';
-			$bg_image_position         = $form_styling['bg_image_position'] ?? [];
+			$bg_image_position         = Form_Styling::sanitize_bg_position( $form_styling['bg_image_position'] ?? [] );
 			$bg_image_attachment       = $form_styling['bg_image_attachment'] ?? 'scroll';
 			$bg_image_repeat           = $form_styling['bg_image_repeat'] ?? 'no-repeat';
 			$bg_image_size             = $form_styling['bg_image_size'] ?? 'cover';
@@ -530,7 +542,7 @@ class Generate_Form_Markup {
 			$overlay_opacity    = $form_styling['bg_overlay_opacity'] ?? 1;
 			$overlay_color      = $form_styling['bg_image_overlay_color'] ?? '';
 			$overlay_image      = $form_styling['bg_overlay_image'] ?? '';
-			$overlay_position   = $form_styling['bg_overlay_position'] ?? [];
+			$overlay_position   = Form_Styling::sanitize_bg_position( $form_styling['bg_overlay_position'] ?? [] );
 			$overlay_attachment = $form_styling['bg_overlay_attachment'] ?? 'scroll';
 			$overlay_repeat     = $form_styling['bg_overlay_repeat'] ?? 'no-repeat';
 			$overlay_blend_mode = $form_styling['bg_overlay_blend_mode'] ?? 'normal';
@@ -806,10 +818,10 @@ class Generate_Form_Markup {
 						if ( 'image' === $bg_type && ! empty( $bg_image ) ) {
 							$bg_size_merged = 'custom' === $bg_image_size ? "{$bg_image_size_custom}{$bg_image_size_custom_unit}" : $bg_image_size;
 							$styling_vars  += [
-								'--srfm-bg-image'      => 'url(' . esc_url_raw( $bg_image ) . ')',
+								'--srfm-bg-image'      => Helper::get_css_url_value( $bg_image ),
 								'--srfm-bg-position'   => sanitize_text_field(
-									( ( ! empty( $bg_image_position['x'] ) ? $bg_image_position['x'] : 0.5 ) * 100 ) . '% ' .
-									( ( ! empty( $bg_image_position['y'] ) ? $bg_image_position['y'] : 0.5 ) * 100 ) . '% '
+									( $bg_image_position['x'] * 100 ) . '% ' .
+									( $bg_image_position['y'] * 100 ) . '% '
 								),
 								'--srfm-bg-attachment' => sanitize_text_field( $bg_image_attachment ),
 								'--srfm-bg-repeat'     => sanitize_text_field( $bg_image_repeat ),
@@ -826,10 +838,10 @@ class Generate_Form_Markup {
 							// Overlay Variables.
 						if ( 'image' === $bg_type && 'image' === $overlay_type && ! empty( $overlay_image ) ) {
 							$styling_vars += [
-								'--srfm-bg-overlay-image'  => 'url(' . esc_url_raw( $overlay_image ) . ')',
+								'--srfm-bg-overlay-image'  => Helper::get_css_url_value( $overlay_image ),
 								'--srfm-bg-overlay-position' => sanitize_text_field(
-									( ( ! empty( $overlay_position['x'] ) ? $overlay_position['x'] : 0.5 ) * 100 ) . '% ' .
-									( ( ! empty( $overlay_position['y'] ) ? $overlay_position['y'] : 0.5 ) * 100 ) . '%'
+									( $overlay_position['x'] * 100 ) . '% ' .
+									( $overlay_position['y'] * 100 ) . '%'
 								),
 								'--srfm-bg-overlay-attachment' => sanitize_text_field( $overlay_attachment ),
 								'--srfm-bg-overlay-repeat' => sanitize_text_field( $overlay_repeat ),

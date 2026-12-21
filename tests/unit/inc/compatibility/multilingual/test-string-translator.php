@@ -1057,4 +1057,86 @@ class Test_String_Translator extends TestCase {
 		$this->assertSame( 'https://example.com/thank-you/', $result );
 		$this->assertFalse( $called );
 	}
+
+	public function test_translate_form_string_uses_the_form_package() {
+		$this->stub->supports_packages = true;
+		$this->stub->translate_returns = 'Weiter';
+
+		$result = String_Translator::get_instance()->translate_form_string( 42, 'page_break_next_button_text', 'Next' );
+
+		$this->assertSame( 'Weiter', $result );
+		$this->assertSame( 'page_break_next_button_text', $this->stub->package_calls[0]['name'] );
+		$this->assertSame( '42', $this->stub->package_calls[0]['package']['name'] );
+	}
+
+	public function test_translate_form_string_neutralizes_tokens_the_original_lacks() {
+		$this->stub->supports_packages = true;
+		$this->stub->translate_returns = 'Weiter {admin_email}';
+
+		$result = String_Translator::get_instance()->translate_form_string( 42, 'page_break_next_button_text', 'Next' );
+
+		$this->assertStringNotContainsString( '{admin_email}', $result );
+	}
+
+	public function test_translate_form_string_returns_original_when_name_or_value_empty() {
+		$this->stub->translate_returns = 'Weiter';
+
+		$this->assertSame( 'Next', String_Translator::get_instance()->translate_form_string( 42, '', 'Next' ) );
+		$this->assertSame( '', String_Translator::get_instance()->translate_form_string( 42, 'page_break_next_button_text', '' ) );
+		$this->assertSame( [], $this->stub->calls );
+		$this->assertSame( [], $this->stub->package_calls );
+	}
+
+	public function test_translate_form_content_translates_each_string_of_a_list_attribute() {
+		$translating_stub = new Srfm_String_Translator_Translating_Stub();
+		$provider         = static function () use ( $translating_stub ) {
+			return $translating_stub;
+		};
+		$map              = static function ( $attributes ) {
+			$attributes['srfm/test-list'] = [ 'tips' ];
+			return $attributes;
+		};
+		add_filter( 'srfm_multilingual_provider', $provider, 20 );
+		add_filter( 'srfm_translatable_block_attributes', $map );
+		$this->reset_singleton( \SRFM\Inc\Compatibility\Multilingual\Multilingual_Manager::class );
+
+		$out = String_Translator::get_instance()->translate_form_content( 4245, '<!-- wp:srfm/test-list {"block_id":"lst1","tips":["Bad","",5,"Good"]} /-->' );
+
+		remove_filter( 'srfm_multilingual_provider', $provider, 20 );
+		remove_filter( 'srfm_translatable_block_attributes', $map );
+
+		$this->assertStringContainsString( '"tips":["DE:Bad","",5,"DE:Good"]', $out );
+	}
+
+	public function test_translate_form_content_keeps_conversational_step_markers() {
+		$translating_stub = new Srfm_String_Translator_Translating_Stub();
+		$provider         = static function () use ( $translating_stub ) {
+			return $translating_stub;
+		};
+		add_filter( 'srfm_multilingual_provider', $provider, 20 );
+		$this->reset_singleton( \SRFM\Inc\Compatibility\Multilingual\Multilingual_Manager::class );
+
+		// Markers injected the way Pro's conversational renderer does, before translation.
+		$content = '<!-- wp:srfm/input {"block_id":"q1","label":"Name"} /-->' . "\n\n"
+			. '<!-- wp:srfm/address {"block_id":"ad1","label":"Address"} --><div class="srfm-address">'
+			. '<!-- wp:srfm/input {"block_id":"q2","label":"City"} /--></div><!-- /wp:srfm/address -->'
+			. '<!-- wp:srfm/email {"block_id":"q3","label":"Email"} /-->';
+		$marked  = (string) preg_replace( '/(-->\s*)/', '$1<!-- wp:srfm/cf-break /-->', $content );
+
+		$out = String_Translator::get_instance()->translate_form_content( 4246, $marked );
+
+		remove_filter( 'srfm_multilingual_provider', $provider, 20 );
+
+		$before = explode( '<!-- wp:srfm/cf-break /-->', $marked );
+		$after  = explode( '<!-- wp:srfm/cf-break /-->', $out );
+		$this->assertCount( count( $before ), $after, 'Every step marker survives.' );
+		$names = static function ( $step ) {
+			return wp_json_encode( array_column( parse_blocks( $step ), 'blockName' ) );
+		};
+		foreach ( $before as $index => $step ) {
+			$this->assertSame( $names( $step ), $names( $after[ $index ] ), 'Step ' . $index . ' holds the same blocks.' );
+		}
+		$this->assertStringContainsString( '"label":"DE:City"', $out, 'Fields inside a wrapper are translated.' );
+		$this->assertStringContainsString( '"label":"DE:Email"', $out );
+	}
 }
