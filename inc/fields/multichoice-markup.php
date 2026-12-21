@@ -79,6 +79,14 @@ class Multichoice_Markup extends Base {
 	protected $vertical_layout;
 
 	/**
+	 * Flag indicating if the radio/checkbox indicator sits on the left of the option.
+	 *
+	 * @var bool
+	 * @since 2.14.7
+	 */
+	protected $indicator_left;
+
+	/**
 	 * Contains value if the option contains icon / image
 	 *
 	 * @var mixed
@@ -116,6 +124,7 @@ class Multichoice_Markup extends Base {
 		$this->single_selection    = $attributes['singleSelection'] ?? false;
 		$this->choice_width        = $attributes['choiceWidth'] ?? '';
 		$this->vertical_layout     = $attributes['verticalLayout'] ?? false;
+		$this->indicator_left      = 'left' === ( $attributes['indicatorPosition'] ?? 'right' );
 		$this->option_type         = ! empty( $attributes['optionType'] ) && in_array( $attributes['optionType'], [ 'icon', 'image' ], true ) ? $attributes['optionType'] : 'icon';
 		$this->type_attr           = $this->single_selection ? 'radio' : 'checkbox';
 		$this->svg_type            = $this->single_selection ? 'circle' : 'square';
@@ -153,7 +162,7 @@ class Multichoice_Markup extends Base {
 				</legend>
 				<?php echo wp_kses_post( $this->help_markup ); ?>
 					<?php if ( is_array( $this->options ) ) { ?>
-						<div class="srfm-block-wrap <?php echo esc_attr( $this->choice_width_attr ); ?> <?php echo $this->vertical_layout ? 'srfm-vertical-layout' : ''; ?>">
+						<div class="srfm-block-wrap <?php echo esc_attr( $this->choice_width_attr ); ?> <?php echo $this->vertical_layout ? 'srfm-vertical-layout' : ''; ?><?php echo $this->indicator_left ? ' srfm-indicator-left' : ''; ?>">
 							<?php foreach ( $this->options as $i => $option ) { ?>
 								<?php
 									/*
@@ -184,7 +193,7 @@ class Multichoice_Markup extends Base {
 											<span class="srfm-option-icon" aria-hidden="true">
 												<?php Spec_Gb_Helper::render_svg_html( $option['icon'] ); ?>
 											</span>
-											<?php } elseif ( 'image' === $this->option_type && ! empty( $option['image'] ) ) { ?>
+											<?php } elseif ( 'image' === $this->option_type && ! empty( $option['image'] ) && is_string( $option['image'] ) ) { ?>
 											<span class="srfm-option-image" aria-hidden="true">
 												<img src="<?php echo esc_url( $option['image'] ); ?>"/>
 											</span>

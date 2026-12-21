@@ -412,28 +412,15 @@ class Smart_Tags {
 	/**
 	 * Get User IP.
 	 *
+	 * Resolved by Helper::get_visitor_ip(); 'UNKNOWN' when no valid address exists.
+	 *
 	 * @since  0.0.1
 	 * @return string
 	 */
 	public static function get_the_user_ip() {
-		$ip = '';
-		if ( isset( $_SERVER['HTTP_CLIENT_IP'] ) ) {
-			$ip = filter_var( wp_unslash( $_SERVER['HTTP_CLIENT_IP'] ), FILTER_VALIDATE_IP );
-		} elseif ( isset( $_SERVER['HTTP_X_FORWARDED_FOR'] ) ) {
-			$ip = filter_var( wp_unslash( $_SERVER['HTTP_X_FORWARDED_FOR'] ), FILTER_VALIDATE_IP );
-		} elseif ( isset( $_SERVER['HTTP_X_FORWARDED'] ) ) {
-			$ip = filter_var( wp_unslash( $_SERVER['HTTP_X_FORWARDED'] ), FILTER_VALIDATE_IP );
-		} elseif ( isset( $_SERVER['HTTP_FORWARDED_FOR'] ) ) {
-			$ip = filter_var( wp_unslash( $_SERVER['HTTP_FORWARDED_FOR'] ), FILTER_VALIDATE_IP );
-		} elseif ( isset( $_SERVER['HTTP_FORWARDED'] ) ) {
-			$ip = filter_var( wp_unslash( $_SERVER['HTTP_FORWARDED'] ), FILTER_VALIDATE_IP );
-		} elseif ( isset( $_SERVER['REMOTE_ADDR'] ) ) {
-			$ip = filter_var( wp_unslash( $_SERVER['REMOTE_ADDR'] ), FILTER_VALIDATE_IP );
-		} else {
-			$ip = 'UNKNOWN';
-		}
+		$ip = Helper::get_visitor_ip();
 
-		return apply_filters( 'srfm_get_the_ip', $ip );
+		return apply_filters( 'srfm_get_the_ip', '' !== $ip ? $ip : 'UNKNOWN' );
 	}
 
 	/**

@@ -1159,7 +1159,8 @@ class Payment_Helper {
 
 		// Filter enabled methods.
 		foreach ( $enabled_methods as $method_id ) {
-			if ( is_array( $available_methods ) && isset( $available_methods[ $method_id ] ) && ! empty( $available_methods[ $method_id ]['enabled'] ) ) {
+			// Registry keys are method-id strings; any other element is skipped.
+			if ( is_string( $method_id ) && is_array( $available_methods ) && isset( $available_methods[ $method_id ] ) && ! empty( $available_methods[ $method_id ]['enabled'] ) ) {
 				$methods[ $method_id ] = $available_methods[ $method_id ];
 			}
 		}

@@ -95,6 +95,7 @@
 					}
 				}
 				@include srfm-multi-choice-vertical-layout();
+				@include srfm-multi-choice-indicator-left;
 			}
 		}
 	}

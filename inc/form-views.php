@@ -514,10 +514,8 @@ class Form_Views {
 	 * @return bool True when the request should be blocked.
 	 */
 	private function is_rate_limited( $form_id ) {
-		// Use the connection's REMOTE_ADDR, not Helper::get_visitor_ip() (which trusts
-		// client-supplied X-Forwarded-For / Client-IP headers). Otherwise an attacker
-		// could send a fresh spoofed forwarded IP per request, get a new rate-limit
-		// bucket each time, and inflate the view counter without bound.
+		// The connection's REMOTE_ADDR, not Helper::get_visitor_ip(): the bucket stays on
+		// an address the client cannot set unless the filter below returns another one.
 		$ip = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '';
 
 		/**

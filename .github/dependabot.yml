@@ -6,10 +6,16 @@ updates:
     schedule:
       interval: "weekly"
       day: "wednesday"
+    ignore:
+      - dependency-name: "10up/*"
+        update-types:
+          - "version-update:semver-major"
     groups:
       github-actions:
         patterns:
           - "*"
+        exclude-patterns:
+          - "10up/*"
 
   # ─── npm (root) ──────────────────────────────────────
   - package-ecosystem: "npm"

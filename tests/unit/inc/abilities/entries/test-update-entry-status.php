@@ -160,5 +160,92 @@ class Test_Update_Entry_Status extends TestCase {
 		$this->assertEquals( 'manage_options', $reflection->getValue( $this->ability ) );
 	}
 
+	/**
+	 * Trashing entries follows the Delete Abilities switch; read/unread/restore stay edits.
+	 */
+	public function test_execute_trash_requires_delete_abilities() {
+		$form_id  = wp_insert_post(
+			[
+				'post_title'  => 'Entry Trash Gate',
+				'post_type'   => 'sureforms_form',
+				'post_status' => 'publish',
+			]
+		);
+		$entry_id = \SRFM\Inc\Database\Tables\Entries::add(
+			[
+				'form_id'   => $form_id,
+				'form_data' => [ 'srfm-input-aa000001-lbl-TmFtZQ-name' => 'Jane' ],
+				'status'    => 'unread',
+			]
+		);
 
+		try {
+			foreach ( [ 'absent', false, '0', '' ] as $stored ) {
+				if ( 'absent' === $stored ) {
+					delete_option( 'srfm_abilities_api_delete' );
+				} else {
+					update_option( 'srfm_abilities_api_delete', $stored );
+				}
+
+				$result = $this->ability->execute(
+					[
+						'entry_ids' => [ $entry_id ],
+						'status'    => 'trash',
+					]
+				);
+
+				$label = var_export( $stored, true );
+				$this->assertInstanceOf( WP_Error::class, $result, "Delete gate {$label} must refuse trash." );
+				$this->assertSame( 'srfm_delete_abilities_disabled', $result->get_error_code() );
+				$this->assertSame( 'unread', \SRFM\Inc\Database\Tables\Entries::get( $entry_id )['status'] );
+			}
+
+			$result = $this->ability->execute(
+				[
+					'entry_ids' => [ $entry_id ],
+					'status'    => 'read',
+				]
+			);
+			$this->assertIsArray( $result );
+			$this->assertSame( 'read', \SRFM\Inc\Database\Tables\Entries::get( $entry_id )['status'] );
+
+			update_option( 'srfm_abilities_api_delete', true );
+			$result = $this->ability->execute(
+				[
+					'entry_ids' => [ $entry_id ],
+					'status'    => 'trash',
+				]
+			);
+			$this->assertIsArray( $result );
+			$this->assertSame( 'trash', \SRFM\Inc\Database\Tables\Entries::get( $entry_id )['status'] );
+
+			// Restoring is an edit, so it works with the Delete switch off.
+			update_option( 'srfm_abilities_api_delete', false );
+			$result = $this->ability->execute(
+				[
+					'entry_ids' => [ $entry_id ],
+					'status'    => 'restore',
+				]
+			);
+			$this->assertIsArray( $result );
+			$this->assertSame( 'unread', \SRFM\Inc\Database\Tables\Entries::get( $entry_id )['status'] );
+		} finally {
+			delete_option( 'srfm_abilities_api_delete' );
+			\SRFM\Inc\Database\Tables\Entries::delete( $entry_id );
+			wp_delete_post( $form_id, true );
+		}
+	}
+
+	/**
+	 * The ability describes itself for AI tool search.
+	 */
+	public function test_get_examples() {
+		$ability  = new \SRFM\Inc\Abilities\Entries\Update_Entry_Status();
+		$examples = $ability->get_examples();
+
+		$this->assertGreaterThanOrEqual( 3, count( $examples ) );
+		$this->assertContainsOnly( 'string', $examples );
+		$this->assertSame( 'write', $ability->get_tool_type() );
+		$this->assertSame( 'entries', $ability->get_resource() );
+	}
 }

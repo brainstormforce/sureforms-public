@@ -94,4 +94,17 @@ class Test_Get_Entry extends TestCase {
 	}
 
 
+
+	/**
+	 * The ability describes itself for AI tool search.
+	 */
+	public function test_get_examples() {
+		$ability  = new \SRFM\Inc\Abilities\Entries\Get_Entry();
+		$examples = $ability->get_examples();
+
+		$this->assertGreaterThanOrEqual( 3, count( $examples ) );
+		$this->assertContainsOnly( 'string', $examples );
+		$this->assertSame( 'read', $ability->get_tool_type() );
+		$this->assertSame( 'entries', $ability->get_resource() );
+	}
 }

@@ -74,7 +74,7 @@ class String_Translator {
 	 * separately by {@see translatable_option_blocks()}.
 	 *
 	 * @since 2.11.0
-	 * @since x.x.x List-of-strings attributes are supported.
+	 * @since 2.14.7 List-of-strings attributes are supported.
 	 * @return array<string, array<int, string>>
 	 */
 	public static function translatable_block_attributes(): array {
@@ -554,7 +554,7 @@ class String_Translator {
 	 * @param int    $form_id Form post ID.
 	 * @param string $name    Package-scoped name the string was registered under.
 	 * @param string $value   Original value.
-	 * @since x.x.x
+	 * @since 2.14.7
 	 * @return string Translated value, or the original when no provider/translation is available.
 	 */
 	public function translate_form_string( int $form_id, string $name, string $value ): string {

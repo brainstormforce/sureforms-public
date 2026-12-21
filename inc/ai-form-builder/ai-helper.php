@@ -11,6 +11,7 @@
 
 namespace SRFM\Inc\AI_Form_Builder;
 
+use SRFM\Inc\Client_Logger;
 use SRFM\Inc\Traits\Get_Instance;
 use SRFM_Pro\Admin\Licensing;
 
@@ -24,6 +25,25 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 class AI_Helper {
 	use Get_Instance;
+
+	/**
+	 * Credential shapes removed from AI failure text, both from the message shown
+	 * to the user and from the debug-log line.
+	 *
+	 * @since 2.14.7
+	 */
+	private const CREDENTIAL_PATTERNS = [
+		'/\bsk-[A-Za-z0-9_-]{12,}/i',
+		// The whole token, whatever its alphabet (base64 carries / + =), up to a quote or JSON delimiter.
+		'/\bBearer\s+[^\s"\',;}\]]+/i',
+	];
+
+	/**
+	 * JSON keys whose value is dropped whole from the debug-log line.
+	 *
+	 * @since 2.14.7
+	 */
+	private const LOG_REDACTED_KEYS = 'email|token|license_key|prompt|query';
 
 	/**
 	 * Get the SureForms AI Response from the SureForms Credit Server.
@@ -283,9 +303,8 @@ class AI_Helper {
 	 * translated message.
 	 *
 	 * @param mixed      $raw         Raw upstream message; non-strings are coerced.
-	 * @param string     $endpoint    Optional endpoint label; when set, the raw input
-	 *                                is passed through {@see self::log_ai_response_failure()}
-	 *                                so the unredacted form is preserved server-side
+	 * @param string     $endpoint    Optional endpoint label; when set, a redacted copy is
+	 *                                logged via {@see self::log_ai_response_failure()}
 	 *                                (subject to the usual WP_DEBUG / WP_DEBUG_LOG gates).
 	 * @param int|string $status_code Optional HTTP status, forwarded to the logger.
 	 * @since 2.8.2
@@ -313,12 +332,10 @@ class AI_Helper {
 			'/\b(?:org|user|key|sess|req|file|chatcmpl|asst|run|thread)[-_][A-Za-z0-9_]{6,}/i',
 			// Generic "request id: …" / "request-id …" trailers — require a separator and a substantive id.
 			'/\brequest[_\s-]?id[:\s]+[A-Za-z0-9_-]{4,}/i',
-			// Bearer / API-key shapes.
-			'/\bsk-[A-Za-z0-9_-]{12,}/i',
-			'/\bBearer\s+[A-Za-z0-9._-]+/i',
 			// Model identifiers that would otherwise leak the underlying provider.
 			'/\bgpt-[A-Za-z0-9.-]+/i',
 		];
+		$patterns = array_merge( $patterns, self::CREDENTIAL_PATTERNS );
 		$cleaned  = (string) preg_replace( $patterns, '', $raw );
 		// Collapse the gaps left by removed tokens.
 		$cleaned = (string) preg_replace( '/\s+/', ' ', $cleaned );
@@ -435,13 +452,12 @@ class AI_Helper {
 	/**
 	 * Log an AI middleware response failure when WP_DEBUG and WP_DEBUG_LOG are both enabled.
 	 *
-	 * Newlines are collapsed to prevent log injection, and known sensitive JSON keys
-	 * (email, token, license_key, prompt, query) are redacted before logging.
+	 * The body is written only as {@see self::format_failure_log_line()} redacts it.
 	 *
 	 * @param string     $endpoint    Short endpoint label.
 	 * @param int|string $status_code HTTP status code.
 	 * @param string     $reason      Failure reason identifier.
-	 * @param string     $body        Raw response body (will be truncated).
+	 * @param string     $body        Raw response body; redacted and bounded before logging.
 	 * @since 2.8.2
 	 * @return void
 	 */
@@ -456,24 +472,49 @@ class AI_Helper {
 			return;
 		}
 
-		$snippet = is_string( $body ) ? substr( $body, 0, 500 ) : '';
-		// Collapse all whitespace (including CR/LF) to a single space to prevent log injection.
-		$snippet = (string) preg_replace( '/\s+/', ' ', $snippet );
-		// Redact known sensitive keys if echoed in the body.
-		$snippet = (string) preg_replace(
-			'/("(?:email|token|license_key|prompt|query)"\s*:\s*")[^"]*"/i',
-			'$1[redacted]"',
-			$snippet
-		);
+		error_log( self::format_failure_log_line( $endpoint, $status_code, $reason, $body ) ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log -- Debug-only logging behind WP_DEBUG && WP_DEBUG_LOG.
+	}
 
-		error_log( // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log -- Debug-only logging behind WP_DEBUG && WP_DEBUG_LOG.
-			sprintf(
-				'[SureForms AI] %s %s status=%s body=%s',
-				$endpoint,
-				$reason,
-				(string) $status_code,
+	/**
+	 * Build the single debug-log line for an AI failure.
+	 *
+	 * Redaction runs before the body is cut to its 500-character log length, so a
+	 * value that straddles that cut is still removed. Values under
+	 * {@see self::LOG_REDACTED_KEYS} are dropped whole, including escaped quotes
+	 * inside them and a value left unterminated by malformed JSON or by the
+	 * 2000-character bound applied first. Credential shapes are removed next,
+	 * then {@see Client_Logger::scrub_text()} removes named credentials, URL
+	 * credentials and query strings, email addresses and long digit runs, collapses
+	 * all whitespace to one line and caps the result at 500 characters.
+	 *
+	 * @param string     $endpoint    Short endpoint label.
+	 * @param int|string $status_code HTTP status code.
+	 * @param string     $reason      Failure reason identifier.
+	 * @param mixed      $body        Raw response body; a non-string logs as empty.
+	 * @since 2.14.7
+	 * @return string
+	 */
+	protected static function format_failure_log_line( $endpoint, $status_code, $reason, $body ) {
+		$snippet = '';
+		if ( is_string( $body ) && '' !== $body ) {
+			// Bound the work the patterns below do; mb_ keeps a multibyte character whole.
+			$snippet = mb_substr( $body, 0, Client_Logger::MAX_TEXT_LENGTH * 4 );
+			// The optional backslashes match a key inside double-encoded JSON (\"token\":\"…).
+			$snippet = (string) preg_replace(
+				'/(\\\\?"(?:' . self::LOG_REDACTED_KEYS . ')\\\\?"\s*:\s*\\\\?")(?:[^"\\\\]++|\\\\.)*+"?/is',
+				'$1[redacted]"',
 				$snippet
-			)
+			);
+			$snippet = (string) preg_replace( self::CREDENTIAL_PATTERNS, '[redacted]', $snippet );
+			$snippet = Client_Logger::scrub_text( $snippet );
+		}
+
+		return sprintf(
+			'[SureForms AI] %s %s status=%s body=%s',
+			$endpoint,
+			$reason,
+			(string) $status_code,
+			$snippet
 		);
 	}
 

@@ -363,6 +363,41 @@ class Admin {
 	}
 
 	/**
+	 * Whether a plugin is active, installed or not installed.
+	 *
+	 * @param string $plugin_file Plugin file relative to the plugins directory.
+	 * @since 2.14.7
+	 * @return string `active`, `installed` or `not_installed`.
+	 */
+	public static function get_plugin_state( $plugin_file ) {
+		if ( ! file_exists( WP_PLUGIN_DIR . '/' . $plugin_file ) ) {
+			return 'not_installed';
+		}
+
+		if ( ! function_exists( 'is_plugin_active' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/plugin.php';
+		}
+
+		return is_plugin_active( $plugin_file ) ? 'active' : 'installed';
+	}
+
+	/**
+	 * State of the MCP adapter the SureForms MCP server runs on.
+	 *
+	 * ZIP AI ships the adapter library, so the adapter counts as active when its
+	 * class is loaded even without the standalone plugin -- the same check
+	 * Abilities_Registrar::mcp_adapter_enabled() makes.
+	 *
+	 * @since 2.14.7
+	 * @return string `active`, `installed` or `not_installed`.
+	 */
+	public static function get_mcp_adapter_status() {
+		$state = self::get_plugin_state( 'mcp-adapter/mcp-adapter.php' );
+
+		return 'active' !== $state && class_exists( 'WP\MCP\Plugin' ) ? 'active' : $state;
+	}
+
+	/**
 	 * Get the first form creation time stamp.
 	 *
 	 * @since 1.10.1
@@ -1998,9 +2033,9 @@ JS;
 				]
 			),
 			'can_install_plugins'          => current_user_can( 'install_plugins' ),
-			'mcp_adapter_status'           => file_exists( WP_PLUGIN_DIR . '/mcp-adapter/mcp-adapter.php' )
-				? ( is_plugin_active( 'mcp-adapter/mcp-adapter.php' ) ? 'active' : 'installed' )
-				: 'not_installed',
+			'can_activate_plugins'         => current_user_can( 'activate_plugins' ),
+			'mcp_adapter_status'           => self::get_mcp_adapter_status(),
+			'zip_ai_status'                => self::get_plugin_state( 'zip-ai/zip-ai.php' ),
 			'mcp_endpoint_url'             => esc_url_raw( rest_url( 'sureforms/v1/mcp' ) ),
 		];
 

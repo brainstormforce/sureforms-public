@@ -133,6 +133,19 @@ class Test_Update_Global_Settings extends TestCase {
 	}
 
 	/**
+	 * The ability describes itself for AI tool search.
+	 */
+	public function test_get_examples() {
+		$ability  = new \SRFM\Inc\Abilities\Settings\Update_Global_Settings();
+		$examples = $ability->get_examples();
+
+		$this->assertGreaterThanOrEqual( 3, count( $examples ) );
+		$this->assertContainsOnly( 'string', $examples );
+		$this->assertSame( 'write', $ability->get_tool_type() );
+		$this->assertSame( 'settings', $ability->get_resource() );
+	}
+
+	/**
 	 * A security update keeps every stored key the caller did not send, and still
 	 * writes the keys it did send, including an explicit empty value.
 	 */
@@ -167,5 +180,88 @@ class Test_Update_Global_Settings extends TestCase {
 		$this->assertSame( 'secret-key', $saved['srfm_v3_secret_key'] );
 		$this->assertTrue( $saved['srfm_honeypot'] );
 		$this->assertSame( '', $saved['srfm_hcaptcha_site_key'] );
+	}
+
+	/**
+	 * A partial update keeps the settings the caller did not send.
+	 *
+	 * @dataProvider partial_update_provider
+	 *
+	 * @param string              $category Settings category.
+	 * @param string              $option   Option the category is stored in.
+	 * @param array<string,mixed> $stored   Stored settings.
+	 * @param array<string,mixed> $change   Settings the caller sends.
+	 */
+	public function test_execute_partial_update_keeps_unsent_keys( $category, $option, $stored, $change ) {
+		update_option( $option, $stored );
+
+		$this->ability->execute(
+			[
+				'category' => $category,
+				'settings' => $change,
+			]
+		);
+
+		$this->assertEquals( array_merge( $stored, $change ), get_option( $option ) );
+		delete_option( $option );
+	}
+
+	/**
+	 * Partial updates by category.
+	 *
+	 * @return array<string,array<int,mixed>>
+	 */
+	public function partial_update_provider() {
+		return [
+			'general'             => [
+				'general',
+				'srfm_general_settings_options',
+				[
+					'srfm_ip_log'              => true,
+					'srfm_form_analytics'      => true,
+					'srfm_admin_notification'  => false,
+					'srfm_form_views_tracking' => true,
+					'srfm_enable_logs'         => false,
+				],
+				[ 'srfm_form_views_tracking' => false ],
+			],
+			'validation messages' => [
+				'validation-messages',
+				'srfm_default_dynamic_block_option',
+				[
+					'srfm_valid_url'   => 'Bad link',
+					'srfm_valid_email' => 'Bad email',
+				],
+				[ 'srfm_valid_url' => 'Check the link' ],
+			],
+			'email summary'       => [
+				'email-summary',
+				'srfm_email_summary_settings_options',
+				[
+					'srfm_email_summary'   => false,
+					'srfm_email_sent_to'   => 'reports@example.com',
+					'srfm_schedule_report' => 'Friday',
+				],
+				[ 'srfm_schedule_report' => 'Tuesday' ],
+			],
+		];
+	}
+
+	/**
+	 * A general settings update that does not mention usage tracking leaves it on.
+	 */
+	public function test_execute_general_update_keeps_usage_tracking() {
+		update_option( 'sureforms_usage_optin', 'yes' );
+
+		$this->ability->execute(
+			[
+				'category' => 'general',
+				'settings' => [ 'srfm_ip_log' => true ],
+			]
+		);
+
+		$this->assertSame( 'yes', get_option( 'sureforms_usage_optin' ) );
+		delete_option( 'sureforms_usage_optin' );
+		delete_option( 'srfm_general_settings_options' );
 	}
 }

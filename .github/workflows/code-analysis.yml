@@ -18,6 +18,10 @@ on:
       - '.stylelintrc.json'
       - '.github/workflows/code-analysis.yml'
 
+# Read-only GITHUB_TOKEN: these jobs run pull request code.
+permissions:
+  contents: read
+
 # Cancels all previous workflow runs for pull requests that have not completed.
 concurrency:
     group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.head_ref || github.sha }}
@@ -52,7 +56,7 @@ jobs:
             - name: Install composer dependencies
               env:
                   COMPOSER_AUTH: '{"github-oauth": {"github.com": "${{ secrets.BSF_PRODUCTS_REPO_TOKEN }}"}}'
-              run: composer install --prefer-dist --no-progress
+              run: composer install --prefer-dist --no-progress --no-scripts
 
             - name: Run PHPCS
               run: ./vendor/bin/phpcs --report-full --report-checkstyle=./phpcs-report.xml
@@ -85,7 +89,7 @@ jobs:
             - name: Install composer dependencies
               env:
                   COMPOSER_AUTH: '{"github-oauth": {"github.com": "${{ secrets.BSF_PRODUCTS_REPO_TOKEN }}"}}'
-              run: composer install --prefer-dist --no-progress
+              run: composer install --prefer-dist --no-progress --no-scripts
 
             - name: PHP static analysis
               run: composer run phpstan

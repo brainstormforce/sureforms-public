@@ -154,4 +154,68 @@ class Test_Form_Field_Schema extends TestCase {
 		// sanitize_html_class drops disallowed chars: "vk-0!" -> "vk-0", "<bad>" -> "bad", "ok_2" kept.
 		$this->assertSame( 'vk-0 bad ok_2', $result[0]['className'] );
 	}
+
+	/**
+	 * Test the schema declares the slug and the payment settings Field_Mapping reads.
+	 */
+	public function test_schema_exposes_slug_and_payment_properties() {
+		$reflection = new \ReflectionMethod( $this->ability, 'get_form_field_schema' );
+		$reflection->setAccessible( true );
+		$schema = $reflection->invoke( $this->ability );
+
+		$this->assertSame( 'string', $schema['slug']['type'] );
+		$this->assertSame( [ 'one-time', 'subscription', 'both' ], $schema['paymentType']['enum'] );
+		// Only amount types Field_Mapping saves; anything else is stored as a fixed charge.
+		$this->assertSame( \SRFM\Inc\Payments\Payment_Helper::SUPPORTED_AMOUNT_TYPES, $schema['amountType']['enum'] );
+		$this->assertSame( \SRFM\Inc\Payments\Payment_Helper::SUPPORTED_AMOUNT_TYPES, $schema['oneTimeAmountType']['enum'] );
+		$this->assertSame( \SRFM\Inc\Payments\Payment_Helper::SUPPORTED_AMOUNT_TYPES, $schema['subscriptionAmountType']['enum'] );
+		$this->assertStringNotContainsString( 'user-choice', wp_json_encode( $schema ) );
+		$this->assertSame( 'number', $schema['fixedAmount']['type'] );
+		$this->assertSame( [ 'day', 'week', 'month', 'quarter', 'year' ], $schema['subscriptionPlan']['properties']['interval']['enum'] );
+		foreach ( [ 'customerNameField', 'customerEmailField', 'variableAmountField', 'oneTimeFixedAmount', 'subscriptionFixedAmount', 'defaultPaymentChoice' ] as $key ) {
+			$this->assertArrayHasKey( $key, $schema );
+		}
+	}
+
+	/**
+	 * Text settings are added to the field types that have them, as plain text.
+	 */
+	public function test_add_text_settings() {
+		$add = fn( $field ) => $this->ability->add_text_settings( [], $field );
+
+		$this->assertSame(
+			[ 'isUnique' => true, 'defaultValue' => 'Hi', 'textLength' => 8 ],
+			$add( [ 'fieldType' => 'input', 'isUnique' => true, 'defaultValue' => '<b>Hi</b>', 'textLength' => 8 ] )
+		);
+		$this->assertSame( [ 'maxLength' => 8 ], $add( [ 'fieldType' => 'textarea', 'textLength' => 8 ] ) );
+		$this->assertSame( [], $add( [ 'fieldType' => 'checkbox', 'isUnique' => true, 'defaultValue' => 'Hi', 'textLength' => 8 ] ) );
+	}
+
+	/**
+	 * The text settings reach the markup, and the hook that adds them does not outlive the call.
+	 */
+	public function test_fields_markup() {
+		$method = new \ReflectionMethod( $this->ability, 'fields_markup' );
+		$method->setAccessible( true );
+		$markup = $method->invoke( $this->ability, [ [ 'label' => 'Code', 'fieldType' => 'input', 'textLength' => 8 ] ] );
+
+		$this->assertSame( 8, parse_blocks( $markup )[0]['attrs']['textLength'] );
+		$this->assertFalse( has_filter( 'srfm_ai_form_builder_modify_merged_attributes', [ $this->ability, 'add_text_settings' ] ) );
+	}
+
+	/**
+	 * Field widths are the ones the editor offers.
+	 */
+	public function test_field_widths() {
+		$ability = new \SRFM\Inc\Abilities\Forms\Create_Form();
+		$schema  = $ability->get_input_schema()['properties']['formFields']['items']['properties']['fieldWidth'];
+
+		$this->assertTrue( rest_validate_value_from_schema( 50, $schema ) );
+		$this->assertTrue( rest_validate_value_from_schema( 33.33, $schema ) );
+		$this->assertInstanceOf( \WP_Error::class, rest_validate_value_from_schema( 40, $schema ) );
+
+		$editor = file_get_contents( SRFM_DIR . 'src/blocks/blocks.js' );
+		preg_match( '/\[ ([\d., ]+) \]\.map\(\s*\( width \)/', $editor, $match );
+		$this->assertEqualsCanonicalizing( array_map( 'floatval', explode( ',', $match[1] ) ), $schema['enum'] );
+	}
 }

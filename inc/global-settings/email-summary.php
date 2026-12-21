@@ -27,7 +27,7 @@ class Email_Summary {
 	 * @since  0.0.1
 	 */
 	public function __construct() {
-		add_action( 'srfm_weekly_scheduled_events', [ $this, 'send_entries_to_admin' ] );
+		add_action( 'srfm_weekly_scheduled_events', [ $this, 'send_scheduled_summary' ] );
 		add_action( 'rest_api_init', [ $this, 'register_custom_endpoint' ] );
 	}
 
@@ -554,6 +554,26 @@ class Email_Summary {
 	}
 
 	/**
+	 * Weekly action callback: sends the summary using the currently stored settings.
+	 *
+	 * Delivery is decided at dispatch from `srfm_email_summary_settings_options`, so the
+	 * recipient and enabled state are always the saved ones. Takes no parameters: arguments
+	 * that actions queued by older versions still carry are passed in by do_action() and ignored.
+	 *
+	 * @since 2.14.7
+	 * @return void
+	 */
+	public function send_scheduled_summary() {
+		$options = get_option( 'srfm_email_summary_settings_options' );
+
+		if ( ! is_array( $options ) || empty( $options['srfm_email_summary'] ) ) {
+			return;
+		}
+
+		self::send_entries_to_admin( $options );
+	}
+
+	/**
 	 * Schedule the event action to run weekly.
 	 *
 	 * @return void
@@ -590,9 +610,8 @@ class Email_Summary {
 				$scheduled_time,
 				WEEK_IN_SECONDS,
 				'srfm_weekly_scheduled_events',
-				[
-					'email_summary_options' => $email_summary_options,
-				],
+				// No settings in the args: send_scheduled_summary() reads them when the action runs.
+				[],
 				'sureforms',
 				true
 			);
