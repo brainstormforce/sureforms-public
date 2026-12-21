@@ -437,7 +437,6 @@ You can report security issues through our [Bug Bounty Program](https://brainsto
 == Changelog ==
 = 2.14.7 - 21st December 2026 =
 * New: Choose whether the radio button or checkbox sits on the left or right in the Multiple Choice field.
-* Improvement: Entries, rate limiting and the {ip} smart tag now use the connection's IP address unless the request comes through Cloudflare or a proxy you trust with the srfm_trusted_proxies or srfm_trusted_proxy_headers filter.
 * Improvement: The Dropdown field now announces the visible option text to screen readers.
 * Fix: Resolved an issue where the AI form builder dropped fields whose labels contained quotes.
 * Fix: Resolved an issue where the Phone field started on a disallowed country in the editor.
