@@ -49,6 +49,42 @@ class Test_Multichoice_Markup extends TestCase {
 	}
 
 	/**
+	 * Only an exact 'left' moves the indicator. Every other value, including a
+	 * block saved before the setting existed, keeps the default right position.
+	 */
+	public function test_markup_indicator_position_class() {
+		$render = static function ( $attributes ) {
+			$field = new Multichoice_Markup(
+				array_merge(
+					[
+						'label'    => 'Award',
+						'block_id' => 'mc003',
+						'formId'   => '1',
+						'slug'     => 'award',
+						'options'  => [ [ 'optionTitle' => 'Yes', 'icon' => '', 'image' => '' ] ],
+					],
+					$attributes
+				)
+			);
+			return (string) $field->markup();
+		};
+
+		$default = $render( [] );
+		$this->assertStringNotContainsString( 'srfm-indicator-left', $default );
+
+		foreach ( [ 'right', '', 'LEFT', 'left" onclick="x', true, 0, null, [ 'left' ] ] as $value ) {
+			$this->assertSame( $default, $render( [ 'indicatorPosition' => $value ] ) );
+		}
+
+		foreach ( [ false, true ] as $vertical ) {
+			$this->assertMatchesRegularExpression(
+				'#<div class="srfm-block-wrap [^"]*\bsrfm-indicator-left\b[^"]*">#',
+				$render( [ 'indicatorPosition' => 'left', 'verticalLayout' => $vertical ] )
+			);
+		}
+	}
+
+	/**
 	 * Build a multi-choice field whose options carry descriptions.
 	 *
 	 * @param bool $enabled Whether the block opts into descriptions.
@@ -289,6 +325,29 @@ class Test_Multichoice_Markup extends TestCase {
 			}
 		);
 		$this->reset_multilingual_manager();
+	}
+
+	/**
+	 * An image option whose image is not a string renders without an <img> instead of aborting.
+	 */
+	public function test_markup_skips_non_string_option_image() {
+		$field = new Multichoice_Markup(
+			[
+				'label'      => 'Pick',
+				'block_id'   => 'mc009',
+				'optionType' => 'image',
+				'options'    => [
+					[ 'optionTitle' => 'Bad', 'image' => [ 'x' ] ],
+					[ 'optionTitle' => 'Good', 'image' => 'https://example.com/a.png' ],
+				],
+			]
+		);
+
+		$markup = $field->markup();
+
+		$this->assertStringContainsString( 'data-option-text="Bad"', $markup );
+		$this->assertSame( 1, substr_count( $markup, '<img ' ) );
+		$this->assertStringContainsString( 'src="https://example.com/a.png"', $markup );
 	}
 
 	/**

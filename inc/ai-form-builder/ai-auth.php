@@ -175,9 +175,17 @@ class AI_Auth {
 			wp_send_json_error( [ 'message' => __( 'Nonce verification failed.', 'sureforms' ) ] );
 		}
 
-		// check if the user email is present in the decrypted data.
-		if ( empty( $decrypted_data_array['user_email'] ) ) {
-			wp_send_json_error( [ 'message' => __( 'No user email found in the decrypted data.', 'sureforms' ) ] );
+		// account_ref is the per-account secret the AI credits service accepts.
+		// Keep it only when it is well formed, so a bad value can never be sent.
+		if ( isset( $decrypted_data_array['account_ref'] ) && ! AI_Helper::is_valid_account_ref( $decrypted_data_array['account_ref'] ) ) {
+			unset( $decrypted_data_array['account_ref'] );
+		}
+
+		// The account tier accepts only account_ref, so a connection without a valid
+		// one is refused rather than saved as connected. The email is optional: the
+		// billing portal drops it after the credits-service cutoff.
+		if ( empty( $decrypted_data_array['account_ref'] ) ) {
+			wp_send_json_error( [ 'message' => __( 'No account details found in the decrypted data.', 'sureforms' ) ] );
 		}
 
 		// Extract is_subscribed value if present.
@@ -190,10 +198,16 @@ class AI_Auth {
 				$is_subscribed = (bool) $decrypted_data_array['is_subscribed'];
 			}
 
-			// Update the analytics option based on the preference.
-			// Set 'yes' if opted in, empty string if not.
-			$enable_contribution = $is_subscribed ? 'yes' : '';
-			update_option( 'sureforms_usage_optin', $enable_contribution );
+			/*
+			 * The handshake may turn usage tracking off, or record an opt-in when the site has
+			 * never stored a preference. It never turns on tracking over a stored local choice
+			 * ('no' from the BSF notice, '' from the settings toggle); only the admin can.
+			 */
+			if ( ! $is_subscribed ) {
+				update_option( 'sureforms_usage_optin', '' );
+			} elseif ( false === get_option( 'sureforms_usage_optin', false ) ) {
+				update_option( 'sureforms_usage_optin', 'yes' );
+			}
 
 			// Remove is_subscribed from the decrypted data.
 			unset( $decrypted_data_array['is_subscribed'] );
@@ -205,7 +219,7 @@ class AI_Auth {
 		// Clean up the auth key transient.
 		delete_transient( 'srfm_ai_auth_key_' . get_current_user_id() );
 
-		// save the user email to the options.
+		// Save the connection to the options.
 		update_option( 'srfm_ai_auth_user_email', $decrypted_data_array );
 
 		wp_send_json_success();

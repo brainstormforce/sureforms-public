@@ -265,4 +265,103 @@ class Test_Abstract_Ability extends TestCase {
 
 		array_pop( $wp_current_filter );
 	}
+
+	/**
+	 * get_id() returns the identifier the ability is registered under.
+	 */
+	public function test_get_id() {
+		$this->assertSame( 'sureforms/create-form', $this->gated_ability->get_id() );
+		$this->assertSame( 'sureforms/list-forms', $this->ungated_ability->get_id() );
+	}
+
+	/**
+	 * Removal is allowed only when the Delete Abilities option is stored truthy.
+	 */
+	public function test_get_removal_gate_error() {
+		$method = new \ReflectionMethod( $this->gated_ability, 'get_removal_gate_error' );
+		$method->setAccessible( true );
+
+		try {
+			delete_option( 'srfm_abilities_api_delete' );
+			$error = $method->invoke( $this->gated_ability );
+			$this->assertInstanceOf( WP_Error::class, $error, 'An unsaved Delete switch denies removal.' );
+			$this->assertSame( 'srfm_delete_abilities_disabled', $error->get_error_code() );
+			$this->assertSame( 403, $error->get_error_data()['status'] );
+
+			foreach ( [ false, '0', '' ] as $stored ) {
+				update_option( 'srfm_abilities_api_delete', $stored );
+				$this->assertInstanceOf( WP_Error::class, $method->invoke( $this->gated_ability ) );
+			}
+
+			update_option( 'srfm_abilities_api_delete', true );
+			$this->assertNull( $method->invoke( $this->gated_ability ) );
+		} finally {
+			delete_option( 'srfm_abilities_api_delete' );
+		}
+	}
+
+	/**
+	 * Tool type comes from the ability, falling back by its readonly annotation.
+	 */
+	public function test_get_tool_type() {
+		$this->assertSame( 'list', $this->ungated_ability->get_tool_type() );
+		$this->assertSame( 'write', $this->gated_ability->get_tool_type() );
+
+		$reflection = new ReflectionProperty( $this->gated_ability, 'tool_type' );
+		$reflection->setAccessible( true );
+		$reflection->setValue( $this->gated_ability, '' );
+		$this->assertSame( 'write', $this->gated_ability->get_tool_type(), 'An undeclared mutating ability is a write.' );
+
+		$reflection->setValue( $this->ungated_ability, '' );
+		$this->assertSame( 'read', $this->ungated_ability->get_tool_type(), 'An undeclared readonly ability is a read.' );
+	}
+
+	/**
+	 * Examples are natural-language requests.
+	 */
+	public function test_get_examples() {
+		$this->assertContains( 'Show me all my forms', $this->ungated_ability->get_examples() );
+		$this->assertContainsOnly( 'string', $this->gated_ability->get_examples() );
+	}
+
+	/**
+	 * Resource names the data the ability works on.
+	 */
+	public function test_get_resource() {
+		$this->assertSame( 'forms', $this->ungated_ability->get_resource() );
+	}
+
+	/**
+	 * Boost screens follow the resource, and an unknown resource has none.
+	 */
+	public function test_get_boost_screens() {
+		$this->assertContains( 'sureforms_page_sureforms_forms', $this->ungated_ability->get_boost_screens() );
+
+		$reflection = new ReflectionProperty( $this->ungated_ability, 'resource' );
+		$reflection->setAccessible( true );
+		$reflection->setValue( $this->ungated_ability, 'unknown' );
+		$this->assertSame( [], $this->ungated_ability->get_boost_screens() );
+	}
+
+	/**
+	 * The wrapper runs the ability, lets srfm_ability_output change a result, and fires both actions.
+	 */
+	public function test_execute_wrapper() {
+		wp_set_current_user( $this->admin_id );
+		$before = did_action( 'srfm_before_ability_execute' );
+		$after  = did_action( 'srfm_after_ability_execute' );
+		$filter = static function ( $output, $id ) {
+			$output['filtered_for'] = $id;
+			return $output;
+		};
+		add_filter( 'srfm_ability_output', $filter, 10, 2 );
+
+		$output = $this->ungated_ability->execute_wrapper( [] );
+
+		remove_filter( 'srfm_ability_output', $filter, 10 );
+		$this->assertSame( 'sureforms/list-forms', $output['filtered_for'] );
+		$this->assertArrayHasKey( 'forms', $output );
+		$this->assertSame( $before + 1, did_action( 'srfm_before_ability_execute' ) );
+		$this->assertSame( $after + 1, did_action( 'srfm_after_ability_execute' ) );
+	}
 }

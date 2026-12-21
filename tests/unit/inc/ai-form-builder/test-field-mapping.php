@@ -309,4 +309,37 @@ class Test_Field_Mapping extends TestCase {
 		$this->assertFalse( $method->invoke( null ), 'The Pro plan does not include Business fields.' );
 		remove_filter( 'srfm_pro_tier', $pro );
 	}
+
+	/**
+	 * Text of a field, or of a field inside it, stays inside the block comment and reads back as it was sent.
+	 */
+	public function test_field_text_stays_inside_the_block_markup() {
+		$text    = 'A & "B" --> <b>C</b>';
+		$request = new \WP_REST_Request( 'POST' );
+		$request->set_param( 'form_data', [ 'form' => [ 'formFields' => [
+			[ 'label' => $text, 'fieldType' => 'input' ],
+			[ 'label' => 'Address', 'fieldType' => 'address', 'innerFields' => [ [ 'label' => $text, 'fieldType' => 'input' ] ] ],
+		] ] ] );
+
+		$markup = Field_Mapping::generate_gutenberg_fields_from_questions( $request );
+		$blocks = array_values( array_filter( parse_blocks( $markup ), static fn( $block ) => null !== $block['blockName'] ) );
+
+		$this->assertStringNotContainsString( '<b>', $markup );
+		$this->assertCount( 2, $blocks );
+		$this->assertSame( sanitize_text_field( $text ), sanitize_text_field( $blocks[0]['attrs']['label'] ) );
+		$this->assertSame( sanitize_text_field( $text ), sanitize_text_field( $blocks[1]['innerBlocks'][0]['attrs']['label'] ) );
+	}
+
+	/**
+	 * A slider keeps decimal limits and steps.
+	 */
+	public function test_slider_keeps_decimals() {
+		add_filter( 'srfm_ai_field_mapping_has_pro', '__return_true' );
+		$request = new \WP_REST_Request( 'POST' );
+		$request->set_param( 'form_data', [ 'form' => [ 'formFields' => [ [ 'label' => 'Rate', 'fieldType' => 'slider', 'min' => 1, 'max' => 2.5, 'step' => 0.5 ] ] ] ] );
+		$markup = Field_Mapping::generate_gutenberg_fields_from_questions( $request );
+		remove_filter( 'srfm_ai_field_mapping_has_pro', '__return_true' );
+
+		$this->assertStringContainsString( '"min":1,"max":2.5,"step":0.5', $markup );
+	}
 }

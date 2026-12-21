@@ -77,7 +77,7 @@ class Form_Styling {
 			$form_styling['bg_image'] = esc_url_raw( Helper::get_string_value( $block_attrs['bgImage'] ) );
 		}
 		if ( ! empty( $block_attrs['bgImagePosition'] ) ) {
-			$form_styling['bg_image_position'] = $block_attrs['bgImagePosition'];
+			$form_styling['bg_image_position'] = self::sanitize_bg_position( $block_attrs['bgImagePosition'] );
 		}
 		if ( ! empty( $block_attrs['bgImageSize'] ) && in_array( $block_attrs['bgImageSize'], [ 'auto', 'cover', 'contain' ], true ) ) {
 			$form_styling['bg_image_size'] = $block_attrs['bgImageSize'];
@@ -245,6 +245,30 @@ class Form_Styling {
 		}
 
 		return array_values( array_unique( array_filter( $form_ids ) ) );
+	}
+
+	/**
+	 * Normalise a background position to an x/y map of floats in the 0..1 range.
+	 *
+	 * The renderer multiplies both axes by 100 to build a CSS percentage, so each axis
+	 * must be a finite number. An axis that is missing or not numeric falls back to the
+	 * centre (0.5); a value that is not an array falls back to the centre on both axes.
+	 *
+	 * @param mixed $position Raw position, expected as [ 'x' => float, 'y' => float ].
+	 * @return array{x:float,y:float} Normalised position.
+	 * @since 2.14.7
+	 */
+	public static function sanitize_bg_position( $position ) {
+		$position = is_array( $position ) ? $position : [];
+		$axis     = static function ( $value ) {
+			$value = is_numeric( $value ) ? (float) $value : 0.5;
+			return is_finite( $value ) ? max( 0.0, min( 1.0, $value ) ) : 0.5;
+		};
+
+		return [
+			'x' => $axis( $position['x'] ?? null ),
+			'y' => $axis( $position['y'] ?? null ),
+		];
 	}
 
 	/**

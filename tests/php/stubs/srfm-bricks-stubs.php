@@ -598,4 +598,12 @@ namespace {
     function bricks_is_builder() {
     }
 
+    /**
+     * Builder AJAX/REST request check
+     *
+     * @return bool
+     */
+    function bricks_is_builder_call() {
+    }
+
 }

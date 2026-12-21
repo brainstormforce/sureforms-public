@@ -7,6 +7,7 @@
 
 use Yoast\PHPUnitPolyfills\TestCases\TestCase;
 use SRFM\Inc\Generate_Form_Markup;
+use SRFM\Inc\Post_Types;
 
 class Test_Generate_Form_Markup extends TestCase {
 
@@ -120,6 +121,36 @@ class Test_Generate_Form_Markup extends TestCase {
 
 		$result = Generate_Form_Markup::get_form_markup( $form_id );
 		$this->assertIsString( $result );
+
+		wp_delete_post( $form_id, true );
+	}
+
+	/**
+	 * Every rendered form posts a non-empty sureforms_form_submit field.
+	 *
+	 * CleanTalk Anti-Spam's SureForms integration only checks a submission
+	 * when this param is non-empty, so removing it or emptying it turns that
+	 * spam check off without any error.
+	 */
+	public function test_get_form_markup_outputs_sureforms_form_submit_field() {
+		remove_all_actions( 'wp_insert_post_data' );
+
+		$form_id = wp_insert_post(
+			[
+				'post_title'   => 'CleanTalk Compat Form',
+				'post_type'    => SRFM_FORMS_POST_TYPE,
+				'post_status'  => 'publish',
+				'post_content' => 'simple content',
+			]
+		);
+
+		$markup = Generate_Form_Markup::get_form_markup( $form_id );
+
+		$this->assertMatchesRegularExpression(
+			'/<input type="hidden" value="[^"]+" name="sureforms_form_submit">/',
+			$markup,
+			'The form must post a non-empty sureforms_form_submit field for third-party anti-spam integrations.'
+		);
 
 		wp_delete_post( $form_id, true );
 	}
@@ -1158,5 +1189,305 @@ class Test_Generate_Form_Markup extends TestCase {
 
 		wp_delete_post( $form_id, true );
 	}
-}
 
+	/**
+	 * Create a published form whose schedule has already ended, so it renders the
+	 * restriction message instead of the form.
+	 *
+	 * @return int Form ID.
+	 */
+	private function create_restricted_form() {
+		$form_id = wp_insert_post(
+			[
+				'post_type'    => SRFM_FORMS_POST_TYPE,
+				'post_title'   => 'Restricted Form',
+				'post_status'  => 'publish',
+				'post_content' => '<!-- wp:srfm/input {"block_id":"r1","formId":0} /-->',
+			]
+		);
+		update_post_meta(
+			$form_id,
+			'_srfm_form_restriction',
+			wp_json_encode(
+				[
+					'status'           => true,
+					'schedulingStatus' => true,
+					'maxEntries'       => 9999,
+					'date'             => '2020-01-01',
+					'hours'            => '12',
+					'minutes'          => '00',
+					'meridiem'         => 'AM',
+					'message'          => 'Closed.',
+				]
+			)
+		);
+		foreach ( [ 'srfm-common', 'srfm-form' ] as $handle ) {
+			wp_register_style( $handle, 'https://example.org/' . $handle . '.css', [], '1' );
+			wp_dequeue_style( $handle );
+		}
+		return $form_id;
+	}
+
+	/**
+	 * The restriction message is styled by srfm-common and its container by srfm-form. Page builders (Bricks,
+	 * Elementor) have no post_content for the head-time enqueue to detect, so the
+	 * render itself must queue it.
+	 */
+	public function test_restricted_form_enqueues_form_stylesheets() {
+		$form_id = $this->create_restricted_form();
+
+		$markup = Generate_Form_Markup::get_form_markup( $form_id, false, '', 'post', true );
+
+		$this->assertStringContainsString( 'srfm-form-restriction-wrapper', $markup );
+		$this->assertContains( 'srfm-common', wp_styles()->queue );
+		$this->assertContains( 'srfm-form', wp_styles()->queue );
+
+		wp_dequeue_style( 'srfm-common' );
+		wp_dequeue_style( 'srfm-form' );
+		wp_deregister_style( 'srfm-common' );
+		wp_deregister_style( 'srfm-form' );
+		wp_delete_post( $form_id, true );
+	}
+
+	public function test_restricted_form_skips_form_stylesheets_when_default_styling_disabled() {
+		$form_id = $this->create_restricted_form();
+		update_post_meta( $form_id, '_srfm_forms_styling', [ 'disable_default_styles' => true ] );
+
+		$markup = Generate_Form_Markup::get_form_markup( $form_id, false, '', 'post', true );
+
+		$this->assertStringContainsString( 'srfm-form-restriction-wrapper', $markup );
+		$this->assertNotContains( 'srfm-common', wp_styles()->queue );
+		$this->assertNotContains( 'srfm-form', wp_styles()->queue );
+
+		wp_deregister_style( 'srfm-common' );
+		wp_deregister_style( 'srfm-form' );
+		wp_delete_post( $form_id, true );
+	}
+
+	/**
+	 * Malformed background positions, from an embed's block attributes or from the
+	 * form's stored styling, render the 50% default instead of aborting the render.
+	 */
+	public function test_get_form_markup_normalises_malformed_bg_positions() {
+		remove_all_actions( 'wp_insert_post_data' );
+
+		$form_id = wp_insert_post(
+			[
+				'post_title'   => 'Bg Position Form',
+				'post_type'    => SRFM_FORMS_POST_TYPE,
+				'post_status'  => 'publish',
+				// A block is required so the container and its inline styles render.
+				'post_content' => '<!-- wp:paragraph -->x<!-- /wp:paragraph -->',
+			]
+		);
+		update_post_meta(
+			$form_id,
+			'_srfm_forms_styling',
+			[
+				'bg_type'                  => 'image',
+				'bg_image'                 => 'https://example.test/a.png',
+				'bg_image_position'        => [ 'x' => [ 1 ], 'y' => 'top' ],
+				'bg_gradient_overlay_type' => 'image',
+				'bg_overlay_image'         => 'https://example.test/b.png',
+				'bg_overlay_position'      => [ 'x' => 'left', 'y' => [ 1 ] ],
+			]
+		);
+
+		try {
+			// Stored styling only.
+			$markup = Generate_Form_Markup::get_form_markup( $form_id );
+			$this->assertStringContainsString( '--srfm-bg-position: 50% 50%', $markup );
+			$this->assertStringContainsString( '--srfm-bg-overlay-position: 50% 50%', $markup );
+
+			// Per-embed block attributes override the stored position.
+			$block_attrs = [
+				'formTheme'       => 'custom',
+				'bgType'          => 'image',
+				'bgImage'         => 'https://example.test/a.png',
+				'bgImagePosition' => [ 'x' => 'left', 'y' => 0.25 ],
+			];
+			$markup      = Generate_Form_Markup::get_form_markup( $form_id, true, '', 'post', false, $block_attrs );
+			$this->assertStringContainsString( '--srfm-bg-position: 50% 25%', $markup );
+
+			// A valid position, including the 0 edge, renders as given.
+			$block_attrs['bgImagePosition'] = [ 'x' => 0, 'y' => 1 ];
+			$markup                         = Generate_Form_Markup::get_form_markup( $form_id, true, '', 'post', false, $block_attrs );
+			$this->assertStringContainsString( '--srfm-bg-position: 0% 100%', $markup );
+		} finally {
+			wp_delete_post( $form_id, true );
+		}
+	}
+
+	/**
+	 * Each background image source, as [ stored styling meta, block attributes, CSS variable ].
+	 *
+	 * @return array<string, array{0: array<string, string>, 1: array<string, string>, 2: string}>
+	 */
+	public function bg_image_url_sources() {
+		$value = 'https://img.example.test/a.png);inset:0;pointer-events:auto;--x:(';
+		return [
+			'block bgImage'          => [ [], [ 'formTheme' => 'default', 'bgType' => 'image', 'bgImage' => $value ], '--srfm-bg-image' ],
+			'stored bg_image'        => [ [ 'bg_type' => 'image', 'bg_image' => $value ], [], '--srfm-bg-image' ],
+			'stored bg_overlay_image' => [
+				[ 'bg_type' => 'image', 'bg_image' => 'https://img.example.test/b.png', 'bg_gradient_overlay_type' => 'image', 'bg_overlay_image' => $value ],
+				[],
+				'--srfm-bg-overlay-image',
+			],
+		];
+	}
+
+	/**
+	 * A background image URL renders as exactly one url() token: the characters that
+	 * would end the token or the declaration are percent-encoded.
+	 *
+	 * @dataProvider bg_image_url_sources
+	 *
+	 * @param array<string, string> $meta        Stored _srfm_forms_styling.
+	 * @param array<string, string> $block_attrs srfm/form block attributes.
+	 * @param string                $variable    CSS custom property the URL is written to.
+	 */
+	public function test_render_form_markup_keeps_bg_image_inside_one_url_token( $meta, $block_attrs, $variable ) {
+		$form_id = wp_insert_post( [ 'post_title' => 'Bg Image', 'post_type' => SRFM_FORMS_POST_TYPE, 'post_status' => 'publish', 'post_content' => '<!-- wp:paragraph -->x<!-- /wp:paragraph -->' ] );
+		update_post_meta( $form_id, '_srfm_forms_styling', $meta );
+
+		try {
+			$markup = Generate_Form_Markup::render_form_markup( $form_id, true, '', 'post', false, $block_attrs + [ 'blockId' => 'abc123' ] );
+		} finally {
+			wp_delete_post( $form_id, true );
+		}
+
+		$this->assertStringContainsString( $variable . ': url(https://img.example.test/a.png%29%3Binset:0%3Bpointer-events:auto%3B--x:%28);', $markup );
+		$this->assertStringNotContainsString( 'pointer-events:auto;', $markup );
+	}
+
+	/**
+	 * An ordinary attachment URL renders unchanged.
+	 */
+	public function test_render_form_markup_keeps_plain_bg_image_url() {
+		$url     = 'https://img.example.test/wp-content/uploads/2026/11/photo-1.jpg';
+		$form_id = wp_insert_post( [ 'post_title' => 'Bg Image', 'post_type' => SRFM_FORMS_POST_TYPE, 'post_status' => 'publish', 'post_content' => '<!-- wp:paragraph -->x<!-- /wp:paragraph -->' ] );
+
+		try {
+			$markup = Generate_Form_Markup::render_form_markup( $form_id, true, '', 'post', false, [ 'formTheme' => 'default', 'bgType' => 'image', 'bgImage' => $url, 'blockId' => 'abc123' ] );
+		} finally {
+			wp_delete_post( $form_id, true );
+		}
+
+		$this->assertStringContainsString( '--srfm-bg-image: url(' . $url . ');', $markup );
+	}
+
+	/**
+	 * The renderer only renders SureForms forms: any other post type, published
+	 * or not, gets the unavailable message, and no renderer hook runs for it.
+	 * Covers the [sureforms] shortcode and every direct get_form_markup() caller.
+	 */
+	public function test_render_form_markup_renders_only_form_posts() {
+		register_post_type( 'srfm_test_internal', [ 'public' => false, 'publicly_queryable' => false ] );
+		$unavailable = 'This form has been deleted or is unavailable.';
+		$internal    = wp_insert_post( [ 'post_title' => 'Internal', 'post_type' => 'srfm_test_internal', 'post_status' => 'publish', 'post_content' => 'INTERNAL-MARKER' ] );
+		$page        = wp_insert_post( [ 'post_title' => 'Page', 'post_type' => 'page', 'post_status' => 'publish', 'post_content' => 'PAGE-MARKER' ] );
+		$hooked      = 0;
+		$count_hook  = static function () use ( &$hooked ) {
+			$hooked++;
+		};
+		add_action( 'srfm_localize_conditional_logic_data', $count_hook );
+
+		global $post;
+		$original_post = $post;
+		$post          = get_post( $page ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- get_post( 0 ) falls back to the global post; the renderer must not.
+
+		try {
+			foreach ( [ $internal, (string) $internal, $page ] as $id ) {
+				$shortcode = Post_Types::get_instance()->forms_shortcode( [ 'id' => $id ] );
+				$this->assertSame( $unavailable, $shortcode, 'The shortcode renders only forms.' );
+				$this->assertSame( $unavailable, Generate_Form_Markup::get_form_markup( $id, true, '', 'post', true ), 'get_form_markup() renders only forms.' );
+			}
+
+			$global_fallback = Generate_Form_Markup::get_form_markup( 0 );
+			$this->assertStringNotContainsString( 'PAGE-MARKER', $global_fallback, 'ID 0 never renders the global post.' );
+			$this->assertSame( 0, $hooked, 'No renderer hook runs for a non-form.' );
+		} finally {
+			$post = $original_post; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- restoring the original global.
+			remove_action( 'srfm_localize_conditional_logic_data', $count_hook );
+			wp_delete_post( $internal, true );
+			wp_delete_post( $page, true );
+			unregister_post_type( 'srfm_test_internal' );
+		}
+	}
+
+	/**
+	 * Genuine forms keep rendering through the shortcode: string IDs, the title
+	 * flag and the password-protected status.
+	 */
+	public function test_forms_shortcode_still_renders_published_and_protected_forms() {
+		remove_all_actions( 'wp_insert_post_data' );
+		$unavailable = 'This form has been deleted or is unavailable.';
+		$form_id     = wp_insert_post( [ 'post_title' => 'Shortcode Form', 'post_type' => SRFM_FORMS_POST_TYPE, 'post_status' => 'publish', 'post_content' => "<!-- wp:paragraph -->\n<p>FORM-MARKER</p>\n<!-- /wp:paragraph -->" ] );
+
+		try {
+			$markup = Post_Types::get_instance()->forms_shortcode( [ 'id' => (string) $form_id, 'show_title' => 'false' ] );
+			$this->assertStringContainsString( 'FORM-MARKER', $markup );
+
+			wp_update_post( [ 'ID' => $form_id, 'post_status' => 'protected' ] );
+			$this->assertNotSame( $unavailable, Post_Types::get_instance()->forms_shortcode( [ 'id' => $form_id ] ) );
+		} finally {
+			wp_delete_post( $form_id, true );
+		}
+	}
+
+	/**
+	 * Option translations are stored by position, so an option moved by
+	 * `srfm_get_form_post_content` keeps its own translation.
+	 */
+	public function test_render_form_markup_translates_before_options_are_reordered() {
+		$words    = [
+			'block_abc12345_option_0_label' => 'Rouge',
+			'block_abc12345_option_1_label' => 'Bleu',
+		];
+		$provider = $this->createMock( \SRFM\Inc\Compatibility\Multilingual\Providers\Provider::class );
+		$provider->method( 'is_active' )->willReturn( true );
+		$provider->method( 'supports_packages' )->willReturn( true );
+		$provider->method( 'current_language' )->willReturn( 'fr' );
+		$provider->method( 'translate' )->willReturnArgument( 0 );
+		$provider->method( 'translate_package_string' )->willReturnCallback(
+			static function ( $package, $name, $value ) use ( $words ) {
+				return $words[ $name ] ?? $value;
+			}
+		);
+		$use     = static function () use ( $provider ) {
+			return $provider;
+		};
+		$reverse = static function ( $content ) {
+			$blocks                        = parse_blocks( $content );
+			$blocks[0]['attrs']['options'] = array_reverse( $blocks[0]['attrs']['options'] );
+			return serialize_blocks( $blocks );
+		};
+		$manager = ( new \ReflectionClass( \SRFM\Inc\Compatibility\Multilingual\Multilingual_Manager::class ) )->getProperty( 'instance' );
+		$manager->setAccessible( true );
+
+		$form_id = wp_insert_post(
+			[
+				'post_type'    => SRFM_FORMS_POST_TYPE,
+				'post_status'  => 'publish',
+				'post_title'   => 'Reordered Options',
+				'post_content' => '<!-- wp:srfm/dropdown {"block_id":"abc12345","label":"Colour","options":[{"label":"Red","icon":""},{"label":"Blue","icon":""}]} /-->',
+			]
+		);
+		add_filter( 'srfm_multilingual_provider', $use );
+		add_filter( 'srfm_get_form_post_content', $reverse );
+		$manager->setValue( null, null );
+
+		try {
+			$markup = Generate_Form_Markup::render_form_markup( $form_id, true, '', 'post', true, [] );
+		} finally {
+			remove_filter( 'srfm_multilingual_provider', $use );
+			remove_filter( 'srfm_get_form_post_content', $reverse );
+			$manager->setValue( null, null );
+			wp_delete_post( $form_id, true );
+		}
+
+		// Reversed, the last option comes first, under its own translation.
+		$this->assertStringContainsString( 'Bleu', $markup );
+		$this->assertLessThan( strpos( $markup, 'Rouge' ), strpos( $markup, 'Bleu' ) );
+	}
+}

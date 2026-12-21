@@ -138,13 +138,13 @@ class Admin_Ajax {
 	/**
 	 * Plugins the recommended-plugin installer may activate: the ones SureForms
 	 * offers (Helper::sureforms_get_integration(), both Starter Templates
-	 * editions) and the MCP adapter from Settings.
+	 * editions) and the MCP adapter and ZIP AI from Settings.
 	 *
 	 * @since 2.12.9
 	 * @return array<int,string> Plugin files.
 	 */
 	public static function get_activatable_plugins() {
-		$plugins = [ 'mcp-adapter/mcp-adapter.php', 'astra-sites/astra-sites.php', 'astra-pro-sites/astra-pro-sites.php' ];
+		$plugins = [ 'mcp-adapter/mcp-adapter.php', 'zip-ai/zip-ai.php', 'astra-sites/astra-sites.php', 'astra-pro-sites/astra-pro-sites.php' ];
 
 		foreach ( Helper::sureforms_get_integration() as $integration ) {
 			if ( is_array( $integration ) && ! empty( $integration['path'] ) && is_string( $integration['path'] ) ) {

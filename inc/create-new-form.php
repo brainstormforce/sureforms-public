@@ -140,22 +140,25 @@ class Create_New_Form {
 			$form_info_obj,
 		);
 
+		// wp_insert_post() unslashes its input, and the block JSON needs its backslashes.
 		$post_id = wp_insert_post(
-			[
-				'post_title'   => $title,
-				'post_content' => $content,
-				'meta_input'   => $post_metas,
-				'post_status'  => 'draft',
-				'post_type'    => 'sureforms_form',
-			],
+			wp_slash(
+				[
+					'post_title'   => $title,
+					'post_content' => $content,
+					'meta_input'   => $post_metas,
+					'post_status'  => 'draft',
+					'post_type'    => 'sureforms_form',
+				]
+			),
 			true
 		);
 
 		if ( is_wp_error( $post_id ) ) {
 			// Pass the raw WP_Error through the shared sanitizer so any URLs,
 			// request IDs, or model names injected by a filter on
-			// wp_insert_post don't leak via the REST response. The raw message
-			// is still logged server-side (gated on WP_DEBUG / WP_DEBUG_LOG).
+			// wp_insert_post don't leak via the REST response. A redacted copy is
+			// logged when WP_DEBUG and WP_DEBUG_LOG are on.
 			$sanitized = AI_Helper::sanitize_ai_error_message( $post_id->get_error_message(), 'wp_insert_post' );
 			if ( '' === $sanitized ) {
 				$sanitized = __( 'Error creating SureForms Form.', 'sureforms' );
@@ -176,6 +179,16 @@ class Create_New_Form {
 				500
 			);
 		}
+
+		// The new form's ID is only known now, so its blocks get it in a second write.
+		wp_update_post(
+			wp_slash(
+				[
+					'ID'           => $post_id,
+					'post_content' => Form_Templates::set_form_id( $content, $post_id ),
+				]
+			)
+		);
 
 		/**
 		 * Update _srfm_is_ai_generated meta to true.

@@ -143,4 +143,17 @@ class Test_Get_Form_Stats extends TestCase {
 	}
 
 
+
+	/**
+	 * The ability describes itself for AI tool search.
+	 */
+	public function test_get_examples() {
+		$ability  = new \SRFM\Inc\Abilities\Forms\Get_Form_Stats();
+		$examples = $ability->get_examples();
+
+		$this->assertGreaterThanOrEqual( 3, count( $examples ) );
+		$this->assertContainsOnly( 'string', $examples );
+		$this->assertSame( 'read', $ability->get_tool_type() );
+		$this->assertSame( 'forms', $ability->get_resource() );
+	}
 }

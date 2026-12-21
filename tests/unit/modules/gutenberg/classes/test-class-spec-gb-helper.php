@@ -38,6 +38,11 @@ class Test_Class_Spec_Gb_Helper extends TestCase {
 	 * Reset the static state get_block_css_and_js() accumulates.
 	 */
 	protected function tear_down(): void {
+		foreach ( $this->created_posts as $id ) {
+			wp_delete_post( $id, true );
+		}
+		$this->created_posts = [];
+		$this->reset_seen_refs();
 		Spec_Gb_Helper::$current_block_list = [];
 		Spec_Gb_Helper::$srfm_flag          = false;
 		Spec_Gb_Helper::$gfonts             = [];
@@ -124,6 +129,37 @@ class Test_Class_Spec_Gb_Helper extends TestCase {
 			$cases[ $block ] = [ $block, $attr ];
 		}
 		return $cases;
+	}
+
+	/**
+	 * The `init` callback loads defaults for every block the CSS builders read.
+	 */
+	public function test_init_block_attributes_loads_every_css_block(): void {
+		Spec_Gb_Helper::$block_list = null;
+
+		Spec_Gb_Helper::init_block_attributes();
+
+		foreach ( array_keys( self::COLOUR_ATTR ) as $block ) {
+			$this->assertNotEmpty( Spec_Gb_Helper::$block_list[ $block ]['attributes'], $block );
+		}
+	}
+
+	/**
+	 * Before the `init` callback, the accessor loads the list itself.
+	 */
+	public function test_get_block_defaults_loads_list_before_init_callback(): void {
+		$expected = Spec_Gb_Helper::$block_list['srfm/image']['attributes'];
+
+		Spec_Gb_Helper::$block_list = null;
+
+		$this->assertSame( $expected, Spec_Gb_Helper::get_block_defaults( 'srfm/image' ) );
+	}
+
+	/**
+	 * A block with no registered defaults gets an empty array, never null.
+	 */
+	public function test_get_block_defaults_unknown_block_is_empty_array(): void {
+		$this->assertSame( [], Spec_Gb_Helper::get_block_defaults( 'srfm/not-a-block' ) );
 	}
 
 	/**
@@ -360,6 +396,241 @@ class Test_Class_Spec_Gb_Helper extends TestCase {
 			foreach ( explode( ',', $prelude ) as $selector ) {
 				$this->assertMatchesRegularExpression( '/^\.uagb-block-' . preg_quote( $id, '/' ) . '(?![\w-])/', ltrim( $selector ), "Selector escaped its block scope: $prelude" );
 			}
+		}
+	}
+
+	/**
+	 * A synced-pattern reference nested in a container that points back at its
+	 * own pattern is expanded exactly once.
+	 *
+	 * @return void
+	 */
+	public function test_get_block_css_and_js_expands_nested_self_ref_once() {
+		$self_id = $this->create_ref_post( '' );
+		wp_update_post(
+			[
+				'ID'           => $self_id,
+				'post_content' => $this->nested_ref_markup( 'group', $self_id ),
+			]
+		);
+
+		$this->assertSame( 2, $this->count_ref_expansions( $self_id ) );
+	}
+
+	/**
+	 * Two synced patterns referencing each other through nested refs are each
+	 * expanded once.
+	 *
+	 * @return void
+	 */
+	public function test_get_block_css_and_js_expands_mutual_nested_refs_once() {
+		$a = $this->create_ref_post( '' );
+		$b = $this->create_ref_post( $this->nested_ref_markup( 'columns', $a ) );
+		wp_update_post(
+			[
+				'ID'           => $a,
+				'post_content' => $this->nested_ref_markup( 'group', $b ),
+			]
+		);
+
+		$this->assertSame( 3, $this->count_ref_expansions( $a ) );
+	}
+
+	/**
+	 * Nested refs are expanded only for published, non-password wp_block posts.
+	 *
+	 * @return void
+	 */
+	public function test_get_block_css_and_js_skips_nested_ref_that_is_not_a_published_pattern() {
+		$paragraph = '<!-- wp:paragraph --><p>x</p><!-- /wp:paragraph -->';
+
+		$this->assertSame( 2, $this->count_ref_expansions( $this->create_ref_post( $paragraph ) ), 'Published wp_block must be expanded.' );
+		$this->assertSame( 1, $this->count_ref_expansions( $this->create_ref_post( $paragraph, [ 'post_status' => 'draft' ] ) ), 'Draft wp_block must not be expanded.' );
+		$this->assertSame( 1, $this->count_ref_expansions( $this->create_ref_post( $paragraph, [ 'post_type' => 'post' ] ) ), 'Non-wp_block post must not be expanded.' );
+		$this->assertSame( 1, $this->count_ref_expansions( $this->create_ref_post( $paragraph, [ 'post_password' => 'pw' ] ) ), 'Password-protected wp_block must not be expanded.' );
+	}
+
+	/**
+	 * A top-level ref goes through the same published-pattern policy as a nested one.
+	 *
+	 * @return void
+	 */
+	public function test_get_assets_skips_top_level_ref_that_is_not_a_published_pattern() {
+		$draft = $this->create_ref_post( '<!-- wp:paragraph --><p>x</p><!-- /wp:paragraph -->', [ 'post_status' => 'draft' ] );
+
+		$this->reset_seen_refs();
+		$blocks = parse_blocks( '<!-- wp:block {"ref":' . $draft . '} /-->' );
+		$parses = $this->watch_parses();
+		Spec_Gb_Helper::get_instance()->get_assets( $blocks );
+		remove_filter( 'block_parser_class', $parses['filter'] );
+
+		$this->assertSame( 0, $parses['count']->value );
+	}
+
+	/**
+	 * Post IDs created by a test.
+	 *
+	 * @var int[]
+	 */
+	private $created_posts = [];
+
+	/**
+	 * Create a post a core/block ref can point at.
+	 *
+	 * @param string $content Post content.
+	 * @param array  $args    Overrides for wp_insert_post().
+	 * @return int
+	 */
+	private function create_ref_post( $content, array $args = [] ) {
+		$id                    = wp_insert_post(
+			array_merge(
+				[
+					'post_type'    => 'wp_block',
+					'post_status'  => 'publish',
+					'post_title'   => 'ref',
+					'post_content' => $content,
+				],
+				$args
+			)
+		);
+		$this->created_posts[] = $id;
+		return $id;
+	}
+
+	/**
+	 * Container block markup holding a core/block ref.
+	 *
+	 * @param string $container Core container block name.
+	 * @param int    $ref       Referenced post ID.
+	 * @return string
+	 */
+	private function nested_ref_markup( $container, $ref ) {
+		return '<!-- wp:' . $container . ' --><div><!-- wp:block {"ref":' . $ref . '} /--></div><!-- /wp:' . $container . ' -->';
+	}
+
+	/**
+	 * Walk a container holding a ref to $ref and return how many times block
+	 * content was parsed (1 for the page itself, +1 per expanded ref).
+	 *
+	 * @param int $ref Referenced post ID.
+	 * @return int
+	 */
+	private function count_ref_expansions( $ref ) {
+		$this->reset_seen_refs();
+		$parses = $this->watch_parses();
+		try {
+			$blocks = parse_blocks( $this->nested_ref_markup( 'group', $ref ) );
+			Spec_Gb_Helper::get_instance()->get_assets( $blocks );
+		} finally {
+			remove_filter( 'block_parser_class', $parses['filter'] );
+		}
+		return $parses['count']->value;
+	}
+
+	/**
+	 * Count parse_blocks() calls; abort an unbounded walk instead of exhausting memory.
+	 *
+	 * @return array{count: object, filter: callable}
+	 */
+	private function watch_parses() {
+		$count  = (object) [ 'value' => 0 ];
+		$filter = static function ( $class ) use ( $count ) {
+			if ( ++$count->value > 50 ) {
+				throw new RuntimeException( 'Block ref expansion is unbounded.' );
+			}
+			return $class;
+		};
+		add_filter( 'block_parser_class', $filter );
+		return [
+			'count'  => $count,
+			'filter' => $filter,
+		];
+	}
+
+	/**
+	 * Empty the per-request seen-refs set.
+	 *
+	 * @return void
+	 */
+	private function reset_seen_refs() {
+		$prop = new ReflectionProperty( Spec_Gb_Helper::class, 'seen_refs' );
+		$prop->setAccessible( true );
+		$prop->setValue( null, [] );
+	}
+
+	/**
+	 * A font family that is not a string is not registered, and the block still renders.
+	 *
+	 * @dataProvider non_string_font_family_provider
+	 *
+	 * @param string $name  Block name.
+	 * @param array  $attrs Block attributes.
+	 */
+	public function test_blocks_google_font_ignores_non_string_font_family( $name, $attrs ) {
+		$backup                 = Spec_Gb_Helper::$gfonts;
+		Spec_Gb_Helper::$gfonts = [];
+		try {
+			$result = Spec_Gb_Helper::get_instance()->get_block_css_and_js(
+				[
+					'blockName'   => $name,
+					'attrs'       => $attrs,
+					'innerBlocks' => [],
+				]
+			);
+
+			$this->assertIsArray( $result['css'] );
+			$this->assertSame( [], Spec_Gb_Helper::$gfonts );
+		} finally {
+			Spec_Gb_Helper::$gfonts = $backup;
+		}
+	}
+
+	/**
+	 * Font-family attributes of every block that loads Google fonts, holding a non-string.
+	 *
+	 * @return array
+	 */
+	public function non_string_font_family_provider() {
+		return [
+			'heading head, array'       => [ 'srfm/advanced-heading', [ 'block_id' => 'a1', 'headLoadGoogleFonts' => true, 'headFontFamily' => [ 1 ] ] ],
+			'heading subhead, array'    => [ 'srfm/advanced-heading', [ 'block_id' => 'a2', 'subHeadLoadGoogleFonts' => true, 'subHeadFontFamily' => [ 1 ] ] ],
+			'heading highlight, object' => [ 'srfm/advanced-heading', [ 'block_id' => 'a3', 'highLightLoadGoogleFonts' => true, 'highLightFontFamily' => [ 'k' => 'v' ] ] ],
+			'image heading, array'      => [ 'srfm/image', [ 'block_id' => 'i1', 'headingLoadGoogleFonts' => true, 'headingFontFamily' => [ 'a' ] ] ],
+			'image caption, object'     => [ 'srfm/image', [ 'block_id' => 'i2', 'captionLoadGoogleFonts' => true, 'captionFontFamily' => [ 'k' => 'v' ] ] ],
+			'separator, array'          => [ 'srfm/separator', [ 'block_id' => 's1', 'elementTextLoadGoogleFonts' => true, 'elementTextFontFamily' => [ 'a' ] ] ],
+			'heading head, empty'       => [ 'srfm/advanced-heading', [ 'block_id' => 'a4', 'headLoadGoogleFonts' => true, 'headFontFamily' => '' ] ],
+		];
+	}
+
+	/**
+	 * A string font family is still registered, with a scalar weight, and a non-scalar weight is dropped.
+	 */
+	public function test_blocks_google_font_registers_string_font_family() {
+		$backup                 = Spec_Gb_Helper::$gfonts;
+		Spec_Gb_Helper::$gfonts = [];
+		try {
+			Spec_Gb_Helper::blocks_google_font( true, 'Roboto', '700' );
+			Spec_Gb_Helper::blocks_google_font( true, 'Roboto', 400 );
+			Spec_Gb_Helper::blocks_google_font( true, 'Roboto', [ 'x' ] );
+			Spec_Gb_Helper::blocks_google_font( true, 'Lato', [ 'x' ] );
+			Spec_Gb_Helper::blocks_google_font( false, 'Inter', '400' );
+			Spec_Gb_Helper::blocks_google_font( 'true', 'Inter', '400' );
+
+			$this->assertSame(
+				[
+					'Roboto' => [
+						'fontfamily'   => 'Roboto',
+						'fontvariants' => [ '700', '400' ],
+					],
+					'Lato'   => [
+						'fontfamily'   => 'Lato',
+						'fontvariants' => [],
+					],
+				],
+				Spec_Gb_Helper::$gfonts
+			);
+		} finally {
+			Spec_Gb_Helper::$gfonts = $backup;
 		}
 	}
 }

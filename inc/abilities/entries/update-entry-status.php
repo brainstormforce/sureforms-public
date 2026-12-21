@@ -38,10 +38,26 @@ class Update_Entry_Status extends Abstract_Ability {
 	 */
 	public function __construct() {
 		$this->id          = 'sureforms/update-entry-status';
+		$this->tool_type   = 'write';
+		$this->resource    = 'entries';
 		$this->label       = __( 'Update Entry Status', 'sureforms' );
-		$this->description = __( 'Update the status of one or more SureForms form submission entries. Supports read, unread, trash, and restore operations.', 'sureforms' );
+		$this->description = __( 'Update the status of one or more SureForms form submission entries. Supports read, unread, trash, and restore operations. Trash requires Delete Abilities to be enabled.', 'sureforms' );
 		$this->capability  = 'manage_options';
 		$this->gated       = 'srfm_abilities_api_edit';
+	}
+
+	/**
+	 * {@inheritDoc}
+	 *
+	 * @since 2.14.7
+	 */
+	public function get_examples() {
+		return [
+			'Mark these entries as read',
+			'Mark entry 55 as unread',
+			'Move spam entries to trash',
+			'Restore entry 30 from the trash',
+		];
 	}
 
 	/**
@@ -140,6 +156,13 @@ class Update_Entry_Status extends Abstract_Ability {
 				__( 'Status is required.', 'sureforms' ),
 				[ 'status' => 400 ]
 			);
+		}
+
+		if ( 'trash' === $status ) {
+			$removal_error = $this->get_removal_gate_error();
+			if ( $removal_error ) {
+				return $removal_error;
+			}
 		}
 
 		return Entries::update_status( $entry_ids, $status );

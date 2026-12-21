@@ -31,9 +31,25 @@ class Get_Form_Stats extends Abstract_Ability {
 	 */
 	public function __construct() {
 		$this->id          = 'sureforms/get-form-stats';
+		$this->tool_type   = 'read';
+		$this->resource    = 'forms';
 		$this->label       = __( 'Get Form Statistics', 'sureforms' );
 		$this->description = __( 'Get submission statistics for a specific SureForms form or all forms. Returns total entries, unread, read, and trash counts.', 'sureforms' );
 		$this->capability  = 'manage_options';
+	}
+
+	/**
+	 * {@inheritDoc}
+	 *
+	 * @since 2.14.7
+	 */
+	public function get_examples() {
+		return [
+			'How many entries does my contact form have?',
+			'How many unread submissions are there?',
+			'Show entry counts for the newsletter form',
+			'How many entries are in the trash for this form?',
+		];
 	}
 
 	/**

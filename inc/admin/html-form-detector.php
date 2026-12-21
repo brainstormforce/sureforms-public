@@ -63,6 +63,32 @@ class Html_Form_Detector {
 	public const MAX_HTML_BYTES = 32768;
 
 	/**
+	 * Elements the AI payload may reproduce (see `scrub_html_for_ai`).
+	 * Any other element is unwrapped: its tag and attributes are dropped,
+	 * its text is kept.
+	 *
+	 * @since 2.14.7
+	 */
+	protected const AI_ALLOWED_TAGS = [ 'form', 'fieldset', 'legend', 'label', 'input', 'select', 'optgroup', 'option', 'textarea', 'button' ];
+
+	/**
+	 * Elements dropped from the AI payload together with their contents,
+	 * because nothing inside them is a visible field label.
+	 *
+	 * @since 2.14.7
+	 */
+	protected const AI_DROPPED_TAGS = [ 'script', 'style', 'template', 'noscript', 'iframe', 'object', 'embed', 'svg', 'math', 'canvas', 'audio', 'video', 'datalist' ];
+
+	/**
+	 * Attributes the AI payload may reproduce on allowlisted elements:
+	 * field type, label association / radio grouping, validation
+	 * constraints and label-like hints. Every other attribute is dropped.
+	 *
+	 * @since 2.14.7
+	 */
+	protected const AI_ALLOWED_ATTRIBUTES = [ 'type', 'name', 'id', 'for', 'label', 'aria-label', 'placeholder', 'autocomplete', 'inputmode', 'required', 'multiple', 'min', 'max', 'step', 'minlength', 'maxlength', 'pattern', 'accept' ];
+
+	/**
 	 * Constructor.
 	 *
 	 * Registers the REST route only on admin / REST-dispatch requests
@@ -433,48 +459,24 @@ class Html_Form_Detector {
 	 * @return string Stripped (and optionally filtered) markup, or '' when nothing survives.
 	 */
 	protected function strip_form_for_preservation( $html ) {
-		if ( ! is_string( $html ) || '' === $html ) {
-			return '';
-		}
-
 		// DOMDocument copes with malformed HTML, wrappers around the
 		// `<form>`, and embedded `<script>`/`<style>` blocks without
-		// us hand-rolling a regex. `libxml_use_internal_errors()` is the
-		// idiomatic way to suppress malformed-HTML warnings without the
-		// `@` operator (mirrors `Helper::strip_js_attributes()`).
-		$dom = new \DOMDocument();
-		libxml_use_internal_errors( true );
-		// Defense-in-depth flags mirror the pro extension's loadHTML
-		// call. `LIBXML_NONET` refuses any outbound DTD fetch even if a
-		// `<!DOCTYPE … SYSTEM …>` ever slipped past `LIBXML_HTML_NODEFDTD`;
-		// the latter suppresses the default HTML4 DTD, which libxml
-		// would otherwise pull in. Single-site admins reach this path
-		// with `unfiltered_html` so the attack surface is mostly
-		// theoretical, but multisite site-admins (manage_options
-		// without unfiltered_html) do not — closing this gives them
-		// the same hardening their pro counterparts get.
-		$loaded = $dom->loadHTML(
-			'<?xml encoding="UTF-8"><div id="srfm-preserve-root">' . $html . '</div>',
-			LIBXML_NOERROR | LIBXML_NOWARNING | LIBXML_NONET | LIBXML_HTML_NODEFDTD
-		);
-		libxml_clear_errors();
-		if ( ! $loaded ) {
+		// us hand-rolling a regex. Loading goes through the shared
+		// hardened helper (no network, no default DTD).
+		$root = $this->load_html_root( $html, 'srfm-preserve-root' );
+		if ( null === $root ) {
+			return '';
+		}
+		$dom = $root->ownerDocument; // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOM property.
+		if ( ! $dom instanceof \DOMDocument ) {
 			return '';
 		}
 
-		$root = $dom->getElementById( 'srfm-preserve-root' );
-		if ( ! $root instanceof \DOMElement ) {
-			return '';
-		}
-
-		$forms = $root->getElementsByTagName( 'form' );
-		if ( $forms->length > 0 ) {
-			$first = $forms->item( 0 );
+		$first = $this->find_first_visible_form( $root );
+		// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOM property.
+		if ( $first instanceof \DOMNode && $first->parentNode instanceof \DOMNode ) {
 			// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOM property.
-			if ( $first instanceof \DOMNode && $first->parentNode instanceof \DOMNode ) {
-				// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOM property.
-				$first->parentNode->removeChild( $first );
-			}
+			$first->parentNode->removeChild( $first );
 		}
 
 		$preserved = '';
@@ -671,15 +673,10 @@ class Html_Form_Detector {
 	 * middleware errors or returns a malformed payload we surface a single
 	 * WP_Error so the caller can fall back to a manual create-form CTA.
 	 *
-	 * Privacy hardening: the source `<form>` markup may contain values
-	 * the admin did not author — prefilled hidden inputs from a previous
-	 * form library, CSRF tokens, server-rendered email addresses, etc.
-	 * We strip `<input type="hidden">` and `value="..."` attributes
-	 * before forwarding so the middleware only sees the structural
-	 * shape (which is all it needs to infer field types). The endpoint
-	 * is admin-trusted, so this is defense-in-depth rather than a
-	 * trust-boundary check, but it meaningfully reduces what leaves
-	 * the site.
+	 * Data minimisation: only the allowlisted structure of the first
+	 * `<form>` is forwarded (see `scrub_html_for_ai`). When the block has
+	 * no readable form, no request is made and a `no_fields` error is
+	 * returned instead.
 	 *
 	 * Defensive filtering on the response: even though the middleware
 	 * is trusted, we drop any non-array entries from `formFields`
@@ -693,6 +690,16 @@ class Html_Form_Detector {
 	protected function extract_fields_via_ai( $html ) {
 		$sanitized_html = $this->scrub_html_for_ai( $html );
 
+		// No readable `<form>` means there is nothing to convert; never
+		// send the block to the middleware in that case.
+		if ( '' === $sanitized_html ) {
+			return new WP_Error(
+				'srfm_html_convert_no_fields',
+				__( 'No fields could be derived from the supplied form.', 'sureforms' ),
+				[ 'status' => 400 ]
+			);
+		}
+
 		// English-only by design — this is the instruction sent to the
 		// AI middleware, not user-facing copy. Wrapping it in `__()`
 		// would invite translators to localize a machine prompt (and
@@ -703,6 +710,14 @@ class Html_Form_Detector {
 		);
 
 		$response = AI_Helper::get_chat_completions_response( [ 'query' => $query ] );
+
+		if ( is_array( $response ) && 'reconnect_required' === ( $response['code'] ?? '' ) ) {
+			return new WP_Error(
+				'srfm_html_convert_reconnect',
+				Helper::get_string_value( $response['message'] ?? '' ),
+				[ 'status' => 502 ]
+			);
+		}
 
 		if ( ! is_array( $response ) || ! empty( $response['error'] ) ) {
 			return new WP_Error(
@@ -742,107 +757,161 @@ class Html_Form_Detector {
 	}
 
 	/**
-	 * Remove pre-filled values + hidden inputs from the source HTML
-	 * before handing it to the AI middleware. The structural shape of
-	 * a form (`<input type="email" name="..." required>`) is enough
-	 * for the model to infer the correct SureForms field type; the
-	 * concrete `value="..."` payload, hidden CSRF tokens, and
-	 * action-URL attributes only widen the data we send out.
+	 * Build the markup forwarded to the AI middleware: a rebuilt copy of
+	 * the first `<form>` in the block that carries only what field
+	 * extraction needs.
 	 *
-	 * Implementation note: we deliberately do this as a regex pass
-	 * rather than round-tripping through `DOMDocument` to avoid an
-	 * encoding renormalization step on the JS-supplied bytes (each
-	 * `loadHTML` / `saveHTML` pair can mutate whitespace and entity
-	 * encoding in ways the AI prompt is sensitive to).
+	 * Invariant: the output is assembled from scratch, so only
+	 * allowlisted form-control tags (`AI_ALLOWED_TAGS`), allowlisted
+	 * structural attributes (`AI_ALLOWED_ATTRIBUTES`) and visible text
+	 * inside the form can leave the site. Anything else is dropped by
+	 * default — markup outside the first form, `value`, `action` /
+	 * `formaction`, `data-*`, `on*`, `class`, `style`, `href` / `src`,
+	 * comments, hidden inputs, textarea contents and the bodies of
+	 * non-visible elements (`AI_DROPPED_TAGS`). Wrapper elements that are
+	 * not allowlisted are unwrapped so label text inside them survives.
+	 * The full block markup still drives the on-site preservation and
+	 * `srfm_html_form_detector_refine_fields` paths unchanged.
 	 *
 	 * @since 2.10.0
-	 * @param string $html Source HTML markup.
-	 * @return string Sanitized markup safe to forward.
+	 * @since 2.14.7 Rebuilds the first form from an allowlist instead of
+	 *              regex-stripping the whole block.
+	 * @param string $html Source HTML markup (the whole `core/html` block).
+	 * @return string Minimal form markup, or '' when no `<form>` can be read.
 	 */
 	protected function scrub_html_for_ai( $html ) {
-		// Normalize Unicode whitespace separators to plain ASCII space
-		// before the regex pass. Without this, a payload such as
-		// `<input type=<NBSP>"hidden">` (U+00A0 between attr name and
-		// the `=`) sails through every `\s`-based pattern below because
-		// PCRE's default `\s` is ASCII-only. Defense-in-depth — the
-		// trust boundary is the `manage_options` cap on the route — but
-		// the cost is one `str_replace` and the regex patterns stay
-		// readable.
-		$html = str_replace( [ "\xC2\xA0", "\xE2\x80\x83", "\xE2\x80\x82" ], ' ', $html );
-
-		// Drop hidden inputs entirely.
-		$html = preg_replace(
-			'/<input\b[^>]*\btype\s*=\s*["\']?hidden["\']?[^>]*>/i',
-			'',
-			$html
-		);
-		if ( ! is_string( $html ) ) {
+		$root = $this->load_html_root( $html, 'srfm-ai-root' );
+		if ( null === $root ) {
 			return '';
 		}
 
-		// Strip any remaining `value="..."` / `value='...'` so
-		// pre-filled defaults do not leave the site. Attribute names
-		// without a value (boolean attrs like `required`) are
-		// untouched.
-		$html = preg_replace(
-			'/\svalue\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s>]+)/i',
-			'',
-			$html
-		);
-		if ( ! is_string( $html ) ) {
+		$form = $this->find_first_visible_form( $root );
+		if ( ! $form instanceof \DOMElement ) {
 			return '';
 		}
 
-		// Strip the form's `action` attribute — the middleware does
-		// not need the host site's internal endpoint URL.
-		$html = preg_replace(
-			'/(<form\b[^>]*?)\saction\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s>]+)/i',
-			'$1',
-			$html
-		);
-		if ( ! is_string( $html ) ) {
+		return trim( $this->serialize_node_for_ai( $form ) );
+	}
+
+	/**
+	 * Return the first `<form>` in the parsed document that has no
+	 * `AI_DROPPED_TAGS` ancestor (`<template>`, `<noscript>`, ...).
+	 *
+	 * The whole document is searched rather than only the wrapper, so a
+	 * stray end tag that closes the wrapper early does not hide the form.
+	 *
+	 * @since 2.14.7
+	 * @param \DOMElement $root Wrapper returned by `load_html_root()`.
+	 * @return \DOMElement|null
+	 */
+	protected function find_first_visible_form( $root ) {
+		$doc = $root->ownerDocument; // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOM property.
+		if ( ! $doc instanceof \DOMDocument ) {
+			return null;
+		}
+
+		foreach ( $doc->getElementsByTagName( 'form' ) as $candidate ) {
+			// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOM property.
+			for ( $parent = $candidate->parentNode; $parent instanceof \DOMElement; $parent = $parent->parentNode ) {
+				// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOM property.
+				if ( in_array( strtolower( $parent->tagName ), self::AI_DROPPED_TAGS, true ) ) {
+					continue 2;
+				}
+			}
+			return $candidate;
+		}
+
+		return null;
+	}
+
+	/**
+	 * Serialize one DOM node using the AI allowlists (see `scrub_html_for_ai`).
+	 *
+	 * Only element and text nodes produce output; every other node type
+	 * (comments, CDATA, processing instructions) yields ''.
+	 *
+	 * @since 2.14.7
+	 * @param \DOMNode $node Node to serialize.
+	 * @return string
+	 */
+	protected function serialize_node_for_ai( $node ) {
+		if ( $node instanceof \DOMText && ! $node instanceof \DOMCdataSection ) {
+			// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOM property.
+			$text = preg_replace( '/\s+/u', ' ', $node->nodeValue ?? '' );
+			// Quotes stay literal in text; `esc_html()` would entity-encode apostrophes.
+			return htmlspecialchars( is_string( $text ) ? $text : '', ENT_NOQUOTES | ENT_SUBSTITUTE, 'UTF-8' );
+		}
+
+		if ( ! $node instanceof \DOMElement ) {
 			return '';
 		}
 
-		// Strip HTML comments. Source authors sometimes leave server-
-		// side staging notes, build hashes, or even API keys inside
-		// `<!-- ... -->`. The model has no use for them and the regex
-		// scrubber's whole purpose is to keep that surface out of the
-		// outbound request.
-		$html = preg_replace( '/<!--.*?-->/s', '', $html );
-		if ( ! is_string( $html ) ) {
+		$tag = strtolower( $node->tagName ); // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOM property.
+		if ( in_array( $tag, self::AI_DROPPED_TAGS, true ) ) {
+			return '';
+		}
+		if ( 'input' === $tag && 'hidden' === strtolower( trim( $node->getAttribute( 'type' ) ) ) ) {
 			return '';
 		}
 
-		// Empty out `<script>` bodies — the structural fact that a
-		// `<script>` block exists may be useful for the model to
-		// recognize multi-step / handler-driven forms, but the
-		// contents (often containing tokens, endpoint URLs, or
-		// inline configuration) must not leave the site. Keep the
-		// opening/closing tags so the model still sees the shape.
-		$html = preg_replace(
-			'/(<script\b[^>]*>).*?(<\/script>)/is',
-			'$1$2',
-			$html
-		);
-		if ( ! is_string( $html ) ) {
-			return '';
+		$inner = '';
+		if ( 'textarea' !== $tag ) {
+			// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOM property.
+			foreach ( $node->childNodes as $child ) {
+				$inner .= $this->serialize_node_for_ai( $child );
+			}
 		}
 
-		// Empty out `<textarea>` bodies for the same reason as the
-		// hidden-input scrub above: pre-filled defaults can be CSRF
-		// tokens, server-rendered email addresses, or the user's
-		// stored draft. The model only needs to know a textarea is
-		// present at this position; the existing content adds nothing
-		// to the conversion and is exactly the data class we are
-		// trying not to forward.
-		$html = preg_replace(
-			'/(<textarea\b[^>]*>).*?(<\/textarea>)/is',
-			'$1$2',
-			$html
-		);
+		if ( ! in_array( $tag, self::AI_ALLOWED_TAGS, true ) ) {
+			return $inner;
+		}
 
-		return is_string( $html ) ? $html : '';
+		$attributes = '';
+		foreach ( self::AI_ALLOWED_ATTRIBUTES as $name ) {
+			if ( $node->hasAttribute( $name ) ) {
+				$value       = $node->getAttribute( $name );
+				$attributes .= '' === $value ? ' ' . $name : sprintf( ' %s="%s"', $name, htmlspecialchars( $value, ENT_COMPAT | ENT_SUBSTITUTE, 'UTF-8' ) );
+			}
+		}
+
+		if ( 'input' === $tag ) {
+			return '<input' . $attributes . '>';
+		}
+
+		return '<' . $tag . $attributes . '>' . $inner . '</' . $tag . '>';
+	}
+
+	/**
+	 * Parse an HTML fragment inside a wrapper `<div>` and return that wrapper.
+	 *
+	 * Shared by the preservation and AI paths so both load untrusted
+	 * markup with the same libxml hardening: no network access, no
+	 * default DTD, and parse warnings suppressed without `@`.
+	 *
+	 * @since 2.14.7
+	 * @param mixed  $html    Fragment to parse; non-strings and '' yield null.
+	 * @param string $root_id Id given to the wrapper element.
+	 * @return \DOMElement|null
+	 */
+	protected function load_html_root( $html, $root_id ) {
+		if ( ! is_string( $html ) || '' === $html ) {
+			return null;
+		}
+
+		$dom      = new \DOMDocument();
+		$previous = libxml_use_internal_errors( true );
+		$loaded   = $dom->loadHTML(
+			'<?xml encoding="UTF-8"><div id="' . esc_attr( $root_id ) . '">' . $html . '</div>',
+			LIBXML_NOERROR | LIBXML_NOWARNING | LIBXML_NONET | LIBXML_HTML_NODEFDTD
+		);
+		libxml_clear_errors();
+		libxml_use_internal_errors( $previous );
+		if ( ! $loaded ) {
+			return null;
+		}
+
+		$root = $dom->getElementById( $root_id );
+		return $root instanceof \DOMElement ? $root : null;
 	}
 
 	/**
