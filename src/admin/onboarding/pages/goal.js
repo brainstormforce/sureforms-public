@@ -17,6 +17,7 @@ import { useOnboardingNavigation } from '../hooks';
 import { useOnboardingState } from '../onboarding-state';
 import { Divider, Header, Intro } from '../components';
 import NavigationButtons from '../components/navigation-buttons';
+import UsageOptin, { saveUsageOptin } from '../components/usage-optin';
 import { getAvailableGoals } from './next-step';
 import { loadTemplates, prefetchGoal } from './ready';
 
@@ -50,7 +51,7 @@ const Goal = () => {
 		: '';
 
 	// Import opens the setup when there is something to bring over, and has
-	// the introduction then.
+	// the introduction and the usage tracking checkbox then.
 	const cameFromImport =
 		onboardingState.analytics.stepsViewed.includes( 'import-forms' );
 
@@ -91,6 +92,9 @@ const Goal = () => {
 
 	const handleContinue = () => {
 		actions.unmarkStepSkipped( 'goal' );
+		if ( ! cameFromImport ) {
+			saveUsageOptin( onboardingState.usageOptin );
+		}
 		if ( 'other' === selected ) {
 			toAllTemplates( 'other' );
 			return;
@@ -157,6 +161,8 @@ const Goal = () => {
 			</div>
 
 			<Divider />
+
+			{ ! cameFromImport && <UsageOptin disabled={ leaving } /> }
 
 			<NavigationButtons
 				containerProps={ { justify: 'end' } }

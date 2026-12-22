@@ -23,6 +23,7 @@ import { useState, useMemo, useEffect, useRef } from '@wordpress/element';
 import { CheckCircle2 } from 'lucide-react';
 import { Divider, Header, Intro } from '../components';
 import NavigationButtons from '../components/navigation-buttons';
+import UsageOptin, { saveUsageOptin } from '../components/usage-optin';
 import SourceMigrationCard from '../components/source-migration-card';
 import { useOnboardingState } from '../onboarding-state';
 import { useOnboardingNavigation } from '../hooks';
@@ -136,6 +137,7 @@ const ImportForms = () => {
 		}
 		setStatus( 'importing' );
 		setErrorMsg( '' );
+		saveUsageOptin( onboardingState.usageOptin );
 		try {
 			// `form_ids: []` is the migrator's "import all from this source"
 			// signal — Base_Migrator iterates every form when the array is
@@ -180,6 +182,7 @@ const ImportForms = () => {
 
 	const handleSkip = () => {
 		actions.markStepSkipped( 'importForms' );
+		saveUsageOptin( onboardingState.usageOptin );
 		navigateToNextRoute();
 	};
 
@@ -373,6 +376,8 @@ const ImportForms = () => {
 			) }
 
 			<Divider />
+
+			<UsageOptin disabled={ status === 'importing' } />
 
 			<NavigationButtons
 				containerProps={ { justify: 'end' } }

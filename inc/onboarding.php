@@ -9,6 +9,7 @@
 
 namespace SRFM\Inc;
 
+use SRFM\Inc\Global_Settings\Global_Settings;
 use SRFM\Inc\Traits\Get_Instance;
 use WP_Error;
 use WP_REST_Request;
@@ -133,7 +134,7 @@ class Onboarding {
 				return is_user_logged_in();
 			},
 		];
-		$endpoints['onboarding/step'] = [
+		$endpoints['onboarding/step']        = [
 			'methods'             => 'POST',
 			'callback'            => [ $this, 'rest_record_step' ],
 			'permission_callback' => [ Helper::class, 'get_items_permissions_check' ],
@@ -149,7 +150,55 @@ class Onboarding {
 				],
 			],
 		];
+		$endpoints['onboarding/usage-optin'] = [
+			'methods'             => 'POST',
+			'callback'            => [ $this, 'rest_save_usage_optin' ],
+			'permission_callback' => [ Helper::class, 'get_items_permissions_check' ],
+			'args'                => [
+				'enabled' => [
+					'required' => true,
+					'type'     => 'boolean',
+				],
+			],
+		];
 		return $endpoints;
+	}
+
+	/**
+	 * Whether the usage tracking checkbox starts ticked: yes on a site that
+	 * never chose or already shares usage, no on one that turned it off.
+	 *
+	 * @since x.x.x
+	 *
+	 * @return bool
+	 */
+	public static function is_usage_optin_preselected() {
+		return in_array( get_option( 'sureforms_usage_optin', false ), [ false, 'yes' ], true );
+	}
+
+	/**
+	 * REST callback - save the usage tracking choice made in the setup. The
+	 * same setting as Settings > General > "Help shape the future of SureForms".
+	 *
+	 * @since x.x.x
+	 *
+	 * @param WP_REST_Request $request REST request.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public function rest_save_usage_optin( $request ) {
+		$nonce = $request->get_header( 'X-WP-Nonce' );
+		if ( ! is_string( $nonce ) || ! wp_verify_nonce( $nonce, 'wp_rest' ) ) {
+			return new WP_Error(
+				'srfm_invalid_nonce',
+				__( 'Invalid or missing security token.', 'sureforms' ),
+				[ 'status' => 403 ]
+			);
+		}
+
+		// Anything but a real true turns tracking off.
+		Global_Settings::update_bsf_analytics( true === $request->get_param( 'enabled' ) );
+
+		return new WP_REST_Response( [ 'success' => true ], 200 );
 	}
 
 	/**
