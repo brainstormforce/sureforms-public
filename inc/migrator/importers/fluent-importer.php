@@ -1641,7 +1641,7 @@ class Fluent_Importer extends Base_Migrator {
 				// srfm/html block runs do_shortcode(). Brackets are encoded
 				// (as Pro's encode_shortcode_brackets() does) so a shortcode
 				// typed here still shows as text and never executes.
-				$args['content'] = str_replace( [ '[', ']' ], [ '&#91;', '&#93;' ], self::s( $settings['html_codes'] ?? '' ) );
+				$args['content'] = str_replace( [ '[', ']' ], [ '&#091;', '&#093;' ], self::s( $settings['html_codes'] ?? '' ) );
 				break;
 		}
 
