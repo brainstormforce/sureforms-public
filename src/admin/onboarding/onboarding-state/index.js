@@ -48,8 +48,8 @@ const initialState = {
 	// render the picker.
 	migrationSources: [],
 	migrationDetectionLoaded: false,
-	// The usage tracking checkbox on the first screen. Kept here so the
-	// choice survives going on and coming back.
+	// The usage tracking checkbox on the second screen. Kept here so the
+	// choice survives going back to Goal.
 	usageOptin: !! srfm_admin?.onboarding_usage_optin,
 	// Analytics data
 	analytics: {

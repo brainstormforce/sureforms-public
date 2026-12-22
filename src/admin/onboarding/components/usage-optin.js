@@ -20,9 +20,10 @@ export const saveUsageOptin = ( enabled ) =>
 	} ).catch( () => {} );
 
 /**
- * The usage tracking checkbox at the bottom of the first setup screen.
- * Unticking it is saved straight away, so it holds however the owner leaves.
- * A tick only counts once they continue: that screen's buttons save it then.
+ * The usage tracking checkbox at the bottom of the second setup screen: the
+ * templates, or the import result. Unticking it is saved straight away, so it
+ * holds however the owner leaves. A tick only counts once they finish from
+ * that screen, which saves it then.
  *
  * @since x.x.x
  * @param {Object}  props
@@ -50,7 +51,7 @@ const UsageOptin = ( { disabled } ) => {
 					<span className="text-xs font-normal text-text-secondary">
 						{ createInterpolateElement(
 							__(
-								'Help us improve SureForms by sharing how you use the plugin. <a>Privacy Policy</a>.',
+								'Stay in the loop and help shape SureForms! Get feature updates, and help us in betterment of SureForms by sharing how you use the plugin. <a>Privacy Policy</a>.',
 								'sureforms'
 							),
 							{

@@ -1,7 +1,7 @@
 /* eslint-env jest */
 /**
  * The usage tracking checkbox: it follows the site's saved choice, an untick
- * is saved at once, a tick waits for the owner to continue, and a failed save never
+ * is saved at once, a tick waits for the owner to finish, and a failed save never
  * throws into the setup.
  */
 jest.mock(
@@ -69,7 +69,7 @@ describe( 'usage tracking checkbox', () => {
 		expect( view.box.checked ).toBe( false );
 	} );
 
-	it( 'saves an untick at once, and leaves a tick for the continue button', () => {
+	it( 'saves an untick at once, and leaves a tick for the finish', () => {
 		view = mount( true );
 		act( () => view.box.click() );
 		expect( view.box.checked ).toBe( false );

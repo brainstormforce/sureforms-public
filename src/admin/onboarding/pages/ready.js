@@ -21,6 +21,7 @@ import { useOnboardingNavigation } from '../hooks';
 import { useOnboardingState } from '../onboarding-state';
 import { Divider, Header } from '../components';
 import NavigationButtons from '../components/navigation-buttons';
+import UsageOptin, { saveUsageOptin } from '../components/usage-optin';
 import finishSetup from '../finish-setup';
 import { getAvailableGoals } from './next-step';
 
@@ -288,10 +289,14 @@ const Ready = () => {
 	}
 
 	const close = ( extra ) =>
-		finishSetup( onboardingState.analytics, {
-			goal: goal.id,
-			...extra,
-		} ).catch( () => {} );
+		saveUsageOptin( onboardingState.usageOptin )
+			.then( () =>
+				finishSetup( onboardingState.analytics, {
+					goal: goal.id,
+					...extra,
+				} )
+			)
+			.catch( () => {} );
 
 	// Create the form, from the card or from the preview with the style and
 	// messages chosen there, then open it in the editor.
@@ -551,6 +556,8 @@ const Ready = () => {
 			) }
 
 			<Divider />
+
+			<UsageOptin disabled={ !! leaving } />
 
 			<NavigationButtons
 				backProps={ { onClick: navigateToPreviousRoute } }

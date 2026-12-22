@@ -17,7 +17,6 @@ import { useOnboardingNavigation } from '../hooks';
 import { useOnboardingState } from '../onboarding-state';
 import { Divider, Header, Intro } from '../components';
 import NavigationButtons from '../components/navigation-buttons';
-import UsageOptin, { saveUsageOptin } from '../components/usage-optin';
 import { getAvailableGoals } from './next-step';
 import { loadTemplates, prefetchGoal } from './ready';
 
@@ -35,7 +34,8 @@ const GOAL_ICONS = {
  * Guided setup: what the owner wants to build. The answer picks the
  * templates and the AI request on the Ready step and is reported as `goal`.
  * "Browse all templates" closes the setup on the template library with no
- * category picked, where AI and a blank form are on offer too.
+ * category picked, where AI and a blank form are on offer too. It ends the
+ * setup before the usage tracking checkbox is shown, so it turns nothing on.
  *
  * @since 2.14.5
  */
@@ -51,7 +51,7 @@ const Goal = () => {
 		: '';
 
 	// Import opens the setup when there is something to bring over, and has
-	// the introduction and the usage tracking checkbox then.
+	// the introduction then.
 	const cameFromImport =
 		onboardingState.analytics.stepsViewed.includes( 'import-forms' );
 
@@ -92,9 +92,6 @@ const Goal = () => {
 
 	const handleContinue = () => {
 		actions.unmarkStepSkipped( 'goal' );
-		if ( ! cameFromImport ) {
-			saveUsageOptin( onboardingState.usageOptin );
-		}
 		if ( 'other' === selected ) {
 			toAllTemplates( 'other' );
 			return;
@@ -161,8 +158,6 @@ const Goal = () => {
 			</div>
 
 			<Divider />
-
-			{ ! cameFromImport && <UsageOptin disabled={ leaving } /> }
 
 			<NavigationButtons
 				containerProps={ { justify: 'end' } }

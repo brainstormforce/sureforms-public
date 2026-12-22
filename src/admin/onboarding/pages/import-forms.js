@@ -137,7 +137,6 @@ const ImportForms = () => {
 		}
 		setStatus( 'importing' );
 		setErrorMsg( '' );
-		saveUsageOptin( onboardingState.usageOptin );
 		try {
 			// `form_ids: []` is the migrator's "import all from this source"
 			// signal — Base_Migrator iterates every form when the array is
@@ -182,7 +181,6 @@ const ImportForms = () => {
 
 	const handleSkip = () => {
 		actions.markStepSkipped( 'importForms' );
-		saveUsageOptin( onboardingState.usageOptin );
 		navigateToNextRoute();
 	};
 
@@ -198,7 +196,10 @@ const ImportForms = () => {
 		setOpening( true );
 		const single =
 			1 === importedForms.length ? importedForms[ 0 ]?.edit_url : '';
-		finished.current.then( () => {
+		Promise.all( [
+			finished.current,
+			saveUsageOptin( onboardingState.usageOptin ),
+		] ).then( () => {
 			window.location.href =
 				single ||
 				`${ srfm_admin.site_url }/wp-admin/admin.php?page=sureforms_forms`;
@@ -309,6 +310,7 @@ const ImportForms = () => {
 					) }
 				</div>
 				<Divider />
+				<UsageOptin disabled={ opening } />
 				<NavigationButtons
 					continueProps={ {
 						onClick: openImportedForms,
@@ -376,8 +378,6 @@ const ImportForms = () => {
 			) }
 
 			<Divider />
-
-			<UsageOptin disabled={ status === 'importing' } />
 
 			<NavigationButtons
 				containerProps={ { justify: 'end' } }
