@@ -61,3 +61,7 @@ blob-report/*
 
 # Abilities audit artifacts
 .abilities-audit/
+
+# BMad: raw source material and party-mode memory may hold customer data
+/_bmad-output/raw/
+/_bmad-output/party-mode/
