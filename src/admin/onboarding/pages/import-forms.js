@@ -324,6 +324,8 @@ const ImportForms = () => {
 		<div className="space-y-4">
 			<Intro />
 			<Header
+				size="sm"
+				className="pt-2"
 				title={ __(
 					'Bring your existing forms with you',
 					'sureforms'

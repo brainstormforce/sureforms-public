@@ -102,6 +102,8 @@ const Goal = () => {
 		<div className="space-y-4">
 			{ ! cameFromImport && <Intro /> }
 			<Header
+				size={ cameFromImport ? 'lg' : 'sm' }
+				className={ cameFromImport ? '' : 'pt-2' }
 				title={ __(
 					'What kind of form do you want to create?',
 					'sureforms'
