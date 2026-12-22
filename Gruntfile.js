@@ -114,6 +114,10 @@ module.exports = function ( grunt ) {
 
 					// Dotfiles and directories
 					'!.claude/**',
+					'!.agents/**',
+					'!_bmad/**',
+					'!_bmad-output/**',
+					'!skills-lock.json',
 					'!.abilities-audit/**',
 					'!.git/**',
 					'!.github/**',

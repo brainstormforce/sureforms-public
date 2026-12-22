@@ -4,6 +4,10 @@
 .distignore
 .editorconfig
 .claude
+.agents
+_bmad
+_bmad-output
+skills-lock.json
 .abilities-audit
 .github
 .wordpress-org
