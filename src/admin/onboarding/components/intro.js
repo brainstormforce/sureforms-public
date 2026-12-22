@@ -14,7 +14,14 @@ const Intro = () => (
 		<Header
 			tag="h2"
 			align="center"
-			title={ __( 'Welcome to SureForms', 'sureforms' ) }
+			title={
+				<>
+					{ __( 'Welcome to SureForms', 'sureforms' ) }{ ' ' }
+					<span className="srfm-onboarding-wave" aria-hidden="true">
+						👋
+					</span>
+				</>
+			}
 			description={ __(
 				'Create a form in about 2 minutes. No coding required, and it works with any theme.',
 				'sureforms'

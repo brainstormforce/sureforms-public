@@ -5,7 +5,7 @@ import { cn } from '@Utils/Helpers';
  * Step title + description.
  *
  * @param {Object}          props
- * @param {string}          props.title       Heading text.
+ * @param {string|Node}     props.title       Heading text.
  * @param {string|Node}     props.description Supporting copy.
  * @param {'h2'|'h3'}       props.tag         h2 renders 30/38 semibold, h3 (default) renders 24/32 semibold.
  * @param {'left'|'center'} props.align       Text alignment.
