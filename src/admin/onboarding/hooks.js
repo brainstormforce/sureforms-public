@@ -69,25 +69,19 @@ export const useOnboardingNavigation = () => {
 				return false;
 			}
 
-			// Hide the migration step only AFTER the source probe has
-			// resolved AND no source has anything left to import. We use
-			// `pending_count` (form_count - imported_count) rather than
-			// `form_count` so a site whose forms have all been migrated on
-			// a previous run doesn't see a re-import prompt — that scenario
-			// is what the "All forms already imported" caption on the
-			// Settings → Migration tab handles instead.
+			// The migration step shows only once the source probe has found
+			// forms still to import. We use `pending_count` (form_count -
+			// imported_count) rather than `form_count` so a site whose forms
+			// have all been migrated on a previous run doesn't see a re-import
+			// prompt; the "All forms already imported" caption on the
+			// Settings → Migration tab handles that instead.
 			//
-			// While the probe is in-flight (`migrationDetectionLoaded === false`)
-			// we keep the step visible so that linear navigation past
-			// `premium-features` doesn't race past it into `cache-conflict`. The step
-			// itself renders a short loader and a clean "nothing to
-			// import" hint if the probe ultimately finds nothing.
+			// It is the first step when it shows, so the setup waits for the
+			// probe before it opens one (isStepReady()).
 			if ( route.url === '/onboarding/import-forms' ) {
-				const detectionLoaded =
-					onboardingState?.migrationDetectionLoaded;
-				if ( detectionLoaded ) {
-					const sources = onboardingState?.migrationSources || [];
-					const hasPending = sources.some( ( s ) => {
+				return (
+					!! onboardingState?.migrationDetectionLoaded &&
+					( onboardingState?.migrationSources || [] ).some( ( s ) => {
 						if ( ! s?.installed ) {
 							return false;
 						}
@@ -97,16 +91,25 @@ export const useOnboardingNavigation = () => {
 									Number( s?.imported_count ?? 0 )
 						);
 						return pending > 0;
-					} );
-					if ( ! hasPending ) {
-						return false;
-					}
-				}
+					} )
+				);
 			}
 
 			return true;
 		} );
 	};
+
+	/**
+	 * Whether the current URL is a step of this setup. False on the bare
+	 * /onboarding entry, on the URL of a step that is not part of this run,
+	 * and on Import until the source probe has answered. The layout shows a
+	 * loader and records nothing until this is true.
+	 *
+	 * @since x.x.x
+	 * @return {boolean} True when the step on screen is a real one.
+	 */
+	const isStepReady = () =>
+		getVisibleRoutes().some( ( route ) => route.url === currentRoute );
 
 	const getCurrentRouteIndex = ( routePath, routes ) => {
 		return routes.findIndex( ( route ) => route.url === routePath );
@@ -120,7 +123,7 @@ export const useOnboardingNavigation = () => {
 		);
 
 		if ( allRouteIndex === -1 ) {
-			return visibleRoutes[ 0 ]?.url || '/onboarding/welcome';
+			return visibleRoutes[ 0 ]?.url || '/onboarding/goal';
 		}
 
 		const step = direction === 'next' ? 1 : -1;
@@ -142,7 +145,7 @@ export const useOnboardingNavigation = () => {
 				? visibleRoutes[ visibleRoutes.length - 1 ]
 				: visibleRoutes[ 0 ];
 
-		return fallbackRoute?.url || '/onboarding/welcome';
+		return fallbackRoute?.url || '/onboarding/goal';
 	};
 
 	const getNextRoute = ( currentPath ) => {
@@ -153,7 +156,7 @@ export const useOnboardingNavigation = () => {
 			return (
 				visibleRoutes[ currentIndex + 1 ]?.url ||
 				visibleRoutes[ currentIndex ]?.url ||
-				'/onboarding/welcome'
+				'/onboarding/goal'
 			);
 		}
 
@@ -168,7 +171,7 @@ export const useOnboardingNavigation = () => {
 			return (
 				visibleRoutes[ currentIndex - 1 ]?.url ||
 				visibleRoutes[ currentIndex ]?.url ||
-				'/onboarding/welcome'
+				'/onboarding/goal'
 			);
 		}
 
@@ -196,7 +199,7 @@ export const useOnboardingNavigation = () => {
 			return 1;
 		}
 
-		// Routes carry their own number: Welcome is 0, Import and Goal share 1.
+		// Routes carry their own number: Import and Goal share 1.
 		return visibleRoutes[ currentIndex ]?.step ?? currentIndex + 1;
 	};
 
@@ -246,6 +249,15 @@ export const useOnboardingNavigation = () => {
 			visibleRoutes
 		);
 
+		// Not a step of this setup: wait for the source probe, which decides
+		// whether Import or Goal comes first.
+		if (
+			currentVisibleIndex === -1 &&
+			! onboardingState?.migrationDetectionLoaded
+		) {
+			return '';
+		}
+
 		// If hidden route is accessed directly, move to the nearest valid next route.
 		if ( currentVisibleIndex === -1 ) {
 			return getAdjacentVisibleRoute( currentRoute, 'next' );
@@ -290,6 +302,7 @@ export const useOnboardingNavigation = () => {
 
 	return {
 		getVisibleRoutes,
+		isStepReady,
 		getNextRoute,
 		getPreviousRoute,
 		navigateToNextRoute,

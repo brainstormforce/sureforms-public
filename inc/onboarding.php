@@ -48,7 +48,9 @@ class Onboarding {
 
 	/**
 	 * Step slugs the progress endpoint accepts. Anything else is dropped so
-	 * the option can only ever hold known values.
+	 * the option can only ever hold known values. Slugs of steps that are no
+	 * longer shown ('start', 'welcome') stay, so progress saved by an earlier
+	 * version is still reported.
 	 *
 	 * @since 2.14.5
 	 */

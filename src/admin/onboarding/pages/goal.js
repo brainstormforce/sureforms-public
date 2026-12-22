@@ -15,7 +15,7 @@ import { reloadAddNewForm, setStartChoice } from '@Utils/form-start';
 import finishSetup from '../finish-setup';
 import { useOnboardingNavigation } from '../hooks';
 import { useOnboardingState } from '../onboarding-state';
-import { Divider, Header } from '../components';
+import { Divider, Header, Intro } from '../components';
 import NavigationButtons from '../components/navigation-buttons';
 import { getAvailableGoals } from './next-step';
 import { loadTemplates, prefetchGoal } from './ready';
@@ -48,6 +48,11 @@ const Goal = () => {
 	)
 		? onboardingState.analytics.goal
 		: '';
+
+	// Import opens the setup when there is something to bring over, and has
+	// the introduction then.
+	const cameFromImport =
+		onboardingState.analytics.stepsViewed.includes( 'import-forms' );
 
 	const [ leaving, setLeaving ] = useState( false );
 
@@ -95,6 +100,7 @@ const Goal = () => {
 
 	return (
 		<div className="space-y-4">
+			{ ! cameFromImport && <Intro /> }
 			<Header
 				title={ __(
 					'What kind of form do you want to create?',
