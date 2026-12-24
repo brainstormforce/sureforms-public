@@ -7,6 +7,8 @@ import {
 	Button,
 	Text,
 	DropdownMenu,
+	Container,
+	Loader,
 } from '@bsf/force-ui';
 import { XIcon } from 'lucide-react';
 import { useOnboardingNavigation } from './hooks';
@@ -59,6 +61,9 @@ export const isSetupAlreadyDone = ( admin ) =>
 	! admin?.onboarding_resume &&
 	! admin?.onboarding_exited_early;
 
+// How long the first screen waits for the migration probe, in ms.
+const PROBE_TIMEOUT = 5000;
+
 /**
  * Save the step on the server. Fire and forget: a failed save must never get
  * in the way of setup.
@@ -83,8 +88,6 @@ export const NavBar = () => {
 
 	const currentStep = getCurrentStepNumber();
 	const isMultiStep = getVisibleRoutes().length > 1;
-	// Welcome is step 0: the bar starts once there is a task to track.
-	const showProgress = isMultiStep && currentStep > 0;
 
 	// Function to handle exit with proper state updates. exitReason is the
 	// answer picked in the Exit menu, or null for "Exit without answering";
@@ -155,7 +158,7 @@ export const NavBar = () => {
 				<Topbar.Item>{ ICONS.logo }</Topbar.Item>
 			</Topbar.Left>
 			<Topbar.Middle align="center">
-				{ showProgress && (
+				{ isMultiStep && (
 					<Topbar.Item className="md:block hidden">
 						<ProgressSteps
 							completedVariant="number"
@@ -293,6 +296,8 @@ const NavigationGuard = () => {
 const OnboardingContent = () => {
 	const location = useLocation();
 	const [ onboardingState, actions ] = useOnboardingState();
+	const { isStepReady } = useOnboardingNavigation();
+	const stepReady = isStepReady();
 
 	// Add body class for onboarding-specific styles
 	useEffect( () => {
@@ -306,9 +311,14 @@ const OnboardingContent = () => {
 	// Probe the migration sources REST endpoint once on boot so the
 	// /onboarding/import-forms step can decide whether to render. We
 	// fail-closed on errors (the step stays hidden; users still reach it
-	// via Settings → Migration).
+	// via Settings → Migration). The first screen waits for the answer, so a
+	// probe that hangs counts as "nothing to import" after PROBE_TIMEOUT.
 	useEffect( () => {
 		let cancelled = false;
+		const timer = setTimeout( () => {
+			cancelled = true;
+			actions.setMigrationSources( [] );
+		}, PROBE_TIMEOUT );
 		listSources()
 			.then( ( res ) => {
 				if ( cancelled ) {
@@ -317,16 +327,19 @@ const OnboardingContent = () => {
 				const sources = Array.isArray( res?.sources )
 					? res.sources
 					: [];
+				clearTimeout( timer );
 				actions.setMigrationSources( sources );
 			} )
 			.catch( () => {
 				if ( cancelled ) {
 					return;
 				}
+				clearTimeout( timer );
 				actions.setMigrationSources( [] );
 			} );
 		return () => {
 			cancelled = true;
+			clearTimeout( timer );
 		};
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [] );
@@ -338,14 +351,18 @@ const OnboardingContent = () => {
 	// stopped when they close the tab instead (onboarding_abandoned).
 	// The goal goes with it, and again whenever it changes, so an owner who
 	// picks one and leaves is still reported with it.
+	// Only a step that is on screen counts: not the entry URL, and not Import
+	// before the probe says there is something to import.
 	const goal = onboardingState.analytics?.goal || '';
 	useEffect( () => {
-		const step =
-			location.pathname.replace( /^\/onboarding\/?/, '' ) || 'welcome';
+		if ( ! stepReady ) {
+			return;
+		}
+		const step = location.pathname.replace( /^\/onboarding\/?/, '' );
 		actions.markStepViewed( step );
 		recordStep( step, goal );
 		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [ location.pathname, goal ] );
+	}, [ location.pathname, goal, stepReady ] );
 
 	// Clear when on the done page
 	useEffect( () => {
@@ -361,7 +378,13 @@ const OnboardingContent = () => {
 			{ /* Content */ }
 			<div className="p-7 w-full h-full [@media(max-height:820px)]:py-3">
 				<div className="w-full h-full max-w-2xl border-0.5 border-solid border-border-subtle bg-background-primary shadow-sm rounded-xl mx-auto p-6">
-					<Outlet />
+					{ stepReady ? (
+						<Outlet />
+					) : (
+						<Container justify="center" className="py-10">
+							<Loader variant="secondary" />
+						</Container>
+					) }
 				</div>
 			</div>
 		</div>
