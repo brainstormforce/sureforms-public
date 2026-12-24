@@ -51,3 +51,13 @@ build/**            -diff
 
 # Exclude from releases
 /internal-docs/ export-ignore
+
+# AI agent tooling (Claude Code, BMad Method): shared in git, never shipped.
+# Keep in step with .distignore and the Gruntfile copy exclusions.
+/.claude/ export-ignore
+/.agents/ export-ignore
+/_bmad/ export-ignore
+/_bmad-output/ export-ignore
+/skills-lock.json export-ignore
+/CLAUDE.md export-ignore
+/AGENTS.md export-ignore
