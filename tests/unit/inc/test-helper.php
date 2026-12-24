@@ -2257,6 +2257,31 @@ class Test_Helper extends TestCase {
     }
 
     /**
+     * Keys count, and a value counts as text whatever its key says.
+     */
+    public function test_is_request_too_costly() {
+        $costly = str_repeat( '%0', 20000 );
+        $this->assertTrue( Helper::is_request_too_costly( [ 'a' => $costly ] ) );
+        $this->assertTrue( Helper::is_request_too_costly( [ $costly => 'a' ] ) );
+        $this->assertTrue( Helper::is_request_too_costly( [ 'srfm-textarea-x-lbl-y' => $costly ] ) );
+        $this->assertFalse( Helper::is_request_too_costly( [ 'token' => 'abc', 'description' => str_repeat( 'Save 20% & more. ', 5000 ) ] ) );
+        $this->assertFalse( Helper::is_request_too_costly( 'not an array' ) );
+    }
+
+    /**
+     * The limit can be filtered, and an unusable value keeps the default.
+     */
+    public function test_get_max_sanitize_cost() {
+        $this->assertSame( Helper::MAX_SANITIZE_COST, Helper::get_max_sanitize_cost() );
+        foreach ( [ [ 5, 5 ], [ '7', 7 ], [ 'x', Helper::MAX_SANITIZE_COST ], [ [], Helper::MAX_SANITIZE_COST ] ] as [ $value, $expected ] ) {
+            $callback = static fn() => $value;
+            add_filter( 'srfm_max_sanitize_cost', $callback );
+            $this->assertSame( $expected, Helper::get_max_sanitize_cost() );
+            remove_filter( 'srfm_max_sanitize_cost', $callback );
+        }
+    }
+
+    /**
      * Cases for test_get_css_url_value().
      *
      * @return array<string, array{0: mixed, 1: string}>
