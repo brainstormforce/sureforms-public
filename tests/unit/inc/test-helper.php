@@ -856,6 +856,78 @@ class Test_Helper extends TestCase {
     }
 
     /**
+     * Script and style elements go with their content; everything else stays byte for byte.
+     *
+     * @dataProvider data_strip_script_style_elements
+     *
+     * @param mixed  $input    Input.
+     * @param string $expected Expected output.
+     */
+    public function test_strip_script_style_elements( $input, $expected ) {
+        $output = Helper::strip_script_style_elements( $input );
+
+        $this->assertSame( $expected, $output );
+        // Pro strips before calling sanitize_textarea() and relies on nothing being left to remove.
+        $this->assertSame( $output, Helper::strip_script_style_elements( $output ) );
+    }
+
+    /**
+     * Data for test_strip_script_style_elements().
+     *
+     * @return array<string,array{0:mixed,1:string}>
+     */
+    public function data_strip_script_style_elements() {
+        $rich = '<h1><span style="color: rgb(230, 0, 0);">T</span></h1><ol><li data-list="bullet">a &gt; b</li></ol><p><a href="https://example.com/?a=1&amp;b=2">é 日本</a><br></p>';
+
+        return [
+            'rich text'                       => [ $rich, $rich ],
+            'rich text around an element'     => [ $rich . '<style>p{color:red}</style>' . $rich, $rich . $rich ],
+            'attributes, case and newlines'   => [ "a<ScRiPt type=\"x\">\n1 > 0\n</sCrIpT>b", 'ab' ],
+            'several elements'                => [ 'a<script>1</script>b<style>2</style>c<script>3</script>d', 'abcd' ],
+            'ends at the first end tag'       => [ '<script>1</script>b</script>', 'b</script>' ],
+            'other element name inside'       => [ 'a<style>1<script>2</style>b</script>c', 'ab</script>c' ],
+            'unclosed start tag keeps text'   => [ 'How do I add <script src="x"> to my page?', 'How do I add <script src="x"> to my page?' ],
+            'unclosed before a closed one'    => [ 'a <style> b <script>1</script> c', 'a <style> b  c' ],
+            'start tag without >'             => [ 'a <script b</script>c', 'a <script b</script>c' ],
+            'end tag only'                    => [ 'a</style>b', 'a</style>b' ],
+            'start tag joined by a removal'   => [ 'a<scrip<script>1</script>t>2</script>b', 'ab' ],
+            'end tag joined by a removal'     => [ 'a<script>1</scr<style>2</style>ipt>b', 'ab' ],
+            'start tag reopened by a removal' => [ 'a<style <script>1</script>>2</style>b', 'ab' ],
+            'empty string'                    => [ '', '' ],
+            'null'                            => [ null, '' ],
+            'array'                           => [ [ '<script>1</script>' ], '' ],
+        ];
+    }
+
+    /**
+     * The cost of sanitize_textarea() stays proportional to the length of the value.
+     *
+     * Each value takes well under a second; the limit only leaves room for a slow CI runner.
+     *
+     * @dataProvider data_sanitize_textarea_long_values
+     *
+     * @param string $value Value.
+     */
+    public function test_sanitize_textarea_handles_long_markup_quickly( $value ) {
+        $start = microtime( true );
+        Helper::sanitize_textarea( $value );
+
+        $this->assertLessThan( 3, microtime( true ) - $start );
+    }
+
+    /**
+     * Data for test_sanitize_textarea_handles_long_markup_quickly().
+     *
+     * @return array<string,array{0:string}>
+     */
+    public function data_sanitize_textarea_long_values() {
+        return [
+            'nested elements'     => [ str_repeat( '<style', 1700 ) . str_repeat( '<scrip', 600 ) . str_repeat( 't></script>', 600 ) ],
+            'unclosed start tags' => [ str_repeat( '<style>', 45000 ) . '</script>' ],
+        ];
+    }
+
+    /**
      * Test the esc_textarea method with various inputs.
      */
     public function test_esc_textarea() {

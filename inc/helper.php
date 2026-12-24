@@ -1741,13 +1741,7 @@ class Helper {
 	 * @return string Sanitized content.
 	 */
 	public static function sanitize_textarea( $content ) {
-		$count   = 1;
-		$content = convert_invalid_entities( $content );
-
-		// Remove the 'script' and 'style' tags recursively from the content.
-		while ( $count ) {
-			$content = preg_replace( '@<(script|style)[^>]*?>.*?</\\1>@si', '', self::get_string_value( $content ), - 1, $count );
-		}
+		$content = self::strip_script_style_elements( convert_invalid_entities( $content ) );
 
 		// Disable the safe style attribute parsing for the textarea block.
 		add_filter( 'safe_style_css', [ self::class, 'disable_style_attr_parsing' ], 10, 1 );
@@ -1758,6 +1752,78 @@ class Helper {
 
 		// Ensure all tags are balanced.
 		return force_balance_tags( $content );
+	}
+
+	/**
+	 * Remove script and style elements, with their content, from a string.
+	 *
+	 * An element runs from the first start tag of its name to the first end tag after it. The
+	 * output never holds a complete element, including one whose tags only came together when
+	 * another was removed, so running it twice changes nothing. A start tag without an end tag
+	 * is kept, with the text after it, for kses to handle.
+	 *
+	 * The string is read once and compacted in place, so the cost is proportional to its length.
+	 *
+	 * @param mixed $content Content. Non-string values give what get_string_value() gives.
+	 * @since 2.14.8
+	 * @return string
+	 */
+	public static function strip_script_style_elements( $content ) {
+		$content = self::get_string_value( $content );
+
+		if ( false === stripos( $content, '</script>' ) && false === stripos( $content, '</style>' ) ) {
+			return $content;
+		}
+
+		$length = strlen( $content );
+		$kept   = 0; // Length of the output, which is built at the start of $content.
+		$starts = []; // Per name, offset of the first start tag in the output.
+		$closed = []; // Per name, offset of the first `>` after that start tag.
+
+		for ( $i = 0; $i < $length; $i++ ) {
+			$char             = $content[ $i ];
+			$content[ $kept ] = $char;
+			$kept++;
+
+			if ( 't' !== $char && 'T' !== $char && 'e' !== $char && 'E' !== $char && '>' !== $char ) {
+				continue;
+			}
+
+			foreach ( [ 'script', 'style' ] as $name ) {
+				$size = strlen( $name );
+
+				if ( '>' !== $char ) {
+					if ( ! isset( $starts[ $name ] ) && $kept > $size && 0 === substr_compare( $content, '<' . $name, $kept - $size - 1, $size + 1, true ) ) {
+						$starts[ $name ] = $kept - $size - 1;
+					}
+					continue;
+				}
+
+				if ( ! isset( $starts[ $name ] ) ) {
+					continue;
+				}
+
+				if ( ! isset( $closed[ $name ] ) ) {
+					$closed[ $name ] = $kept - 1;
+					continue;
+				}
+
+				if ( 0 !== substr_compare( $content, '</' . $name . '>', $kept - $size - 3, $size + 3, true ) ) {
+					continue;
+				}
+
+				// Drop the element, and every offset that pointed into it.
+				$kept   = $starts[ $name ];
+				$before = static function( $offset ) use ( $kept ) {
+					return $offset < $kept;
+				};
+				$starts = array_filter( $starts, $before );
+				$closed = array_filter( $closed, $before );
+				break;
+			}
+		}
+
+		return substr( $content, 0, $kept );
 	}
 
 	/**
