@@ -176,7 +176,7 @@ class Textarea_Markup extends Base {
 					data-required="<?php echo esc_attr( $this->data_require_attr ); ?>" aria-required="<?php echo esc_attr( $this->data_require_attr ); ?>" <?php echo $this->min_length_attr . $this->max_length_attr . $this->rows_attr . $this->placeholder_attr; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Attribute fragments built with esc_attr() in Base::set_properties() and the constructor. ?>
 					<?php echo $this->is_richtext ? 'data-is-richtext="true"' : ''; ?>
 					<?php echo $this->read_only ? 'readonly' : ''; ?>
-					><?php echo $this->is_richtext ? esc_textarea( $this->default ) : esc_html( $this->default ); // The editor parses a rich text default as HTML, so its character references must stay encoded. ?></textarea>
+					><?php echo $this->is_richtext ? esc_textarea( $this->default ) : esc_html( $this->default ); // The editor parses a rich text default as HTML, so character references stored in it must stay encoded. Smart tag values are filled in later; textarea.js sanitizes those. ?></textarea>
 				<?php if ( $this->is_richtext ) { ?>
 				<div class="quill-editor-container">
 					<div id="quill-<?php echo esc_attr( $random_id ); ?>"></div>

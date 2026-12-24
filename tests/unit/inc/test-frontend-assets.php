@@ -129,7 +129,7 @@ class Test_Frontend_Assets extends TestCase {
 		wp_deregister_script( 'srfm-textarea' );
 		wp_deregister_script( 'srfm-dompurify' );
 
-		( new Frontend_Assets() )->enqueue_srfm_script( 'srfm/textarea', [ 'isRichText' => true ] );
+		$this->frontend_assets->enqueue_srfm_script( 'srfm/textarea', [ 'isRichText' => true ] );
 
 		$this->assertContains( 'srfm-dompurify', wp_scripts()->registered['srfm-textarea']->deps );
 		$this->assertFileExists( str_replace( SRFM_URL, SRFM_DIR, wp_scripts()->registered['srfm-dompurify']->src ) );
