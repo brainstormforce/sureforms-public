@@ -402,7 +402,27 @@ class Form_Submit {
 	 */
 	public function handle_form_submission( $request ) {
 		$raw_form_data = $request->get_params();
-		$form_data     = Helper::sanitize_by_field_type( $raw_form_data );
+
+		/**
+		 * Filters the highest Helper::get_sanitize_cost() a submission may have.
+		 *
+		 * @param int $max_cost Highest cost. The default is one to two seconds of work.
+		 * @since x.x.x
+		 */
+		$max_cost = apply_filters( 'srfm_max_sanitize_cost', Helper::MAX_SANITIZE_COST );
+		$max_cost = is_numeric( $max_cost ) ? $max_cost : Helper::MAX_SANITIZE_COST;
+
+		// Checked before any sanitizing, for every submitted key, whether or not the form has the field.
+		if ( Helper::get_sanitize_cost( $raw_form_data ) > $max_cost ) {
+			wp_send_json_error(
+				[
+					'message'  => __( 'Your answers are too long or have too many special characters. Please shorten them and try again.', 'sureforms' ),
+					'position' => 'header',
+				]
+			);
+		}
+
+		$form_data = Helper::sanitize_by_field_type( $raw_form_data );
 
 		if ( empty( $form_data ) || ! is_array( $form_data ) ) {
 			wp_send_json_error( [ 'message' => __( 'Form data is not found.', 'sureforms' ) ] );

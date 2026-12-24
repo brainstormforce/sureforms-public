@@ -2343,6 +2343,35 @@ class Test_Helper extends TestCase {
         $this->assertEquals( 'john@example.com', $result['srfm-email-abc-lbl-test-email'] );
     }
 
+    public function test_get_sanitize_cost() {
+        $this->assertSame( 0, Helper::get_sanitize_cost( 'not an array' ) );
+        $this->assertSame( 0, Helper::get_sanitize_cost( [ 'a' => null, 'b' => 5, 'c' => true, 'd' => '' ] ) );
+        $this->assertSame( 0, Helper::get_sanitize_cost( [ 'a' => str_repeat( 'plain text ', 1000 ) ] ) );
+
+        // Text: a percent sign, script or style tag weighs twelve, any other tag an eighth.
+        $this->assertEquals( ( 12 + 1 / 8 ) * 6, Helper::get_sanitize_cost( [ 'any-key' => '<a%b&c' ] ) );
+        $this->assertEquals( ( 12 + 1 / 8 ) * 8, Helper::get_sanitize_cost( [ 'any-key' => '<SCRIPT>' ] ) );
+        // A percent sign in prose is free, and percent codes count up to the number of different ones.
+        $this->assertEquals( 0, Helper::get_sanitize_cost( [ 'any-key' => '5% off, 10%, 20%.' ] ) );
+        $this->assertEquals( 12 * 484 * 3000, Helper::get_sanitize_cost( [ 'any-key' => str_repeat( '%41', 1000 ) ] ) );
+        // Percent signs that only become codes when something after them is removed all count.
+        $this->assertEquals( 12 * 1000 * 3000, Helper::get_sanitize_cost( [ 'any-key' => str_repeat( '%4', 1000 ) . str_repeat( '1', 1000 ) ] ) );
+
+        // Textarea: tags and encoded tags, with base64 data counted at an eighth of its length.
+        $key = 'srfm-textarea-abc-lbl-x';
+        $this->assertEquals( 6, Helper::get_sanitize_cost( [ $key => '<a%b&c' ] ) );
+        $this->assertEquals( 2 * 12, Helper::get_sanitize_cost( [ $key => '&lt;&amp;lt;' ] ) );
+        $this->assertEquals( 7 + 800 / 8, Helper::get_sanitize_cost( [ $key => '<img "' . ';base64,' . str_repeat( 'A', 792 ) . '"' ] ) );
+        $this->assertEquals( 2000 ** 2, Helper::get_sanitize_cost( [ $key => 'a' . str_repeat( ' ', 2000 ) ] ) );
+        $this->assertEquals( 2000 ** 2, Helper::get_sanitize_cost( [ $key => 'a' . str_repeat( '\\', 2000 ) ] ) );
+        $this->assertEquals( 2000 + 2000 ** 2 / 20, Helper::get_sanitize_cost( [ $key => '<' . str_repeat( 'a', 1999 ) ] ) );
+        $this->assertEquals( 10 + 2000 * 3 * 10, Helper::get_sanitize_cost( [ $key => '<!-- \\\\\\ \\' ] ) );
+        $this->assertEquals( 3000 * 2, Helper::get_sanitize_cost( [ $key => 'wp:a "b"' ] ) );
+
+        // Values add up, at any depth and under numeric keys.
+        $this->assertEquals( 2 * ( 12 + 1 / 8 ) * 6, Helper::get_sanitize_cost( [ '<a%b&c', 'rows' => [ [ 'k' => '<a%b&c' ] ] ] ) );
+    }
+
     public function test_decode_block_attribute() {
         $this->assertEquals( '', Helper::decode_block_attribute( '' ) );
         $encoded = 'test\\u002d\\u002dvalue';

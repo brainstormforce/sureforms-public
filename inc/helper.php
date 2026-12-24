@@ -28,6 +28,13 @@ class Helper {
 	use Get_Instance;
 
 	/**
+	 * Highest get_sanitize_cost() a submission may have, one to two seconds of work.
+	 *
+	 * @since x.x.x
+	 */
+	public const MAX_SANITIZE_COST = 2000000000;
+
+	/**
 	 * Allowed HTML tags for SVG.
 	 *
 	 * @var array<string, array<string, bool>>
@@ -363,6 +370,35 @@ class Helper {
 		}
 
 		return $result;
+	}
+
+	/**
+	 * Estimate how much work sanitize_by_field_type() does for the given data.
+	 *
+	 * Long plain text and base64 data score near zero, whatever their size.
+	 *
+	 * @param mixed $form_data Submitted form data.
+	 * @since x.x.x
+	 * @return int|float Estimated cost, comparable with MAX_SANITIZE_COST.
+	 */
+	public static function get_sanitize_cost( $form_data ) {
+		$cost = 0;
+
+		if ( ! is_array( $form_data ) ) {
+			return $cost;
+		}
+
+		foreach ( $form_data as $field_key => $value ) {
+			if ( is_array( $value ) ) {
+				$cost += self::get_sanitize_cost( $value );
+			} elseif ( is_string( $value ) ) {
+				$cost += 'textarea' === self::get_field_type_from_key( (string) $field_key )
+					? self::get_textarea_sanitize_cost( $value )
+					: self::get_text_sanitize_cost( $value );
+			}
+		}
+
+		return $cost;
 	}
 
 	/**
@@ -3506,4 +3542,66 @@ class Helper {
 		return null;
 	}
 
+	/**
+	 * Estimate how much work the text, URL, email and number sanitizers do for a value.
+	 *
+	 * @param string $value Submitted value.
+	 * @since x.x.x
+	 * @return int|float
+	 */
+	private static function get_text_sanitize_cost( $value ) {
+		// The value is searched again for each different percent code. There are 484, counting upper and lower case.
+		$codes = (int) preg_match_all( '/%[a-f0-9]{2}/i', $value );
+
+		// And for each percent sign that can become a code once something after it is removed.
+		$loose = (int) preg_match_all( '/%(?![a-f0-9]{2}|[ .,;)]|\z)/i', $value );
+
+		// And for each script or style tag. Other tags are removed in one pass.
+		$tags = (int) preg_match_all( '/<(?:script|style)/i', $value );
+
+		return ( 12 * ( min( $codes, 484 ) + $loose + $tags ) + substr_count( $value, '<' ) / 8 ) * strlen( $value );
+	}
+
+	/**
+	 * Estimate how much work sanitize_textarea() does for a value.
+	 *
+	 * @param string $value Submitted value.
+	 * @since x.x.x
+	 * @return int|float
+	 */
+	private static function get_textarea_sanitize_cost( $value ) {
+		// Tags are matched against the tags before them. An encoded `<` counts, it is decoded later.
+		$tags = substr_count( $value, '<' ) + (int) preg_match_all( '/&(?:amp;)*(?:lt|#)/i', $value );
+
+		// The data of a pasted image is only copied for each tag, not searched.
+		$text   = (string) preg_replace( '#;base64,[a-z0-9+/=]++#i', '', $value );
+		$length = strlen( $text );
+		$cost   = $tags * ( $length + ( strlen( $value ) - $length ) / 8 );
+
+		// A run of spaces or backslashes is searched again from each of its characters.
+		if ( preg_match_all( '#(?<!\\\\)\\\\{1000,}+|(?<!\s)\s{1000,}+#', $text, $matches ) ) {
+			foreach ( $matches[0] as $run ) {
+				$cost += strlen( $run ) ** 2;
+			}
+		}
+
+		// WordPress before 7.0 copies the rest of a tag for each of its attributes.
+		if ( preg_match_all( '#<[a-z][^<>]{1000,}+#i', $text, $matches ) ) {
+			foreach ( $matches[0] as $tag ) {
+				$cost += strlen( $tag ) ** 2 / 20;
+			}
+		}
+
+		// WordPress before 7.2 sanitizes a comment again until nothing changes, up to once per backslash in a row.
+		if ( false !== strpos( $text, '<!--' ) && preg_match_all( '#\\\\++#', $text, $matches ) ) {
+			$cost += 2000 * max( array_map( 'strlen', $matches[0] ) ) * $length;
+		}
+
+		// Each string in the attributes of a block comment is sanitized on its own.
+		if ( false !== strpos( $text, 'wp:' ) ) {
+			$cost += 3000 * substr_count( $text, '"' );
+		}
+
+		return $cost;
+	}
 }
