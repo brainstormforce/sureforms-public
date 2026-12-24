@@ -1760,12 +1760,13 @@ class Helper {
 	 * An element runs from the first start tag of its name to the first end tag after it. The
 	 * output never holds a complete element, including one whose tags only came together when
 	 * another was removed, so running it twice changes nothing. A start tag without an end tag
-	 * is kept, with the text after it, for kses to handle.
+	 * is kept, with the text after it, for kses to handle. Any tag whose name begins with
+	 * script or style counts as a start tag; an end tag must match exactly.
 	 *
 	 * The string is read once and compacted in place, so the cost is proportional to its length.
 	 *
 	 * @param mixed $content Content. Non-string values give what get_string_value() gives.
-	 * @since 2.14.8
+	 * @since x.x.x
 	 * @return string
 	 */
 	public static function strip_script_style_elements( $content ) {
@@ -1778,13 +1779,14 @@ class Helper {
 		$length = strlen( $content );
 		$kept   = 0; // Length of the output, which is built at the start of $content.
 		$starts = []; // Per name, offset of the first start tag in the output.
-		$closed = []; // Per name, offset of the first `>` after that start tag.
+		$closed = []; // Per name, set once a `>` has followed that start tag.
 
 		for ( $i = 0; $i < $length; $i++ ) {
 			$char             = $content[ $i ];
 			$content[ $kept ] = $char;
 			$kept++;
 
+			// Only the last letter of a name below, or `>`, can complete a tag.
 			if ( 't' !== $char && 'T' !== $char && 'e' !== $char && 'E' !== $char && '>' !== $char ) {
 				continue;
 			}
@@ -1804,7 +1806,7 @@ class Helper {
 				}
 
 				if ( ! isset( $closed[ $name ] ) ) {
-					$closed[ $name ] = $kept - 1;
+					$closed[ $name ] = true;
 					continue;
 				}
 
@@ -1812,13 +1814,15 @@ class Helper {
 					continue;
 				}
 
-				// Drop the element, and every offset that pointed into it.
+				// Drop the element, and any start tag inside it.
 				$kept   = $starts[ $name ];
-				$before = static function( $offset ) use ( $kept ) {
-					return $offset < $kept;
-				};
-				$starts = array_filter( $starts, $before );
-				$closed = array_filter( $closed, $before );
+				$starts = array_filter(
+					$starts,
+					static function( $offset ) use ( $kept ) {
+						return $offset < $kept;
+					}
+				);
+				$closed = array_intersect_key( $closed, $starts );
 				break;
 			}
 		}

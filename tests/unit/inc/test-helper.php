@@ -893,6 +893,9 @@ class Test_Helper extends TestCase {
             'start tag joined by a removal'   => [ 'a<scrip<script>1</script>t>2</script>b', 'ab' ],
             'end tag joined by a removal'     => [ 'a<script>1</scr<style>2</style>ipt>b', 'ab' ],
             'start tag reopened by a removal' => [ 'a<style <script>1</script>>2</style>b', 'ab' ],
+            'start tag left without its >'    => [ 'a<style <script>1</script> 2</style>b', 'ab' ],
+            'inner element ends first'        => [ '<script <style>x</style>y</script>z', 'z' ],
+            'end tag joined, then another'    => [ '<style>1</st<script>2</script>yle>3</style>4', '3</style>4' ],
             'empty string'                    => [ '', '' ],
             'null'                            => [ null, '' ],
             'array'                           => [ [ '<script>1</script>' ], '' ],
@@ -900,30 +903,32 @@ class Test_Helper extends TestCase {
     }
 
     /**
-     * The cost of sanitize_textarea() stays proportional to the length of the value.
+     * The cost of removing script and style elements stays proportional to the length of the value.
      *
      * Each value takes well under a second; the limit only leaves room for a slow CI runner.
      *
      * @dataProvider data_sanitize_textarea_long_values
      *
-     * @param string $value Value.
+     * @param string $value    Value.
+     * @param string $expected Value without its script and style elements.
      */
-    public function test_sanitize_textarea_handles_long_markup_quickly( $value ) {
+    public function test_sanitize_textarea_handles_long_markup_quickly( $value, $expected ) {
         $start = microtime( true );
         Helper::sanitize_textarea( $value );
 
         $this->assertLessThan( 3, microtime( true ) - $start );
+        $this->assertSame( $expected, Helper::strip_script_style_elements( $value ) );
     }
 
     /**
      * Data for test_sanitize_textarea_handles_long_markup_quickly().
      *
-     * @return array<string,array{0:string}>
+     * @return array<string,array{0:string,1:string}>
      */
     public function data_sanitize_textarea_long_values() {
         return [
-            'nested elements'     => [ str_repeat( '<style', 1700 ) . str_repeat( '<scrip', 600 ) . str_repeat( 't></script>', 600 ) ],
-            'unclosed start tags' => [ str_repeat( '<style>', 45000 ) . '</script>' ],
+            'nested elements'     => [ str_repeat( '<style', 1700 ) . str_repeat( '<scrip', 600 ) . str_repeat( 't></script>', 600 ), str_repeat( '<style', 1700 ) ],
+            'unclosed start tags' => [ str_repeat( '<style>', 45000 ) . '</script>', str_repeat( '<style>', 45000 ) . '</script>' ],
         ];
     }
 
