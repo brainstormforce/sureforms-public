@@ -407,7 +407,7 @@ class Form_Submit {
 		 * Filters the highest Helper::get_sanitize_cost() a submission may have.
 		 *
 		 * @param int $max_cost Highest cost. The default is one to two seconds of work.
-		 * @since x.x.x
+		 * @since 2.14.8
 		 */
 		$max_cost = apply_filters( 'srfm_max_sanitize_cost', Helper::MAX_SANITIZE_COST );
 		$max_cost = is_numeric( $max_cost ) ? $max_cost : Helper::MAX_SANITIZE_COST;

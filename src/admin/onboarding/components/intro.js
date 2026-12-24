@@ -5,7 +5,7 @@ import { Text } from '@bsf/force-ui';
  * The welcome banner at the top of the first setup screen, whichever step that
  * is. The copy holds for a second visit too, so it never says "first form".
  *
- * @since x.x.x
+ * @since 2.14.8
  * @return {JSX.Element} The banner.
  */
 const Intro = () => (
