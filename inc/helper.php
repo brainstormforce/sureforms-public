@@ -3475,18 +3475,21 @@ class Helper {
 	/**
 	 * Estimate how much work the text, URL, email and number sanitizers do for a value.
 	 *
-	 * They rescan the value for each percent code, and for each script or style tag. Other tags
-	 * are removed in one pass.
-	 *
 	 * @param string $value Submitted value.
 	 * @since x.x.x
-	 * @return int
+	 * @return int|float
 	 */
 	private static function get_text_sanitize_cost( $value ) {
-		$lower  = strtolower( $value );
-		$rescan = substr_count( $lower, '%' ) + substr_count( $lower, '<script' ) + substr_count( $lower, '<style' );
+		// The value is searched again for each different percent code. There are 484, counting upper and lower case.
+		$codes = (int) preg_match_all( '/%[a-f0-9]{2}/i', $value );
 
-		return ( 12 * $rescan + substr_count( $lower, '<' ) ) * strlen( $value );
+		// And for each percent sign that can become a code once something after it is removed.
+		$loose = (int) preg_match_all( '/%(?![a-f0-9]{2}|[ .,;)]|\z)/i', $value );
+
+		// And for each script or style tag. Other tags are removed in one pass.
+		$tags = (int) preg_match_all( '/<(?:script|style)/i', $value );
+
+		return ( 12 * ( min( $codes, 484 ) + $loose + $tags ) + substr_count( $value, '<' ) / 8 ) * strlen( $value );
 	}
 
 	/**
@@ -3497,26 +3500,36 @@ class Helper {
 	 * @return int|float
 	 */
 	private static function get_textarea_sanitize_cost( $value ) {
-		// Tags are matched against all the tags before them. Entities count, they are decoded to tags later.
-		$tags = substr_count( $value, '<' ) + substr_count( $value, '&' );
+		// Tags are matched against the tags before them. An encoded `<` counts, it is decoded later.
+		$tags = substr_count( $value, '<' ) + (int) preg_match_all( '/&(?:amp;)*(?:lt|#)/i', $value );
 
 		// The data of a pasted image is only copied for each tag, not searched.
-		$images = 0;
-		if ( preg_match_all( '#;base64,[a-z0-9+/=]++#i', $value, $matches ) ) {
-			$images = strlen( implode( '', $matches[0] ) );
-		}
-		$cost = $tags * ( strlen( $value ) - $images + $images / 8 );
+		$text   = (string) preg_replace( '#;base64,[a-z0-9+/=]++#i', '', $value );
+		$length = strlen( $text );
+		$cost   = $tags * ( $length + ( strlen( $value ) - $length ) / 8 );
 
 		// A run of spaces or backslashes is searched again from each of its characters.
-		if ( preg_match_all( '#(?<!\\\\)\\\\{1000,}+|(?<!\s)\s{1000,}+#', $value, $matches ) ) {
+		if ( preg_match_all( '#(?<!\\\\)\\\\{1000,}+|(?<!\s)\s{1000,}+#', $text, $matches ) ) {
 			foreach ( $matches[0] as $run ) {
 				$cost += strlen( $run ) ** 2;
 			}
 		}
 
+		// WordPress before 7.0 copies the rest of a tag for each of its attributes.
+		if ( preg_match_all( '#<[a-z][^<>]{1000,}+#i', $text, $matches ) ) {
+			foreach ( $matches[0] as $tag ) {
+				$cost += strlen( $tag ) ** 2 / 20;
+			}
+		}
+
+		// WordPress before 7.2 sanitizes a comment again until nothing changes, up to once per backslash in a row.
+		if ( false !== strpos( $text, '<!--' ) && preg_match_all( '#\\\\++#', $text, $matches ) ) {
+			$cost += 2000 * max( array_map( 'strlen', $matches[0] ) ) * $length;
+		}
+
 		// Each string in the attributes of a block comment is sanitized on its own.
-		if ( false !== strpos( $value, 'wp:' ) ) {
-			$cost += 3000 * substr_count( $value, '"' );
+		if ( false !== strpos( $text, 'wp:' ) ) {
+			$cost += 3000 * substr_count( $text, '"' );
 		}
 
 		return $cost;

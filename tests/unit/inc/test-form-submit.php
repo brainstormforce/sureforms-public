@@ -425,6 +425,8 @@ class Test_Form_Submit extends SRFM_Unit_Test_Case {
 			'textarea'        => [ [ 'srfm-textarea-x-lbl-y' => $tags ] ],
 			'one tag, spaces' => [ [ 'srfm-textarea-x-lbl-y' => '<a' . str_repeat( ' ', 100000 ) . '/x>' ] ],
 			'one tag, slash'  => [ [ 'srfm-textarea-x-lbl-y' => '<a href="' . str_repeat( '\\', 100000 ) . 'x0">' ] ],
+			'comment, slash'  => [ [ 'srfm-textarea-x-lbl-y' => '<!--><a title="' . str_repeat( '&lt;', 1400 ) . str_repeat( '\\', 1400 ) . '"> x-->' ] ],
+			'many attributes' => [ [ 'srfm-textarea-x-lbl-y' => '<a' . str_repeat( ' a', 200000 ) . '>' ] ],
 			'block strings'   => [ [ 'srfm-textarea-x-lbl-y' => '<!-- wp:a {"a":[' . str_repeat( '"x",', 500000 ) . '"x"]} /-->' ] ],
 			'repeater row'    => [ [ 'srfm-repeater-x-lbl-y' => [ [ 'srfm-url-x-lbl-y' => $percent ] ] ] ],
 			'many small ones' => [ array_fill( 0, 100, str_repeat( '%0', 1000 ) ) ],
@@ -444,6 +446,9 @@ class Test_Form_Submit extends SRFM_Unit_Test_Case {
 			'html in a text field' => [ [ 'srfm-input-x-lbl-y' => str_repeat( '<p>A <strong>bold</strong> line.</p>', 1700 ) ] ],
 			'long rich text'       => [ [ 'srfm-textarea-x-lbl-y' => $rich ] ],
 			'long plain text'      => [ [ 'srfm-input-x-lbl-y' => str_repeat( 'A line with 5% & more. ', 2000 ) ] ],
+			'pasted server log'    => [ [ 'srfm-textarea-x-lbl-y' => str_repeat( "GET /a?x=1&y=2 200 OK\n", 45000 ) ] ],
+			'encoded query string' => [ [ 'srfm-hidden-x-lbl-y' => str_repeat( 'q=%E6%97%A5&', 15000 ) ] ],
+			'comment and a path'   => [ [ 'srfm-textarea-x-lbl-y' => '<!--[if mso]--><p>\\\\server\\share</p>' . str_repeat( 'plain text ', 10000 ) ] ],
 			'percent-encoded link' => [ [ 'srfm-url-x-lbl-y' => 'https://example.com/' . str_repeat( '%E3%81%82', 900 ) ] ],
 		];
 	}
@@ -505,7 +510,39 @@ class Test_Form_Submit extends SRFM_Unit_Test_Case {
 	 * @dataProvider large_normal_values
 	 */
 	public function test_handle_form_submission_accepts_large_normal_values( array $values ) {
-		$this->assertStringNotContainsString( 'too long', $this->submit_and_get_error( $values ) );
+		// Stop right after the field checks: the value itself would be larger than some database servers accept.
+		add_filter( 'srfm_form_submit_data', '__return_empty_array' );
+		$message = $this->submit_and_get_error( $values );
+		remove_filter( 'srfm_form_submit_data', '__return_empty_array' );
+
+		$this->assertSame( 'Form data was not found.', $message );
+	}
+
+	/**
+	 * A site can raise or lower the limit, and an unusable value keeps the default.
+	 */
+	public function test_handle_form_submission_limit_is_filterable() {
+		$costly = self::costly_values()['textarea'][0];
+		$small  = [ 'srfm-input-x-lbl-y' => '<b>' ];
+		add_filter( 'srfm_form_submit_data', '__return_empty_array' );
+		// The raised limit must not make this test run the slow sanitizers.
+		add_filter( 'srfm_field_type_sanitize_functions', static fn() => array_fill_keys( [ '', 'input', 'textarea' ], 'strval' ) );
+
+		$cases = [
+			[ PHP_INT_MAX, $costly, 'not found' ],
+			[ 0, $small, 'too long' ],
+			[ [], $costly, 'too long' ],
+			[ [], $small, 'not found' ],
+		];
+		foreach ( $cases as [ $limit, $values, $expected ] ) {
+			$callback = static fn() => $limit;
+			add_filter( 'srfm_max_sanitize_cost', $callback );
+			$message = $this->submit_and_get_error( $values );
+			remove_filter( 'srfm_max_sanitize_cost', $callback );
+			$this->assertStringContainsString( $expected, $message );
+		}
+		remove_all_filters( 'srfm_field_type_sanitize_functions' );
+		remove_filter( 'srfm_form_submit_data', '__return_empty_array' );
 	}
 
 	/**

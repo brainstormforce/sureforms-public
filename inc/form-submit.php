@@ -403,11 +403,20 @@ class Form_Submit {
 	public function handle_form_submission( $request ) {
 		$raw_form_data = $request->get_params();
 
+		/**
+		 * Filters the highest Helper::get_sanitize_cost() a submission may have.
+		 *
+		 * @param int $max_cost Highest cost. The default is one to two seconds of work.
+		 * @since x.x.x
+		 */
+		$max_cost = apply_filters( 'srfm_max_sanitize_cost', Helper::MAX_SANITIZE_COST );
+		$max_cost = is_numeric( $max_cost ) ? $max_cost : Helper::MAX_SANITIZE_COST;
+
 		// Checked before any sanitizing, for every submitted key, whether or not the form has the field.
-		if ( Helper::get_sanitize_cost( $raw_form_data ) > Helper::MAX_SANITIZE_COST ) {
+		if ( Helper::get_sanitize_cost( $raw_form_data ) > $max_cost ) {
 			wp_send_json_error(
 				[
-					'message'  => __( 'An answer is too long or has too many special characters. Please shorten it and try again.', 'sureforms' ),
+					'message'  => __( 'Your answers are too long or have too many special characters. Please shorten them and try again.', 'sureforms' ),
 					'position' => 'header',
 				]
 			);
