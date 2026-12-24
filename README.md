@@ -436,8 +436,7 @@ You can report security issues through our [Bug Bounty Program](https://brainsto
 
 ## Changelog ##
 ### 2.14.8 - 24th December 2026 ###
-* Improvement: Guided setup now opens on the first step, without a separate welcome screen.
-* Fix: Security hardening improvements. Props to Aarush Gaur for reporting it responsibly.
+* Fix: This update addressed a security bug. Props to Aarush Gaur from Patchstack for reporting it responsibly to our team.
 ### 2.14.7 - 21st December 2026 ###
 * New: Choose whether the radio button or checkbox sits on the left or right in the Multiple Choice field.
 * Improvement: The Dropdown field now announces the visible option text to screen readers.
