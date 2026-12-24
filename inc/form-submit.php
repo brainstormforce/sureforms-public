@@ -403,17 +403,8 @@ class Form_Submit {
 	public function handle_form_submission( $request ) {
 		$raw_form_data = $request->get_params();
 
-		/**
-		 * Filters the highest Helper::get_sanitize_cost() a submission may have.
-		 *
-		 * @param int $max_cost Highest cost. The default is one to two seconds of work.
-		 * @since x.x.x
-		 */
-		$max_cost = apply_filters( 'srfm_max_sanitize_cost', Helper::MAX_SANITIZE_COST );
-		$max_cost = is_numeric( $max_cost ) ? $max_cost : Helper::MAX_SANITIZE_COST;
-
 		// Checked before any sanitizing, for every submitted key, whether or not the form has the field.
-		if ( Helper::get_sanitize_cost( $raw_form_data ) > $max_cost ) {
+		if ( Helper::get_sanitize_cost( $raw_form_data ) > Helper::get_max_sanitize_cost() ) {
 			wp_send_json_error(
 				[
 					'message'  => __( 'Your answers are too long or have too many special characters. Please shorten them and try again.', 'sureforms' ),
@@ -1435,6 +1426,10 @@ class Form_Submit {
 	 * @return void
 	 */
 	public function field_unique_validation() {
+		if ( Helper::is_request_too_costly( $_POST ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Checked before the token is sanitized.
+			wp_send_json_error( [ 'error' => __( 'Your answers are too long or have too many special characters. Please shorten them and try again.', 'sureforms' ) ] );
+		}
+
 		$token   = isset( $_POST['token'] ) ? sanitize_text_field( wp_unslash( $_POST['token'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- HMAC token verification replaces nonce.
 		$form_id = isset( $_POST['id'] ) ? absint( wp_unslash( $_POST['id'] ) ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing
 

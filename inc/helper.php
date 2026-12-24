@@ -402,6 +402,43 @@ class Helper {
 	}
 
 	/**
+	 * Whether sanitizing every key and value of a request as text would take too long.
+	 *
+	 * For handlers that read request values one by one. Call it before sanitizing anything,
+	 * the token included. handle_form_submission() sanitizes by field type and has its own check.
+	 *
+	 * @param mixed $request Request data, such as $_POST.
+	 * @since x.x.x
+	 * @return bool
+	 */
+	public static function is_request_too_costly( $request ) {
+		if ( ! is_array( $request ) ) {
+			return false;
+		}
+
+		// Without their keys, all values are estimated as text, also those named like a textarea.
+		return self::get_sanitize_cost( [ array_keys( $request ), array_values( $request ) ] ) > self::get_max_sanitize_cost();
+	}
+
+	/**
+	 * Highest get_sanitize_cost() a public request may have.
+	 *
+	 * @since x.x.x
+	 * @return int|float
+	 */
+	public static function get_max_sanitize_cost() {
+		/**
+		 * Filters the highest Helper::get_sanitize_cost() a public request, such as a submission, may have.
+		 *
+		 * @param int $max_cost Highest cost. The default is one to two seconds of work.
+		 * @since x.x.x
+		 */
+		$max_cost = apply_filters( 'srfm_max_sanitize_cost', self::MAX_SANITIZE_COST );
+
+		return is_numeric( $max_cost ) ? $max_cost + 0 : self::MAX_SANITIZE_COST;
+	}
+
+	/**
 	 * Sanitize a value based on its PHP type.
 	 *
 	 * Recursively sanitizes arrays while preserving native PHP types (bool, int, float).

@@ -945,4 +945,52 @@ class Test_Front_End_Payments extends TestCase {
 		$method->setAccessible( true );
 		return $method->invokeArgs( $object, $parameters );
 	}
+
+	/**
+	 * Costly request data is refused before the token or anything else is sanitized.
+	 *
+	 * @dataProvider data_public_routes_refuse_costly_requests
+	 *
+	 * @param array<string,string> $post Request data.
+	 */
+	public function test_payment_intents_refuse_costly_requests( $post ) {
+		$sanitized = 0;
+		$count     = static function ( $value ) use ( &$sanitized ) {
+			++$sanitized;
+			return $value;
+		};
+		foreach ( [ 'create_payment_intent', 'create_subscription_intent' ] as $method ) {
+			$_POST  = $post;
+			$output = '';
+			add_filter( 'sanitize_text_field', $count );
+			ob_start();
+			try {
+				$this->front_end->$method();
+			} catch ( \WPDieException $e ) {
+				$output = (string) ob_get_contents();
+			}
+			ob_end_clean();
+			remove_filter( 'sanitize_text_field', $count );
+			$_POST = [];
+
+			$this->assertStringContainsString( 'too long', $output, $method );
+			$this->assertSame( 0, $sanitized, $method );
+		}
+	}
+
+	/**
+	 * Data: the costly part is the token, a value, a value named like a textarea, or a name.
+	 *
+	 * @return array<string,array{0:array<string,string>}>
+	 */
+	public function data_public_routes_refuse_costly_requests() {
+		// Long enough to be refused, short enough to fail in seconds without the check.
+		$costly = str_repeat( '%0', 11000 ) . str_repeat( 'd', 11000 );
+		return [
+			'token'                => [ [ 'token' => $costly ] ],
+			'value'                => [ [ 'customer_name' => $costly ] ],
+			'textarea-named value' => [ [ 'srfm-textarea-x-lbl-y' => $costly ] ],
+			'field name'           => [ [ $costly => 'x' ] ],
+		];
+	}
 }
