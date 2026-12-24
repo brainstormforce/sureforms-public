@@ -80,6 +80,46 @@ function initializeTextarea( root = document ) {
 }
 
 /**
+ * What the rich text editor can show. Quill drops anything else, but only after
+ * its own clean-up has worked on the markup, so the rest is removed before that.
+ * `name` and `id` are left out on purpose: they can shadow DOM properties.
+ */
+const srfmRichTextAllowed = {
+	ALLOWED_TAGS: [
+		...[ 'p', 'div', 'br', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6' ],
+		...[ 'span', 'strong', 'b', 'em', 'i', 'u', 's', 'strike', 'del' ],
+		...[ 'sub', 'sup', 'a', 'img', 'ol', 'ul', 'li', 'blockquote' ],
+		...[ 'pre', 'code', 'table', 'thead', 'tbody', 'tr', 'th', 'td' ],
+	],
+	ALLOWED_ATTR: [
+		...[ 'href', 'target', 'rel', 'src', 'alt', 'width', 'height' ],
+		...[ 'class', 'style', 'dir', 'data-list' ],
+	],
+	ALLOW_DATA_ATTR: false,
+	ALLOW_ARIA_ATTR: false,
+};
+
+/**
+ * Sanitize HTML for the rich text editor.
+ *
+ * @param {string} html - HTML from a default value, a smart tag or a saved draft.
+ * @return {string} Safe HTML, or the escaped text when DOMPurify is not available.
+ * @since x.x.x
+ */
+function sanitizeRichText( html ) {
+	if ( window.DOMPurify?.isSupported ) {
+		return window.DOMPurify.sanitize( html, srfmRichTextAllowed );
+	}
+
+	const text = document.createElement( 'div' );
+	text.textContent = new window.DOMParser().parseFromString(
+		html,
+		'text/html'
+	).body.textContent;
+	return text.innerHTML;
+}
+
+/**
  * Adds a Quill editor to a given textarea field with inline styles for alignment and direction.
  *
  * @param {HTMLElement} areaField - The textarea element that will be enhanced by Quill editor.
@@ -190,6 +230,17 @@ function addQuillEditor( areaField ) {
 			},
 		},
 	} );
+
+	// Quill leaves sanitizing to the caller. Guard the method itself, on this editor
+	// only, so scripts that reach the editor through window.srfm are covered too.
+	// Takes ( html, source ) or ( index, html, source ).
+	const { clipboard } = quillEditor;
+	const pasteHTML = clipboard.dangerouslyPasteHTML;
+	clipboard.dangerouslyPasteHTML = ( ...args ) => {
+		const htmlIndex = typeof args[ 0 ] === 'string' ? 0 : 1;
+		args[ htmlIndex ] = sanitizeRichText( args[ htmlIndex ] ?? '' );
+		return pasteHTML.apply( clipboard, args );
+	};
 
 	// Add Quill editor instance to the global window.srfm object for future reference.
 	window?.addGlobalSrfmObject( getQuillId, quillEditor );
