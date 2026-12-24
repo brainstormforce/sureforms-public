@@ -73,6 +73,10 @@ class Front_End {
 	 * @return void
 	 */
 	public function create_payment_intent() {
+		if ( Helper::is_request_too_costly( $_POST ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Checked before the token is sanitized.
+			wp_send_json_error( __( 'Your answers are too long or have too many special characters. Please shorten them and try again.', 'sureforms' ) );
+		}
+
 		// Verify submit token.
 		$token   = isset( $_POST['token'] ) ? sanitize_text_field( wp_unslash( $_POST['token'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- HMAC token verification replaces nonce.
 		$form_id = isset( $_POST['form_id'] ) && is_numeric( $_POST['form_id'] ) ? absint( $_POST['form_id'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing
@@ -266,6 +270,10 @@ class Front_End {
 	 * @return void
 	 */
 	public function create_subscription_intent() {
+		if ( Helper::is_request_too_costly( $_POST ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Checked before the token is sanitized.
+			wp_send_json_error( __( 'Your answers are too long or have too many special characters. Please shorten them and try again.', 'sureforms' ) );
+		}
+
 		// Verify submit token.
 		$token   = isset( $_POST['token'] ) ? sanitize_text_field( wp_unslash( $_POST['token'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- HMAC token verification replaces nonce.
 		$form_id = isset( $_POST['form_id'] ) && is_numeric( $_POST['form_id'] ) ? absint( $_POST['form_id'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing
