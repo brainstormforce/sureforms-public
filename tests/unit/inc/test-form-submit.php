@@ -413,6 +413,97 @@ class Test_Form_Submit extends SRFM_Unit_Test_Case {
 	}
 
 	/**
+	 * Values that take too long to sanitize.
+	 */
+	public static function costly_values(): array {
+		$percent = str_repeat( '%0', 30000 ) . str_repeat( 'd', 30000 );
+		$tags    = str_repeat( '<div>', 18000 ) . str_repeat( '</b>', 18000 );
+		return [
+			'url field'       => [ [ 'srfm-url-x-lbl-y' => $percent ] ],
+			'text field'      => [ [ 'srfm-input-x-lbl-y' => $percent ] ],
+			'unknown key'     => [ [ 'anything' => str_repeat( '<script>', 11250 ) ] ],
+			'textarea'        => [ [ 'srfm-textarea-x-lbl-y' => $tags ] ],
+			'repeater row'    => [ [ 'srfm-repeater-x-lbl-y' => [ [ 'srfm-url-x-lbl-y' => $percent ] ] ] ],
+			'many small ones' => [ array_fill( 0, 100, str_repeat( '%0', 1000 ) ) ],
+		];
+	}
+
+	/**
+	 * Large answers a real visitor can send.
+	 */
+	public static function large_normal_values(): array {
+		$base64 = 'data:image/png;base64,' . str_repeat( 'iVBORw0K', 340000 ); // 2.7 MB, a 2 MB image.
+		$rich   = str_repeat( '<p>A <strong>bold</strong> line &amp; a <a href="https://example.com/?a=1&amp;b=2">link</a>.</p>', 1300 );
+		return [
+			'signature'            => [ [ 'srfm-signature-x-lbl-y' => $base64 ] ],
+			'pasted image'         => [ [ 'srfm-textarea-x-lbl-y' => str_repeat( '<p>text</p>', 50 ) . '<img src="' . $base64 . '">' ] ],
+			'long rich text'       => [ [ 'srfm-textarea-x-lbl-y' => $rich ] ],
+			'long plain text'      => [ [ 'srfm-input-x-lbl-y' => str_repeat( 'A line with 5% & more. ', 2000 ) ] ],
+			'percent-encoded link' => [ [ 'srfm-url-x-lbl-y' => 'https://example.com/' . str_repeat( '%E3%81%82', 900 ) ] ],
+		];
+	}
+
+	/**
+	 * Submit values to a published form and return the error message, or '' when none is given.
+	 *
+	 * @param array $values Submitted values.
+	 */
+	private function submit_and_get_error( array $values ): string {
+		$form_id = wp_insert_post(
+			[
+				'post_type'   => 'sureforms_form',
+				'post_status' => 'publish',
+			]
+		);
+		update_post_meta( $form_id, '_srfm_captcha_security_type', 'none' );
+
+		$request = new \WP_REST_Request( 'POST', '/sureforms/v1/submit-form' );
+		$request->set_body_params( [ 'form-id' => (string) $form_id ] + $values );
+
+		$output = '';
+		ob_start();
+		try {
+			$this->form_submit->handle_form_submission( $request );
+		} catch ( \WPDieException $e ) {
+			$output = (string) ob_get_contents();
+		}
+		ob_end_clean();
+		wp_delete_post( $form_id, true );
+
+		$data = json_decode( $output, true );
+		return $data['data']['message'] ?? '';
+	}
+
+	/**
+	 * A submission that takes too long to sanitize is refused before it is sanitized.
+	 *
+	 * @dataProvider costly_values
+	 */
+	public function test_handle_form_submission_rejects_costly_values( array $values ) {
+		$sanitized = 0;
+		$count     = static function ( $callbacks ) use ( &$sanitized ) {
+			++$sanitized;
+			return $callbacks;
+		};
+		add_filter( 'srfm_field_type_sanitize_functions', $count );
+		// Keep a missing limit from running for minutes: the count above still fails the test.
+		add_filter( 'srfm_field_type_sanitize_functions', static fn() => array_fill_keys( [ '', 'url', 'input', 'textarea' ], 'strval' ), 99 );
+
+		$message = $this->submit_and_get_error( $values );
+		remove_all_filters( 'srfm_field_type_sanitize_functions' );
+
+		$this->assertStringContainsString( 'too long', $message );
+		$this->assertSame( 0, $sanitized, 'No value may be sanitized before the limit is checked.' );
+	}
+
+	/**
+	 * @dataProvider large_normal_values
+	 */
+	public function test_handle_form_submission_accepts_large_normal_values( array $values ) {
+		$this->assertStringNotContainsString( 'too long', $this->submit_and_get_error( $values ) );
+	}
+
+	/**
 	 * Test handle_form_submission rejects when honeypot is enabled but field is missing.
 	 */
 	public function test_handle_form_submission_rejects_missing_honeypot_when_enabled() {

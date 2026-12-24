@@ -28,6 +28,13 @@ class Helper {
 	use Get_Instance;
 
 	/**
+	 * Highest get_sanitize_cost() a submission may have, one to two seconds of work.
+	 *
+	 * @since x.x.x
+	 */
+	public const MAX_SANITIZE_COST = 2000000000;
+
+	/**
 	 * Allowed HTML tags for SVG.
 	 *
 	 * @var array<string, array<string, bool>>
@@ -363,6 +370,37 @@ class Helper {
 		}
 
 		return $result;
+	}
+
+	/**
+	 * Estimate how much work sanitize_by_field_type() does for the given data.
+	 *
+	 * Sanitizing rescans a value for its tags and percent codes, so the work grows with the number
+	 * of those characters times the length of the value. Long plain text and base64 data score near
+	 * zero. A textarea is cheaper to scan, but its entities are decoded to tags later, so `&` counts.
+	 *
+	 * @param mixed $form_data Submitted form data.
+	 * @since x.x.x
+	 * @return int|float Estimated cost, comparable with MAX_SANITIZE_COST.
+	 */
+	public static function get_sanitize_cost( $form_data ) {
+		$cost = 0;
+
+		if ( ! is_array( $form_data ) ) {
+			return $cost;
+		}
+
+		foreach ( $form_data as $field_key => $value ) {
+			if ( is_array( $value ) ) {
+				$cost += self::get_sanitize_cost( $value );
+			} elseif ( is_string( $value ) ) {
+				$is_textarea = 'textarea' === self::get_field_type_from_key( (string) $field_key );
+				$marks       = substr_count( $value, '<' ) + substr_count( $value, $is_textarea ? '&' : '%' );
+				$cost       += $marks * strlen( $value ) * ( $is_textarea ? 1 : 12 );
+			}
+		}
+
+		return $cost;
 	}
 
 	/**

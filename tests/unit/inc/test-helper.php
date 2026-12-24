@@ -2265,6 +2265,19 @@ class Test_Helper extends TestCase {
         $this->assertEquals( 'john@example.com', $result['srfm-email-abc-lbl-test-email'] );
     }
 
+    public function test_get_sanitize_cost() {
+        $this->assertSame( 0, Helper::get_sanitize_cost( 'not an array' ) );
+        $this->assertSame( 0, Helper::get_sanitize_cost( [ 'a' => null, 'b' => 5, 'c' => true, 'd' => '' ] ) );
+        $this->assertSame( 0, Helper::get_sanitize_cost( [ 'a' => str_repeat( 'plain text ', 1000 ) ] ) );
+
+        // `<` and `%` times length times twelve, or `<` and `&` times length for a textarea.
+        $this->assertSame( 2 * 6 * 12, Helper::get_sanitize_cost( [ 'any-key' => '<a%b&c' ] ) );
+        $this->assertSame( 2 * 6, Helper::get_sanitize_cost( [ 'srfm-textarea-abc-lbl-x' => '<a%b&c' ] ) );
+
+        // Values add up, at any depth and under numeric keys.
+        $this->assertSame( 2 * 2 * 6 * 12, Helper::get_sanitize_cost( [ '<a%b&c', 'rows' => [ [ 'k' => '<a%b&c' ] ] ] ) );
+    }
+
     public function test_decode_block_attribute() {
         $this->assertEquals( '', Helper::decode_block_attribute( '' ) );
         $encoded = 'test\\u002d\\u002dvalue';

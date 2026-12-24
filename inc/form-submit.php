@@ -402,7 +402,18 @@ class Form_Submit {
 	 */
 	public function handle_form_submission( $request ) {
 		$raw_form_data = $request->get_params();
-		$form_data     = Helper::sanitize_by_field_type( $raw_form_data );
+
+		// Checked before any sanitizing, for every submitted key, whether or not the form has the field.
+		if ( Helper::get_sanitize_cost( $raw_form_data ) > Helper::MAX_SANITIZE_COST ) {
+			wp_send_json_error(
+				[
+					'message'  => __( 'An answer is too long or has too many special characters. Please shorten it and try again.', 'sureforms' ),
+					'position' => 'header',
+				]
+			);
+		}
+
+		$form_data = Helper::sanitize_by_field_type( $raw_form_data );
 
 		if ( empty( $form_data ) || ! is_array( $form_data ) ) {
 			wp_send_json_error( [ 'message' => __( 'Form data is not found.', 'sureforms' ) ] );
