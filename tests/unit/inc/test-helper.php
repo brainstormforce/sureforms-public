@@ -896,6 +896,7 @@ class Test_Helper extends TestCase {
             'start tag left without its >'    => [ 'a<style <script>1</script> 2</style>b', 'ab' ],
             'inner element ends first'        => [ '<script <style>x</style>y</script>z', 'z' ],
             'end tag joined, then another'    => [ '<style>1</st<script>2</script>yle>3</style>4', '3</style>4' ],
+            'end tag right after the start'   => [ '<style<script>x</script>>', '<style>' ],
             'empty string'                    => [ '', '' ],
             'null'                            => [ null, '' ],
             'array'                           => [ [ '<script>1</script>' ], '' ],

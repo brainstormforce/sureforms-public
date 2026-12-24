@@ -1810,7 +1810,7 @@ class Helper {
 					continue;
 				}
 
-				if ( 0 !== substr_compare( $content, '</' . $name . '>', $kept - $size - 3, $size + 3, true ) ) {
+				if ( $kept < $size + 3 || 0 !== substr_compare( $content, '</' . $name . '>', $kept - $size - 3, $size + 3, true ) ) {
 					continue;
 				}
 
