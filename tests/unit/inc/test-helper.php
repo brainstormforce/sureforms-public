@@ -2270,12 +2270,20 @@ class Test_Helper extends TestCase {
         $this->assertSame( 0, Helper::get_sanitize_cost( [ 'a' => null, 'b' => 5, 'c' => true, 'd' => '' ] ) );
         $this->assertSame( 0, Helper::get_sanitize_cost( [ 'a' => str_repeat( 'plain text ', 1000 ) ] ) );
 
-        // `<` and `%` times length times twelve, or `<` and `&` times length for a textarea.
-        $this->assertSame( 2 * 6 * 12, Helper::get_sanitize_cost( [ 'any-key' => '<a%b&c' ] ) );
-        $this->assertSame( 2 * 6, Helper::get_sanitize_cost( [ 'srfm-textarea-abc-lbl-x' => '<a%b&c' ] ) );
+        // Text: percent codes, script and style tags weigh twelve times as much as other tags.
+        $this->assertSame( ( 12 + 1 ) * 6, Helper::get_sanitize_cost( [ 'any-key' => '<a%b&c' ] ) );
+        $this->assertSame( ( 12 + 1 ) * 8, Helper::get_sanitize_cost( [ 'any-key' => '<SCRIPT>' ] ) );
+
+        // Textarea: tags and entities, with base64 data counted at an eighth of its length.
+        $key = 'srfm-textarea-abc-lbl-x';
+        $this->assertEquals( 2 * 6, Helper::get_sanitize_cost( [ $key => '<a%b&c' ] ) );
+        $this->assertEquals( 6 + 800 / 8 + 1, Helper::get_sanitize_cost( [ $key => '<img "' . ';base64,' . str_repeat( 'A', 792 ) . '"' ] ) );
+        $this->assertEquals( 2000 ** 2, Helper::get_sanitize_cost( [ $key => 'a' . str_repeat( ' ', 2000 ) ] ) );
+        $this->assertEquals( 2000 ** 2, Helper::get_sanitize_cost( [ $key => 'a' . str_repeat( '\\', 2000 ) ] ) );
+        $this->assertEquals( 3000 * 2, Helper::get_sanitize_cost( [ $key => 'wp:a "b"' ] ) );
 
         // Values add up, at any depth and under numeric keys.
-        $this->assertSame( 2 * 2 * 6 * 12, Helper::get_sanitize_cost( [ '<a%b&c', 'rows' => [ [ 'k' => '<a%b&c' ] ] ] ) );
+        $this->assertSame( 2 * 13 * 6, Helper::get_sanitize_cost( [ '<a%b&c', 'rows' => [ [ 'k' => '<a%b&c' ] ] ] ) );
     }
 
     public function test_decode_block_attribute() {

@@ -375,9 +375,7 @@ class Helper {
 	/**
 	 * Estimate how much work sanitize_by_field_type() does for the given data.
 	 *
-	 * Sanitizing rescans a value for its tags and percent codes, so the work grows with the number
-	 * of those characters times the length of the value. Long plain text and base64 data score near
-	 * zero. A textarea is cheaper to scan, but its entities are decoded to tags later, so `&` counts.
+	 * Long plain text and base64 data score near zero, whatever their size.
 	 *
 	 * @param mixed $form_data Submitted form data.
 	 * @since x.x.x
@@ -394,9 +392,9 @@ class Helper {
 			if ( is_array( $value ) ) {
 				$cost += self::get_sanitize_cost( $value );
 			} elseif ( is_string( $value ) ) {
-				$is_textarea = 'textarea' === self::get_field_type_from_key( (string) $field_key );
-				$marks       = substr_count( $value, '<' ) + substr_count( $value, $is_textarea ? '&' : '%' );
-				$cost       += $marks * strlen( $value ) * ( $is_textarea ? 1 : 12 );
+				$cost += 'textarea' === self::get_field_type_from_key( (string) $field_key )
+					? self::get_textarea_sanitize_cost( $value )
+					: self::get_text_sanitize_cost( $value );
 			}
 		}
 
@@ -3474,4 +3472,53 @@ class Helper {
 		return null;
 	}
 
+	/**
+	 * Estimate how much work the text, URL, email and number sanitizers do for a value.
+	 *
+	 * They rescan the value for each percent code, and for each script or style tag. Other tags
+	 * are removed in one pass.
+	 *
+	 * @param string $value Submitted value.
+	 * @since x.x.x
+	 * @return int
+	 */
+	private static function get_text_sanitize_cost( $value ) {
+		$lower  = strtolower( $value );
+		$rescan = substr_count( $lower, '%' ) + substr_count( $lower, '<script' ) + substr_count( $lower, '<style' );
+
+		return ( 12 * $rescan + substr_count( $lower, '<' ) ) * strlen( $value );
+	}
+
+	/**
+	 * Estimate how much work sanitize_textarea() does for a value.
+	 *
+	 * @param string $value Submitted value.
+	 * @since x.x.x
+	 * @return int|float
+	 */
+	private static function get_textarea_sanitize_cost( $value ) {
+		// Tags are matched against all the tags before them. Entities count, they are decoded to tags later.
+		$tags = substr_count( $value, '<' ) + substr_count( $value, '&' );
+
+		// The data of a pasted image is only copied for each tag, not searched.
+		$images = 0;
+		if ( preg_match_all( '#;base64,[a-z0-9+/=]++#i', $value, $matches ) ) {
+			$images = strlen( implode( '', $matches[0] ) );
+		}
+		$cost = $tags * ( strlen( $value ) - $images + $images / 8 );
+
+		// A run of spaces or backslashes is searched again from each of its characters.
+		if ( preg_match_all( '#(?<!\\\\)\\\\{1000,}+|(?<!\s)\s{1000,}+#', $value, $matches ) ) {
+			foreach ( $matches[0] as $run ) {
+				$cost += strlen( $run ) ** 2;
+			}
+		}
+
+		// Each string in the attributes of a block comment is sanitized on its own.
+		if ( false !== strpos( $value, 'wp:' ) ) {
+			$cost += 3000 * substr_count( $value, '"' );
+		}
+
+		return $cost;
+	}
 }

@@ -423,6 +423,9 @@ class Test_Form_Submit extends SRFM_Unit_Test_Case {
 			'text field'      => [ [ 'srfm-input-x-lbl-y' => $percent ] ],
 			'unknown key'     => [ [ 'anything' => str_repeat( '<script>', 11250 ) ] ],
 			'textarea'        => [ [ 'srfm-textarea-x-lbl-y' => $tags ] ],
+			'one tag, spaces' => [ [ 'srfm-textarea-x-lbl-y' => '<a' . str_repeat( ' ', 100000 ) . '/x>' ] ],
+			'one tag, slash'  => [ [ 'srfm-textarea-x-lbl-y' => '<a href="' . str_repeat( '\\', 100000 ) . 'x0">' ] ],
+			'block strings'   => [ [ 'srfm-textarea-x-lbl-y' => '<!-- wp:a {"a":[' . str_repeat( '"x",', 500000 ) . '"x"]} /-->' ] ],
 			'repeater row'    => [ [ 'srfm-repeater-x-lbl-y' => [ [ 'srfm-url-x-lbl-y' => $percent ] ] ] ],
 			'many small ones' => [ array_fill( 0, 100, str_repeat( '%0', 1000 ) ) ],
 		];
@@ -437,6 +440,8 @@ class Test_Form_Submit extends SRFM_Unit_Test_Case {
 		return [
 			'signature'            => [ [ 'srfm-signature-x-lbl-y' => $base64 ] ],
 			'pasted image'         => [ [ 'srfm-textarea-x-lbl-y' => str_repeat( '<p>text</p>', 50 ) . '<img src="' . $base64 . '">' ] ],
+			'two images, long'     => [ [ 'srfm-textarea-x-lbl-y' => str_repeat( '<p>A <b>bold</b> &amp; line</p>', 185 ) . str_repeat( '<img src="' . $base64 . '">', 2 ) ] ],
+			'html in a text field' => [ [ 'srfm-input-x-lbl-y' => str_repeat( '<p>A <strong>bold</strong> line.</p>', 1700 ) ] ],
 			'long rich text'       => [ [ 'srfm-textarea-x-lbl-y' => $rich ] ],
 			'long plain text'      => [ [ 'srfm-input-x-lbl-y' => str_repeat( 'A line with 5% & more. ', 2000 ) ] ],
 			'percent-encoded link' => [ [ 'srfm-url-x-lbl-y' => 'https://example.com/' . str_repeat( '%E3%81%82', 900 ) ] ],
