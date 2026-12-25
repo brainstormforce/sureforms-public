@@ -1344,6 +1344,36 @@ export const handleCaptchaValidation = (
 	) {
 		return true; // Return true if no captcha elements are found.
 	}
+	// A cookie consent plugin, ad blocker or JS optimizer can stop the captcha
+	// library from loading. Calling into it would throw and surface only as a
+	// generic submission error, so tell the visitor what is wrong instead.
+	let library = null;
+	if ( 'v2-checkbox' === recaptchaType ) {
+		library = window.grecaptcha;
+	} else if ( !! hCaptchaDiv ) {
+		library = window.hcaptcha;
+	} else if ( !! turnstileDiv ) {
+		library = window.turnstile;
+	}
+	const expectsLibrary =
+		'v2-checkbox' === recaptchaType || !! hCaptchaDiv || !! turnstileDiv;
+	if ( expectsLibrary && typeof library?.getResponse !== 'function' ) {
+		if ( captchaErrorElement ) {
+			// Keep the default text so it can be restored on a later attempt.
+			captchaErrorElement.dataset.defaultMessage ||=
+				captchaErrorElement.textContent;
+			captchaErrorElement.textContent =
+				window.srfm_submit?.messages?.srfm_captcha_not_loaded_message ||
+				captchaErrorElement.textContent;
+			captchaErrorElement.style.display = 'block';
+		}
+		return false;
+	}
+	if ( captchaErrorElement?.dataset?.defaultMessage ) {
+		captchaErrorElement.textContent =
+			captchaErrorElement.dataset.defaultMessage;
+	}
+
 	let captchaResponse;
 	if ( 'v2-checkbox' === recaptchaType ) {
 		captchaResponse = grecaptcha.getResponse();
