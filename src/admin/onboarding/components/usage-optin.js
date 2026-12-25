@@ -8,7 +8,7 @@ import { useOnboardingState } from '../onboarding-state';
  * Save the usage tracking choice. A failed save leaves the setting as it was
  * and never gets in the way of setup.
  *
- * @since x.x.x
+ * @since 2.14.8
  * @param {boolean} enabled Whether usage may be shared.
  * @return {Promise} Resolves when done, saved or not.
  */
@@ -25,7 +25,7 @@ export const saveUsageOptin = ( enabled ) =>
  * holds however the owner leaves. A tick only counts once they finish from
  * that screen, which saves it then.
  *
- * @since x.x.x
+ * @since 2.14.8
  * @param {Object}  props
  * @param {boolean} props.disabled Whether setup is already closing.
  * @return {JSX.Element} The checkbox.

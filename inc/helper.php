@@ -30,7 +30,7 @@ class Helper {
 	/**
 	 * Highest get_sanitize_cost() a submission may have, one to two seconds of work.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.8
 	 */
 	public const MAX_SANITIZE_COST = 2000000000;
 
@@ -378,7 +378,7 @@ class Helper {
 	 * Long plain text and base64 data score near zero, whatever their size.
 	 *
 	 * @param mixed $form_data Submitted form data.
-	 * @since x.x.x
+	 * @since 2.14.8
 	 * @return int|float Estimated cost, comparable with MAX_SANITIZE_COST.
 	 */
 	public static function get_sanitize_cost( $form_data ) {
@@ -408,7 +408,7 @@ class Helper {
 	 * the token included. handle_form_submission() sanitizes by field type and has its own check.
 	 *
 	 * @param mixed $request Request data, such as $_POST.
-	 * @since x.x.x
+	 * @since 2.14.8
 	 * @return bool
 	 */
 	public static function is_request_too_costly( $request ) {
@@ -423,7 +423,7 @@ class Helper {
 	/**
 	 * Highest get_sanitize_cost() a public request may have.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.8
 	 * @return int|float
 	 */
 	public static function get_max_sanitize_cost() {
@@ -431,7 +431,7 @@ class Helper {
 		 * Filters the highest Helper::get_sanitize_cost() a public request, such as a submission, may have.
 		 *
 		 * @param int $max_cost Highest cost. The default is one to two seconds of work.
-		 * @since x.x.x
+		 * @since 2.14.8
 		 */
 		$max_cost = apply_filters( 'srfm_max_sanitize_cost', self::MAX_SANITIZE_COST );
 
@@ -1839,7 +1839,7 @@ class Helper {
 	 * The string is read once and compacted in place, so the cost is proportional to its length.
 	 *
 	 * @param mixed $content Content. Non-string values give what get_string_value() gives.
-	 * @since x.x.x
+	 * @since 2.14.8
 	 * @return string
 	 */
 	public static function strip_script_style_elements( $content ) {
@@ -3583,7 +3583,7 @@ class Helper {
 	 * Estimate how much work the text, URL, email and number sanitizers do for a value.
 	 *
 	 * @param string $value Submitted value.
-	 * @since x.x.x
+	 * @since 2.14.8
 	 * @return int|float
 	 */
 	private static function get_text_sanitize_cost( $value ) {
@@ -3603,7 +3603,7 @@ class Helper {
 	 * Estimate how much work sanitize_textarea() does for a value.
 	 *
 	 * @param string $value Submitted value.
-	 * @since x.x.x
+	 * @since 2.14.8
 	 * @return int|float
 	 */
 	private static function get_textarea_sanitize_cost( $value ) {

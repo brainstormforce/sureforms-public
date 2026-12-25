@@ -106,7 +106,7 @@ const srfmRichTextAllowed = {
  *
  * @param {string} html - HTML from a default value, a smart tag, a saved draft or a paste.
  * @return {string} Safe HTML, or the plain text in paragraphs when DOMPurify is not available.
- * @since x.x.x
+ * @since 2.14.8
  */
 function srfmSanitizeRichText( html ) {
 	if ( srfmPurifier?.isSupported ) {
@@ -143,7 +143,7 @@ function srfmSanitizeRichText( html ) {
  *
  * @param {string} html - The HTML before sanitizing.
  * @return {string} The markup, or an empty string for content not from Word.
- * @since x.x.x
+ * @since 2.14.8
  */
 function srfmGetWordListInfo( html ) {
 	const wordNamespace = 'urn:schemas-microsoft-com:office:word';

@@ -105,7 +105,7 @@ export const useOnboardingNavigation = () => {
 	 * and on Import until the source probe has answered. The layout shows a
 	 * loader and records nothing until this is true.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.8
 	 * @return {boolean} True when the step on screen is a real one.
 	 */
 	const isStepReady = () =>

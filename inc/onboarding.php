@@ -168,7 +168,7 @@ class Onboarding {
 	 * Whether the usage tracking checkbox starts ticked: yes on a site that
 	 * never chose or already shares usage, no on one that turned it off.
 	 *
-	 * @since x.x.x
+	 * @since 2.14.8
 	 *
 	 * @return bool
 	 */
@@ -180,7 +180,7 @@ class Onboarding {
 	 * REST callback - save the usage tracking choice made in the setup. The
 	 * same setting as Settings > General > "Help shape the future of SureForms".
 	 *
-	 * @since x.x.x
+	 * @since 2.14.8
 	 *
 	 * @param WP_REST_Request $request REST request.
 	 * @return WP_REST_Response|WP_Error
