@@ -315,7 +315,7 @@ class Analytics {
 	 *
 	 * @param array $stats_data existing stats_data.
 	 * @since 1.4.0
-	 * @since x.x.x Removed free_version, site_language, total_forms and instant_forms_enabled, which are stored elsewhere.
+	 * @since 2.14.8 Removed free_version, site_language, total_forms and instant_forms_enabled, which are stored elsewhere.
 	 * @return array
 	 */
 	public function add_srfm_analytics_data( $stats_data ) {
@@ -648,7 +648,7 @@ class Analytics {
 	 * Generates global setting data for analytics
 	 *
 	 * @since 1.4.0
-	 * @since x.x.x Removed suretriggers_active and internal_referer, which are stored elsewhere.
+	 * @since 2.14.8 Removed suretriggers_active and internal_referer, which are stored elsewhere.
 	 * @return array
 	 */
 	public function global_settings_data() {

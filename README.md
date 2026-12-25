@@ -283,7 +283,7 @@ Embed the form on a page or post using a block or shortcode, or publish it as an
 
 SureForms works with popular themes including Astra, Spectra One, Blocksy, Bricks, Flatsome, GeneratePress, Hestia, Kadence, and Neve.
 
-It works with page builders including Gutenberg, Elementor, Bricks, Divi, and Beaver Builder.
+It works with page builders including Gutenberg, Elementor, Bricks, Divi, and Beaver Builder. Popup forms work too: place a SureForms form inside an Elementor Pro popup.
 
 SureForms is compatible with popular plugins and platforms including WooCommerce, Easy Digital Downloads, GiveWP, LearnDash, LifterLMS, MemberPress, Restrict Content Pro, SureCart, SureMembers, OttoKit, The Events Calendar, TutorLMS, Wishlist Member, and CartFlows.
 
@@ -429,14 +429,15 @@ Visit the [SureForms features page](https://sureforms.com/features/?utm_source=w
 1. SureForms dashboard: manage forms, entries, reports, and quick actions.
 2. Create a form from scratch, select a template, or generate one with AI.
 3. AI form builder: describe the form you need and generate editable fields and labels.
-4. Customize colors, typography, spacing, buttons, and layouts.
-5. Publish through a Gutenberg block, shortcode, or shareable Instant Form link.
+4. Publish as an Instant Form: a shareable page with its own banner and styling.
+5. Style the form, then add it to any page with the Form block.
 
 You can report security issues through our [Bug Bounty Program](https://brainstormforce.com/bug-bounty-program/). We collaborate with Patchstack to validate, triage, and handle security reports.
 
 ## Changelog ##
-### 2.14.8 - 24th December 2026 ###
+### 2.14.8 - 25th December 2026 ###
 * Fix: This update addressed a security bug. Props to Aarush Gaur from Patchstack for reporting it responsibly to our team.
+* Fix: This update addressed a security bug. Props to Kanokwut Thanadkarn from Patchstack for reporting it responsibly to our team.
 ### 2.14.7 - 21st December 2026 ###
 * New: Choose whether the radio button or checkbox sits on the left or right in the Multiple Choice field.
 * Improvement: The Dropdown field now announces the visible option text to screen readers.

@@ -63,7 +63,7 @@ class Rest_Api {
 	 * @param mixed            $result  Response made by an earlier callback, null when there is none.
 	 * @param \WP_REST_Server  $server  REST server.
 	 * @param \WP_REST_Request $request Request about to be dispatched.
-	 * @since x.x.x
+	 * @since 2.14.8
 	 * @return mixed The given result, or a WP_Error when the request is refused.
 	 */
 	public function refuse_costly_request( $result, $server, $request ) {
