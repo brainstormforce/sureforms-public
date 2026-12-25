@@ -2399,6 +2399,30 @@ class Test_Analytics extends TestCase {
 		$this->assertSame( 0, $analytics->forms_using_custom_css() );
 	}
 
+	// ─── get_restricted_forms ────────────────────────────────────
+
+	/**
+	 * Only published forms with their restriction switched on are counted.
+	 */
+	public function test_get_restricted_forms() {
+		$analytics = Analytics::get_instance();
+		$before    = $analytics->get_restricted_forms();
+
+		foreach ( [ [ 'publish', true ], [ 'publish', false ], [ 'draft', true ] ] as [ $post_status, $restricted ] ) {
+			$form_id = wp_insert_post(
+				[
+					'post_type'   => SRFM_FORMS_POST_TYPE,
+					'post_status' => $post_status,
+					'post_title'  => 'Restricted Form ' . wp_rand(),
+				]
+			);
+			update_post_meta( $form_id, '_srfm_test_post', true );
+			update_post_meta( $form_id, '_srfm_form_restriction', wp_json_encode( [ 'status' => $restricted ] ) );
+		}
+
+		$this->assertSame( $before + 1, $analytics->get_restricted_forms() );
+	}
+
 	// ─── Form views & conversion analytics ───────────────────────
 
 	/**
