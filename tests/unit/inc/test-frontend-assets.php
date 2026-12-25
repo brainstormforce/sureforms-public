@@ -122,6 +122,20 @@ class Test_Frontend_Assets extends TestCase {
 	}
 
 	/**
+	 * The rich text editor script sanitizes with DOMPurify, so the library has to be
+	 * a dependency, printed before it, and the file has to ship.
+	 */
+	public function test_enqueue_srfm_script_loads_dompurify_before_richtext_textarea() {
+		wp_deregister_script( 'srfm-textarea' );
+		wp_deregister_script( 'srfm-dompurify' );
+
+		$this->frontend_assets->enqueue_srfm_script( 'srfm/textarea', [ 'isRichText' => true ] );
+
+		$this->assertContains( 'srfm-dompurify', wp_scripts()->registered['srfm-textarea']->deps );
+		$this->assertFileExists( str_replace( SRFM_URL, SRFM_DIR, wp_scripts()->registered['srfm-dompurify']->src ) );
+	}
+
+	/**
 	 * Test enqueue_srfm_script does not localize Quill i18n for non-richtext textarea.
 	 */
 	public function test_enqueue_srfm_script_does_not_localize_quill_i18n_for_plain_textarea() {

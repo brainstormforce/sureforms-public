@@ -1215,4 +1215,125 @@ class Test_Rest_Api extends TestCase {
 		$this->assertSame( 200, $response->get_status() );
 		$this->assertArrayHasKey( 'state', $response->get_data() );
 	}
+
+	// ---------------------------------------------------------------
+	// refuse_costly_request()
+	// ---------------------------------------------------------------
+
+	/**
+	 * Dispatch a request to a probe route and count how often its argument is sanitized.
+	 *
+	 * @param \WP_REST_Request $request  Request for one of the probe routes.
+	 * @return array{0:int,1:int} Response status, and the number of sanitizer calls.
+	 */
+	private function dispatch_to_probe( $request ) {
+		$sanitized = 0;
+		$register  = static function () use ( &$sanitized ) {
+			foreach ( [ 'sureforms/v1', 'sureforms-pro/v1', 'srfm-other/v1' ] as $namespace ) {
+				register_rest_route(
+					$namespace,
+					'/cost-probe',
+					[
+						'methods'             => 'GET, POST',
+						'callback'            => '__return_true',
+						'permission_callback' => '__return_false',
+						'args'                => [
+							'v' => [
+								'sanitize_callback' => static function ( $value ) use ( &$sanitized ) {
+									++$sanitized;
+									return $value;
+								},
+							],
+						],
+					]
+				);
+			}
+		};
+
+		$GLOBALS['wp_rest_server'] = null;
+		add_action( 'rest_api_init', $register );
+		$status = rest_get_server()->dispatch( $request )->get_status();
+		remove_action( 'rest_api_init', $register );
+		$GLOBALS['wp_rest_server'] = null;
+
+		return [ $status, $sanitized ];
+	}
+
+	/**
+	 * A value over the limit of Helper::is_request_too_costly().
+	 */
+	private function costly_value() {
+		return str_repeat( '%0', 11000 ) . str_repeat( 'd', 11000 );
+	}
+
+	/**
+	 * Costly values are refused before any argument is sanitized, wherever they are in the
+	 * request, however the route is written, and before the permission check.
+	 */
+	public function test_refuse_costly_request() {
+		wp_set_current_user( 0 );
+		$costly = $this->costly_value();
+		$json   = static function ( $method, $route, $body ) {
+			$request = new \WP_REST_Request( $method, $route );
+			$request->set_header( 'Content-Type', 'application/json' );
+			$request->set_body( wp_json_encode( $body ) );
+			return $request;
+		};
+
+		$form = new \WP_REST_Request( 'POST', '/sureforms/v1/cost-probe' );
+		$form->set_body_params( [ 'v' => $costly ] );
+		$query = new \WP_REST_Request( 'GET', '/sureforms/v1/cost-probe' );
+		$query->set_query_params( [ 'v' => $costly ] );
+		// get_params() returns only the JSON value, WordPress sanitizes both.
+		$shadowed = $json( 'POST', '/sureforms/v1/cost-probe', [ 'v' => 'a' ] );
+		$shadowed->set_query_params( [ 'v' => $costly ] );
+
+		$requests = [
+			'JSON body'            => $json( 'POST', '/sureforms/v1/cost-probe', [ 'v' => $costly ] ),
+			'JSON body of a GET'   => $json( 'GET', '/sureforms/v1/cost-probe', [ 'v' => $costly ] ),
+			'form body'            => $form,
+			'query'                => $query,
+			'shadowed query value' => $shadowed,
+			'other letter case'    => $json( 'POST', '/SureForms/V1/Cost-Probe', [ 'v' => $costly ] ),
+			'Business namespace'   => $json( 'POST', '/sureforms-pro/v1/cost-probe', [ 'v' => $costly ] ),
+		];
+		foreach ( $requests as $name => $request ) {
+			$this->assertSame( [ 413, 0 ], $this->dispatch_to_probe( $request ), $name );
+		}
+	}
+
+	/**
+	 * Ordinary requests, other plugins' routes and administrators are not limited.
+	 */
+	public function test_refuse_costly_request_lets_other_requests_through() {
+		wp_set_current_user( 0 );
+		$large = new \WP_REST_Request( 'POST', '/sureforms/v1/cost-probe' );
+		$large->set_body_params( [ 'v' => str_repeat( 'Save 20% & more. <b>Now</b> https://example.com/a%20b ', 2000 ) ] );
+		$this->assertSame( [ 401, 1 ], $this->dispatch_to_probe( $large ), 'large ordinary text' );
+
+		$other = new \WP_REST_Request( 'POST', '/srfm-other/v1/cost-probe' );
+		$other->set_body_params( [ 'v' => $this->costly_value() ] );
+		$this->assertSame( [ 401, 1 ], $this->dispatch_to_probe( $other ), 'another plugin' );
+
+		wp_set_current_user( $this->create_test_admin() );
+		$admin = new \WP_REST_Request( 'POST', '/sureforms/v1/cost-probe' );
+		$admin->set_body_params( [ 'v' => $this->costly_value() ] );
+		$this->assertSame( [ 403, 1 ], $this->dispatch_to_probe( $admin ), 'administrator' );
+		wp_set_current_user( 0 );
+	}
+
+	/**
+	 * A response another callback already made is kept, and form submissions keep their own limit.
+	 */
+	public function test_refuse_costly_request_keeps_earlier_results_and_submissions() {
+		wp_set_current_user( 0 );
+		$request = new \WP_REST_Request( 'POST', '/sureforms/v1/cost-probe' );
+		$request->set_body_params( [ 'v' => $this->costly_value() ] );
+		$this->assertSame( 'earlier', $this->rest_api->refuse_costly_request( 'earlier', rest_get_server(), $request ) );
+		$this->assertInstanceOf( \WP_Error::class, $this->rest_api->refuse_costly_request( null, rest_get_server(), $request ) );
+
+		$submission = new \WP_REST_Request( 'POST', '/sureforms/v1/submit-form' );
+		$submission->set_body_params( [ 'v' => $this->costly_value() ] );
+		$this->assertNull( $this->rest_api->refuse_costly_request( null, rest_get_server(), $submission ) );
+	}
 }

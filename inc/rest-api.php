@@ -51,6 +51,50 @@ class Rest_Api {
 	 */
 	public function __construct() {
 		add_action( 'rest_api_init', [ $this, 'register_endpoints' ] );
+		add_filter( 'rest_pre_dispatch', [ $this, 'refuse_costly_request' ], 10, 3 );
+	}
+
+	/**
+	 * Refuse a request to a SureForms route when sanitizing its values would take too long.
+	 *
+	 * WordPress sanitizes the arguments of a route before its permission check and callback,
+	 * so the limit applies here, for every route of SureForms and SureForms Business.
+	 *
+	 * @param mixed            $result  Response made by an earlier callback, null when there is none.
+	 * @param \WP_REST_Server  $server  REST server.
+	 * @param \WP_REST_Request $request Request about to be dispatched.
+	 * @since x.x.x
+	 * @return mixed The given result, or a WP_Error when the request is refused.
+	 */
+	public function refuse_costly_request( $result, $server, $request ) {
+		unset( $server ); // Part of the rest_pre_dispatch signature, not needed here.
+
+		if ( null !== $result ) {
+			return $result;
+		}
+
+		// WordPress ignores letter case when it matches a route.
+		$route = strtolower( $request->get_route() );
+
+		// Submissions are measured by field type in Form_Submit::handle_form_submission().
+		if ( 0 !== strpos( $route, '/sureforms' ) || '/sureforms/v1/submit-form' === $route || Helper::current_user_can() ) {
+			return $result;
+		}
+
+		// Parses the body. Each source is measured, because WordPress sanitizes all of them
+		// while get_params() returns one value for each name.
+		$request->get_params();
+		foreach ( [ $request->get_json_params(), $request->get_body_params(), $request->get_query_params() ] as $params ) {
+			if ( Helper::is_request_too_costly( $params ) ) {
+				return new \WP_Error(
+					'srfm_request_too_costly',
+					__( 'Your answers are too long or have too many special characters. Please shorten them and try again.', 'sureforms' ),
+					[ 'status' => 413 ]
+				);
+			}
+		}
+
+		return $result;
 	}
 
 	/**
