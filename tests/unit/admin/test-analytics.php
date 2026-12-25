@@ -2282,7 +2282,7 @@ class Test_Analytics extends TestCase {
 
 		$this->assertArrayHasKey( 'plugin_data', $stats_data );
 		$this->assertArrayHasKey( 'sureforms', $stats_data['plugin_data'] );
-		$this->assertArrayHasKey( 'free_version', $stats_data['plugin_data']['sureforms'] );
+		$this->assertArrayHasKey( 'numeric_values', $stats_data['plugin_data']['sureforms'] );
 	}
 
 	/**
@@ -2312,11 +2312,28 @@ class Test_Analytics extends TestCase {
 		$result    = $analytics->add_srfm_analytics_data( [ 'plugin_data' => [] ] );
 
 		$this->assertArrayHasKey( 'sureforms', $result['plugin_data'] );
-		$this->assertArrayHasKey( 'free_version', $result['plugin_data']['sureforms'] );
 		$this->assertArrayHasKey( 'numeric_values', $result['plugin_data']['sureforms'] );
-		$this->assertArrayHasKey( 'total_forms', $result['plugin_data']['sureforms']['numeric_values'] );
 		$this->assertArrayHasKey( 'forms_using_custom_css', $result['plugin_data']['sureforms']['numeric_values'] );
 		$this->assertArrayHasKey( 'embed_styling_gb_default', $result['plugin_data']['sureforms']['numeric_values'] );
+	}
+
+	/**
+	 * Test add_srfm_analytics_data leaves out values already stored elsewhere:
+	 * the shared library sends the version and language and lists active
+	 * plugins, `plugin_activated` carries the referer and `form_display` the
+	 * published and instant form counts.
+	 */
+	public function test_add_srfm_analytics_data_omits_duplicate_keys() {
+		$analytics = Analytics::get_instance();
+		$sureforms = $analytics->add_srfm_analytics_data( [ 'plugin_data' => [] ] )['plugin_data']['sureforms'];
+
+		foreach ( [ 'free_version', 'site_language', 'internal_referer' ] as $key ) {
+			$this->assertArrayNotHasKey( $key, $sureforms );
+		}
+		$this->assertArrayNotHasKey( 'total_forms', $sureforms['numeric_values'] );
+		$this->assertArrayNotHasKey( 'instant_forms_enabled', $sureforms['numeric_values'] );
+		$this->assertArrayNotHasKey( 'suretriggers_active', $sureforms['boolean_values'] );
+		$this->assertArrayHasKey( 'honeypot_enabled', $sureforms['boolean_values'] );
 	}
 
 	/**
@@ -2380,6 +2397,30 @@ class Test_Analytics extends TestCase {
 
 		$analytics = Analytics::get_instance();
 		$this->assertSame( 0, $analytics->forms_using_custom_css() );
+	}
+
+	// ─── get_restricted_forms ────────────────────────────────────
+
+	/**
+	 * Only published forms with their restriction switched on are counted.
+	 */
+	public function test_get_restricted_forms() {
+		$analytics = Analytics::get_instance();
+		$before    = $analytics->get_restricted_forms();
+
+		foreach ( [ [ 'publish', true ], [ 'publish', false ], [ 'draft', true ] ] as [ $post_status, $restricted ] ) {
+			$form_id = wp_insert_post(
+				[
+					'post_type'   => SRFM_FORMS_POST_TYPE,
+					'post_status' => $post_status,
+					'post_title'  => 'Restricted Form ' . wp_rand(),
+				]
+			);
+			update_post_meta( $form_id, '_srfm_test_post', true );
+			update_post_meta( $form_id, '_srfm_form_restriction', wp_json_encode( [ 'status' => $restricted ] ) );
+		}
+
+		$this->assertSame( $before + 1, $analytics->get_restricted_forms() );
 	}
 
 	// ─── Form views & conversion analytics ───────────────────────
