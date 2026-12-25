@@ -94,6 +94,7 @@ playwright-setup
 playwright-report
 assets/css/unminified
 assets/js/unminified
+assets/js/minified/test
 
 # Gutenberg module dev files
 modules/gutenberg/scripts
