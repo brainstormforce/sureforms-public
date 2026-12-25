@@ -67,6 +67,8 @@ class Rest_Api {
 	 * @return mixed The given result, or a WP_Error when the request is refused.
 	 */
 	public function refuse_costly_request( $result, $server, $request ) {
+		unset( $server ); // Part of the rest_pre_dispatch signature, not needed here.
+
 		if ( null !== $result ) {
 			return $result;
 		}
