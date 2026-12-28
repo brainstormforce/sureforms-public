@@ -43,7 +43,7 @@ export const getStatusLabel = ( status ) => {
  * Async callbacks use it so they don't navigate a user who has moved on.
  * Accepts the same URL forms as the router: any case, optional outer slashes.
  *
- * @since x.x.x
+ * @since 2.14.8
  *
  * @param {number} entryId - The entry ID
  * @return {boolean} True if the entry is open

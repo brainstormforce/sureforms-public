@@ -9,7 +9,7 @@ import { isViewingEntry } from '../utils/entryHelpers';
  * Moves the entry being viewed to trash, then opens the next one to read.
  * Hidden for trashed entries; those are restored or deleted from the list.
  *
- * @since x.x.x
+ * @since 2.14.8
  *
  * @param {Object}      props
  * @param {Object|null} props.entry          - Entry data from transformEntryDetail
