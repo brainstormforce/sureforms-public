@@ -418,13 +418,14 @@ The server exists while the MCP Adapter (or ZIP AI, which includes it) is active
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
 | `entry_ids` | array\<integer\> | **Yes** | Entry IDs to update |
-| `status` | string | **Yes** | Enum: `read`, `unread`, `trash`, `restore`. `trash` requires Delete Abilities |
+| `status` | string | **Yes** | Enum: `read`, `unread`, `trash`, `restore`. `trash` requires Delete Abilities. `read` and `unread` leave trashed entries in trash and list them in `skipped`; use `restore` to take them out |
 
 **Output:**
 ```json
 {
   "success": true,
   "updated": 3,
+  "skipped": [],
   "errors": []
 }
 ```
