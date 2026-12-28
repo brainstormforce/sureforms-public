@@ -521,6 +521,9 @@ class Front_End {
 		$payment_field_names  = [];
 		$verified_field_names = [];
 
+		// Sanitizing cost of the decoded payment values so far.
+		$cost = 0;
+
 		// Loop through form data to find payment fields.
 		foreach ( $form_data as $field_name => $field_value ) {
 			// Check if field name contains "-lbl-" pattern.
@@ -549,6 +552,14 @@ class Front_End {
 			if ( empty( $payment_value ) || ! is_array( $payment_value ) ) {
 				continue;
 			}
+
+			// The sanitizing limit applies to the decoded values, all of them together.
+			// A value over it stays unverified and is cleared below.
+			$value_cost = Helper::get_sanitize_cost( $payment_value );
+			if ( $cost + $value_cost > Helper::get_max_sanitize_cost() ) {
+				continue;
+			}
+			$cost += $value_cost;
 
 			// Extract payment ID - this will be the payment intent ID for one-time payments,
 			// or the payment method ID (result.setupIntent.payment_method) for subscriptions.

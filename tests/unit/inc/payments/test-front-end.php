@@ -6,6 +6,7 @@
  */
 
 use Yoast\PHPUnitPolyfills\TestCases\TestCase;
+use SRFM\Inc\Helper;
 use SRFM\Inc\Payments\Front_End;
 use SRFM\Inc\Payments\Payment_Helper;
 
@@ -247,6 +248,53 @@ class Test_Front_End_Payments extends TestCase {
 			$result[ $field ],
 			'An unverified payment field must be cleared, not passed through as a database id.'
 		);
+	}
+
+	/**
+	 * Payment values are held to the sanitizing limit after json_decode(), all of them
+	 * together. One over the limit reaches no gateway and is cleared.
+	 */
+	public function test_validate_payment_fields_applies_the_limit_to_the_decoded_values() {
+		$payment = static function ( $name ) {
+			return str_replace(
+				'%',
+				'\\u0025',
+				(string) wp_json_encode(
+					[
+						'paymentId'     => 'x1',
+						'blockId'       => 'blk1',
+						'paymentType'   => 'one-time',
+						'paymentMethod' => 'test-gateway',
+						'customerData'  => [ 'name' => $name ],
+					]
+				)
+			);
+		};
+		$names   = [];
+		$gateway = static function ( $args ) use ( &$names ) {
+			$names[] = $args['payment_value']['customerData']['name'];
+			return [ 'payment_id' => 7 ];
+		};
+		$limit   = static fn() => 1000;
+		$data    = [
+			'form-id'                        => 0,
+			'srfm-payment-blk1-lbl-0-first'  => $payment( 'Janet Doe%41%41%41' ),
+			'srfm-payment-blk2-lbl-0-second' => $payment( 'Johnny Doe%41%41%41' ),
+			'srfm-payment-blk3-lbl-0-third'  => $payment( str_repeat( '%41', 20 ) ),
+		];
+
+		add_filter( 'srfm_max_sanitize_cost', $limit );
+		add_filter( 'srfm_verify_payment_value', $gateway );
+		$cost   = Helper::get_sanitize_cost( $data );
+		$result = $this->front_end->validate_payment_fields( $data );
+		remove_filter( 'srfm_verify_payment_value', $gateway );
+		remove_filter( 'srfm_max_sanitize_cost', $limit );
+
+		$this->assertLessThanOrEqual( 1000, $cost, 'The request itself is under the limit.' );
+		$this->assertSame( [ 'Janet Doe%41%41%41' ], $names );
+		$this->assertSame( 7, $result['srfm-payment-blk1-lbl-0-first'] );
+		$this->assertSame( '', $result['srfm-payment-blk2-lbl-0-second'] );
+		$this->assertSame( '', $result['srfm-payment-blk3-lbl-0-third'] );
 	}
 
 	/**
