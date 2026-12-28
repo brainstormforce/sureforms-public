@@ -158,6 +158,7 @@ module.exports = function ( grunt ) {
 					'!**/*.map',
 					'!**/*.neon',
 					'!**/*.config.js',
+					'!**/*.test.js',
 
 					// Config and build files
 					'!eslintrc.json',
