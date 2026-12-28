@@ -3,13 +3,13 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: SureForms 2.14.8\n"
-"Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/sureforms\n"
+"Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/bump-sureforms\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-25T11:56:21+00:00\n"
+"POT-Creation-Date: 2026-12-28T07:12:24+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.11.0\n"
 "X-Domain: sureforms\n"
@@ -771,7 +771,7 @@ msgstr ""
 #. translators: %d is the maximum number of entries allowed.
 #: inc/abilities/entries/bulk-get-entries.php:176
 #: inc/abilities/entries/delete-entry.php:139
-#: inc/abilities/entries/update-entry-status.php:146
+#: inc/abilities/entries/update-entry-status.php:151
 msgid "Maximum %d entry IDs allowed per request."
 msgstr ""
 
@@ -795,7 +795,7 @@ msgid "Array of entry IDs to permanently delete."
 msgstr ""
 
 #: inc/abilities/entries/delete-entry.php:130
-#: inc/abilities/entries/update-entry-status.php:137
+#: inc/abilities/entries/update-entry-status.php:142
 msgid "At least one entry ID is required."
 msgstr ""
 
@@ -879,7 +879,11 @@ msgstr ""
 msgid "New status for the entries."
 msgstr ""
 
-#: inc/abilities/entries/update-entry-status.php:156
+#: inc/abilities/entries/update-entry-status.php:117
+msgid "IDs of trashed entries left unchanged. Use restore to take them out of trash."
+msgstr ""
+
+#: inc/abilities/entries/update-entry-status.php:161
 msgid "Status is required."
 msgstr ""
 
@@ -2317,60 +2321,60 @@ msgstr ""
 msgid "New form submission"
 msgstr ""
 
-#: inc/entries.php:177
-#: inc/entries.php:239
+#: inc/entries.php:181
+#: inc/entries.php:261
 msgid "No valid entry IDs provided."
 msgstr ""
 
-#: inc/entries.php:187
+#: inc/entries.php:192
 msgid "Invalid status provided."
 msgstr ""
 
 #. translators: %d is the entry ID.
-#: inc/entries.php:204
+#: inc/entries.php:225
 msgid "Failed to update entry #%d."
 msgstr ""
 
 #. translators: %d is the entry ID.
-#: inc/entries.php:253
+#: inc/entries.php:275
 msgid "Failed to delete entry #%d."
 msgstr ""
 
-#: inc/entries.php:332
-#: inc/entries.php:343
+#: inc/entries.php:354
+#: inc/entries.php:365
 msgid "No entries found to export."
 msgstr ""
 
-#: inc/entries.php:355
+#: inc/entries.php:377
 msgid "Temporary directory is not writable."
 msgstr ""
 
-#: inc/entries.php:370
+#: inc/entries.php:392
 msgid "ZipArchive class is not available."
 msgstr ""
 
-#: inc/entries.php:380
-#: inc/entries.php:446
+#: inc/entries.php:402
+#: inc/entries.php:468
 msgid "Unable to create ZIP file."
 msgstr ""
 
-#: inc/entries.php:460
+#: inc/entries.php:482
 msgid "Unable to generate export file."
 msgstr ""
 
-#: inc/entries.php:915
+#: inc/entries.php:937
 #: inc/smart-tags.php:131
 #: assets/build/entries.js:172
 msgid "Entry ID"
 msgstr ""
 
-#: inc/entries.php:915
+#: inc/entries.php:937
 #: assets/build/formEditor.js:172
 #: assets/build/settings.js:172
 msgid "Date"
 msgstr ""
 
-#: inc/entries.php:915
+#: inc/entries.php:937
 #: inc/payments/payment-history-shortcode.php:383
 #: assets/build/entries.js:172
 #: assets/build/formEditor.js:172
@@ -2600,7 +2604,7 @@ msgstr ""
 
 #: inc/fields/payment-markup.php:940
 #: assets/build/formSubmit.js:2
-#: assets/js/unminified/form-submit.js:1184
+#: assets/js/unminified/form-submit.js:1185
 msgid "Payment gateways are not configured. Please contact the site administrator."
 msgstr ""
 
@@ -8555,70 +8559,74 @@ msgstr ""
 msgid "HCaptcha sitekey verification failed. Please contact your site administrator."
 msgstr ""
 
-#: inc/frontend-assets.php:350
+#: inc/frontend-assets.php:148
+msgid "The security check has not loaded. Please accept cookies or turn off your content blocker, then try again. If it still does not load, reload the page or contact the site administrator."
+msgstr ""
+
+#: inc/frontend-assets.php:351
 #: assets/build/formEditor.js:172
 #: assets/build/settings.js:172
 msgctxt "Quill heading picker: default paragraph style"
 msgid "Normal"
 msgstr ""
 
-#: inc/frontend-assets.php:351
+#: inc/frontend-assets.php:352
 #: assets/build/formEditor.js:172
 #: assets/build/settings.js:172
 msgid "Heading 1"
 msgstr ""
 
-#: inc/frontend-assets.php:352
+#: inc/frontend-assets.php:353
 #: assets/build/formEditor.js:172
 #: assets/build/settings.js:172
 msgid "Heading 2"
 msgstr ""
 
-#: inc/frontend-assets.php:353
+#: inc/frontend-assets.php:354
 #: assets/build/formEditor.js:172
 #: assets/build/settings.js:172
 msgid "Heading 3"
 msgstr ""
 
-#: inc/frontend-assets.php:354
+#: inc/frontend-assets.php:355
 #: assets/build/formEditor.js:172
 #: assets/build/settings.js:172
 msgid "Heading 4"
 msgstr ""
 
-#: inc/frontend-assets.php:355
+#: inc/frontend-assets.php:356
 #: assets/build/formEditor.js:172
 #: assets/build/settings.js:172
 msgid "Heading 5"
 msgstr ""
 
-#: inc/frontend-assets.php:356
+#: inc/frontend-assets.php:357
 #: assets/build/formEditor.js:172
 #: assets/build/settings.js:172
 msgid "Heading 6"
 msgstr ""
 
-#: inc/frontend-assets.php:357
+#: inc/frontend-assets.php:358
 msgctxt "Quill link tooltip label"
 msgid "Visit URL:"
 msgstr ""
 
-#: inc/frontend-assets.php:358
+#: inc/frontend-assets.php:359
 msgctxt "Quill link tooltip label"
 msgid "Enter link:"
 msgstr ""
 
-#: inc/frontend-assets.php:359
+#: inc/frontend-assets.php:360
 msgctxt "Quill link tooltip action"
 msgid "Edit"
 msgstr ""
 
-#: inc/frontend-assets.php:360
+#: inc/frontend-assets.php:361
 msgctxt "Quill link tooltip action"
 msgid "Save"
 msgstr ""
 
-#: inc/frontend-assets.php:361
+#: inc/frontend-assets.php:362
 msgctxt "Quill link tooltip action"
 msgid "Remove"
 msgstr ""
@@ -23227,6 +23235,10 @@ msgid "Invalid entry ID."
 msgstr ""
 
 #: assets/build/entries.js:172
+msgid "Trashed entries can’t be marked as read or unread. Restore them first."
+msgstr ""
+
+#: assets/build/entries.js:172
 msgid "Entry #%1$s marked as %2$s."
 msgstr ""
 
@@ -23238,6 +23250,30 @@ msgstr[1] ""
 
 #: assets/build/entries.js:172
 msgid "An error occurred while updating read status. Please try again."
+msgstr ""
+
+#: assets/build/entries.js:172
+msgid "Entry #%s moved to trash."
+msgstr ""
+
+#: assets/build/entries.js:172
+msgid "Entry #%s restored successfully."
+msgstr ""
+
+#: assets/build/entries.js:172
+msgid "%1$s entry moved to trash."
+msgid_plural "%1$s entries moved to trash."
+msgstr[0] ""
+msgstr[1] ""
+
+#: assets/build/entries.js:172
+msgid "%1$s entry restored successfully."
+msgid_plural "%1$s entries restored successfully."
+msgstr[0] ""
+msgstr[1] ""
+
+#: assets/build/entries.js:172
+msgid "An error occurred. Please try again."
 msgstr ""
 
 #: assets/build/entries.js:172
@@ -23266,30 +23302,6 @@ msgstr ""
 #: assets/build/entries.js:172
 msgid "%s entry deleted permanently."
 msgid_plural "%s entries deleted permanently."
-msgstr[0] ""
-msgstr[1] ""
-
-#: assets/build/entries.js:172
-msgid "An error occurred. Please try again."
-msgstr ""
-
-#: assets/build/entries.js:172
-msgid "Entry #%s moved to trash."
-msgstr ""
-
-#: assets/build/entries.js:172
-msgid "Entry #%s restored successfully."
-msgstr ""
-
-#: assets/build/entries.js:172
-msgid "%1$s entry moved to trash."
-msgid_plural "%1$s entries moved to trash."
-msgstr[0] ""
-msgstr[1] ""
-
-#: assets/build/entries.js:172
-msgid "%1$s entry restored successfully."
-msgid_plural "%1$s entries restored successfully."
 msgstr[0] ""
 msgstr[1] ""
 
@@ -25596,12 +25608,12 @@ msgid "This will create a copy of \"%s\" with all its settings."
 msgstr ""
 
 #: assets/build/formSubmit.js:2
-#: assets/js/unminified/form-submit.js:636
+#: assets/js/unminified/form-submit.js:637
 msgid "This form could not be submitted. Please refresh the page and try again."
 msgstr ""
 
 #: assets/build/formSubmit.js:2
-#: assets/js/unminified/form-submit.js:1079
+#: assets/js/unminified/form-submit.js:1080
 msgid "An error occurred while submitting your form. Please try again."
 msgstr ""
 
