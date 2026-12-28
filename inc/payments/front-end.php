@@ -73,6 +73,10 @@ class Front_End {
 	 * @return void
 	 */
 	public function create_payment_intent() {
+		if ( Helper::is_request_too_costly( $_POST ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Checked before the token is sanitized.
+			wp_send_json_error( __( 'Your answers are too long or have too many special characters. Please shorten them and try again.', 'sureforms' ) );
+		}
+
 		// Verify submit token.
 		$token   = isset( $_POST['token'] ) ? sanitize_text_field( wp_unslash( $_POST['token'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- HMAC token verification replaces nonce.
 		$form_id = isset( $_POST['form_id'] ) && is_numeric( $_POST['form_id'] ) ? absint( $_POST['form_id'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing
@@ -266,6 +270,10 @@ class Front_End {
 	 * @return void
 	 */
 	public function create_subscription_intent() {
+		if ( Helper::is_request_too_costly( $_POST ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Checked before the token is sanitized.
+			wp_send_json_error( __( 'Your answers are too long or have too many special characters. Please shorten them and try again.', 'sureforms' ) );
+		}
+
 		// Verify submit token.
 		$token   = isset( $_POST['token'] ) ? sanitize_text_field( wp_unslash( $_POST['token'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- HMAC token verification replaces nonce.
 		$form_id = isset( $_POST['form_id'] ) && is_numeric( $_POST['form_id'] ) ? absint( $_POST['form_id'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing
@@ -513,6 +521,12 @@ class Front_End {
 		$payment_field_names  = [];
 		$verified_field_names = [];
 
+		// Payment blocks handled so far. Each is verified once per submission.
+		$seen_block_ids = [];
+
+		// Sanitizing cost of the decoded payment values so far.
+		$cost = 0;
+
 		// Loop through form data to find payment fields.
 		foreach ( $form_data as $field_name => $field_value ) {
 			// Check if field name contains "-lbl-" pattern.
@@ -542,6 +556,14 @@ class Front_End {
 				continue;
 			}
 
+			// The sanitizing limit applies to the decoded values, all of them together.
+			// A value over it stays unverified and is cleared below.
+			$value_cost = Helper::get_sanitize_cost( $payment_value );
+			if ( $cost + $value_cost > Helper::get_max_sanitize_cost() ) {
+				continue;
+			}
+			$cost += $value_cost;
+
 			// Extract payment ID - this will be the payment intent ID for one-time payments,
 			// or the payment method ID (result.setupIntent.payment_method) for subscriptions.
 			$payment_id   = ! empty( $payment_value['paymentId'] ) ? $payment_value['paymentId'] : '';
@@ -562,6 +584,12 @@ class Front_End {
 			if ( empty( $block_id ) || empty( $payment_type ) ) {
 				continue;
 			}
+
+			$block_key = sanitize_key( Helper::get_string_value( $block_id ) );
+			if ( isset( $seen_block_ids[ $block_key ] ) ) {
+				continue;
+			}
+			$seen_block_ids[ $block_key ] = true;
 
 			if ( 'stripe' === $payment_method ) {
 				$payment_response = $this->verify_stripe_payment( $payment_value, $payment_id, $block_id, $form_data, $payment_type );

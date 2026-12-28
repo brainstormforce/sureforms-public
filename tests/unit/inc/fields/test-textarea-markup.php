@@ -74,4 +74,45 @@ class Test_Textarea_Markup extends TestCase {
 		$this->assertStringContainsString( 'srfm-richtext', $markup );
 		$this->assertStringContainsString( 'quill-editor-container', $markup );
 	}
+
+	/**
+	 * A rich text default is HTML the editor parses, so character references in it
+	 * must reach the browser as references: decoding the textarea once gives back
+	 * exactly the stored default, never new markup.
+	 *
+	 * @dataProvider richtext_defaults
+	 *
+	 * @param string $default Stored default value.
+	 */
+	public function test_richtext_default_keeps_encoded_markup_encoded( $default ) {
+		$markup = ( new Textarea_Markup(
+			[
+				'label'        => 'Message',
+				'block_id'     => 'ta003',
+				'formId'       => '1',
+				'slug'         => 'message',
+				'defaultValue' => $default,
+				'isRichText'   => true,
+				'readOnly'     => false,
+			]
+		) )->markup();
+
+		$this->assertSame( 1, preg_match( '#<textarea[^>]*>(.*?)</textarea>#s', $markup, $matches ) );
+		$this->assertStringNotContainsString( '<', $matches[1] );
+		$this->assertSame( $default, html_entity_decode( $matches[1], ENT_QUOTES | ENT_HTML5, 'UTF-8' ) );
+	}
+
+	/**
+	 * Defaults for test_richtext_default_keeps_encoded_markup_encoded().
+	 *
+	 * @return array<string,array<string>>
+	 */
+	public static function richtext_defaults() {
+		return [
+			'named references'   => [ '&lt;img src=x onerror=alert(1)&gt;' ],
+			'numeric references' => [ '&#60;img src=x onerror=alert(1)&#x3e;' ],
+			'markup'             => [ '<p><strong>Tom</strong> &amp; "Jerry"</p>' ],
+			'plain text'         => [ "Tom & Jerry it's 5 < 6" ],
+		];
+	}
 }

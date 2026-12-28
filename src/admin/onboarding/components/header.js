@@ -8,6 +8,7 @@ import { cn } from '@Utils/Helpers';
  * @param {string}          props.title       Heading text.
  * @param {string|Node}     props.description Supporting copy.
  * @param {'h2'|'h3'}       props.tag         h2 renders 30/38 semibold, h3 (default) renders 24/32 semibold.
+ * @param {'sm'|'lg'}       props.size        h3 title size: lg (default), or sm under the welcome banner.
  * @param {'left'|'center'} props.align       Text alignment.
  * @param {string}          props.className   Extra wrapper classes.
  * @return {JSX.Element} The header block.
@@ -16,6 +17,7 @@ const Header = ( {
 	title,
 	description,
 	tag = 'h3',
+	size = 'lg',
 	align = 'left',
 	className,
 } ) => {
@@ -38,7 +40,7 @@ const Header = ( {
 					{ title }
 				</Text>
 			) : (
-				<Title tag="h3" title={ title } size="lg" />
+				<Title tag="h3" title={ title } size={ size } />
 			) }
 			{ description && (
 				<Text as="p" size={ 14 } color="secondary">

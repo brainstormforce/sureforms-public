@@ -6,6 +6,7 @@
  */
 
 use Yoast\PHPUnitPolyfills\TestCases\TestCase;
+use SRFM\Inc\Helper;
 use SRFM\Inc\Payments\Front_End;
 use SRFM\Inc\Payments\Payment_Helper;
 
@@ -247,6 +248,88 @@ class Test_Front_End_Payments extends TestCase {
 			$result[ $field ],
 			'An unverified payment field must be cleared, not passed through as a database id.'
 		);
+	}
+
+	/**
+	 * Payment values are held to the sanitizing limit after json_decode(), all of them
+	 * together. One over the limit reaches no gateway and is cleared.
+	 */
+	public function test_validate_payment_fields_applies_the_limit_to_the_decoded_values() {
+		$payment = static function ( $name, $block_id ) {
+			return str_replace(
+				'%',
+				'\\u0025',
+				(string) wp_json_encode(
+					[
+						'paymentId'     => 'x1',
+						'blockId'       => $block_id,
+						'paymentType'   => 'one-time',
+						'paymentMethod' => 'test-gateway',
+						'customerData'  => [ 'name' => $name ],
+					]
+				)
+			);
+		};
+		$names   = [];
+		$gateway = static function ( $args ) use ( &$names ) {
+			$names[] = $args['payment_value']['customerData']['name'];
+			return [ 'payment_id' => 7 ];
+		};
+		$limit   = static fn() => 1000;
+		$data    = [
+			'form-id'                        => 0,
+			'srfm-payment-blk1-lbl-0-first'  => $payment( 'Janet Doe%41%41%41', 'blk1' ),
+			'srfm-payment-blk2-lbl-0-second' => $payment( 'Johnny Doe%41%41%41', 'blk2' ),
+			'srfm-payment-blk3-lbl-0-third'  => $payment( str_repeat( '%41', 20 ), 'blk3' ),
+		];
+
+		add_filter( 'srfm_max_sanitize_cost', $limit );
+		add_filter( 'srfm_verify_payment_value', $gateway );
+		$cost   = Helper::get_sanitize_cost( $data );
+		$result = $this->front_end->validate_payment_fields( $data );
+		remove_filter( 'srfm_verify_payment_value', $gateway );
+		remove_filter( 'srfm_max_sanitize_cost', $limit );
+
+		$this->assertLessThanOrEqual( 1000, $cost, 'The request itself is under the limit.' );
+		$this->assertSame( [ 'Janet Doe%41%41%41' ], $names );
+		$this->assertSame( 7, $result['srfm-payment-blk1-lbl-0-first'] );
+		$this->assertSame( '', $result['srfm-payment-blk2-lbl-0-second'] );
+		$this->assertSame( '', $result['srfm-payment-blk3-lbl-0-third'] );
+	}
+
+	/**
+	 * A payment block is verified, and its amount worked out, once per submission.
+	 */
+	public function test_validate_payment_fields_verifies_each_payment_block_once() {
+		$payment = static fn( $block_id ) => (string) wp_json_encode(
+			[
+				'paymentId'     => 'x1',
+				'blockId'       => $block_id,
+				'paymentType'   => 'one-time',
+				'paymentMethod' => 'test-gateway',
+			]
+		);
+		$blocks  = [];
+		$gateway = static function ( $args ) use ( &$blocks ) {
+			$blocks[] = $args['block_id'];
+			return [ 'payment_id' => 7 ];
+		};
+
+		add_filter( 'srfm_verify_payment_value', $gateway );
+		$result = $this->front_end->validate_payment_fields(
+			[
+				'form-id'                        => 0,
+				'srfm-payment-blk1-lbl-0-first'  => $payment( 'blk1' ),
+				'srfm-payment-blk2-lbl-0-second' => $payment( 'blk1' ),
+				'srfm-payment-blk3-lbl-0-third'  => $payment( 'blk3' ),
+			]
+		);
+		remove_filter( 'srfm_verify_payment_value', $gateway );
+
+		$this->assertSame( [ 'blk1', 'blk3' ], $blocks );
+		$this->assertSame( 7, $result['srfm-payment-blk1-lbl-0-first'] );
+		$this->assertSame( '', $result['srfm-payment-blk2-lbl-0-second'] );
+		$this->assertSame( 7, $result['srfm-payment-blk3-lbl-0-third'] );
 	}
 
 	/**
@@ -944,5 +1027,53 @@ class Test_Front_End_Payments extends TestCase {
 		$method     = $reflection->getMethod( $method_name );
 		$method->setAccessible( true );
 		return $method->invokeArgs( $object, $parameters );
+	}
+
+	/**
+	 * Costly request data is refused before the token or anything else is sanitized.
+	 *
+	 * @dataProvider data_public_routes_refuse_costly_requests
+	 *
+	 * @param array<string,string> $post Request data.
+	 */
+	public function test_payment_intents_refuse_costly_requests( $post ) {
+		$sanitized = 0;
+		$count     = static function ( $value ) use ( &$sanitized ) {
+			++$sanitized;
+			return $value;
+		};
+		foreach ( [ 'create_payment_intent', 'create_subscription_intent' ] as $method ) {
+			$_POST  = $post;
+			$output = '';
+			add_filter( 'sanitize_text_field', $count );
+			ob_start();
+			try {
+				$this->front_end->$method();
+			} catch ( \WPDieException $e ) {
+				$output = (string) ob_get_contents();
+			}
+			ob_end_clean();
+			remove_filter( 'sanitize_text_field', $count );
+			$_POST = [];
+
+			$this->assertStringContainsString( 'too long', $output, $method );
+			$this->assertSame( 0, $sanitized, $method );
+		}
+	}
+
+	/**
+	 * Data: the costly part is the token, a value, a value named like a textarea, or a name.
+	 *
+	 * @return array<string,array{0:array<string,string>}>
+	 */
+	public function data_public_routes_refuse_costly_requests() {
+		// Long enough to be refused, short enough to fail in seconds without the check.
+		$costly = str_repeat( '%0', 11000 ) . str_repeat( 'd', 11000 );
+		return [
+			'token'                => [ [ 'token' => $costly ] ],
+			'value'                => [ [ 'customer_name' => $costly ] ],
+			'textarea-named value' => [ [ 'srfm-textarea-x-lbl-y' => $costly ] ],
+			'field name'           => [ [ $costly => 'x' ] ],
+		];
 	}
 }

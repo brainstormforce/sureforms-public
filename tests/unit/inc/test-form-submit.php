@@ -413,6 +413,139 @@ class Test_Form_Submit extends SRFM_Unit_Test_Case {
 	}
 
 	/**
+	 * Values that take too long to sanitize.
+	 */
+	public static function costly_values(): array {
+		$percent = str_repeat( '%0', 30000 ) . str_repeat( 'd', 30000 );
+		$tags    = str_repeat( '<div>', 18000 ) . str_repeat( '</b>', 18000 );
+		return [
+			'url field'       => [ [ 'srfm-url-x-lbl-y' => $percent ] ],
+			'text field'      => [ [ 'srfm-input-x-lbl-y' => $percent ] ],
+			'unknown key'     => [ [ 'anything' => str_repeat( '<script>', 11250 ) ] ],
+			'textarea'        => [ [ 'srfm-textarea-x-lbl-y' => $tags ] ],
+			'one tag, spaces' => [ [ 'srfm-textarea-x-lbl-y' => '<a' . str_repeat( ' ', 100000 ) . '/x>' ] ],
+			'one tag, slash'  => [ [ 'srfm-textarea-x-lbl-y' => '<a href="' . str_repeat( '\\', 100000 ) . 'x0">' ] ],
+			'comment, slash'  => [ [ 'srfm-textarea-x-lbl-y' => '<!--><a title="' . str_repeat( '&lt;', 1400 ) . str_repeat( '\\', 1400 ) . '"> x-->' ] ],
+			'many attributes' => [ [ 'srfm-textarea-x-lbl-y' => '<a' . str_repeat( ' a', 200000 ) . '>' ] ],
+			'block strings'   => [ [ 'srfm-textarea-x-lbl-y' => '<!-- wp:a {"a":[' . str_repeat( '"x",', 500000 ) . '"x"]} /-->' ] ],
+			'repeater row'    => [ [ 'srfm-repeater-x-lbl-y' => [ [ 'srfm-url-x-lbl-y' => $percent ] ] ] ],
+			'many small ones' => [ array_fill( 0, 100, str_repeat( '%0', 1000 ) ) ],
+		];
+	}
+
+	/**
+	 * Large answers a real visitor can send.
+	 */
+	public static function large_normal_values(): array {
+		$base64 = 'data:image/png;base64,' . str_repeat( 'iVBORw0K', 340000 ); // 2.7 MB, a 2 MB image.
+		$rich   = str_repeat( '<p>A <strong>bold</strong> line &amp; a <a href="https://example.com/?a=1&amp;b=2">link</a>.</p>', 1300 );
+		return [
+			'signature'            => [ [ 'srfm-signature-x-lbl-y' => $base64 ] ],
+			'pasted image'         => [ [ 'srfm-textarea-x-lbl-y' => str_repeat( '<p>text</p>', 50 ) . '<img src="' . $base64 . '">' ] ],
+			'two images, long'     => [ [ 'srfm-textarea-x-lbl-y' => str_repeat( '<p>A <b>bold</b> &amp; line</p>', 185 ) . str_repeat( '<img src="' . $base64 . '">', 2 ) ] ],
+			'html in a text field' => [ [ 'srfm-input-x-lbl-y' => str_repeat( '<p>A <strong>bold</strong> line.</p>', 1700 ) ] ],
+			'long rich text'       => [ [ 'srfm-textarea-x-lbl-y' => $rich ] ],
+			'long plain text'      => [ [ 'srfm-input-x-lbl-y' => str_repeat( 'A line with 5% & more. ', 2000 ) ] ],
+			'pasted server log'    => [ [ 'srfm-textarea-x-lbl-y' => str_repeat( "GET /a?x=1&y=2 200 OK\n", 45000 ) ] ],
+			'encoded query string' => [ [ 'srfm-hidden-x-lbl-y' => str_repeat( 'q=%E6%97%A5&', 15000 ) ] ],
+			'comment and a path'   => [ [ 'srfm-textarea-x-lbl-y' => '<!--[if mso]--><p>\\\\server\\share</p>' . str_repeat( 'plain text ', 10000 ) ] ],
+			'percent-encoded link' => [ [ 'srfm-url-x-lbl-y' => 'https://example.com/' . str_repeat( '%E3%81%82', 900 ) ] ],
+		];
+	}
+
+	/**
+	 * Submit values to a published form and return the error message, or '' when none is given.
+	 *
+	 * @param array $values Submitted values.
+	 */
+	private function submit_and_get_error( array $values ): string {
+		$form_id = wp_insert_post(
+			[
+				'post_type'   => 'sureforms_form',
+				'post_status' => 'publish',
+			]
+		);
+		update_post_meta( $form_id, '_srfm_captcha_security_type', 'none' );
+
+		$request = new \WP_REST_Request( 'POST', '/sureforms/v1/submit-form' );
+		$request->set_body_params( [ 'form-id' => (string) $form_id ] + $values );
+
+		$output = '';
+		ob_start();
+		try {
+			$this->form_submit->handle_form_submission( $request );
+		} catch ( \WPDieException $e ) {
+			$output = (string) ob_get_contents();
+		}
+		ob_end_clean();
+		wp_delete_post( $form_id, true );
+
+		$data = json_decode( $output, true );
+		return $data['data']['message'] ?? '';
+	}
+
+	/**
+	 * A submission that takes too long to sanitize is refused before it is sanitized.
+	 *
+	 * @dataProvider costly_values
+	 */
+	public function test_handle_form_submission_rejects_costly_values( array $values ) {
+		$sanitized = 0;
+		$count     = static function ( $callbacks ) use ( &$sanitized ) {
+			++$sanitized;
+			return $callbacks;
+		};
+		add_filter( 'srfm_field_type_sanitize_functions', $count );
+		// Keep a missing limit from running for minutes: the count above still fails the test.
+		add_filter( 'srfm_field_type_sanitize_functions', static fn() => array_fill_keys( [ '', 'url', 'input', 'textarea' ], 'strval' ), 99 );
+
+		$message = $this->submit_and_get_error( $values );
+		remove_all_filters( 'srfm_field_type_sanitize_functions' );
+
+		$this->assertStringContainsString( 'too long', $message );
+		$this->assertSame( 0, $sanitized, 'No value may be sanitized before the limit is checked.' );
+	}
+
+	/**
+	 * @dataProvider large_normal_values
+	 */
+	public function test_handle_form_submission_accepts_large_normal_values( array $values ) {
+		// Stop right after the field checks: the value itself would be larger than some database servers accept.
+		add_filter( 'srfm_form_submit_data', '__return_empty_array' );
+		$message = $this->submit_and_get_error( $values );
+		remove_filter( 'srfm_form_submit_data', '__return_empty_array' );
+
+		$this->assertSame( 'Form data was not found.', $message );
+	}
+
+	/**
+	 * A site can raise or lower the limit, and an unusable value keeps the default.
+	 */
+	public function test_handle_form_submission_limit_is_filterable() {
+		$costly = self::costly_values()['textarea'][0];
+		$small  = [ 'srfm-input-x-lbl-y' => '<b>' ];
+		add_filter( 'srfm_form_submit_data', '__return_empty_array' );
+		// The raised limit must not make this test run the slow sanitizers.
+		add_filter( 'srfm_field_type_sanitize_functions', static fn() => array_fill_keys( [ '', 'input', 'textarea' ], 'strval' ) );
+
+		$cases = [
+			[ PHP_INT_MAX, $costly, 'not found' ],
+			[ 0, $small, 'too long' ],
+			[ [], $costly, 'too long' ],
+			[ [], $small, 'not found' ],
+		];
+		foreach ( $cases as [ $limit, $values, $expected ] ) {
+			$callback = static fn() => $limit;
+			add_filter( 'srfm_max_sanitize_cost', $callback );
+			$message = $this->submit_and_get_error( $values );
+			remove_filter( 'srfm_max_sanitize_cost', $callback );
+			$this->assertStringContainsString( $expected, $message );
+		}
+		remove_all_filters( 'srfm_field_type_sanitize_functions' );
+		remove_filter( 'srfm_form_submit_data', '__return_empty_array' );
+	}
+
+	/**
 	 * Test handle_form_submission rejects when honeypot is enabled but field is missing.
 	 */
 	public function test_handle_form_submission_rejects_missing_honeypot_when_enabled() {
@@ -4286,6 +4419,12 @@ class Test_Form_Submit extends SRFM_Unit_Test_Case {
 		$this->assertSame( [], $get( '{"home-address":"x"}', 0 ), 'no form' );
 		$this->assertSame( [], $get( '{"home-address":"x"}', $form_id + 999 ), 'another form' );
 
+		$limit = static fn() => 1000;
+		add_filter( 'srfm_max_sanitize_cost', $limit );
+		$over = $get( wp_slash( '{"home-address":"' . str_repeat( '\\u00254', 20 ) . '"}' ) );
+		remove_filter( 'srfm_max_sanitize_cost', $limit );
+		$this->assertSame( [], $over, 'over the sanitizing limit once decoded' );
+
 		wp_delete_post( $form_id, true );
 	}
 
@@ -4344,5 +4483,53 @@ class Test_Form_Submit extends SRFM_Unit_Test_Case {
 		remove_action( 'srfm_before_submission', $capture );
 
 		return $captured;
+	}
+
+	/**
+	 * Costly request data is refused before the token or anything else is sanitized.
+	 *
+	 * @dataProvider data_public_routes_refuse_costly_requests
+	 *
+	 * @param array<string,string> $post Request data.
+	 */
+	public function test_field_unique_validation_refuses_costly_requests( $post ) {
+		$sanitized = 0;
+		$count     = static function ( $value ) use ( &$sanitized ) {
+			++$sanitized;
+			return $value;
+		};
+		foreach ( [ 'field_unique_validation' ] as $method ) {
+			$_POST  = $post;
+			$output = '';
+			add_filter( 'sanitize_text_field', $count );
+			ob_start();
+			try {
+				$this->form_submit->$method();
+			} catch ( \WPDieException $e ) {
+				$output = (string) ob_get_contents();
+			}
+			ob_end_clean();
+			remove_filter( 'sanitize_text_field', $count );
+			$_POST = [];
+
+			$this->assertStringContainsString( 'too long', $output, $method );
+			$this->assertSame( 0, $sanitized, $method );
+		}
+	}
+
+	/**
+	 * Data: the costly part is the token, a value, a value named like a textarea, or a name.
+	 *
+	 * @return array<string,array{0:array<string,string>}>
+	 */
+	public function data_public_routes_refuse_costly_requests() {
+		// Long enough to be refused, short enough to fail in seconds without the check.
+		$costly = str_repeat( '%0', 11000 ) . str_repeat( 'd', 11000 );
+		return [
+			'token'                => [ [ 'token' => $costly ] ],
+			'value'                => [ [ 'customer_name' => $costly ] ],
+			'textarea-named value' => [ [ 'srfm-textarea-x-lbl-y' => $costly ] ],
+			'field name'           => [ [ $costly => 'x' ] ],
+		];
 	}
 }

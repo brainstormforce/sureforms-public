@@ -2,8 +2,7 @@
 /**
  * Exit Guided Setup: "Something else" leaves straight away with reason
  * `other` (no comment box), and a setup opened again after it was done just
- * leaves, saving nothing over how the first run ended. The welcome heading
- * says "Create another form" once the site has a form.
+ * leaves, saving nothing over how the first run ended.
  */
 jest.mock(
 	'@bsf/force-ui',
@@ -54,7 +53,7 @@ jest.mock( 'react-router-dom', () => ( {
 jest.mock( '../hooks', () => ( {
 	useOnboardingNavigation: () => ( {
 		getCurrentStepNumber: () => 1,
-		getStepLabels: () => [ 'Welcome', 'Goal' ],
+		getStepLabels: () => [ 'Goal', 'Template' ],
 		getVisibleRoutes: () => [ {}, {} ],
 	} ),
 } ) );
@@ -68,11 +67,6 @@ jest.mock( '../onboarding-state', () => ( {
 	clearOnboardingStorage: () => {},
 } ) );
 jest.mock( '@wordpress/api-fetch', () => jest.fn( () => Promise.resolve() ) );
-jest.mock( '../components', () => ( {} ) );
-jest.mock( '../components/navigation-buttons', () => () => null );
-jest.mock( '../illustrations/welcome-slides', () => ( {
-	getWelcomeSlides: () => [],
-} ) );
 
 import { createElement, createRoot, Fragment } from '@wordpress/element';
 // eslint-disable-next-line import/no-extraneous-dependencies
@@ -83,7 +77,6 @@ import {
 	EXIT_REASONS,
 	isSetupAlreadyDone,
 } from '../onboarding-layout';
-import { getWelcomeHeading, getWelcomeSubtitle } from '../pages/welcome';
 
 global.IS_REACT_ACT_ENVIRONMENT = true;
 global.React = { createElement, Fragment };
@@ -190,25 +183,5 @@ describe( 'isSetupAlreadyDone', () => {
 		[ undefined, false ],
 	] )( '%o is %s', ( admin, done ) => {
 		expect( isSetupAlreadyDone( admin ) ).toBe( done );
-	} );
-} );
-
-describe( 'getWelcomeSubtitle', () => {
-	it( 'drops "first response" once the site has a form', () => {
-		expect( getWelcomeSubtitle( true ) ).toBe(
-			'Choose a starting point, make it yours, and test it.'
-		);
-		expect( getWelcomeSubtitle( false ) ).toBe(
-			'Choose a starting point, make it yours, and test your first response.'
-		);
-	} );
-} );
-
-describe( 'getWelcomeHeading', () => {
-	it( 'asks for another form once the site has one', () => {
-		expect( getWelcomeHeading( false ) ).toBe(
-			"Let's create your first form"
-		);
-		expect( getWelcomeHeading( true ) ).toBe( 'Create another form' );
 	} );
 } );

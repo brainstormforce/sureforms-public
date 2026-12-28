@@ -12,7 +12,6 @@ import EmailSetup from './EmailSetup';
 import {
 	OnboardingLayout,
 	Ready,
-	Welcome,
 	Goal,
 	Connect,
 	EmailDelivery,
@@ -30,7 +29,8 @@ import '../onboarding/styles.scss';
 // missing path falls through to `*`, which unmounts OnboardingLayout and wipes
 // the wizard's state mid-flow.
 const ONBOARDING_ROUTES = [
-	[ 'welcome', <Welcome key="welcome" /> ],
+	// No screen of its own: kept so older links still open the first step.
+	[ 'welcome', null ],
 	[ 'goal', <Goal key="goal" /> ],
 	[ 'ready', <Ready key="ready" /> ],
 	[ 'connect', <Connect key="connect" /> ],
@@ -64,7 +64,7 @@ const APP = () => {
 					<Route path="/email-setup" element={ <EmailSetup /> } />
 					<Route
 						path="*"
-						element={ <Navigate to="/onboarding/welcome" replace /> }
+						element={ <Navigate to="/onboarding" replace /> }
 					/>
 				</Routes>
 			</Router>
