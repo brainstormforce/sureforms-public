@@ -276,7 +276,7 @@ class Helper {
 				'input'    => 'sanitize_text_field',
 				'number'   => [ self::class, 'sanitize_number' ],
 				'email'    => 'sanitize_email',
-				'textarea' => [ self::class, 'sanitize_textarea' ],
+				'textarea' => [ self::class, 'sanitize_textarea_answer' ],
 			]
 		);
 
@@ -1800,21 +1800,39 @@ class Helper {
 	 * @return string Escaped content.
 	 */
 	public static function esc_textarea( $content ) {
-		$content = wpautop( self::sanitize_textarea( $content ) );
+		$content = wpautop( self::sanitize_textarea_answer( $content ) );
 
 		return trim( str_replace( [ "\r\n", "\r", "\n" ], '', $content ) );
 	}
 
 	/**
+	 * Sanitize a visitor's answer to a textarea field: sanitize_textarea() without blocks.
+	 *
+	 * @param string $content The visitor's answer.
+	 * @since 2.14.8
+	 * @return string Sanitized answer.
+	 */
+	public static function sanitize_textarea_answer( $content ) {
+		return self::sanitize_textarea( $content, false );
+	}
+
+	/**
 	 * Custom sanitization function for the textarea with rich text support.
 	 *
-	 * @param string $content The content submitted by the user in the textarea block.
+	 * @param string $content     The content submitted by the user in the textarea block.
+	 * @param bool   $keep_blocks Whether block comment delimiters stay live. Pass false for a visitor's value.
 	 * @since 1.7.1
+	 * @since 2.14.8 Added $keep_blocks.
 	 *
 	 * @return string Sanitized content.
 	 */
-	public static function sanitize_textarea( $content ) {
+	public static function sanitize_textarea( $content, $keep_blocks = true ) {
 		$content = self::strip_script_style_elements( convert_invalid_entities( $content ) );
+
+		// After the removal above, which can join the two halves of a delimiter.
+		if ( ! $keep_blocks ) {
+			$content = self::neutralize_block_delimiters( $content );
+		}
 
 		// Disable the safe style attribute parsing for the textarea block.
 		add_filter( 'safe_style_css', [ self::class, 'disable_style_attr_parsing' ], 10, 1 );
@@ -1825,6 +1843,20 @@ class Helper {
 
 		// Ensure all tags are balanced.
 		return force_balance_tags( $content );
+	}
+
+	/**
+	 * Turn every block comment delimiter into text, so the block parsing kses runs finds no block.
+	 *
+	 * Each `<!--` that a delimiter starts with becomes `&lt;!--`. Run it again after any step that
+	 * decodes the value.
+	 *
+	 * @param string $content Content.
+	 * @since 2.14.8
+	 * @return string
+	 */
+	public static function neutralize_block_delimiters( $content ) {
+		return (string) preg_replace( '#<!--(?=\s*+/?wp:)#i', '&lt;!--', $content );
 	}
 
 	/**
@@ -3612,13 +3644,17 @@ class Helper {
 	 */
 	private static function get_plain_text_sanitize_cost( $value ) {
 		// The value is searched again for each different percent code. There are 484, counting upper and lower case.
-		$codes = (int) preg_match_all( '/%[a-f0-9]{2}/i', $value );
+		$codes = preg_match_all( '/%[a-f0-9]{2}/i', $value );
 
 		// And for each percent sign that can become a code once something after it is removed.
-		$loose = (int) preg_match_all( '/%(?![a-f0-9]{2}|[ .,;)]|\z)/i', $value );
+		$loose = preg_match_all( '/%(?![a-f0-9]{2}|[ .,;)]|\z)/i', $value );
 
 		// And for each script or style tag. Other tags are removed in one pass.
-		$tags = (int) preg_match_all( '/<(?:script|style)/i', $value );
+		$tags = preg_match_all( '/<(?:script|style)/i', $value );
+
+		if ( false === $codes || false === $loose || false === $tags ) {
+			return INF; // A pattern failed, so the value cannot be estimated.
+		}
 
 		return ( 12 * ( min( $codes, 484 ) + $loose + $tags ) + substr_count( $value, '<' ) / 8 ) * strlen( $value );
 	}
@@ -3632,30 +3668,40 @@ class Helper {
 	 */
 	private static function get_textarea_sanitize_cost( $value ) {
 		// Tags are matched against the tags before them. An encoded `<` counts, it is decoded later.
-		$tags = substr_count( $value, '<' ) + (int) preg_match_all( '/&(?:amp;)*(?:lt|#)/i', $value );
+		$encoded = preg_match_all( '/&(?:amp;)*+(?:lt|#)/i', $value );
 
 		// The data of a pasted image is only copied for each tag, not searched.
-		$text   = (string) preg_replace( '#;base64,[a-z0-9+/=]++#i', '', $value );
-		$length = strlen( $text );
-		$cost   = $tags * ( $length + ( strlen( $value ) - $length ) / 8 );
+		$text = preg_replace( '#;base64,[a-z0-9+/=]++#i', '', $value );
+		if ( false === $encoded || ! is_string( $text ) ) {
+			return INF; // A pattern failed, so the value cannot be estimated.
+		}
 
 		// A run of spaces or backslashes is searched again from each of its characters.
-		if ( preg_match_all( '#(?<!\\\\)\\\\{1000,}+|(?<!\s)\s{1000,}+#', $text, $matches ) ) {
-			foreach ( $matches[0] as $run ) {
-				$cost += strlen( $run ) ** 2;
-			}
-		}
+		$runs = preg_match_all( '#(?<!\\\\)\\\\{1000,}+|(?<!\s)\s{1000,}+#', $text, $run_matches );
 
 		// WordPress before 7.0 copies the rest of a tag for each of its attributes.
-		if ( preg_match_all( '#<[a-z][^<>]{1000,}+#i', $text, $matches ) ) {
-			foreach ( $matches[0] as $tag ) {
-				$cost += strlen( $tag ) ** 2 / 20;
-			}
-		}
+		$long_tags = preg_match_all( '#<[a-z][^<>]{1000,}+#i', $text, $tag_matches );
 
 		// WordPress before 7.2 sanitizes a comment again until nothing changes, up to once per backslash in a row.
-		if ( false !== strpos( $text, '<!--' ) && preg_match_all( '#\\\\++#', $text, $matches ) ) {
-			$cost += 2000 * max( array_map( 'strlen', $matches[0] ) ) * $length;
+		$slashes = preg_match_all( '#\\\\++#', $text, $slash_matches );
+
+		if ( false === $runs || false === $long_tags || false === $slashes ) {
+			return INF;
+		}
+
+		$length = strlen( $text );
+		$cost   = ( substr_count( $value, '<' ) + $encoded ) * ( $length + ( strlen( $value ) - $length ) / 8 );
+
+		foreach ( $run_matches[0] as $run ) {
+			$cost += strlen( $run ) ** 2;
+		}
+
+		foreach ( $tag_matches[0] as $tag ) {
+			$cost += strlen( $tag ) ** 2 / 20;
+		}
+
+		if ( $slashes && false !== strpos( $text, '<!--' ) ) {
+			$cost += 2000 * max( array_map( 'strlen', $slash_matches[0] ) ) * $length;
 		}
 
 		// Each string in the attributes of a block comment is sanitized on its own.

@@ -934,6 +934,86 @@ class Test_Helper extends TestCase {
     }
 
     /**
+     * No block comment delimiter of a visitor's answer reaches kses, where WordPress 7.1 and
+     * older parse blocks and can make a short answer many times longer. Checked on each pass:
+     * the stored answer, the email's copy and the smart tag value in the email body.
+     *
+     * @dataProvider data_block_delimiters
+     *
+     * @param string $answer Visitor's answer.
+     */
+    public function test_block_delimiters_of_an_answer_never_reach_kses( $answer ) {
+        $delimiter = '#<!--\s*+/?wp:#i';
+        $seen      = [];
+        $spy       = static function ( $content ) use ( &$seen ) {
+            $seen[] = $content;
+            return $content;
+        };
+
+        add_filter( 'pre_kses', $spy, 1 );
+        $stored = Helper::sanitize_by_field_type( [ 'srfm-textarea-abc-lbl-x' => $answer ] )['srfm-textarea-abc-lbl-x'];
+        $email  = Helper::esc_textarea( html_entity_decode( $stored ) );
+        $tag    = Helper::neutralize_block_delimiters( html_entity_decode( Helper::sanitize_textarea_answer( $stored ) ) );
+        Helper::kses_post( $tag );
+        remove_filter( 'pre_kses', $spy, 1 );
+
+        $this->assertNotEmpty( $seen );
+        foreach ( array_merge( $seen, [ $stored, $email, $tag ] ) as $content ) {
+            $this->assertDoesNotMatchRegularExpression( $delimiter, $content );
+        }
+        $this->assertSame( [], parse_blocks( $stored )[0]['blockName'] ?? [] );
+    }
+
+    /**
+     * Data for test_block_delimiters_of_an_answer_never_reach_kses().
+     *
+     * @return array<string,array{0:string}>
+     */
+    public function data_block_delimiters() {
+        return [
+            'unclosed openers'           => [ str_repeat( '<!-- wp:a -->', 80 ) ],
+            'closer and void'            => [ 'x<!-- /wp:a -->y<!-- wp:a /-->z' ],
+            'namespace and attributes'   => [ '<!-- wp:core/html {"a":"<b>"} -->x' ],
+            'tab, newline, no space'     => [ "<!--\twp:a -->\n<!--\nwp:a --><!--wp:a -->" ],
+            'joined by a script removal' => [ '<!<script>1</script>-- wp:a -->' ],
+            'encoded, decoded later'     => [ '&lt;!-- wp:a --&gt;&amp;lt;!-- wp:b --&gt;' ],
+        ];
+    }
+
+    /**
+     * A visitor's answer keeps its text, ordinary comments stay comments, and content that is
+     * not an answer, such as a Post Creation template in Business, keeps its blocks.
+     */
+    public function test_sanitize_textarea_keeps_blocks_outside_answers() {
+        $block = '<!-- wp:paragraph --><p>x</p><!-- /wp:paragraph -->';
+
+        $this->assertSame( $block, Helper::sanitize_textarea( $block ) );
+        $this->assertSame( '<p>a &lt;!-- wp:a --&gt; b</p><!-- note -->', Helper::sanitize_textarea_answer( '<p>a <!-- wp:a --> b</p><!-- note -->' ) );
+        $this->assertSame( '<p>Hello, <strong>World!</strong></p>', Helper::sanitize_textarea_answer( '<p>Hello, <strong>World!</strong></p>' ) );
+    }
+
+    /**
+     * A pattern that fails gives no estimate, so the value counts as too costly instead of free.
+     */
+    public function test_get_sanitize_cost_is_inf_when_a_pattern_fails() {
+        $jit   = ini_get( 'pcre.jit' );
+        $limit = ini_get( 'pcre.backtrack_limit' );
+        ini_set( 'pcre.jit', '0' );
+        ini_set( 'pcre.backtrack_limit', '1' );
+
+        try {
+            $textarea = Helper::get_sanitize_cost( [ 'srfm-textarea-abc-lbl-x' => '&lt;&lt;' ] );
+            $text     = Helper::get_sanitize_cost( [ 'any-key' => '%41<script>' ] );
+        } finally {
+            ini_set( 'pcre.jit', $jit );
+            ini_set( 'pcre.backtrack_limit', $limit );
+        }
+
+        $this->assertSame( INF, $textarea );
+        $this->assertSame( INF, $text );
+    }
+
+    /**
      * Test the esc_textarea method with various inputs.
      */
     public function test_esc_textarea() {

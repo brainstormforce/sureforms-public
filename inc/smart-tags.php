@@ -576,9 +576,9 @@ class Smart_Tags {
 				} elseif ( 0 === strpos( $block_type, 'srfm-textarea' ) ) {
 					// Special handling for textarea blocks to preserve HTML formatting.
 					// Step 1 - Sanitize raw input.
-					$sanitized_content = Helper::sanitize_textarea( Helper::get_string_value( $submission_item_value ) );
-					// Step 2 - Decode HTML entities to preserve formatting.
-					$decoded_content = html_entity_decode( $sanitized_content );
+					$sanitized_content = Helper::sanitize_textarea_answer( Helper::get_string_value( $submission_item_value ) );
+					// Step 2 - Decode HTML entities to preserve formatting. Block delimiters stay text, as the email body is sanitized again.
+					$decoded_content = Helper::neutralize_block_delimiters( html_entity_decode( $sanitized_content ) );
 					// Step 3 - Convert newlines to <br> tags so line breaks render in HTML emails.
 					$replacement_data .= nl2br( $decoded_content );
 				} else {
