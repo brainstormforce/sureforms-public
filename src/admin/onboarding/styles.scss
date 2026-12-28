@@ -32,25 +32,6 @@
 	}
 }
 
-// Fade-in for the welcome carousel caption on each slide change.
-@keyframes srfm-onboarding-fade-in {
-	from {
-		opacity: 0;
-	}
-
-	to {
-		opacity: 1;
-	}
-}
-
-.srfm-onboarding-fade-in {
-	animation: srfm-onboarding-fade-in 0.5s ease-in-out;
-
-	@media ( prefers-reduced-motion: reduce ) {
-		animation: none;
-	}
-}
-
 // SureForms Onboarding Stylings - Full Screen Support.
 html:has( > body.sureforms-onboarding-page ).wp-toolbar {
 	padding-top: 0 !important;

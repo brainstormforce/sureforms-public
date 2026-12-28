@@ -402,7 +402,18 @@ class Form_Submit {
 	 */
 	public function handle_form_submission( $request ) {
 		$raw_form_data = $request->get_params();
-		$form_data     = Helper::sanitize_by_field_type( $raw_form_data );
+
+		// Checked before any sanitizing, for every submitted key, whether or not the form has the field.
+		if ( Helper::get_sanitize_cost( $raw_form_data ) > Helper::get_max_sanitize_cost() ) {
+			wp_send_json_error(
+				[
+					'message'  => __( 'Your answers are too long or have too many special characters. Please shorten them and try again.', 'sureforms' ),
+					'position' => 'header',
+				]
+			);
+		}
+
+		$form_data = Helper::sanitize_by_field_type( $raw_form_data );
 
 		if ( empty( $form_data ) || ! is_array( $form_data ) ) {
 			wp_send_json_error( [ 'message' => __( 'Form data is not found.', 'sureforms' ) ] );
@@ -1415,6 +1426,10 @@ class Form_Submit {
 	 * @return void
 	 */
 	public function field_unique_validation() {
+		if ( Helper::is_request_too_costly( $_POST ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Checked before the token is sanitized.
+			wp_send_json_error( [ 'error' => __( 'Your answers are too long or have too many special characters. Please shorten them and try again.', 'sureforms' ) ] );
+		}
+
 		$token   = isset( $_POST['token'] ) ? sanitize_text_field( wp_unslash( $_POST['token'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- HMAC token verification replaces nonce.
 		$form_id = isset( $_POST['id'] ) ? absint( wp_unslash( $_POST['id'] ) ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing
 

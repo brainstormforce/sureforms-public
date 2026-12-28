@@ -3,7 +3,7 @@
  * plugins (CF7, WPForms, Gravity Forms, Ninja Forms, Fluent Forms) and offers to import
  * them into SureForms in one click.
  *
- * The step comes after Welcome and takes the Goal step's place: "Create a
+ * The step opens the setup and takes the Goal step's place: "Create a
  * new form instead" moves on to Goal, and after an import the setup closes
  * on the forms list. It is **hidden silently** when:
  *  - the migration sources REST call fails, OR
@@ -21,8 +21,9 @@ import { Container, Text, Loader, Alert } from '@bsf/force-ui';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { useState, useMemo, useEffect, useRef } from '@wordpress/element';
 import { CheckCircle2 } from 'lucide-react';
-import { Divider, Header } from '../components';
+import { Divider, Header, Intro } from '../components';
 import NavigationButtons from '../components/navigation-buttons';
+import UsageOptin, { saveUsageOptin } from '../components/usage-optin';
 import SourceMigrationCard from '../components/source-migration-card';
 import { useOnboardingState } from '../onboarding-state';
 import { useOnboardingNavigation } from '../hooks';
@@ -31,8 +32,7 @@ import finishSetup from '../finish-setup';
 
 const ImportForms = () => {
 	const [ onboardingState, actions ] = useOnboardingState();
-	const { navigateToPreviousRoute, navigateToNextRoute } =
-		useOnboardingNavigation();
+	const { navigateToNextRoute } = useOnboardingNavigation();
 
 	// Sources detected on onboarding boot (see onboarding-layout.js useEffect).
 	// `usableSources` keeps every installed source so users see fully-imported
@@ -196,7 +196,10 @@ const ImportForms = () => {
 		setOpening( true );
 		const single =
 			1 === importedForms.length ? importedForms[ 0 ]?.edit_url : '';
-		finished.current.then( () => {
+		Promise.all( [
+			finished.current,
+			saveUsageOptin( onboardingState.usageOptin ),
+		] ).then( () => {
 			window.location.href =
 				single ||
 				`${ srfm_admin.site_url }/wp-admin/admin.php?page=sureforms_forms`;
@@ -209,20 +212,6 @@ const ImportForms = () => {
 	};
 
 	// ---------- render ----------
-
-	// While the onboarding boot probe is still detecting source plugins, show
-	// a loader instead of the "no plugins detected" fallback below — otherwise
-	// a slow REST round-trip flashes a false dead-end to exactly the switchers
-	// this step targets (review #1).
-	if ( ! onboardingState?.migrationDetectionLoaded ) {
-		return (
-			<div className="space-y-6">
-				<Container justify="center" className="srfm-py-10">
-					<Loader variant="secondary" />
-				</Container>
-			</div>
-		);
-	}
 
 	// Defensive fallback — the visibility filter should normally prevent
 	// the step from rendering at all when there's nothing pending. If we
@@ -241,7 +230,7 @@ const ImportForms = () => {
 				</Container>
 				<Divider />
 				<NavigationButtons
-					backProps={ { onClick: navigateToPreviousRoute } }
+					containerProps={ { justify: 'end' } }
 					continueProps={ {
 						onClick: handleContinue,
 						text: __( 'Continue', 'sureforms' ),
@@ -321,6 +310,7 @@ const ImportForms = () => {
 					) }
 				</div>
 				<Divider />
+				<UsageOptin disabled={ opening } />
 				<NavigationButtons
 					continueProps={ {
 						onClick: openImportedForms,
@@ -337,7 +327,10 @@ const ImportForms = () => {
 
 	return (
 		<div className="space-y-4">
+			<Intro />
 			<Header
+				size="sm"
+				className="pt-2"
 				title={ __(
 					'Bring your existing forms with you',
 					'sureforms'
@@ -387,7 +380,7 @@ const ImportForms = () => {
 			<Divider />
 
 			<NavigationButtons
-				backProps={ { onClick: navigateToPreviousRoute } }
+				containerProps={ { justify: 'end' } }
 				skipProps={ {
 					onClick: handleSkip,
 					text: __( 'Create a new form instead', 'sureforms' ),

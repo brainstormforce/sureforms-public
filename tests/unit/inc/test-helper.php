@@ -856,6 +856,84 @@ class Test_Helper extends TestCase {
     }
 
     /**
+     * Script and style elements go with their content; everything else stays byte for byte.
+     *
+     * @dataProvider data_strip_script_style_elements
+     *
+     * @param mixed  $input    Input.
+     * @param string $expected Expected output.
+     */
+    public function test_strip_script_style_elements( $input, $expected ) {
+        $output = Helper::strip_script_style_elements( $input );
+
+        $this->assertSame( $expected, $output );
+        // Pro strips before calling sanitize_textarea() and relies on nothing being left to remove.
+        $this->assertSame( $output, Helper::strip_script_style_elements( $output ) );
+    }
+
+    /**
+     * Data for test_strip_script_style_elements().
+     *
+     * @return array<string,array{0:mixed,1:string}>
+     */
+    public function data_strip_script_style_elements() {
+        $rich = '<h1><span style="color: rgb(230, 0, 0);">T</span></h1><ol><li data-list="bullet">a &gt; b</li></ol><p><a href="https://example.com/?a=1&amp;b=2">é 日本</a><br></p>';
+
+        return [
+            'rich text'                       => [ $rich, $rich ],
+            'rich text around an element'     => [ $rich . '<style>p{color:red}</style>' . $rich, $rich . $rich ],
+            'attributes, case and newlines'   => [ "a<ScRiPt type=\"x\">\n1 > 0\n</sCrIpT>b", 'ab' ],
+            'several elements'                => [ 'a<script>1</script>b<style>2</style>c<script>3</script>d', 'abcd' ],
+            'ends at the first end tag'       => [ '<script>1</script>b</script>', 'b</script>' ],
+            'other element name inside'       => [ 'a<style>1<script>2</style>b</script>c', 'ab</script>c' ],
+            'unclosed start tag keeps text'   => [ 'How do I add <script src="x"> to my page?', 'How do I add <script src="x"> to my page?' ],
+            'unclosed before a closed one'    => [ 'a <style> b <script>1</script> c', 'a <style> b  c' ],
+            'start tag without >'             => [ 'a <script b</script>c', 'a <script b</script>c' ],
+            'end tag only'                    => [ 'a</style>b', 'a</style>b' ],
+            'start tag joined by a removal'   => [ 'a<scrip<script>1</script>t>2</script>b', 'ab' ],
+            'end tag joined by a removal'     => [ 'a<script>1</scr<style>2</style>ipt>b', 'ab' ],
+            'start tag reopened by a removal' => [ 'a<style <script>1</script>>2</style>b', 'ab' ],
+            'start tag left without its >'    => [ 'a<style <script>1</script> 2</style>b', 'ab' ],
+            'inner element ends first'        => [ '<script <style>x</style>y</script>z', 'z' ],
+            'end tag joined, then another'    => [ '<style>1</st<script>2</script>yle>3</style>4', '3</style>4' ],
+            'end tag right after the start'   => [ '<style<script>x</script>>', '<style>' ],
+            'empty string'                    => [ '', '' ],
+            'null'                            => [ null, '' ],
+            'array'                           => [ [ '<script>1</script>' ], '' ],
+        ];
+    }
+
+    /**
+     * The cost of removing script and style elements stays proportional to the length of the value.
+     *
+     * Each value takes well under a second; the limit only leaves room for a slow CI runner.
+     *
+     * @dataProvider data_sanitize_textarea_long_values
+     *
+     * @param string $value    Value.
+     * @param string $expected Value without its script and style elements.
+     */
+    public function test_sanitize_textarea_handles_long_markup_quickly( $value, $expected ) {
+        $start = microtime( true );
+        Helper::sanitize_textarea( $value );
+
+        $this->assertLessThan( 3, microtime( true ) - $start );
+        $this->assertSame( $expected, Helper::strip_script_style_elements( $value ) );
+    }
+
+    /**
+     * Data for test_sanitize_textarea_handles_long_markup_quickly().
+     *
+     * @return array<string,array{0:string,1:string}>
+     */
+    public function data_sanitize_textarea_long_values() {
+        return [
+            'nested elements'     => [ str_repeat( '<style', 1700 ) . str_repeat( '<scrip', 600 ) . str_repeat( 't></script>', 600 ), str_repeat( '<style', 1700 ) ],
+            'unclosed start tags' => [ str_repeat( '<style>', 45000 ) . '</script>', str_repeat( '<style>', 45000 ) . '</script>' ],
+        ];
+    }
+
+    /**
      * Test the esc_textarea method with various inputs.
      */
     public function test_esc_textarea() {
@@ -2179,6 +2257,31 @@ class Test_Helper extends TestCase {
     }
 
     /**
+     * Keys count, and a value counts as text whatever its key says.
+     */
+    public function test_is_request_too_costly() {
+        $costly = str_repeat( '%0', 20000 );
+        $this->assertTrue( Helper::is_request_too_costly( [ 'a' => $costly ] ) );
+        $this->assertTrue( Helper::is_request_too_costly( [ $costly => 'a' ] ) );
+        $this->assertTrue( Helper::is_request_too_costly( [ 'srfm-textarea-x-lbl-y' => $costly ] ) );
+        $this->assertFalse( Helper::is_request_too_costly( [ 'token' => 'abc', 'description' => str_repeat( 'Save 20% & more. ', 5000 ) ] ) );
+        $this->assertFalse( Helper::is_request_too_costly( 'not an array' ) );
+    }
+
+    /**
+     * The limit can be filtered, and an unusable value keeps the default.
+     */
+    public function test_get_max_sanitize_cost() {
+        $this->assertSame( Helper::MAX_SANITIZE_COST, Helper::get_max_sanitize_cost() );
+        foreach ( [ [ 5, 5 ], [ '7', 7 ], [ 'x', Helper::MAX_SANITIZE_COST ], [ [], Helper::MAX_SANITIZE_COST ] ] as [ $value, $expected ] ) {
+            $callback = static fn() => $value;
+            add_filter( 'srfm_max_sanitize_cost', $callback );
+            $this->assertSame( $expected, Helper::get_max_sanitize_cost() );
+            remove_filter( 'srfm_max_sanitize_cost', $callback );
+        }
+    }
+
+    /**
      * Cases for test_get_css_url_value().
      *
      * @return array<string, array{0: mixed, 1: string}>
@@ -2263,6 +2366,35 @@ class Test_Helper extends TestCase {
         $this->assertIsArray( $result );
         $this->assertCount( 2, $result );
         $this->assertEquals( 'john@example.com', $result['srfm-email-abc-lbl-test-email'] );
+    }
+
+    public function test_get_sanitize_cost() {
+        $this->assertSame( 0, Helper::get_sanitize_cost( 'not an array' ) );
+        $this->assertSame( 0, Helper::get_sanitize_cost( [ 'a' => null, 'b' => 5, 'c' => true, 'd' => '' ] ) );
+        $this->assertSame( 0, Helper::get_sanitize_cost( [ 'a' => str_repeat( 'plain text ', 1000 ) ] ) );
+
+        // Text: a percent sign, script or style tag weighs twelve, any other tag an eighth.
+        $this->assertEquals( ( 12 + 1 / 8 ) * 6, Helper::get_sanitize_cost( [ 'any-key' => '<a%b&c' ] ) );
+        $this->assertEquals( ( 12 + 1 / 8 ) * 8, Helper::get_sanitize_cost( [ 'any-key' => '<SCRIPT>' ] ) );
+        // A percent sign in prose is free, and percent codes count up to the number of different ones.
+        $this->assertEquals( 0, Helper::get_sanitize_cost( [ 'any-key' => '5% off, 10%, 20%.' ] ) );
+        $this->assertEquals( 12 * 484 * 3000, Helper::get_sanitize_cost( [ 'any-key' => str_repeat( '%41', 1000 ) ] ) );
+        // Percent signs that only become codes when something after them is removed all count.
+        $this->assertEquals( 12 * 1000 * 3000, Helper::get_sanitize_cost( [ 'any-key' => str_repeat( '%4', 1000 ) . str_repeat( '1', 1000 ) ] ) );
+
+        // Textarea: tags and encoded tags, with base64 data counted at an eighth of its length.
+        $key = 'srfm-textarea-abc-lbl-x';
+        $this->assertEquals( 6, Helper::get_sanitize_cost( [ $key => '<a%b&c' ] ) );
+        $this->assertEquals( 2 * 12, Helper::get_sanitize_cost( [ $key => '&lt;&amp;lt;' ] ) );
+        $this->assertEquals( 7 + 800 / 8, Helper::get_sanitize_cost( [ $key => '<img "' . ';base64,' . str_repeat( 'A', 792 ) . '"' ] ) );
+        $this->assertEquals( 2000 ** 2, Helper::get_sanitize_cost( [ $key => 'a' . str_repeat( ' ', 2000 ) ] ) );
+        $this->assertEquals( 2000 ** 2, Helper::get_sanitize_cost( [ $key => 'a' . str_repeat( '\\', 2000 ) ] ) );
+        $this->assertEquals( 2000 + 2000 ** 2 / 20, Helper::get_sanitize_cost( [ $key => '<' . str_repeat( 'a', 1999 ) ] ) );
+        $this->assertEquals( 10 + 2000 * 3 * 10, Helper::get_sanitize_cost( [ $key => '<!-- \\\\\\ \\' ] ) );
+        $this->assertEquals( 3000 * 2, Helper::get_sanitize_cost( [ $key => 'wp:a "b"' ] ) );
+
+        // Values add up, at any depth and under numeric keys.
+        $this->assertEquals( 2 * ( 12 + 1 / 8 ) * 6, Helper::get_sanitize_cost( [ '<a%b&c', 'rows' => [ [ 'k' => '<a%b&c' ] ] ] ) );
     }
 
     public function test_decode_block_attribute() {

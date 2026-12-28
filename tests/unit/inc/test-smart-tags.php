@@ -768,8 +768,115 @@ class Test_Smart_Tags extends TestCase {
 		$output = apply_filters( 'the_content', '<!-- wp:srfm/form {"id":' . $form_id . '} /-->' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- core hook.
 		remove_shortcode( 'srfm_probe' );
 
-		$this->assertStringContainsString( 'AA&#91;srfm_probe&#93;BB', $output, 'the prefilled value still renders' );
+		$this->assertStringContainsString( 'AA&#091;srfm_probe&#093;BB', $output, 'the prefilled value still renders' );
 		$this->assertStringNotContainsString( 'EXECUTED', $output );
+	}
+
+	/**
+	 * Request values and page wrappers for the nested-pass test.
+	 *
+	 * @return array<string, array{0: string, 1: callable, 2: string, 3: bool}>
+	 */
+	public function nested_pass_provider() {
+		$textarea = '<!-- wp:srfm/textarea {"block_id":"ta654321","slug":"message","label":"Message","defaultValue":"%s"} /-->';
+		$input    = '<!-- wp:srfm/input {"block_id":"in654321","slug":"name","label":"Name","defaultValue":"%s"} /-->';
+
+		return [
+			'get_input, builder element'                => [
+				sprintf( $textarea, '{get_input:msg}' ),
+				static function () {
+					$_SERVER['QUERY_STRING'] = 'msg=AA[srfm_probe]BB';
+				},
+				'builder',
+				false,
+			],
+			'get_input, [sureforms] shortcode'          => [
+				sprintf( $textarea, '{get_input:msg}' ),
+				static function () {
+					$_SERVER['QUERY_STRING'] = 'msg=AA[srfm_probe]BB';
+				},
+				'shortcode',
+				false,
+			],
+			'get_input, input value attribute'          => [
+				sprintf( $input, '{get_input:msg}' ),
+				static function () {
+					$_SERVER['QUERY_STRING'] = 'msg=AA[srfm_probe]BB';
+				},
+				'builder',
+				true,
+			],
+			'http_referer carrying &#91; references'    => [
+				sprintf( $textarea, '{http_referer}' ),
+				static function () {
+					$_SERVER['REQUEST_URI']       = '/contact/';
+					$_REQUEST['_wp_http_referer'] = '/?a=&#91;srfm_probe&#93;';
+				},
+				'builder',
+				false,
+			],
+			'http_referer, input value attribute'       => [
+				sprintf( $input, '{http_referer}' ),
+				static function () {
+					$_SERVER['REQUEST_URI']       = '/contact/';
+					$_REQUEST['_wp_http_referer'] = '/?a=&#91;srfm_probe&#93;';
+				},
+				'builder',
+				true,
+			],
+		];
+	}
+
+	/**
+	 * A form rendered inside a shortcode callback, with another shortcode pass over
+	 * the result, never runs a shortcode carried in by the visitor.
+	 *
+	 * Page builders do this: Elementor's element cache renders each widget in its
+	 * own [elementor-element] shortcode and the page's the_content then runs
+	 * do_shortcode() again. The [sureforms] shortcode renders inside a callback
+	 * too. Core's unescape_invalid_shortcodes() turns &#91; and &#93; back into
+	 * brackets at the end of every pass that runs a shortcode, so the encoding has
+	 * to survive one, including &#91; references already in the value.
+	 *
+	 * @dataProvider nested_pass_provider
+	 *
+	 * @param string   $field_block   Field block markup.
+	 * @param callable $set_state     Sets the request state the tag reads.
+	 * @param string   $wrapper       `builder` (a shortcode callback rendering the block) or `shortcode` ([sureforms]).
+	 * @param bool     $allow_input   Let kses keep an <input> value attribute, as some sites' filters do.
+	 */
+	public function test_form_rendered_inside_a_shortcode_does_not_run_a_visitor_shortcode( $field_block, $set_state, $wrapper, $allow_input ) {
+		$form_id          = wp_insert_post(
+			[
+				'post_type'    => SRFM_FORMS_POST_TYPE,
+				'post_status'  => 'publish',
+				'post_title'   => 'Prefill',
+				'post_content' => $field_block,
+			]
+		);
+		$this->post_ids[] = $form_id;
+		$this->make_current_post( 'page' );
+		$set_state();
+		$allow = static function ( $tags, $context ) {
+			if ( 'post' === $context ) {
+				$tags['input'] = [ 'value' => true ];
+			}
+			return $tags;
+		};
+		if ( $allow_input ) {
+			add_filter( 'wp_kses_allowed_html', $allow, 10, 2 );
+		}
+		add_shortcode( 'srfm_probe', static fn() => 'EXECUTED' );
+		add_shortcode( 'srfm_builder_element', static fn() => do_blocks( '<!-- wp:srfm/form {"id":' . $form_id . '} /-->' ) );
+
+		$page   = 'shortcode' === $wrapper ? '[sureforms id="' . $form_id . '"]' : '[srfm_builder_element]';
+		$output = do_shortcode( do_shortcode( $page ) );
+		remove_shortcode( 'srfm_probe' );
+		remove_shortcode( 'srfm_builder_element' );
+		remove_filter( 'wp_kses_allowed_html', $allow, 10 );
+
+		$this->assertStringNotContainsString( 'EXECUTED', $output );
+		$this->assertStringContainsString( '&#091;srfm_probe&#093;', $output, 'the prefilled value still renders' );
 	}
 
 	/**
