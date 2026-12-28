@@ -917,6 +917,33 @@ class Test_Rest_Api extends TestCase {
 	}
 
 	/**
+	 * A mark-as-read request that arrives after the entry was trashed succeeds
+	 * without taking the entry out of trash.
+	 */
+	public function test_update_entries_read_status_keeps_trashed_entry_in_trash() {
+		wp_set_current_user( $this->create_test_admin() );
+		$entry_id = \SRFM\Inc\Database\Tables\Entries::add(
+			[
+				'form_id'   => 1,
+				'form_data' => [],
+				'status'    => 'trash',
+			]
+		);
+
+		$request = new WP_REST_Request( 'POST', '/sureforms/v1/entries/read-status' );
+		$request->set_header( 'X-WP-Nonce', wp_create_nonce( 'wp_rest' ) );
+		$request->set_param( 'entry_ids', [ $entry_id ] );
+		$request->set_param( 'action', 'read' );
+		$response = $this->rest_api->update_entries_read_status( $request );
+
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertSame( [ $entry_id ], $response->get_data()['skipped'] );
+		$this->assertSame( 'trash', \SRFM\Inc\Database\Tables\Entries::get( $entry_id )['status'] );
+
+		\SRFM\Inc\Database\Tables\Entries::delete( $entry_id );
+	}
+
+	/**
 	 * Test update_entries_trash_status is callable.
 	 */
 	public function test_update_entries_trash_status() {

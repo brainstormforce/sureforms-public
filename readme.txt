@@ -436,6 +436,7 @@ You can report security issues through our [Bug Bounty Program](https://brainsto
 
 == Changelog ==
 = 2.14.8 - 28th December 2026 =
+* New: Added a delete button to the entry details page, so you can move an entry to trash without going back to the list.
 * Fix: This update addressed security bugs. Props to Aarush Gaur and Kanokwut Thanadkarn from Patchstack for reporting them responsibly to our team.
 = 2.14.7 - 21st December 2026 =
 * New: Choose whether the radio button or checkbox sits on the left or right in the Multiple Choice field.

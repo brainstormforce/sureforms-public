@@ -50,6 +50,7 @@ jest.mock( '../../components/PdfFilesSection', () => jest.fn( () => null ) );
 jest.mock( '../../components/EntryLogsSection', () => jest.fn( () => null ) );
 jest.mock( '../../components/EntryDetailSkeleton', () => jest.fn( () => null ) );
 jest.mock( '../../components/EntryNavigation', () => jest.fn( () => null ) );
+jest.mock( '../../components/TrashEntryButton', () => jest.fn( () => null ) );
 jest.mock( '../../components/UpgradeTooltip', () => jest.fn( () => null ) );
 
 const extraActionsContext = () =>

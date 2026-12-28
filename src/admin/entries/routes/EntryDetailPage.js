@@ -15,10 +15,11 @@ import PdfFilesSection from '../components/PdfFilesSection';
 import EntryLogsSection from '../components/EntryLogsSection';
 import EntryDetailSkeleton from '../components/EntryDetailSkeleton';
 import EntryNavigation from '../components/EntryNavigation';
+import TrashEntryButton from '../components/TrashEntryButton';
 import ConfirmationDialog from '@Admin/components/ConfirmationDialog';
 import { ArrowLeft } from 'lucide-react';
 import UpgradeTooltip from '../components/UpgradeTooltip';
-import { transformEntryDetail } from '../utils/entryHelpers';
+import { isViewingEntry, transformEntryDetail } from '../utils/entryHelpers';
 import { toEntryId } from '../api/entriesApi';
 
 /**
@@ -111,6 +112,11 @@ const EntryDetailPage = () => {
 		'srfm-pro.entry-details.render-resend-notification-modal'
 	);
 
+	// A dialog belongs to the entry it was opened on
+	useEffect( () => {
+		setConfirmationDialog( ( prev ) => ( { ...prev, open: false } ) );
+	}, [ id ] );
+
 	// Mark entry as read when viewed
 	useEffect( () => {
 		// If entry data is not loaded yet, wait
@@ -131,6 +137,11 @@ const EntryDetailPage = () => {
 			},
 			{
 				onSuccess: () => {
+					// setSearchParams would navigate back to this entry.
+					if ( ! isViewingEntry( id ) ) {
+						return;
+					}
+
 					// Remove the read query param if present
 					const readParam = searchParams.get( 'read' );
 					if ( readParam ) {
@@ -216,7 +227,7 @@ const EntryDetailPage = () => {
 				) }
 			>
 				{ /* Header */ }
-				<div className="flex items-center justify-between mx-auto max-w-[1500px]">
+				<div className="flex flex-wrap items-center justify-between gap-3 mx-auto max-w-[1500px]">
 					<div className="flex items-center gap-3">
 						<Button
 							onClick={ handleBackClick }
@@ -233,12 +244,17 @@ const EntryDetailPage = () => {
 							) }
 						</Text>
 					</div>
-					<div className="flex items-center gap-2">
+					<div className="flex flex-wrap items-center gap-2">
 						{ applyFilters(
 							'srfm.entryDetail.extraNavActions',
 							null,
 							{ formId: entryData?.formId, entryId: id }
 						) }
+						<TrashEntryButton
+							entry={ entryData }
+							onConfirmation={ handleConfirmation }
+							onBack={ handleBackClick }
+						/>
 						<EntryNavigation { ...navigationProps } />
 					</div>
 				</div>
@@ -253,6 +269,7 @@ const EntryDetailPage = () => {
 						{ /* Right Column */ }
 						<div className="space-y-4">
 							<NotesSection
+								key={ id }
 								entryId={ id }
 								onConfirmation={ handleConfirmation }
 							/>
