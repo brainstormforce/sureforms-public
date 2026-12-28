@@ -145,6 +145,7 @@ class Frontend_Assets {
 				'srfm_turnstile_error_message'      => __( 'Turnstile sitekey verification failed. Please contact your site administrator.', 'sureforms' ),
 				'srfm_google_captcha_error_message' => __( 'Google Captcha sitekey verification failed. Please contact your site administrator.', 'sureforms' ),
 				'srfm_captcha_h_error_message'      => __( 'HCaptcha sitekey verification failed. Please contact your site administrator.', 'sureforms' ),
+				'srfm_captcha_not_loaded_message'   => __( 'The security check has not loaded. Please accept cookies or turn off your content blocker, then try again. If it still does not load, reload the page or contact the site administrator.', 'sureforms' ),
 			]
 		);
 

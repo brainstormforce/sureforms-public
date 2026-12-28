@@ -3,6 +3,7 @@ import {
 	fieldValidation,
 	initializeInlineFieldValidation,
 	handleScrollAndFocusOnError,
+	getMissingCaptchaLibrary,
 	handleCaptchaValidation,
 	srfmFields,
 } from './validation';
@@ -1249,6 +1250,21 @@ async function handleFormSubmission(
 			turnstileDiv,
 			captchaErrorElement
 		);
+
+		// A library that did not load can be the site's own fault (a consent
+		// plugin or JS optimizer), so the site owner has to hear about it.
+		const missingLibrary = getMissingCaptchaLibrary(
+			recaptchaType,
+			hCaptchaDiv,
+			turnstileDiv
+		);
+		if ( missingLibrary ) {
+			srfmLog.add( {
+				type: 'error',
+				message: `Submission aborted: ${ missingLibrary } is not loaded`,
+			} );
+			srfmLog.flush( form );
+		}
 
 		/**
 		 * if captcha or field validation fails, show error message and scroll to the first input or captcha container.
