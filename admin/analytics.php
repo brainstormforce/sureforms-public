@@ -315,12 +315,14 @@ class Analytics {
 	 *
 	 * @param array $stats_data existing stats_data.
 	 * @since 1.4.0
+	 * @since 2.14.8 Removed free_version, site_language, total_forms and instant_forms_enabled, which are stored elsewhere.
 	 * @return array
 	 */
 	public function add_srfm_analytics_data( $stats_data ) {
+		// The plugin version, site language and internal referer are not sent here:
+		// the shared analytics library already stores the first two, and the
+		// `plugin_activated` event carries the referer as its `source`.
 		$stats_data['plugin_data']['sureforms'] = [
-			'free_version'          => SRFM_VER,
-			'site_language'         => get_locale(),
 			'most_used_anti_spam'   => $this->most_used_anti_spam(),
 			'user_status'           => $this->user_status(),
 			'pointer_popup_clicked' => $this->pointer_popup_clicked(),
@@ -329,9 +331,9 @@ class Analytics {
 		// resolve that once here rather than letting each caller below trip over it.
 		$entries_table_missing = Register::is_entries_table_missing();
 
+		// Published and instant form counts are not sent here: the `form_display`
+		// event already reports both.
 		$stats_data['plugin_data']['sureforms']['numeric_values'] = [
-			'total_forms'                => wp_count_posts( SRFM_FORMS_POST_TYPE )->publish ?? 0,
-			'instant_forms_enabled'      => $this->instant_forms_enabled(),
 			'forms_using_custom_css'     => $this->forms_using_custom_css(),
 			'ai_generated_forms'         => $this->ai_generated_forms(),
 			'ai_generated_payment_forms' => $this->ai_generated_forms( 'payments' ),
@@ -372,24 +374,6 @@ class Analytics {
 		}
 
 		return $stats_data;
-	}
-
-	/**
-	 * Return total number of forms using instant forms.
-	 *
-	 * @since 1.4.0
-	 * @return int
-	 */
-	public function instant_forms_enabled() {
-		$meta_query = [
-			[
-				'key'     => '_srfm_instant_form_settings',
-				'value'   => '"enable_instant_form";b:1;',
-				'compare' => 'LIKE',
-			],
-		];
-
-		return $this->custom_wp_query_total_posts( $meta_query );
 	}
 
 	/**
@@ -664,6 +648,7 @@ class Analytics {
 	 * Generates global setting data for analytics
 	 *
 	 * @since 1.4.0
+	 * @since 2.14.8 Removed suretriggers_active and internal_referer, which are stored elsewhere.
 	 * @return array
 	 */
 	public function global_settings_data() {
@@ -675,14 +660,8 @@ class Analytics {
 		$email_summary_data                                     = get_option( 'srfm_email_summary_settings_options', [] );
 		$global_data['boolean_values']['email_summary_enabled'] = isset( $email_summary_data['srfm_email_summary'] ) && true === $email_summary_data['srfm_email_summary'];
 
-		$global_data['boolean_values']['suretriggers_active'] = is_plugin_active( 'suretriggers/suretriggers.php' );
-
-		$bsf_internal_referrer = get_option( 'bsf_product_referers', [] );
-		if ( ! empty( $bsf_internal_referrer['sureforms'] ) ) {
-			$global_data['internal_referer'] = $bsf_internal_referrer['sureforms'];
-		} else {
-			$global_data['internal_referer'] = '';
-		}
+		// OttoKit (suretriggers) being active is not sent here: the shared analytics
+		// library already reports every active plugin.
 
 		$general_settings                                    = get_option( 'srfm_general_settings_options', [] );
 		$global_data['boolean_values']['ip_logging_enabled'] = ! empty( $general_settings['srfm_ip_log'] );

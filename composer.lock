@@ -63,16 +63,16 @@
 		},
 		{
 			"name": "brainstormforce/bsf-analytics",
-			"version": "1.1.28",
+			"version": "1.1.30",
 			"source": {
 				"type": "git",
 				"url": "git@github.com:brainstormforce/bsf-analytics.git",
-				"reference": "200c7d9a93867d26945bbf2b86d83a9458e2f5b5"
+				"reference": "f95bafdfa004f84b9e4aebfa6e5a4e345a934a7c"
 			},
 			"dist": {
 				"type": "zip",
-				"url": "https://api.github.com/repos/brainstormforce/bsf-analytics/zipball/200c7d9a93867d26945bbf2b86d83a9458e2f5b5",
-				"reference": "200c7d9a93867d26945bbf2b86d83a9458e2f5b5",
+				"url": "https://api.github.com/repos/brainstormforce/bsf-analytics/zipball/f95bafdfa004f84b9e4aebfa6e5a4e345a934a7c",
+				"reference": "f95bafdfa004f84b9e4aebfa6e5a4e345a934a7c",
 				"shasum": ""
 			},
 			"require-dev": {
@@ -111,10 +111,10 @@
 			},
 			"description": "Library to gather non sensitive analytics data to enhance bsf products.",
 			"support": {
-				"source": "https://github.com/brainstormforce/bsf-analytics/tree/1.1.28",
+				"source": "https://github.com/brainstormforce/bsf-analytics/tree/1.1.30",
 				"issues": "https://github.com/brainstormforce/bsf-analytics/issues"
 			},
-			"time": "2026-06-22T14:53:12+00:00"
+			"time": "2026-10-08T15:46:48+00:00"
 		},
 		{
 			"name": "composer/ca-bundle",

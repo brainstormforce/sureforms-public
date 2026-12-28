@@ -219,6 +219,17 @@ class Test_Update_Entry_Status extends TestCase {
 			$this->assertIsArray( $result );
 			$this->assertSame( 'trash', \SRFM\Inc\Database\Tables\Entries::get( $entry_id )['status'] );
 
+			// Marking unread is not a restore: the entry stays in trash.
+			$result = $this->ability->execute(
+				[
+					'entry_ids' => [ $entry_id ],
+					'status'    => 'unread',
+				]
+			);
+			$this->assertSame( [ $entry_id ], $result['skipped'] );
+			$this->assertArrayHasKey( 'skipped', $this->ability->get_output_schema()['properties'] );
+			$this->assertSame( 'trash', \SRFM\Inc\Database\Tables\Entries::get( $entry_id )['status'] );
+
 			// Restoring is an edit, so it works with the Delete switch off.
 			update_option( 'srfm_abilities_api_delete', false );
 			$result = $this->ability->execute(

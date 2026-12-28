@@ -161,7 +161,7 @@ class Smart_Tags {
 	 * @since 1.11.0 - return array<mixed>
 	 * @since 2.13.0 - $encode_shortcode_brackets
 	 * @since 2.14.3 - $encode_shortcode_brackets also encodes `{` and `}`; tags are replaced in one pass, so a tag inside a resolved value is not expanded
-	 * @since x.x.x - $encode_shortcode_brackets encodes `[`, `]` and their &#91; / &#93; references as &#091; and &#093;, which a nested do_shortcode() pass does not decode
+	 * @since 2.14.8 - $encode_shortcode_brackets encodes `[`, `]` and their &#91; / &#93; references as &#091; and &#093;, which a nested do_shortcode() pass does not decode
 	 * @return string|array<mixed>
 	 */
 	public function process_smart_tags( $content, $submission_data = null, $form_data = null, $encode_shortcode_brackets = false ) {

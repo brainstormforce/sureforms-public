@@ -339,7 +339,10 @@ class Frontend_Assets {
 
 				wp_enqueue_style( SRFM_SLUG . '-quill-editor', $css_vendor_uri . 'quill/quill.snow.css', [], SRFM_VER );
 
-				wp_enqueue_script( SRFM_SLUG . '-textarea', $js_uri . 'textarea' . $file_prefix . '.js', [], SRFM_VER, true );
+				// textarea.js sanitizes everything it puts into the editor with DOMPurify.
+				wp_enqueue_script( SRFM_SLUG . '-dompurify', $js_vendor_uri . 'purify.min.js', [], SRFM_VER, true );
+
+				wp_enqueue_script( SRFM_SLUG . '-textarea', $js_uri . 'textarea' . $file_prefix . '.js', [ SRFM_SLUG . '-dompurify' ], SRFM_VER, true );
 
 				wp_localize_script(
 					SRFM_SLUG . '-textarea',
