@@ -19,7 +19,7 @@ import TrashEntryButton from '../components/TrashEntryButton';
 import ConfirmationDialog from '@Admin/components/ConfirmationDialog';
 import { ArrowLeft } from 'lucide-react';
 import UpgradeTooltip from '../components/UpgradeTooltip';
-import { transformEntryDetail } from '../utils/entryHelpers';
+import { isViewingEntry, transformEntryDetail } from '../utils/entryHelpers';
 import { toEntryId } from '../api/entriesApi';
 
 /**
@@ -112,6 +112,11 @@ const EntryDetailPage = () => {
 		'srfm-pro.entry-details.render-resend-notification-modal'
 	);
 
+	// A dialog belongs to the entry it was opened on
+	useEffect( () => {
+		setConfirmationDialog( ( prev ) => ( { ...prev, open: false } ) );
+	}, [ id ] );
+
 	// Mark entry as read when viewed
 	useEffect( () => {
 		// If entry data is not loaded yet, wait
@@ -132,6 +137,11 @@ const EntryDetailPage = () => {
 			},
 			{
 				onSuccess: () => {
+					// setSearchParams would navigate back to this entry.
+					if ( ! isViewingEntry( id ) ) {
+						return;
+					}
+
 					// Remove the read query param if present
 					const readParam = searchParams.get( 'read' );
 					if ( readParam ) {
@@ -259,6 +269,7 @@ const EntryDetailPage = () => {
 						{ /* Right Column */ }
 						<div className="space-y-4">
 							<NotesSection
+								key={ id }
 								entryId={ id }
 								onConfirmation={ handleConfirmation }
 							/>

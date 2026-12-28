@@ -3,6 +3,7 @@ import { Trash } from 'lucide-react';
 import { Button } from '@bsf/force-ui';
 import { useNavigate } from 'react-router-dom';
 import { useTrashEntries } from '../hooks/useEntriesQuery';
+import { isViewingEntry } from '../utils/entryHelpers';
 
 /**
  * Moves the entry being viewed to trash, then opens the next one to read.
@@ -28,9 +29,7 @@ const TrashEntryButton = ( { entry, onConfirmation, onBack } ) => {
 		await trashEntries( { entry_ids: [ entry.id ], action: 'trash' } );
 
 		// The dialog can be dismissed mid-request; don't move a user who left.
-		if (
-			window.location.hash.split( '?' )[ 0 ] !== `#/entry/${ entry.id }`
-		) {
+		if ( ! isViewingEntry( entry.id ) ) {
 			return;
 		}
 

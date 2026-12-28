@@ -118,6 +118,18 @@ it( 'does not move a user who left the entry during the request', async () => {
 	expect( onBack ).not.toHaveBeenCalled();
 } );
 
+it( 'moves on from every URL form the router opens the entry with', async () => {
+	for ( const hash of [ '#/entry/5', '#/entry/5/', '#entry/5', '#/Entry/5' ] ) {
+		window.location.hash = hash;
+		const { button, navigate, onConfirmation } = setup( entryWith( 4, 6 ) );
+		button.props.onClick();
+		await onConfirmation.mock.calls[ 0 ][ 0 ].onConfirm();
+		expect( navigate ).toHaveBeenCalledWith( '/entry/4', {
+			replace: true,
+		} );
+	}
+} );
+
 it.each( [
 	[ 'no entry', null ],
 	[ 'an already trashed entry', entryWith( 4, 6, 'trash' ) ],

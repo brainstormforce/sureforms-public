@@ -39,6 +39,23 @@ export const getStatusLabel = ( status ) => {
 };
 
 /**
+ * Whether the details page of the given entry is the one open right now.
+ * Async callbacks use it so they don't navigate a user who has moved on.
+ * Accepts the same URL forms as the router: any case, optional outer slashes.
+ *
+ * @since x.x.x
+ *
+ * @param {number} entryId - The entry ID
+ * @return {boolean} True if the entry is open
+ */
+export const isViewingEntry = ( entryId ) => {
+	const match = window.location.hash.match(
+		/^#\/?entry\/(\d+)\/*(?:\?|$)/i
+	);
+	return !! match && Number( match[ 1 ] ) === Number( entryId );
+};
+
+/**
  * Get the first field value from form_data
  *
  * @param {Object} formData - The form_data object from API
