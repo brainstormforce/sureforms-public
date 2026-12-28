@@ -1033,14 +1033,19 @@ class Test_Helper extends TestCase {
         ini_set( 'pcre.jit', '0' );
         ini_set( 'pcre.backtrack_limit', '1' );
 
+        // A negative lookahead with alternatives sets backtracking points at each `%`, so every PCRE version hits the limit.
+        $percents = str_repeat( '%', 1000 );
+
         try {
+            $forced   = preg_match_all( '/%(?![a-f0-9]{2}|[ .,;)]|\z)/i', $percents );
             $textarea = Helper::get_sanitize_cost( [ 'srfm-textarea-abc-lbl-x' => '&lt;&lt;' ] );
-            $text     = Helper::get_sanitize_cost( [ 'any-key' => '%41<script>' ] );
+            $text     = Helper::get_sanitize_cost( [ 'any-key' => $percents ] );
         } finally {
             ini_set( 'pcre.jit', $jit );
             ini_set( 'pcre.backtrack_limit', $limit );
         }
 
+        $this->assertFalse( $forced, 'The pattern failure could not be forced.' );
         $this->assertSame( INF, $textarea );
         $this->assertSame( INF, $text );
     }
