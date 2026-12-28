@@ -1030,6 +1030,30 @@ class Test_Smart_Tags extends TestCase {
 	}
 
 	/**
+	 * The textarea tag decodes the answer, so it makes comment starts text again: the email body
+	 * is sanitized after the tags are filled in, and no block delimiter may reach kses there.
+	 */
+	public function test_process_smart_tags_keeps_comment_starts_of_a_textarea_answer_as_text() {
+		$submission = [ 'srfm-textarea-a1b2c3d4-lbl-Tm90ZQ-note' => '&lt;!-- wp:a --&gt;&lt;&lt;svg&gt;!-- wp:b --&gt;x' ];
+		$seen       = [];
+		$spy        = static function ( $content ) use ( &$seen ) {
+			$seen[] = $content;
+			return $content;
+		};
+
+		$body = $this->smart_tags->process_smart_tags( '{form:note}', $submission );
+		add_filter( 'pre_kses', $spy, 1 );
+		Helper::kses_post( $body );
+		remove_filter( 'pre_kses', $spy, 1 );
+
+		$this->assertNotEmpty( $seen );
+		foreach ( array_merge( $seen, [ $body ] ) as $content ) {
+			$this->assertDoesNotMatchRegularExpression( '#<!--\s*+/?wp:#i', $content );
+		}
+		$this->assertStringContainsString( 'x', $body );
+	}
+
+	/**
 	 * A tag inside a resolved value stays text: a submitted value that contains a tag the
 	 * template also uses is not expanded, whatever order the tags appear in.
 	 */
