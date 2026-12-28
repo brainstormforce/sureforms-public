@@ -15,6 +15,7 @@ import PdfFilesSection from '../components/PdfFilesSection';
 import EntryLogsSection from '../components/EntryLogsSection';
 import EntryDetailSkeleton from '../components/EntryDetailSkeleton';
 import EntryNavigation from '../components/EntryNavigation';
+import TrashEntryButton from '../components/TrashEntryButton';
 import ConfirmationDialog from '@Admin/components/ConfirmationDialog';
 import { ArrowLeft } from 'lucide-react';
 import UpgradeTooltip from '../components/UpgradeTooltip';
@@ -216,7 +217,7 @@ const EntryDetailPage = () => {
 				) }
 			>
 				{ /* Header */ }
-				<div className="flex items-center justify-between mx-auto max-w-[1500px]">
+				<div className="flex flex-wrap items-center justify-between gap-3 mx-auto max-w-[1500px]">
 					<div className="flex items-center gap-3">
 						<Button
 							onClick={ handleBackClick }
@@ -233,12 +234,17 @@ const EntryDetailPage = () => {
 							) }
 						</Text>
 					</div>
-					<div className="flex items-center gap-2">
+					<div className="flex flex-wrap items-center gap-2">
 						{ applyFilters(
 							'srfm.entryDetail.extraNavActions',
 							null,
 							{ formId: entryData?.formId, entryId: id }
 						) }
+						<TrashEntryButton
+							entry={ entryData }
+							onConfirmation={ handleConfirmation }
+							onBack={ handleBackClick }
+						/>
 						<EntryNavigation { ...navigationProps } />
 					</div>
 				</div>

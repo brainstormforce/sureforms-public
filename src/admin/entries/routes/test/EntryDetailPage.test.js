@@ -10,6 +10,7 @@ import { applyFilters } from '@wordpress/hooks';
 import { useEntryDetail } from '../../hooks/useEntriesQuery';
 import NotesSection from '../../components/NotesSection';
 import EntryLogsSection from '../../components/EntryLogsSection';
+import TrashEntryButton from '../../components/TrashEntryButton';
 import EntryDetailPage from '../EntryDetailPage';
 
 // Components use classic-runtime JSX; webpack provides React globally.
@@ -50,6 +51,7 @@ jest.mock( '../../components/PdfFilesSection', () => jest.fn( () => null ) );
 jest.mock( '../../components/EntryLogsSection', () => jest.fn( () => null ) );
 jest.mock( '../../components/EntryDetailSkeleton', () => jest.fn( () => null ) );
 jest.mock( '../../components/EntryNavigation', () => jest.fn( () => null ) );
+jest.mock( '../../components/TrashEntryButton', () => jest.fn( () => null ) );
 jest.mock( '../../components/UpgradeTooltip', () => jest.fn( () => null ) );
 
 const extraActionsContext = () =>
@@ -75,4 +77,16 @@ it.each( [
 	expect( NotesSection.mock.calls[ 0 ][ 0 ].entryId ).toBe( expected );
 	expect( EntryLogsSection.mock.calls[ 0 ][ 0 ].entryId ).toBe( expected );
 	expect( extraActionsContext().entryId ).toBe( expected );
+} );
+
+it( 'gives the trash button the entry, the dialog and a way back', () => {
+	useParams.mockReturnValue( { id: '42' } );
+
+	renderToString( createElement( EntryDetailPage ) );
+
+	expect( TrashEntryButton.mock.calls[ 0 ][ 0 ] ).toEqual( {
+		entry: null,
+		onConfirmation: expect.any( Function ),
+		onBack: expect.any( Function ),
+	} );
 } );
