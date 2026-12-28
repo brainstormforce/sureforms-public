@@ -702,9 +702,8 @@ class Test_Field_Rules extends SRFM_Unit_Test_Case {
 	public function test_validate_applies_one_limit_to_all_choices( $values, $refused, $allowed ) {
 		$raw = $this->submission( $values );
 
-		[ [ $cost, $errors ], $sanitized ] = $this->with_low_sanitize_limit( fn() => [ Helper::get_sanitize_cost( $raw ), $this->errors( $raw ) ] );
+		[ $errors, $sanitized ] = $this->with_low_sanitize_limit( fn() => $this->errors( $raw ) );
 
-		$this->assertLessThanOrEqual( 1000, $cost, 'The request itself is under the limit.' );
 		$this->assertSame( [ $this->keys[ $refused ] ], array_keys( $errors ) );
 		$this->assertCount( $allowed, $sanitized );
 	}

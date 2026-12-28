@@ -3580,13 +3580,37 @@ class Helper {
 	}
 
 	/**
-	 * Estimate how much work the text, URL, email and number sanitizers do for a value.
+	 * Estimate how much work the text, URL, email and number sanitizers do for a value,
+	 * as submitted or with its entities decoded, whichever is more.
 	 *
 	 * @param string $value Submitted value.
 	 * @since 2.14.8
 	 * @return int|float
 	 */
 	private static function get_text_sanitize_cost( $value ) {
+		$cost = self::get_plain_text_sanitize_cost( $value );
+
+		if ( false === strpos( $value, '&' ) ) {
+			return $cost;
+		}
+
+		// Stored values are decoded, and WordPress before 6.9 decodes an encoded `&` along with what follows it.
+		$decoded = preg_replace( '/&(?:(?:amp|#0*+38|#x0*+26);)++/i', '&', $value );
+		if ( null === $decoded ) {
+			return INF; // Too long a run for the pattern, so it cannot be estimated.
+		}
+
+		return max( $cost, self::get_plain_text_sanitize_cost( html_entity_decode( $decoded, ENT_QUOTES | ENT_HTML5, 'UTF-8' ) ) );
+	}
+
+	/**
+	 * Estimate how much work the text, URL, email and number sanitizers do for a value as it is.
+	 *
+	 * @param string $value Submitted value.
+	 * @since 2.14.8
+	 * @return int|float
+	 */
+	private static function get_plain_text_sanitize_cost( $value ) {
 		// The value is searched again for each different percent code. There are 484, counting upper and lower case.
 		$codes = (int) preg_match_all( '/%[a-f0-9]{2}/i', $value );
 

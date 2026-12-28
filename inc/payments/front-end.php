@@ -521,6 +521,9 @@ class Front_End {
 		$payment_field_names  = [];
 		$verified_field_names = [];
 
+		// Payment blocks handled so far. Each is verified once per submission.
+		$seen_block_ids = [];
+
 		// Sanitizing cost of the decoded payment values so far.
 		$cost = 0;
 
@@ -581,6 +584,12 @@ class Front_End {
 			if ( empty( $block_id ) || empty( $payment_type ) ) {
 				continue;
 			}
+
+			$block_key = sanitize_key( Helper::get_string_value( $block_id ) );
+			if ( isset( $seen_block_ids[ $block_key ] ) ) {
+				continue;
+			}
+			$seen_block_ids[ $block_key ] = true;
 
 			if ( 'stripe' === $payment_method ) {
 				$payment_response = $this->verify_stripe_payment( $payment_value, $payment_id, $block_id, $form_data, $payment_type );

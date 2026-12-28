@@ -2368,6 +2368,23 @@ class Test_Helper extends TestCase {
         $this->assertEquals( 'john@example.com', $result['srfm-email-abc-lbl-test-email'] );
     }
 
+    /**
+     * Text is estimated as it reads once its entities are decoded, since stored values are decoded.
+     */
+    public function test_get_sanitize_cost_counts_encoded_characters() {
+        $plain = Helper::get_sanitize_cost( [ 'any-key' => str_repeat( '%4', 500 ) . str_repeat( '1', 500 ) ] );
+
+        foreach ( [ '&#37;', '&#x25;', '&percnt;', '&amp;#37;', '&amp;amp;#37;', '&#38;#37;', '&#x26;#37;' ] as $percent ) {
+            $encoded = [ 'any-key' => str_repeat( $percent . '4', 500 ) . str_repeat( '1', 500 ) ];
+            $this->assertGreaterThanOrEqual( $plain, Helper::get_sanitize_cost( $encoded ), $percent );
+        }
+
+        // A value the pattern gives up on is over any limit, not free.
+        $this->assertGreaterThan( Helper::MAX_SANITIZE_COST, Helper::get_sanitize_cost( [ 'any-key' => '&' . str_repeat( 'amp;', 500000 ) . '#37;4' ] ) );
+
+        $this->assertEquals( 0, Helper::get_sanitize_cost( [ 'any-key' => 'Fish &amp; chips, 5&#37; off &copy; 2026 R&D' ] ) );
+    }
+
     public function test_get_sanitize_cost() {
         $this->assertSame( 0, Helper::get_sanitize_cost( 'not an array' ) );
         $this->assertSame( 0, Helper::get_sanitize_cost( [ 'a' => null, 'b' => 5, 'c' => true, 'd' => '' ] ) );

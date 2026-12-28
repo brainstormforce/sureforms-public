@@ -255,14 +255,14 @@ class Test_Front_End_Payments extends TestCase {
 	 * together. One over the limit reaches no gateway and is cleared.
 	 */
 	public function test_validate_payment_fields_applies_the_limit_to_the_decoded_values() {
-		$payment = static function ( $name ) {
+		$payment = static function ( $name, $block_id ) {
 			return str_replace(
 				'%',
 				'\\u0025',
 				(string) wp_json_encode(
 					[
 						'paymentId'     => 'x1',
-						'blockId'       => 'blk1',
+						'blockId'       => $block_id,
 						'paymentType'   => 'one-time',
 						'paymentMethod' => 'test-gateway',
 						'customerData'  => [ 'name' => $name ],
@@ -278,9 +278,9 @@ class Test_Front_End_Payments extends TestCase {
 		$limit   = static fn() => 1000;
 		$data    = [
 			'form-id'                        => 0,
-			'srfm-payment-blk1-lbl-0-first'  => $payment( 'Janet Doe%41%41%41' ),
-			'srfm-payment-blk2-lbl-0-second' => $payment( 'Johnny Doe%41%41%41' ),
-			'srfm-payment-blk3-lbl-0-third'  => $payment( str_repeat( '%41', 20 ) ),
+			'srfm-payment-blk1-lbl-0-first'  => $payment( 'Janet Doe%41%41%41', 'blk1' ),
+			'srfm-payment-blk2-lbl-0-second' => $payment( 'Johnny Doe%41%41%41', 'blk2' ),
+			'srfm-payment-blk3-lbl-0-third'  => $payment( str_repeat( '%41', 20 ), 'blk3' ),
 		];
 
 		add_filter( 'srfm_max_sanitize_cost', $limit );
@@ -295,6 +295,41 @@ class Test_Front_End_Payments extends TestCase {
 		$this->assertSame( 7, $result['srfm-payment-blk1-lbl-0-first'] );
 		$this->assertSame( '', $result['srfm-payment-blk2-lbl-0-second'] );
 		$this->assertSame( '', $result['srfm-payment-blk3-lbl-0-third'] );
+	}
+
+	/**
+	 * A payment block is verified, and its amount worked out, once per submission.
+	 */
+	public function test_validate_payment_fields_verifies_each_payment_block_once() {
+		$payment = static fn( $block_id ) => (string) wp_json_encode(
+			[
+				'paymentId'     => 'x1',
+				'blockId'       => $block_id,
+				'paymentType'   => 'one-time',
+				'paymentMethod' => 'test-gateway',
+			]
+		);
+		$blocks  = [];
+		$gateway = static function ( $args ) use ( &$blocks ) {
+			$blocks[] = $args['block_id'];
+			return [ 'payment_id' => 7 ];
+		};
+
+		add_filter( 'srfm_verify_payment_value', $gateway );
+		$result = $this->front_end->validate_payment_fields(
+			[
+				'form-id'                        => 0,
+				'srfm-payment-blk1-lbl-0-first'  => $payment( 'blk1' ),
+				'srfm-payment-blk2-lbl-0-second' => $payment( 'blk1' ),
+				'srfm-payment-blk3-lbl-0-third'  => $payment( 'blk3' ),
+			]
+		);
+		remove_filter( 'srfm_verify_payment_value', $gateway );
+
+		$this->assertSame( [ 'blk1', 'blk3' ], $blocks );
+		$this->assertSame( 7, $result['srfm-payment-blk1-lbl-0-first'] );
+		$this->assertSame( '', $result['srfm-payment-blk2-lbl-0-second'] );
+		$this->assertSame( 7, $result['srfm-payment-blk3-lbl-0-third'] );
 	}
 
 	/**

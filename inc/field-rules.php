@@ -154,8 +154,8 @@ class Field_Rules {
 				$value = is_array( $raw_data ) && array_key_exists( $key, $raw_data ) ? $raw_data[ $key ] : $form_data[ $key ];
 			}
 
-			// Choices are decoded, split and sanitized one by one in comparable(), so the
-			// sanitizing limit is applied to all of them together, before any is split.
+			// check_choices() splits the value and comparable() decodes and sanitizes each part,
+			// so the sanitizing limit is applied here, to all decoded choice values together.
 			if ( is_string( $value ) && in_array( $field['type'], [ 'dropdown', 'multi-choice' ], true ) ) {
 				$value_cost = Helper::get_sanitize_cost( [ html_entity_decode( $value, ENT_QUOTES | ENT_HTML5, 'UTF-8' ) ] );
 				if ( $cost + $value_cost > Helper::get_max_sanitize_cost() ) {

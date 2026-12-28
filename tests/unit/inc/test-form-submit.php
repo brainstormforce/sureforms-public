@@ -4419,6 +4419,12 @@ class Test_Form_Submit extends SRFM_Unit_Test_Case {
 		$this->assertSame( [], $get( '{"home-address":"x"}', 0 ), 'no form' );
 		$this->assertSame( [], $get( '{"home-address":"x"}', $form_id + 999 ), 'another form' );
 
+		$limit = static fn() => 1000;
+		add_filter( 'srfm_max_sanitize_cost', $limit );
+		$over = $get( wp_slash( '{"home-address":"' . str_repeat( '\\u00254', 20 ) . '"}' ) );
+		remove_filter( 'srfm_max_sanitize_cost', $limit );
+		$this->assertSame( [], $over, 'over the sanitizing limit once decoded' );
+
 		wp_delete_post( $form_id, true );
 	}
 
