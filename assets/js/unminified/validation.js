@@ -1329,6 +1329,36 @@ export const handleScrollAndFocusOnError = ( validationObject ) => {
 	}
 };
 
+/**
+ * Name of the captcha library the form needs but the page does not have.
+ *
+ * @since x.x.x
+ *
+ * @param {string}  recaptchaType The reCAPTCHA type of the form.
+ * @param {Element} hCaptchaDiv   The hCaptcha container.
+ * @param {Element} turnstileDiv  The Turnstile container.
+ * @return {string} The library's global name, or '' when nothing is missing.
+ */
+export const getMissingCaptchaLibrary = (
+	recaptchaType,
+	hCaptchaDiv,
+	turnstileDiv
+) => {
+	let library = '';
+	if ( 'v2-checkbox' === recaptchaType ) {
+		library = 'grecaptcha';
+	} else if ( !! hCaptchaDiv ) {
+		library = 'hcaptcha';
+	} else if ( !! turnstileDiv ) {
+		library = 'turnstile';
+	}
+	// Checks the method, not the global: a library that is still loading
+	// defines the global first.
+	return library && typeof window[ library ]?.getResponse !== 'function'
+		? library
+		: '';
+};
+
 // Handle the captcha validation for the form.
 export const handleCaptchaValidation = (
 	recaptchaType,
@@ -1347,17 +1377,9 @@ export const handleCaptchaValidation = (
 	// A cookie consent plugin, ad blocker or JS optimizer can stop the captcha
 	// library from loading. Calling into it would throw and surface only as a
 	// generic submission error, so tell the visitor what is wrong instead.
-	let library = null;
-	if ( 'v2-checkbox' === recaptchaType ) {
-		library = window.grecaptcha;
-	} else if ( !! hCaptchaDiv ) {
-		library = window.hcaptcha;
-	} else if ( !! turnstileDiv ) {
-		library = window.turnstile;
-	}
-	const expectsLibrary =
-		'v2-checkbox' === recaptchaType || !! hCaptchaDiv || !! turnstileDiv;
-	if ( expectsLibrary && typeof library?.getResponse !== 'function' ) {
+	if (
+		getMissingCaptchaLibrary( recaptchaType, hCaptchaDiv, turnstileDiv )
+	) {
 		if ( captchaErrorElement ) {
 			// Keep the default text so it can be restored on a later attempt.
 			captchaErrorElement.dataset.defaultMessage ||=
