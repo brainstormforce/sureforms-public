@@ -977,6 +977,9 @@ class Test_Helper extends TestCase {
             'tab, newline, no space'     => [ "<!--\twp:a -->\n<!--\nwp:a --><!--wp:a -->" ],
             'joined by a script removal' => [ '<!<script>1</script>-- wp:a -->' ],
             'encoded, decoded later'     => [ '&lt;!-- wp:a --&gt;&amp;lt;!-- wp:b --&gt;' ],
+            'bytes kses removes first'   => [ "<\x01!-- wp:a --><!\x0B-- wp:b --><!-\x1F- wp:c -->" ],
+            'joined by an svg removal'   => [ '<<svg>!-- wp:a --><!<svg>-- wp:b --></svg>' ],
+            'encoded svg join'           => [ '&lt;&lt;svg&gt;!-- wp:a --&gt;' ],
         ];
     }
 
@@ -988,12 +991,13 @@ class Test_Helper extends TestCase {
         $block = '<!-- wp:paragraph --><p>x</p><!-- /wp:paragraph -->';
 
         $this->assertSame( $block, Helper::sanitize_textarea( $block ) );
-        $this->assertSame( '<p>a &lt;!-- wp:a --&gt; b</p><!-- note -->', Helper::sanitize_textarea_answer( '<p>a <!-- wp:a --> b</p><!-- note -->' ) );
+        $this->assertSame( '<p>a &lt;!-- wp:a --&gt; b &lt;!-- note --&gt;</p>', Helper::sanitize_textarea_answer( '<p>a <!-- wp:a --> b <!-- note --></p>' ) );
+        $this->assertSame( '<p>1 &lt; 2, a &lt;&lt; b</p>', Helper::sanitize_textarea_answer( '<p>1 < 2, a << b</p>' ) );
         $this->assertSame( '<p>Hello, <strong>World!</strong></p>', Helper::sanitize_textarea_answer( '<p>Hello, <strong>World!</strong></p>' ) );
     }
 
     /**
-     * Only the `<!--` that starts a block delimiter becomes text, and running it again changes nothing.
+     * Every comment start becomes text, including one a later removal could join, and running it again changes nothing.
      */
     public function test_neutralize_block_delimiters() {
         $cases = [
@@ -1001,7 +1005,12 @@ class Test_Helper extends TestCase {
             'closer'               => [ '<!-- /wp:a -->', '&lt;!-- /wp:a -->' ],
             'namespace, case, tab' => [ "<!--\tWP:core/html -->", "&lt;!--\tWP:core/html -->" ],
             'no space'             => [ '<!--wp:a -->', '&lt;!--wp:a -->' ],
-            'ordinary comment'     => [ '<!-- note wp: -->', '<!-- note wp: -->' ],
+            'ordinary comment'     => [ '<!-- note -->', '&lt;!-- note -->' ],
+            'doctype'              => [ '<!DOCTYPE html>', '&lt;!DOCTYPE html>' ],
+            'bytes kses removes'   => [ "<\x01!-- wp:a -->", '&lt;!-- wp:a -->' ],
+            'before another <'     => [ '<<b>!-- wp:a -->', '&lt;<b>!-- wp:a -->' ],
+            'at the end'           => [ 'a <', 'a &lt;' ],
+            'tag kept'             => [ '<p>x</p>', '<p>x</p>' ],
             'already text'         => [ '&lt;!-- wp:a -->', '&lt;!-- wp:a -->' ],
             'plain text'           => [ 'wp: is a prefix', 'wp: is a prefix' ],
             'empty'                => [ '', '' ],

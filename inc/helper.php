@@ -1820,7 +1820,7 @@ class Helper {
 	 * Custom sanitization function for the textarea with rich text support.
 	 *
 	 * @param string $content     The content submitted by the user in the textarea block.
-	 * @param bool   $keep_blocks Whether block comment delimiters stay live. Pass false for a visitor's value.
+	 * @param bool   $keep_blocks Whether comments, and so block delimiters, stay live. Pass false for a visitor's value.
 	 * @since 1.7.1
 	 * @since 2.14.8 Added $keep_blocks.
 	 *
@@ -1829,7 +1829,7 @@ class Helper {
 	public static function sanitize_textarea( $content, $keep_blocks = true ) {
 		$content = self::strip_script_style_elements( convert_invalid_entities( $content ) );
 
-		// After the removal above, which can join the two halves of a delimiter.
+		// After the removal above, which can join the two halves of a comment start.
 		if ( ! $keep_blocks ) {
 			$content = self::neutralize_block_delimiters( $content );
 		}
@@ -1846,17 +1846,22 @@ class Helper {
 	}
 
 	/**
-	 * Turn every block comment delimiter into text, so the block parsing kses runs finds no block.
+	 * Turn every comment start into text, so the block parsing kses runs finds no block delimiter.
 	 *
-	 * Each `<!--` that a delimiter starts with becomes `&lt;!--`. Run it again after any step that
-	 * decodes the value.
+	 * The bytes kses removes before it parses blocks are removed first. Then every `<!` becomes
+	 * `&lt;!`, as does every `<` before another `<` or at the end, so no later removal of a tag or
+	 * byte can join a new comment start. The same steps as neutralize_for_post_content() in
+	 * SureForms Business. Run it again after any step that decodes the value.
 	 *
 	 * @param string $content Content.
 	 * @since 2.14.8
 	 * @return string
 	 */
 	public static function neutralize_block_delimiters( $content ) {
-		return (string) preg_replace( '#<!--(?=\s*+/?wp:)#i', '&lt;!--', $content );
+		$content = (string) preg_replace( '/[\x00-\x08\x0B\x0C\x0E-\x1F]/', '', $content );
+		$content = str_replace( '<!', '&lt;!', $content );
+
+		return (string) preg_replace( '/<(?=<|\z)/', '&lt;', $content );
 	}
 
 	/**
