@@ -3,7 +3,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: SureForms 2.14.8\n"
-"Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/bump-sureforms\n"
+"Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/sureforms\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
