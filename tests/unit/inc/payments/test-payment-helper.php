@@ -1721,6 +1721,25 @@ class Test_Payment_Helper extends SRFM_Unit_Test_Case {
 		$this->assertNull( $both );
 	}
 
+	/**
+	 * Choices that only look like a tag once they are joined are still priced one by one.
+	 */
+	public function test_get_amount_by_config_options_prices_choices_with_angle_brackets() {
+		$config            = $this->multi_select_price_config();
+		$config['options'] = [
+			[
+				'label' => '&lt;18',
+				'value' => '10',
+			],
+			[
+				'label' => '65&gt;',
+				'value' => '20',
+			],
+		];
+
+		$this->assertSame( 30.0, $this->call_private_method( null, 'get_amount_by_the_config_options', [ '&lt;18 | 65&gt;', $config ] ) );
+	}
+
 	// --- resolve_stored_subscription_cadence (default-plan cadence tampering) ---
 
 	public function test_resolve_stored_subscription_cadence_defaults_when_absent() {

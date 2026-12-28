@@ -2649,7 +2649,7 @@ class Payment_Helper {
 		}
 
 		// Applies the sanitizing limit to the whole value, before its choices are sanitized one by one.
-		if ( '' === Field_Rules::comparable( $submitted_field_value ) ) {
+		if ( Helper::is_request_too_costly( [ html_entity_decode( $submitted_field_value, ENT_QUOTES | ENT_HTML5, 'UTF-8' ) ] ) ) {
 			return null;
 		}
 
