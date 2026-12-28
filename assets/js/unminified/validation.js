@@ -1332,7 +1332,7 @@ export const handleScrollAndFocusOnError = ( validationObject ) => {
 /**
  * Name of the captcha library the form needs but the page does not have.
  *
- * @since x.x.x
+ * @since 2.14.8
  *
  * @param {string}  recaptchaType The reCAPTCHA type of the form.
  * @param {Element} hCaptchaDiv   The hCaptcha container.
