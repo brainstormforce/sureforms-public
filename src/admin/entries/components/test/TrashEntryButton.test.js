@@ -33,6 +33,10 @@ const entryWith = ( previousEntryId, nextEntryId, status = 'read' ) => ( {
 	navigation: { previousEntryId, nextEntryId },
 } );
 
+beforeEach( () => {
+	window.location.hash = '#/entry/5?read=true';
+} );
+
 it( 'does not trash anything until the dialog is confirmed', async () => {
 	const { button, onConfirmation, mutateAsync } = setup( entryWith( 4, 6 ) );
 
@@ -78,6 +82,38 @@ it( 'stays on the entry when the request fails', async () => {
 	await expect(
 		onConfirmation.mock.calls[ 0 ][ 0 ].onConfirm()
 	).rejects.toThrow( 'nope' );
+	expect( navigate ).not.toHaveBeenCalled();
+	expect( onBack ).not.toHaveBeenCalled();
+} );
+
+it( 'sends one request when confirm is clicked twice, and allows a retry', async () => {
+	const mutateAsync = jest
+		.fn()
+		.mockRejectedValueOnce( new Error( 'nope' ) )
+		.mockResolvedValue( {} );
+	const { button, onBack, onConfirmation } = setup(
+		entryWith( null, null ),
+		mutateAsync
+	);
+	button.props.onClick();
+	const { onConfirm } = onConfirmation.mock.calls[ 0 ][ 0 ];
+
+	await expect( onConfirm() ).rejects.toThrow( 'nope' );
+	await Promise.all( [ onConfirm(), onConfirm() ] );
+
+	expect( mutateAsync ).toHaveBeenCalledTimes( 2 );
+	expect( onBack ).toHaveBeenCalledTimes( 1 );
+} );
+
+it( 'does not move a user who left the entry during the request', async () => {
+	const { button, navigate, onBack, onConfirmation } = setup(
+		entryWith( 4, 6 )
+	);
+	button.props.onClick();
+	const request = onConfirmation.mock.calls[ 0 ][ 0 ].onConfirm();
+	window.location.hash = '#/entry/50';
+	await request;
+
 	expect( navigate ).not.toHaveBeenCalled();
 	expect( onBack ).not.toHaveBeenCalled();
 } );

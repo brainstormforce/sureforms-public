@@ -11,6 +11,7 @@ import { useEntryDetail } from '../../hooks/useEntriesQuery';
 import NotesSection from '../../components/NotesSection';
 import EntryLogsSection from '../../components/EntryLogsSection';
 import TrashEntryButton from '../../components/TrashEntryButton';
+import { transformEntryDetail } from '../../utils/entryHelpers';
 import EntryDetailPage from '../EntryDetailPage';
 
 // Components use classic-runtime JSX; webpack provides React globally.
@@ -32,7 +33,7 @@ jest.mock( '../../hooks/useEntriesQuery', () => ( {
 	useUpdateEntriesReadStatus: () => ( { mutate: jest.fn() } ),
 } ) );
 jest.mock( '../../utils/entryHelpers', () => ( {
-	transformEntryDetail: () => null,
+	transformEntryDetail: jest.fn( () => null ),
 } ) );
 jest.mock( '@bsf/force-ui', () => ( {
 	Button: () => null,
@@ -80,12 +81,14 @@ it.each( [
 } );
 
 it( 'gives the trash button the entry, the dialog and a way back', () => {
+	const entry = { id: 42, status: 'read' };
 	useParams.mockReturnValue( { id: '42' } );
+	transformEntryDetail.mockReturnValueOnce( entry );
 
 	renderToString( createElement( EntryDetailPage ) );
 
 	expect( TrashEntryButton.mock.calls[ 0 ][ 0 ] ).toEqual( {
-		entry: null,
+		entry,
 		onConfirmation: expect.any( Function ),
 		onBack: expect.any( Function ),
 	} );

@@ -27,6 +27,13 @@ const TrashEntryButton = ( { entry, onConfirmation, onBack } ) => {
 	const handleTrash = async () => {
 		await trashEntries( { entry_ids: [ entry.id ], action: 'trash' } );
 
+		// The dialog can be dismissed mid-request; don't move a user who left.
+		if (
+			window.location.hash.split( '?' )[ 0 ] !== `#/entry/${ entry.id }`
+		) {
+			return;
+		}
+
 		// The list is newest first, so reading down it means the older entry.
 		const { previousEntryId, nextEntryId } = entry.navigation;
 		const entryToOpen = previousEntryId || nextEntryId;
@@ -37,7 +44,19 @@ const TrashEntryButton = ( { entry, onConfirmation, onBack } ) => {
 		}
 	};
 
-	const handleClick = () =>
+	const handleClick = () => {
+		// Repeated confirm clicks share one request; a failed one can be retried.
+		let request = null;
+		const confirmOnce = () => {
+			request =
+				request ||
+				handleTrash().catch( ( error ) => {
+					request = null;
+					throw error;
+				} );
+			return request;
+		};
+
 		onConfirmation( {
 			title: __( 'Move entry to trash?', 'sureforms' ),
 			description: __(
@@ -45,8 +64,9 @@ const TrashEntryButton = ( { entry, onConfirmation, onBack } ) => {
 				'sureforms'
 			),
 			confirmLabel: __( 'Move to Trash', 'sureforms' ),
-			onConfirm: handleTrash,
+			onConfirm: confirmOnce,
 		} );
+	};
 
 	return (
 		<Button
