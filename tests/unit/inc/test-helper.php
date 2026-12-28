@@ -984,12 +984,44 @@ class Test_Helper extends TestCase {
      * A visitor's answer keeps its text, ordinary comments stay comments, and content that is
      * not an answer, such as a Post Creation template in Business, keeps its blocks.
      */
-    public function test_sanitize_textarea_keeps_blocks_outside_answers() {
+    public function test_sanitize_textarea_answer() {
         $block = '<!-- wp:paragraph --><p>x</p><!-- /wp:paragraph -->';
 
         $this->assertSame( $block, Helper::sanitize_textarea( $block ) );
         $this->assertSame( '<p>a &lt;!-- wp:a --&gt; b</p><!-- note -->', Helper::sanitize_textarea_answer( '<p>a <!-- wp:a --> b</p><!-- note -->' ) );
         $this->assertSame( '<p>Hello, <strong>World!</strong></p>', Helper::sanitize_textarea_answer( '<p>Hello, <strong>World!</strong></p>' ) );
+    }
+
+    /**
+     * Only the `<!--` that starts a block delimiter becomes text, and running it again changes nothing.
+     */
+    public function test_neutralize_block_delimiters() {
+        $cases = [
+            'opener'               => [ '<!-- wp:a -->', '&lt;!-- wp:a -->' ],
+            'closer'               => [ '<!-- /wp:a -->', '&lt;!-- /wp:a -->' ],
+            'namespace, case, tab' => [ "<!--\tWP:core/html -->", "&lt;!--\tWP:core/html -->" ],
+            'no space'             => [ '<!--wp:a -->', '&lt;!--wp:a -->' ],
+            'ordinary comment'     => [ '<!-- note wp: -->', '<!-- note wp: -->' ],
+            'already text'         => [ '&lt;!-- wp:a -->', '&lt;!-- wp:a -->' ],
+            'plain text'           => [ 'wp: is a prefix', 'wp: is a prefix' ],
+            'empty'                => [ '', '' ],
+        ];
+
+        foreach ( $cases as $description => list( $input, $expected ) ) {
+            $output = Helper::neutralize_block_delimiters( $input );
+            $this->assertSame( $expected, $output, $description );
+            $this->assertSame( $output, Helper::neutralize_block_delimiters( $output ), $description );
+        }
+    }
+
+    /**
+     * A submitted textarea answer is sanitized without blocks; other types keep their sanitizer.
+     */
+    public function test_get_field_type_sanitize_function() {
+        $this->assertSame( [ Helper::class, 'sanitize_textarea_answer' ], Helper::get_field_type_sanitize_function( 'textarea' ) );
+        $this->assertSame( 'sanitize_email', Helper::get_field_type_sanitize_function( 'email' ) );
+        $this->assertSame( 'sanitize_text_field', Helper::get_field_type_sanitize_function( 'input' ) );
+        $this->assertSame( 'sanitize_text_field', Helper::get_field_type_sanitize_function( 'unknown' ) );
     }
 
     /**
