@@ -1921,7 +1921,7 @@ class Form_Submit {
 		}
 
 		$decoded = json_decode( wp_unslash( $raw ), true );
-		if ( ! is_array( $decoded ) ) {
+		if ( ! is_array( $decoded ) || Helper::is_request_too_costly( $decoded ) ) {
 			return [];
 		}
 
