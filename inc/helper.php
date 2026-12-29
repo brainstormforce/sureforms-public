@@ -28,6 +28,13 @@ class Helper {
 	use Get_Instance;
 
 	/**
+	 * Highest get_sanitize_cost() a submission may have, one to two seconds of work.
+	 *
+	 * @since 2.14.8
+	 */
+	public const MAX_SANITIZE_COST = 2000000000;
+
+	/**
 	 * Allowed HTML tags for SVG.
 	 *
 	 * @var array<string, array<string, bool>>
@@ -269,7 +276,7 @@ class Helper {
 				'input'    => 'sanitize_text_field',
 				'number'   => [ self::class, 'sanitize_number' ],
 				'email'    => 'sanitize_email',
-				'textarea' => [ self::class, 'sanitize_textarea' ],
+				'textarea' => [ self::class, 'sanitize_textarea_answer' ],
 			]
 		);
 
@@ -363,6 +370,72 @@ class Helper {
 		}
 
 		return $result;
+	}
+
+	/**
+	 * Estimate how much work sanitize_by_field_type() does for the given data.
+	 *
+	 * Long plain text and base64 data score near zero, whatever their size.
+	 *
+	 * @param mixed $form_data Submitted form data.
+	 * @since 2.14.8
+	 * @return int|float Estimated cost, comparable with MAX_SANITIZE_COST.
+	 */
+	public static function get_sanitize_cost( $form_data ) {
+		$cost = 0;
+
+		if ( ! is_array( $form_data ) ) {
+			return $cost;
+		}
+
+		foreach ( $form_data as $field_key => $value ) {
+			if ( is_array( $value ) ) {
+				$cost += self::get_sanitize_cost( $value );
+			} elseif ( is_string( $value ) ) {
+				$cost += 'textarea' === self::get_field_type_from_key( (string) $field_key )
+					? self::get_textarea_sanitize_cost( $value )
+					: self::get_text_sanitize_cost( $value );
+			}
+		}
+
+		return $cost;
+	}
+
+	/**
+	 * Whether sanitizing every key and value of a request as text would take too long.
+	 *
+	 * For handlers that read request values one by one. Call it before sanitizing anything,
+	 * the token included. handle_form_submission() sanitizes by field type and has its own check.
+	 *
+	 * @param mixed $request Request data, such as $_POST.
+	 * @since 2.14.8
+	 * @return bool
+	 */
+	public static function is_request_too_costly( $request ) {
+		if ( ! is_array( $request ) ) {
+			return false;
+		}
+
+		// Without their keys, all values are estimated as text, also those named like a textarea.
+		return self::get_sanitize_cost( [ array_keys( $request ), array_values( $request ) ] ) > self::get_max_sanitize_cost();
+	}
+
+	/**
+	 * Highest get_sanitize_cost() a public request may have.
+	 *
+	 * @since 2.14.8
+	 * @return int|float
+	 */
+	public static function get_max_sanitize_cost() {
+		/**
+		 * Filters the highest Helper::get_sanitize_cost() a public request, such as a submission, may have.
+		 *
+		 * @param int $max_cost Highest cost. The default is one to two seconds of work.
+		 * @since 2.14.8
+		 */
+		$max_cost = apply_filters( 'srfm_max_sanitize_cost', self::MAX_SANITIZE_COST );
+
+		return is_numeric( $max_cost ) ? $max_cost + 0 : self::MAX_SANITIZE_COST;
 	}
 
 	/**
@@ -1727,26 +1800,38 @@ class Helper {
 	 * @return string Escaped content.
 	 */
 	public static function esc_textarea( $content ) {
-		$content = wpautop( self::sanitize_textarea( $content ) );
+		$content = wpautop( self::sanitize_textarea_answer( $content ) );
 
 		return trim( str_replace( [ "\r\n", "\r", "\n" ], '', $content ) );
 	}
 
 	/**
+	 * Sanitize a visitor's answer to a textarea field: sanitize_textarea() without blocks.
+	 *
+	 * @param string $content The visitor's answer.
+	 * @since 2.14.8
+	 * @return string Sanitized answer.
+	 */
+	public static function sanitize_textarea_answer( $content ) {
+		return self::sanitize_textarea( $content, false );
+	}
+
+	/**
 	 * Custom sanitization function for the textarea with rich text support.
 	 *
-	 * @param string $content The content submitted by the user in the textarea block.
+	 * @param string $content     The content submitted by the user in the textarea block.
+	 * @param bool   $keep_blocks Whether comments, and so block delimiters, stay live. Pass false for a visitor's value.
 	 * @since 1.7.1
+	 * @since 2.14.8 Added $keep_blocks.
 	 *
 	 * @return string Sanitized content.
 	 */
-	public static function sanitize_textarea( $content ) {
-		$count   = 1;
-		$content = convert_invalid_entities( $content );
+	public static function sanitize_textarea( $content, $keep_blocks = true ) {
+		$content = self::strip_script_style_elements( convert_invalid_entities( $content ) );
 
-		// Remove the 'script' and 'style' tags recursively from the content.
-		while ( $count ) {
-			$content = preg_replace( '@<(script|style)[^>]*?>.*?</\\1>@si', '', self::get_string_value( $content ), - 1, $count );
+		// After the removal above, which can join the two halves of a comment start.
+		if ( ! $keep_blocks ) {
+			$content = self::neutralize_block_delimiters( $content );
 		}
 
 		// Disable the safe style attribute parsing for the textarea block.
@@ -1758,6 +1843,101 @@ class Helper {
 
 		// Ensure all tags are balanced.
 		return force_balance_tags( $content );
+	}
+
+	/**
+	 * Turn every comment start into text, so the block parsing kses runs finds no block delimiter.
+	 *
+	 * The bytes kses removes before it parses blocks are removed first. Then every `<!` becomes
+	 * `&lt;!`, as does every `<` before another `<` or at the end, so no later removal of a tag or
+	 * byte can join a new comment start. The same steps as neutralize_for_post_content() in
+	 * SureForms Business. Run it again after any step that decodes the value.
+	 *
+	 * @param string $content Content.
+	 * @since 2.14.8
+	 * @return string
+	 */
+	public static function neutralize_block_delimiters( $content ) {
+		$content = (string) preg_replace( '/[\x00-\x08\x0B\x0C\x0E-\x1F]/', '', $content );
+		$content = str_replace( '<!', '&lt;!', $content );
+
+		return (string) preg_replace( '/<(?=<|\z)/', '&lt;', $content );
+	}
+
+	/**
+	 * Remove script and style elements, with their content, from a string.
+	 *
+	 * An element runs from the first start tag of its name to the first end tag after it. The
+	 * output never holds a complete element, including one whose tags only came together when
+	 * another was removed, so running it twice changes nothing. A start tag without an end tag
+	 * is kept, with the text after it, for kses to handle. Any tag whose name begins with
+	 * script or style counts as a start tag; an end tag must match exactly.
+	 *
+	 * The string is read once and compacted in place, so the cost is proportional to its length.
+	 *
+	 * @param mixed $content Content. Non-string values give what get_string_value() gives.
+	 * @since 2.14.8
+	 * @return string
+	 */
+	public static function strip_script_style_elements( $content ) {
+		$content = self::get_string_value( $content );
+
+		if ( false === stripos( $content, '</script>' ) && false === stripos( $content, '</style>' ) ) {
+			return $content;
+		}
+
+		$length = strlen( $content );
+		$kept   = 0; // Length of the output, which is built at the start of $content.
+		$starts = []; // Per name, offset of the first start tag in the output.
+		$closed = []; // Per name, set once a `>` has followed that start tag.
+
+		for ( $i = 0; $i < $length; $i++ ) {
+			$char             = $content[ $i ];
+			$content[ $kept ] = $char;
+			$kept++;
+
+			// Only the last letter of a name below, or `>`, can complete a tag.
+			if ( 't' !== $char && 'T' !== $char && 'e' !== $char && 'E' !== $char && '>' !== $char ) {
+				continue;
+			}
+
+			foreach ( [ 'script', 'style' ] as $name ) {
+				$size = strlen( $name );
+
+				if ( '>' !== $char ) {
+					if ( ! isset( $starts[ $name ] ) && $kept > $size && 0 === substr_compare( $content, '<' . $name, $kept - $size - 1, $size + 1, true ) ) {
+						$starts[ $name ] = $kept - $size - 1;
+					}
+					continue;
+				}
+
+				if ( ! isset( $starts[ $name ] ) ) {
+					continue;
+				}
+
+				if ( ! isset( $closed[ $name ] ) ) {
+					$closed[ $name ] = true;
+					continue;
+				}
+
+				if ( $kept < $size + 3 || 0 !== substr_compare( $content, '</' . $name . '>', $kept - $size - 3, $size + 3, true ) ) {
+					continue;
+				}
+
+				// Drop the element, and any start tag inside it.
+				$kept   = $starts[ $name ];
+				$starts = array_filter(
+					$starts,
+					static function( $offset ) use ( $kept ) {
+						return $offset < $kept;
+					}
+				);
+				$closed = array_intersect_key( $closed, $starts );
+				break;
+			}
+		}
+
+		return substr( $content, 0, $kept );
 	}
 
 	/**
@@ -3436,4 +3616,104 @@ class Helper {
 		return null;
 	}
 
+	/**
+	 * Estimate how much work the text, URL, email and number sanitizers do for a value,
+	 * as submitted or with its entities decoded, whichever is more.
+	 *
+	 * @param string $value Submitted value.
+	 * @since 2.14.8
+	 * @return int|float
+	 */
+	private static function get_text_sanitize_cost( $value ) {
+		$cost = self::get_plain_text_sanitize_cost( $value );
+
+		if ( false === strpos( $value, '&' ) ) {
+			return $cost;
+		}
+
+		// Stored values are decoded, and WordPress before 6.9 decodes an encoded `&` along with what follows it.
+		$decoded = preg_replace( '/&(?:(?:amp|#0*+38|#x0*+26);)++/i', '&', $value );
+		if ( null === $decoded ) {
+			return INF; // Too long a run for the pattern, so it cannot be estimated.
+		}
+
+		return max( $cost, self::get_plain_text_sanitize_cost( html_entity_decode( $decoded, ENT_QUOTES | ENT_HTML5, 'UTF-8' ) ) );
+	}
+
+	/**
+	 * Estimate how much work the text, URL, email and number sanitizers do for a value as it is.
+	 *
+	 * @param string $value Submitted value.
+	 * @since 2.14.8
+	 * @return int|float
+	 */
+	private static function get_plain_text_sanitize_cost( $value ) {
+		// The value is searched again for each different percent code. There are 484, counting upper and lower case.
+		$codes = preg_match_all( '/%[a-f0-9]{2}/i', $value );
+
+		// And for each percent sign that can become a code once something after it is removed.
+		$loose = preg_match_all( '/%(?![a-f0-9]{2}|[ .,;)]|\z)/i', $value );
+
+		// And for each script or style tag. Other tags are removed in one pass.
+		$tags = preg_match_all( '/<(?:script|style)/i', $value );
+
+		if ( false === $codes || false === $loose || false === $tags ) {
+			return INF; // A pattern failed, so the value cannot be estimated.
+		}
+
+		return ( 12 * ( min( $codes, 484 ) + $loose + $tags ) + substr_count( $value, '<' ) / 8 ) * strlen( $value );
+	}
+
+	/**
+	 * Estimate how much work sanitize_textarea() does for a value.
+	 *
+	 * @param string $value Submitted value.
+	 * @since 2.14.8
+	 * @return int|float
+	 */
+	private static function get_textarea_sanitize_cost( $value ) {
+		// Tags are matched against the tags before them. An encoded `<` counts, it is decoded later.
+		$encoded = preg_match_all( '/&(?:amp;)*+(?:lt|#)/i', $value );
+
+		// The data of a pasted image is only copied for each tag, not searched.
+		$text = preg_replace( '#;base64,[a-z0-9+/=]++#i', '', $value );
+		if ( false === $encoded || ! is_string( $text ) ) {
+			return INF; // A pattern failed, so the value cannot be estimated.
+		}
+
+		// A run of spaces or backslashes is searched again from each of its characters.
+		$runs = preg_match_all( '#(?<!\\\\)\\\\{1000,}+|(?<!\s)\s{1000,}+#', $text, $run_matches );
+
+		// WordPress before 7.0 copies the rest of a tag for each of its attributes.
+		$long_tags = preg_match_all( '#<[a-z][^<>]{1000,}+#i', $text, $tag_matches );
+
+		// WordPress before 7.2 sanitizes a comment again until nothing changes, up to once per backslash in a row.
+		$slashes = preg_match_all( '#\\\\++#', $text, $slash_matches );
+
+		if ( false === $runs || false === $long_tags || false === $slashes ) {
+			return INF;
+		}
+
+		$length = strlen( $text );
+		$cost   = ( substr_count( $value, '<' ) + $encoded ) * ( $length + ( strlen( $value ) - $length ) / 8 );
+
+		foreach ( $run_matches[0] as $run ) {
+			$cost += strlen( $run ) ** 2;
+		}
+
+		foreach ( $tag_matches[0] as $tag ) {
+			$cost += strlen( $tag ) ** 2 / 20;
+		}
+
+		if ( $slashes && false !== strpos( $text, '<!--' ) ) {
+			$cost += 2000 * max( array_map( 'strlen', $slash_matches[0] ) ) * $length;
+		}
+
+		// Each string in the attributes of a block comment is sanitized on its own.
+		if ( false !== strpos( $text, 'wp:' ) ) {
+			$cost += 3000 * substr_count( $text, '"' );
+		}
+
+		return $cost;
+	}
 }

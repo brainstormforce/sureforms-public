@@ -1329,6 +1329,36 @@ export const handleScrollAndFocusOnError = ( validationObject ) => {
 	}
 };
 
+/**
+ * Name of the captcha library the form needs but the page does not have.
+ *
+ * @since 2.14.8
+ *
+ * @param {string}  recaptchaType The reCAPTCHA type of the form.
+ * @param {Element} hCaptchaDiv   The hCaptcha container.
+ * @param {Element} turnstileDiv  The Turnstile container.
+ * @return {string} The library's global name, or '' when nothing is missing.
+ */
+export const getMissingCaptchaLibrary = (
+	recaptchaType,
+	hCaptchaDiv,
+	turnstileDiv
+) => {
+	let library = '';
+	if ( 'v2-checkbox' === recaptchaType ) {
+		library = 'grecaptcha';
+	} else if ( !! hCaptchaDiv ) {
+		library = 'hcaptcha';
+	} else if ( !! turnstileDiv ) {
+		library = 'turnstile';
+	}
+	// Checks the method, not the global: a library that is still loading
+	// defines the global first.
+	return library && typeof window[ library ]?.getResponse !== 'function'
+		? library
+		: '';
+};
+
 // Handle the captcha validation for the form.
 export const handleCaptchaValidation = (
 	recaptchaType,
@@ -1344,6 +1374,28 @@ export const handleCaptchaValidation = (
 	) {
 		return true; // Return true if no captcha elements are found.
 	}
+	// A cookie consent plugin, ad blocker or JS optimizer can stop the captcha
+	// library from loading. Calling into it would throw and surface only as a
+	// generic submission error, so tell the visitor what is wrong instead.
+	if (
+		getMissingCaptchaLibrary( recaptchaType, hCaptchaDiv, turnstileDiv )
+	) {
+		if ( captchaErrorElement ) {
+			// Keep the default text so it can be restored on a later attempt.
+			captchaErrorElement.dataset.defaultMessage ||=
+				captchaErrorElement.textContent;
+			captchaErrorElement.textContent =
+				window.srfm_submit?.messages?.srfm_captcha_not_loaded_message ||
+				captchaErrorElement.textContent;
+			captchaErrorElement.style.display = 'block';
+		}
+		return false;
+	}
+	if ( captchaErrorElement?.dataset?.defaultMessage ) {
+		captchaErrorElement.textContent =
+			captchaErrorElement.dataset.defaultMessage;
+	}
+
 	let captchaResponse;
 	if ( 'v2-checkbox' === recaptchaType ) {
 		captchaResponse = grecaptcha.getResponse();

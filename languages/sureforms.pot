@@ -2,14 +2,14 @@
 # This file is distributed under the GPLv2 or later.
 msgid ""
 msgstr ""
-"Project-Id-Version: SureForms 2.14.7\n"
+"Project-Id-Version: SureForms 2.14.8\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/sureforms\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-18T09:03:08+00:00\n"
+"POT-Creation-Date: 2026-12-28T12:20:51+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: sureforms\n"
@@ -19,7 +19,7 @@ msgstr ""
 #: sureforms.php
 #: admin/admin.php:1325
 #: admin/admin.php:1326
-#: admin/admin.php:3330
+#: admin/admin.php:3332
 #: inc/abilities/abilities-registrar.php:140
 #: inc/gutenberg-hooks.php:110
 #: inc/page-builders/bricks/elements/form-widget.php:67
@@ -60,7 +60,7 @@ msgid "Review or edit your form"
 msgstr ""
 
 #: admin/admin.php:733
-#: admin/admin.php:4848
+#: admin/admin.php:4850
 msgid "Edit form"
 msgstr ""
 
@@ -149,7 +149,7 @@ msgstr ""
 
 #: admin/admin.php:1409
 #: admin/admin.php:1410
-#: admin/admin.php:5070
+#: admin/admin.php:5072
 #: assets/build/blocks.js:172
 #: assets/build/dashboard.js:172
 #: assets/build/entries.js:172
@@ -162,20 +162,20 @@ msgid "Quiz Entries"
 msgstr ""
 
 #: admin/admin.php:1430
-#: admin/admin.php:2072
+#: admin/admin.php:2074
 #: assets/build/formEditor.js:172
 msgid "Quizzes"
 msgstr ""
 
 #: admin/admin.php:1463
 #: admin/admin.php:1464
-#: admin/admin.php:2077
+#: admin/admin.php:2079
 msgid "Survey Reports"
 msgstr ""
 
 #: admin/admin.php:1497
 #: admin/admin.php:1498
-#: admin/admin.php:2082
+#: admin/admin.php:2084
 msgid "Partial Entries"
 msgstr ""
 
@@ -224,7 +224,7 @@ msgstr ""
 
 #: admin/admin.php:1660
 #: admin/admin.php:1661
-#: admin/admin.php:3477
+#: admin/admin.php:3479
 #: inc/features.php:516
 #: inc/generate-form-markup.php:236
 #: inc/generate-form-markup.php:250
@@ -303,118 +303,118 @@ msgid "Installed"
 msgstr ""
 
 #. translators: %1$s: SureForms version, %2$s: SureForms Business plugin name, %3$s: SureForms Business version.
-#: admin/admin.php:2517
+#: admin/admin.php:2519
 #, php-format
 msgid "SureForms %1$s requires minimum %2$s %3$s to work properly. Please update to the latest version."
 msgstr ""
 
-#: admin/admin.php:2530
+#: admin/admin.php:2532
 msgid "Update Now"
 msgstr ""
 
-#: admin/admin.php:2577
-#: admin/admin.php:2669
+#: admin/admin.php:2579
+#: admin/admin.php:2671
 msgid "Your SureForms database is up to date. New form entries will be saved as usual."
 msgstr ""
 
-#: admin/admin.php:2591
-#: admin/admin.php:2678
-#: inc/rest-api.php:1559
+#: admin/admin.php:2593
+#: admin/admin.php:2680
+#: inc/rest-api.php:1603
 msgid "SureForms could not finish updating the database. Your hosting may not allow SureForms to create database tables — please contact your hosting provider or SureForms support."
 msgstr ""
 
-#: admin/admin.php:2594
+#: admin/admin.php:2596
 msgid "Contact support"
 msgstr ""
 
-#: admin/admin.php:2614
+#: admin/admin.php:2616
 msgid "Database update needed"
 msgstr ""
 
-#: admin/admin.php:2620
+#: admin/admin.php:2622
 msgid "Fix now"
 msgstr ""
 
-#: admin/admin.php:2692
+#: admin/admin.php:2694
 msgid "SureForms — database update needed"
 msgstr ""
 
-#: admin/admin.php:2697
+#: admin/admin.php:2699
 msgid "Update database"
 msgstr ""
 
-#: admin/admin.php:2717
+#: admin/admin.php:2719
 msgid "You do not have permission to update the database."
 msgstr ""
 
 #. translators: %1$s: Opening anchor tag with URL, %2$s: Closing anchor tag, %3$s: SureForms Business plugin name.
-#: admin/admin.php:2811
+#: admin/admin.php:2813
 #, php-format
 msgid "Please %1$sactivate%2$s your copy of %3$s to get new features, access support, receive update notifications, and more."
 msgstr ""
 
 #. translators: %1$s: SureForms version, %2$s: SureForms Business plugin name, %3$s: SureForms Business version, %4$s: Anchor tag open, %5$s: Closing anchor tag.
-#: admin/admin.php:2829
+#: admin/admin.php:2831
 #, php-format
 msgid "SureForms %1$s requires minimum %2$s %3$s to work properly. Please update to the latest version from %4$shere%5$s."
 msgstr ""
 
-#: admin/admin.php:2874
+#: admin/admin.php:2876
 msgid "Amazing! SureForms is powering your forms and submissions - let's keep growing together!"
 msgstr ""
 
-#: admin/admin.php:2875
+#: admin/admin.php:2877
 msgid "If SureForms has been helpful, would you mind taking a moment to leave a 5-star review on WordPress.org?"
 msgstr ""
 
-#: admin/admin.php:2878
+#: admin/admin.php:2880
 msgid "Rate SureForms"
 msgstr ""
 
-#: admin/admin.php:2886
-#: admin/admin.php:2950
+#: admin/admin.php:2888
+#: admin/admin.php:2952
 msgid "Maybe later"
 msgstr ""
 
-#: admin/admin.php:2892
+#: admin/admin.php:2894
 msgid "I already did"
 msgstr ""
 
-#: admin/admin.php:2941
+#: admin/admin.php:2943
 msgid "SureForms is ready to power your forms — explore what's possible!"
 msgstr ""
 
-#: admin/admin.php:2942
+#: admin/admin.php:2944
 msgid "Manage your forms, track submissions, and discover features like AI Form Builder, payment integrations, and more from the SureForms dashboard."
 msgstr ""
 
-#: admin/admin.php:2945
+#: admin/admin.php:2947
 msgid "Go to Dashboard"
 msgstr ""
 
-#: admin/admin.php:2956
+#: admin/admin.php:2958
 msgid "I already know"
 msgstr ""
 
-#: admin/admin.php:3016
+#: admin/admin.php:3018
 msgid "Previous notice"
 msgstr ""
 
-#: admin/admin.php:3017
+#: admin/admin.php:3019
 msgid "Next notice"
 msgstr ""
 
 #. translators: 1: current position, 2: total notices.
-#: admin/admin.php:3019
+#: admin/admin.php:3021
 #, php-format
 msgid "%1$d of %2$d"
 msgstr ""
 
-#: admin/admin.php:3036
-#: admin/admin.php:3218
-#: admin/admin.php:3257
-#: admin/admin.php:3278
-#: admin/admin.php:3981
+#: admin/admin.php:3038
+#: admin/admin.php:3220
+#: admin/admin.php:3259
+#: admin/admin.php:3280
+#: admin/admin.php:3983
 #: admin/analytics.php:244
 #: inc/admin-ajax.php:259
 #: inc/payments/admin/admin-handler.php:638
@@ -423,295 +423,295 @@ msgstr ""
 msgid "Invalid nonce."
 msgstr ""
 
-#: admin/admin.php:3041
-#: admin/admin.php:3214
-#: admin/admin.php:3253
-#: admin/admin.php:3274
-#: admin/admin.php:3976
+#: admin/admin.php:3043
+#: admin/admin.php:3216
+#: admin/admin.php:3255
+#: admin/admin.php:3276
+#: admin/admin.php:3978
 msgid "Unauthorized user."
 msgstr ""
 
-#: admin/admin.php:3112
-#: admin/admin.php:3988
+#: admin/admin.php:3114
+#: admin/admin.php:3990
 msgid "Invalid parameters."
 msgstr ""
 
 #. translators: 1: opening span, 2: opening strong (inline), 3: closing strong, 4: closing span, 5: opening strong (block), 6: closing strong
-#: admin/admin.php:3223
+#: admin/admin.php:3225
 #, php-format
 msgid "%1$sGet started by %2$sbuilding your first form%3$s.%4$s%5$sExperience the power of our intuitive AI Form Builder%6$s"
 msgstr ""
 
-#: admin/admin.php:3234
+#: admin/admin.php:3236
 msgid "SureForms is waiting for you!"
 msgstr ""
 
-#: admin/admin.php:3236
+#: admin/admin.php:3238
 msgid "Build My First Form"
 msgstr ""
 
-#: admin/admin.php:3237
+#: admin/admin.php:3239
 #: assets/build/dashboard.js:172
 msgid "Dismiss"
 msgstr ""
 
-#: admin/admin.php:3464
+#: admin/admin.php:3466
 msgid "Recent Entries"
 msgstr ""
 
-#: admin/admin.php:3465
+#: admin/admin.php:3467
 msgid "( Last 7 days )"
 msgstr ""
 
-#: admin/admin.php:3468
+#: admin/admin.php:3470
 msgid "View"
 msgstr ""
 
-#: admin/admin.php:3476
+#: admin/admin.php:3478
 #: inc/global-settings/email-summary.php:224
 #: assets/build/entries.js:172
 #: assets/build/payments.js:172
 msgid "Form Name"
 msgstr ""
 
-#: admin/admin.php:3667
+#: admin/admin.php:3669
 msgid "Dismiss this notice."
 msgstr ""
 
-#: admin/admin.php:3685
+#: admin/admin.php:3687
 msgid "You do not have permission to do this."
 msgstr ""
 
 #. translators: %s: form title.
-#: admin/admin.php:4109
+#: admin/admin.php:4111
 #, php-format
 msgid "We noticed a form submission failure on %s."
 msgstr ""
 
-#: admin/admin.php:4110
+#: admin/admin.php:4112
 msgid "We noticed a form submission failure."
 msgstr ""
 
-#: admin/admin.php:4111
+#: admin/admin.php:4113
 msgid "Visitors may not be able to reach you, and their entries were not saved."
 msgstr ""
 
 #. translators: %s: form title.
-#: admin/admin.php:4116
+#: admin/admin.php:4118
 #, php-format
 msgid "We noticed a notification failure on %s."
 msgstr ""
 
-#: admin/admin.php:4117
+#: admin/admin.php:4119
 msgid "We noticed a notification failure."
 msgstr ""
 
-#: admin/admin.php:4118
+#: admin/admin.php:4120
 msgid "The entry was saved, but we could not send the email about it. New entries may be coming in without you knowing."
 msgstr ""
 
 #. translators: %s: form title.
-#: admin/admin.php:4133
+#: admin/admin.php:4135
 #, php-format
 msgid "We noticed an integration failure on %s."
 msgstr ""
 
-#: admin/admin.php:4134
+#: admin/admin.php:4136
 msgid "We noticed an integration failure."
 msgstr ""
 
-#: admin/admin.php:4135
+#: admin/admin.php:4137
 msgid "The entry was saved, but we could not send it to a connected service."
 msgstr ""
 
-#: admin/admin.php:4143
+#: admin/admin.php:4145
 msgid "View SureMail Logs"
 msgstr ""
 
 #. translators: %s: form title.
-#: admin/admin.php:4152
+#: admin/admin.php:4154
 #, php-format
 msgid "A notification failed on %s, and the submission was not stored."
 msgstr ""
 
-#: admin/admin.php:4153
+#: admin/admin.php:4155
 msgid "A notification failed, and the submission was not stored."
 msgstr ""
 
-#: admin/admin.php:4155
+#: admin/admin.php:4157
 msgid "This form is set to never store entries, so the email was the only copy of that submission and it could not be sent. Set up email delivery, or turn off \"Never store entry data after form submission\" for this form, so submissions are not lost."
 msgstr ""
 
-#: admin/admin.php:4156
+#: admin/admin.php:4158
 msgid "The Entries feature is turned off, so the email was the only copy of that submission and it could not be sent. Set up email delivery, or turn Entries back on in Settings → Features, so submissions are not lost."
 msgstr ""
 
-#: admin/admin.php:4190
+#: admin/admin.php:4192
 #: assets/build/templatePicker.js:172
 msgid "Contact Support"
 msgstr ""
 
-#: admin/admin.php:4203
-#: admin/admin.php:4237
-#: admin/admin.php:5615
+#: admin/admin.php:4205
+#: admin/admin.php:4239
+#: admin/admin.php:5617
 msgid "Help Me Fix"
 msgstr ""
 
 #. translators: %s: caching plugin name.
-#: admin/admin.php:4233
+#: admin/admin.php:4235
 #, php-format
 msgid "%s may interfere with your forms."
 msgstr ""
 
-#: admin/admin.php:4236
+#: admin/admin.php:4238
 msgid "Caching can show visitors an old copy of your form, or load its scripts in the wrong order."
 msgstr ""
 
-#: admin/admin.php:4289
+#: admin/admin.php:4291
 #: assets/build/dashboard.js:172
 msgid "Connect SureContact"
 msgstr ""
 
-#: admin/admin.php:4356
+#: admin/admin.php:4358
 #: inc/email-delivery/status.php:695
 msgid "Email delivery is not set up"
 msgstr ""
 
-#: admin/admin.php:4357
+#: admin/admin.php:4359
 msgid "Form notifications have no email service behind them, which is why they can fail. Set up email delivery so new entries reach your inbox."
 msgstr ""
 
-#: admin/admin.php:4359
+#: admin/admin.php:4361
 #: inc/email-delivery/status.php:702
 msgid "SureMail needs a sending connection"
 msgstr ""
 
-#: admin/admin.php:4360
+#: admin/admin.php:4362
 msgid "SureMail has no working connection, so form notifications are not handed to an email service."
 msgstr ""
 
-#: admin/admin.php:4451
+#: admin/admin.php:4453
 msgid "Your SureContact emails have run out"
 msgstr ""
 
 #. translators: %s: number of emails in the SureContact plan.
-#: admin/admin.php:4455
+#: admin/admin.php:4457
 #, php-format
 msgid "All %s emails for this month are used, so form notifications are not being sent until next month. Upgrade in SureMail to keep sending."
 msgstr ""
 
 #. translators: %s: number of emails in the SureContact plan.
-#: admin/admin.php:4460
+#: admin/admin.php:4462
 #, php-format
 msgid "All %s emails are used, so form notifications are not being sent. Upgrade in SureMail to keep sending."
 msgstr ""
 
-#: admin/admin.php:4465
+#: admin/admin.php:4467
 msgid "Your free SureContact emails are almost used up"
 msgstr ""
 
-#: admin/admin.php:4466
+#: admin/admin.php:4468
 msgid "Your SureContact emails are almost used up"
 msgstr ""
 
 #. translators: 1: emails used, 2: emails in the plan.
-#: admin/admin.php:4470
+#: admin/admin.php:4472
 #, php-format
 msgid "%1$s of %2$s emails used this month. When they run out, form notifications stop being sent until next month, unless you upgrade."
 msgstr ""
 
 #. translators: 1: emails used, 2: emails in the plan.
-#: admin/admin.php:4476
+#: admin/admin.php:4478
 #, php-format
 msgid "%1$s of %2$s emails used. When they run out, form notifications stop being sent until you upgrade."
 msgstr ""
 
-#: admin/admin.php:4488
+#: admin/admin.php:4490
 msgid "Upgrade in SureMail"
 msgstr ""
 
-#: admin/admin.php:4591
+#: admin/admin.php:4593
 msgid "SureForms found your form entries stored under a different database table prefix. Reconnecting them takes a moment, and your existing entries will be kept."
 msgstr ""
 
-#: admin/admin.php:4594
+#: admin/admin.php:4596
 msgid "SureForms needs to update your database before it can save new form entries. This only takes a moment and will not change your forms or existing content. Entries submitted before now cannot be recovered from here."
 msgstr ""
 
-#: admin/admin.php:4837
+#: admin/admin.php:4839
 msgid "We’ve already created this form for you. Finish customising it so it’s ready to collect real submissions."
 msgstr ""
 
 #. translators: %s: form name.
-#: admin/admin.php:4842
+#: admin/admin.php:4844
 #, php-format
 msgid "Finish setting up “%s”"
 msgstr ""
 
-#: admin/admin.php:4855
+#: admin/admin.php:4857
 msgid "Edit the Thank You message"
 msgstr ""
 
-#: admin/admin.php:4861
+#: admin/admin.php:4863
 msgid "Set where replies go"
 msgstr ""
 
-#: admin/admin.php:5011
+#: admin/admin.php:5013
 msgid "Use Conditional Logic to show only what matters"
 msgstr ""
 
-#: admin/admin.php:5012
+#: admin/admin.php:5014
 msgid "Split your form into steps to keep it easy"
 msgstr ""
 
-#: admin/admin.php:5013
+#: admin/admin.php:5015
 msgid "Let people upload files directly to your form"
 msgstr ""
 
-#: admin/admin.php:5014
+#: admin/admin.php:5016
 msgid "Turn responses into downloadable PDFs automatically"
 msgstr ""
 
-#: admin/admin.php:5015
+#: admin/admin.php:5017
 msgid "Let users sign with a simple signature field"
 msgstr ""
 
-#: admin/admin.php:5016
+#: admin/admin.php:5018
 msgid "Connect your form to other tools using webhooks"
 msgstr ""
 
-#: admin/admin.php:5017
+#: admin/admin.php:5019
 msgid "Use Conversational Forms for a chat-like experience"
 msgstr ""
 
-#: admin/admin.php:5018
+#: admin/admin.php:5020
 msgid "Let users register or log in through your form"
 msgstr ""
 
-#: admin/admin.php:5019
+#: admin/admin.php:5021
 msgid "Build forms that create WordPress user accounts"
 msgstr ""
 
-#: admin/admin.php:5020
+#: admin/admin.php:5022
 msgid "Add calculations to auto-total scores or prices"
 msgstr ""
 
-#: admin/admin.php:5598
+#: admin/admin.php:5600
 msgid "These forms are set to never store entries, and no email notification for them could be sent, so the submissions were not saved anywhere. Set up email delivery, or turn off \"Never store entry data after form submission\" on these forms."
 msgstr ""
 
-#: admin/admin.php:5599
+#: admin/admin.php:5601
 msgid "The Entries feature is turned off, and no email notification for these forms could be sent, so the submissions were not saved anywhere. Set up email delivery, or turn Entries back on in Settings → Features."
 msgstr ""
 
 #. translators: %s: comma-separated form titles.
-#: admin/admin.php:5602
+#: admin/admin.php:5604
 #, php-format
 msgid "Forms: %s."
 msgstr ""
 
 #. translators: %s: number of lost submissions.
-#: admin/admin.php:5611
+#: admin/admin.php:5613
 #, php-format
 msgid "%s form submission was lost"
 msgid_plural "%s form submissions were lost"
@@ -794,15 +794,15 @@ msgstr ""
 #. translators: %d is the maximum number of entries allowed.
 #: inc/abilities/entries/bulk-get-entries.php:176
 #: inc/abilities/entries/delete-entry.php:139
-#: inc/abilities/entries/update-entry-status.php:146
+#: inc/abilities/entries/update-entry-status.php:151
 #, php-format
 msgid "Maximum %d entry IDs allowed per request."
 msgstr ""
 
 #: inc/abilities/entries/bulk-get-entries.php:193
 #: inc/abilities/entries/get-entry.php:142
-#: inc/rest-api.php:873
-#: inc/rest-api.php:1022
+#: inc/rest-api.php:917
+#: inc/rest-api.php:1066
 msgid "Entry not found."
 msgstr ""
 
@@ -819,7 +819,7 @@ msgid "Array of entry IDs to permanently delete."
 msgstr ""
 
 #: inc/abilities/entries/delete-entry.php:130
-#: inc/abilities/entries/update-entry-status.php:137
+#: inc/abilities/entries/update-entry-status.php:142
 msgid "At least one entry ID is required."
 msgstr ""
 
@@ -827,7 +827,7 @@ msgstr ""
 #. translators: %d is the form ID.
 #: inc/abilities/entries/entry-parser.php:73
 #: inc/compatibility/multilingual/string-translator.php:231
-#: inc/rest-api.php:950
+#: inc/rest-api.php:994
 #, php-format
 msgid "SureForms Form #%d"
 msgstr ""
@@ -904,7 +904,11 @@ msgstr ""
 msgid "New status for the entries."
 msgstr ""
 
-#: inc/abilities/entries/update-entry-status.php:156
+#: inc/abilities/entries/update-entry-status.php:117
+msgid "IDs of trashed entries left unchanged. Use restore to take them out of trash."
+msgstr ""
+
+#: inc/abilities/entries/update-entry-status.php:161
 msgid "Status is required."
 msgstr ""
 
@@ -1511,7 +1515,7 @@ msgid "OttoKit is not configured properly."
 msgstr ""
 
 #: inc/admin-ajax.php:279
-#: inc/form-submit.php:1426
+#: inc/form-submit.php:1441
 msgid "Invalid form ID."
 msgstr ""
 
@@ -1617,8 +1621,8 @@ msgid "You are not allowed to perform this action."
 msgstr ""
 
 #: inc/admin/editor-nudge.php:237
-#: inc/helper.php:2424
-#: inc/helper.php:2432
+#: inc/helper.php:2567
+#: inc/helper.php:2575
 msgid "Invalid security token."
 msgstr ""
 
@@ -1649,27 +1653,27 @@ msgstr ""
 
 #: inc/admin/html-form-detector.php:294
 #: inc/form-submit.php:274
-#: inc/form-submit.php:589
-#: inc/form-submit.php:639
-#: inc/form-submit.php:1422
+#: inc/form-submit.php:600
+#: inc/form-submit.php:650
+#: inc/form-submit.php:1437
 #: inc/migrator/bootstrap.php:379
-#: inc/payments/front-end.php:80
-#: inc/payments/front-end.php:273
-#: inc/rest-api.php:130
-#: inc/rest-api.php:203
-#: inc/rest-api.php:369
+#: inc/payments/front-end.php:84
+#: inc/payments/front-end.php:281
+#: inc/rest-api.php:174
+#: inc/rest-api.php:247
 #: inc/rest-api.php:413
-#: inc/rest-api.php:435
-#: inc/rest-api.php:554
-#: inc/rest-api.php:679
-#: inc/rest-api.php:724
-#: inc/rest-api.php:773
-#: inc/rest-api.php:822
-#: inc/rest-api.php:855
-#: inc/rest-api.php:1000
-#: inc/rest-api.php:1085
-#: inc/rest-api.php:1152
-#: inc/rest-api.php:1548
+#: inc/rest-api.php:457
+#: inc/rest-api.php:479
+#: inc/rest-api.php:598
+#: inc/rest-api.php:723
+#: inc/rest-api.php:768
+#: inc/rest-api.php:817
+#: inc/rest-api.php:866
+#: inc/rest-api.php:899
+#: inc/rest-api.php:1044
+#: inc/rest-api.php:1129
+#: inc/rest-api.php:1196
+#: inc/rest-api.php:1592
 #: inc/single-form-settings/form-settings-api.php:89
 msgid "Security verification failed. Please refresh the page and try again."
 msgstr ""
@@ -1708,7 +1712,7 @@ msgstr ""
 #: inc/forms-data.php:108
 #: inc/global-settings/global-settings.php:90
 #: inc/global-settings/global-settings.php:673
-#: inc/rest-api.php:223
+#: inc/rest-api.php:267
 msgid "Nonce verification failed."
 msgstr ""
 
@@ -2360,62 +2364,62 @@ msgstr ""
 msgid "New form submission"
 msgstr ""
 
-#: inc/entries.php:177
-#: inc/entries.php:239
+#: inc/entries.php:181
+#: inc/entries.php:261
 msgid "No valid entry IDs provided."
 msgstr ""
 
-#: inc/entries.php:187
+#: inc/entries.php:192
 msgid "Invalid status provided."
 msgstr ""
 
 #. translators: %d is the entry ID.
-#: inc/entries.php:204
+#: inc/entries.php:225
 #, php-format
 msgid "Failed to update entry #%d."
 msgstr ""
 
 #. translators: %d is the entry ID.
-#: inc/entries.php:253
+#: inc/entries.php:275
 #, php-format
 msgid "Failed to delete entry #%d."
 msgstr ""
 
-#: inc/entries.php:332
-#: inc/entries.php:343
+#: inc/entries.php:354
+#: inc/entries.php:365
 msgid "No entries found to export."
 msgstr ""
 
-#: inc/entries.php:355
+#: inc/entries.php:377
 msgid "Temporary directory is not writable."
 msgstr ""
 
-#: inc/entries.php:370
+#: inc/entries.php:392
 msgid "ZipArchive class is not available."
 msgstr ""
 
-#: inc/entries.php:380
-#: inc/entries.php:446
+#: inc/entries.php:402
+#: inc/entries.php:468
 msgid "Unable to create ZIP file."
 msgstr ""
 
-#: inc/entries.php:460
+#: inc/entries.php:482
 msgid "Unable to generate export file."
 msgstr ""
 
-#: inc/entries.php:915
+#: inc/entries.php:937
 #: inc/smart-tags.php:131
 #: assets/build/entries.js:172
 msgid "Entry ID"
 msgstr ""
 
-#: inc/entries.php:915
+#: inc/entries.php:937
 #: assets/build/formEditor.js:172
 #: assets/build/settings.js:172
 msgid "Date"
 msgstr ""
 
-#: inc/entries.php:915
+#: inc/entries.php:937
 #: inc/payments/payment-history-shortcode.php:383
 #: assets/build/entries.js:172
 #: assets/build/formEditor.js:172
@@ -2487,28 +2491,29 @@ msgstr ""
 msgid "has a payment field"
 msgstr ""
 
-#: inc/field-rules.php:276
-#: inc/field-rules.php:644
+#: inc/field-rules.php:162
+#: inc/field-rules.php:525
+msgid "Select a valid option."
+msgstr ""
+
+#: inc/field-rules.php:296
+#: inc/field-rules.php:664
 #: inc/field-validation.php:558
 msgid "Field is not valid."
 msgstr ""
 
 #. translators: %s: maximum number of characters.
-#: inc/field-rules.php:360
+#: inc/field-rules.php:380
 #, php-format
 msgid "Please enter no more than %s characters."
 msgstr ""
 
-#: inc/field-rules.php:417
+#: inc/field-rules.php:437
 msgid "Enter a valid number."
 msgstr ""
 
-#: inc/field-rules.php:505
-msgid "Select a valid option."
-msgstr ""
-
-#: inc/field-rules.php:623
-#: inc/helper.php:73
+#: inc/field-rules.php:643
+#: inc/helper.php:80
 msgid "This field is required."
 msgstr ""
 
@@ -2580,7 +2585,7 @@ msgid "Subscription"
 msgstr ""
 
 #: inc/fields/payment-markup.php:351
-#: inc/payments/payment-helper.php:771
+#: inc/payments/payment-helper.php:772
 msgid "Subscription Plan"
 msgstr ""
 
@@ -2657,7 +2662,7 @@ msgstr ""
 
 #: inc/fields/payment-markup.php:940
 #: assets/build/formSubmit.js:2
-#: assets/js/unminified/form-submit.js:1184
+#: assets/js/unminified/form-submit.js:1185
 msgid "Payment gateways are not configured. Please contact the site administrator."
 msgstr ""
 
@@ -2740,113 +2745,121 @@ msgstr ""
 msgid "hCaptcha response is missing."
 msgstr ""
 
-#: inc/form-submit.php:408
-#: inc/form-submit.php:685
+#: inc/form-submit.php:410
+#: inc/form-submit.php:1430
+#: inc/payments/front-end.php:77
+#: inc/payments/front-end.php:274
+#: inc/rest-api.php:91
+msgid "Your answers are too long or have too many special characters. Please shorten them and try again."
+msgstr ""
+
+#: inc/form-submit.php:419
+#: inc/form-submit.php:696
 msgid "Form data is not found."
 msgstr ""
 
-#: inc/form-submit.php:414
+#: inc/form-submit.php:425
 msgid "Form ID is missing."
 msgstr ""
 
-#: inc/form-submit.php:450
+#: inc/form-submit.php:461
 msgid "You do not have permission to submit this form."
 msgstr ""
 
-#: inc/form-submit.php:460
+#: inc/form-submit.php:471
 msgid "This form is no longer available."
 msgstr ""
 
-#: inc/form-submit.php:478
+#: inc/form-submit.php:489
 msgid "Please check the form for errors."
 msgstr ""
 
-#: inc/form-submit.php:614
-#: inc/form-submit.php:660
+#: inc/form-submit.php:625
+#: inc/form-submit.php:671
 msgid "Your submission was flagged as spam. Please try again."
 msgstr ""
 
-#: inc/form-submit.php:678
+#: inc/form-submit.php:689
 msgid "Form data was not found."
 msgstr ""
 
-#: inc/form-submit.php:982
+#: inc/form-submit.php:993
 msgid "Unable to submit form. Please try again."
 msgstr ""
 
-#: inc/form-submit.php:1169
+#: inc/form-submit.php:1180
 msgid "Email notification passed to the sending server"
 msgstr ""
 
 #. translators: Here, %s is the comma separated emails list.
-#: inc/form-submit.php:1283
+#: inc/form-submit.php:1294
 #, php-format
 msgid "Email notification recipient: %s"
 msgstr ""
 
 #. translators: Here, %1$s is the comma separated emails list and %2$s is error report ( if any ).
-#: inc/form-submit.php:1297
+#: inc/form-submit.php:1308
 #, php-format
 msgid "Email server was unable to send the email notification. Recipient: %1$s. Reason: %2$s"
 msgstr ""
 
-#: inc/form-submit.php:1356
+#: inc/form-submit.php:1367
 msgid "No emails were sent."
 msgstr ""
 
-#: inc/form-submit.php:1431
+#: inc/form-submit.php:1446
 msgid "Invalid form."
 msgstr ""
 
-#: inc/form-submit.php:1436
+#: inc/form-submit.php:1451
 msgid "Too many requests. Please try again shortly."
 msgstr ""
 
 #. translators: 1: comma-separated form titles, 2: link to the Spam Protection settings
-#: inc/form-submit.php:1599
+#: inc/form-submit.php:1614
 #, php-format
 msgid "SureForms: these forms are set to Google reCAPTCHA, but no reCAPTCHA keys are saved for the version they use, so their submissions are not checked for spam: %1$s. Add the keys in %2$s, or change the spam protection in each form's settings."
 msgstr ""
 
-#: inc/form-submit.php:1604
+#: inc/form-submit.php:1619
 msgid "Settings > Spam Protection"
 msgstr ""
 
-#: inc/form-submit.php:1645
+#: inc/form-submit.php:1660
 msgid "Captcha validation failed. No error code provided."
 msgstr ""
 
-#: inc/form-submit.php:1646
+#: inc/form-submit.php:1661
 msgid "Captcha validation failed."
 msgstr ""
 
-#: inc/form-submit.php:1705
+#: inc/form-submit.php:1720
 #: assets/build/formEditor.js:172
 #: assets/build/settings.js:172
 msgid "Google reCAPTCHA"
 msgstr ""
 
-#: inc/form-submit.php:1709
+#: inc/form-submit.php:1724
 #: assets/build/formEditor.js:172
 #: assets/build/settings.js:172
 msgid "hCaptcha"
 msgstr ""
 
-#: inc/form-submit.php:1713
+#: inc/form-submit.php:1728
 #: assets/build/settings.js:172
 msgid "Cloudflare Turnstile"
 msgstr ""
 
-#: inc/form-submit.php:1717
+#: inc/form-submit.php:1732
 msgid "Unknown Captcha"
 msgstr ""
 
-#: inc/form-submit.php:1718
+#: inc/form-submit.php:1733
 msgid "Invalid captcha type."
 msgstr ""
 
 #. translators: %s is the captcha title.
-#: inc/form-submit.php:1731
+#: inc/form-submit.php:1746
 #, php-format
 msgid "%s verification failed. Please contact your site administrator."
 msgstr ""
@@ -8646,70 +8659,74 @@ msgstr ""
 msgid "HCaptcha sitekey verification failed. Please contact your site administrator."
 msgstr ""
 
-#: inc/frontend-assets.php:347
+#: inc/frontend-assets.php:148
+msgid "The security check has not loaded. Please accept cookies or turn off your content blocker, then try again. If it still does not load, reload the page or contact the site administrator."
+msgstr ""
+
+#: inc/frontend-assets.php:351
 #: assets/build/formEditor.js:172
 #: assets/build/settings.js:172
 msgctxt "Quill heading picker: default paragraph style"
 msgid "Normal"
 msgstr ""
 
-#: inc/frontend-assets.php:348
+#: inc/frontend-assets.php:352
 #: assets/build/formEditor.js:172
 #: assets/build/settings.js:172
 msgid "Heading 1"
 msgstr ""
 
-#: inc/frontend-assets.php:349
+#: inc/frontend-assets.php:353
 #: assets/build/formEditor.js:172
 #: assets/build/settings.js:172
 msgid "Heading 2"
 msgstr ""
 
-#: inc/frontend-assets.php:350
+#: inc/frontend-assets.php:354
 #: assets/build/formEditor.js:172
 #: assets/build/settings.js:172
 msgid "Heading 3"
 msgstr ""
 
-#: inc/frontend-assets.php:351
+#: inc/frontend-assets.php:355
 #: assets/build/formEditor.js:172
 #: assets/build/settings.js:172
 msgid "Heading 4"
 msgstr ""
 
-#: inc/frontend-assets.php:352
+#: inc/frontend-assets.php:356
 #: assets/build/formEditor.js:172
 #: assets/build/settings.js:172
 msgid "Heading 5"
 msgstr ""
 
-#: inc/frontend-assets.php:353
+#: inc/frontend-assets.php:357
 #: assets/build/formEditor.js:172
 #: assets/build/settings.js:172
 msgid "Heading 6"
 msgstr ""
 
-#: inc/frontend-assets.php:354
+#: inc/frontend-assets.php:358
 msgctxt "Quill link tooltip label"
 msgid "Visit URL:"
 msgstr ""
 
-#: inc/frontend-assets.php:355
+#: inc/frontend-assets.php:359
 msgctxt "Quill link tooltip label"
 msgid "Enter link:"
 msgstr ""
 
-#: inc/frontend-assets.php:356
+#: inc/frontend-assets.php:360
 msgctxt "Quill link tooltip action"
 msgid "Edit"
 msgstr ""
 
-#: inc/frontend-assets.php:357
+#: inc/frontend-assets.php:361
 msgctxt "Quill link tooltip action"
 msgid "Save"
 msgstr ""
 
-#: inc/frontend-assets.php:358
+#: inc/frontend-assets.php:362
 msgctxt "Quill link tooltip action"
 msgid "Remove"
 msgstr ""
@@ -8806,8 +8823,9 @@ msgid "That form could not be found."
 msgstr ""
 
 #: inc/get-started.php:2064
-#: inc/onboarding.php:166
-#: inc/onboarding.php:252
+#: inc/onboarding.php:193
+#: inc/onboarding.php:217
+#: inc/onboarding.php:303
 msgid "Invalid or missing security token."
 msgstr ""
 
@@ -8977,122 +8995,122 @@ msgstr ""
 msgid "I consent to have this website store my submitted information so they can respond to my inquiry."
 msgstr ""
 
-#: inc/helper.php:74
+#: inc/helper.php:81
 msgid "Value needs to be unique."
 msgstr ""
 
-#: inc/helper.php:784
+#: inc/helper.php:857
 msgid "Sorry, you are not allowed to perform this action."
 msgstr ""
 
 #. translators: %s: Provider name like HCaptcha, Google reCAPTCHA, Turnstile
-#: inc/helper.php:1276
+#: inc/helper.php:1349
 #, php-format
 msgid "%s sitekey is missing. Please contact your site administrator."
 msgstr ""
 
-#: inc/helper.php:2047
+#: inc/helper.php:2190
 msgid "SureDonation"
 msgstr ""
 
-#: inc/helper.php:2048
+#: inc/helper.php:2191
 msgid "Start Collecting Donations Today"
 msgstr ""
 
-#: inc/helper.php:2049
+#: inc/helper.php:2192
 msgid "Want to accept donations too? SureDonation makes it easy to collect contributions right on your WordPress site."
 msgstr ""
 
-#: inc/helper.php:2056
+#: inc/helper.php:2199
 #: assets/build/dashboard.js:172
 #: assets/build/suremail.js:172
 msgid "SureContact"
 msgstr ""
 
-#: inc/helper.php:2057
+#: inc/helper.php:2200
 msgid "Turn Emails Into Revenue with a CRM Built for Your Website!"
 msgstr ""
 
-#: inc/helper.php:2058
+#: inc/helper.php:2201
 msgid "Send newsletters, run campaigns, set up automations, manage contacts, and see exactly how much revenue your emails generate, all in one place."
 msgstr ""
 
-#: inc/helper.php:2065
+#: inc/helper.php:2208
 #: assets/build/suremail.js:172
 msgid "SureMail"
 msgstr ""
 
-#: inc/helper.php:2066
+#: inc/helper.php:2209
 msgid "Boost Your Email Deliverability Instantly!"
 msgstr ""
 
-#: inc/helper.php:2067
+#: inc/helper.php:2210
 msgid "Access a powerful, easy-to-use email delivery service that ensures your emails land in inboxes, not spam folders. Automate your WordPress email workflows confidently with SureMail."
 msgstr ""
 
-#: inc/helper.php:2074
+#: inc/helper.php:2217
 #: assets/build/formEditor.js:172
 #: assets/build/settings.js:172
 msgid "OttoKit"
 msgstr ""
 
-#: inc/helper.php:2075
+#: inc/helper.php:2218
 msgid "Automate your WordPress workflows effortlessly."
 msgstr ""
 
-#: inc/helper.php:2076
+#: inc/helper.php:2219
 msgid "Connect your WordPress plugins and favourite apps, automate tasks, and sync data effortlessly using OttoKit’s clean, visual workflow builder — no coding or complex setup required."
 msgstr ""
 
-#: inc/helper.php:2086
+#: inc/helper.php:2229
 msgid "Starter Templates"
 msgstr ""
 
-#: inc/helper.php:2087
+#: inc/helper.php:2230
 msgid "Launch Beautiful Websites in Minutes!"
 msgstr ""
 
-#: inc/helper.php:2088
+#: inc/helper.php:2231
 msgid "Choose from professionally designed templates, import with one click, and customize effortlessly to match your brand."
 msgstr ""
 
-#: inc/helper.php:2100
+#: inc/helper.php:2243
 msgid "Ultimate Addons for Elementor"
 msgstr ""
 
-#: inc/helper.php:2101
+#: inc/helper.php:2244
 msgid "Power Up Elementor to Build Stunning Websites Faster!"
 msgstr ""
 
-#: inc/helper.php:2102
+#: inc/helper.php:2245
 msgid "Enhance Elementor with powerful widgets and templates. Build stunning, high-performing websites faster with creative design elements and seamless customization."
 msgstr ""
 
-#: inc/helper.php:2110
+#: inc/helper.php:2253
 msgid "SureRank"
 msgstr ""
 
-#: inc/helper.php:2111
+#: inc/helper.php:2254
 msgid "Elevate Your SEO and Climb Search Rankings Effortlessly!"
 msgstr ""
 
-#: inc/helper.php:2112
+#: inc/helper.php:2255
 msgid "Boost your website's visibility with smart SEO automation. Optimize content, track keyword performance, and get actionable insights, all inside WordPress."
 msgstr ""
 
-#: inc/helper.php:2414
+#: inc/helper.php:2557
 msgid "Invalid nonce action or name."
 msgstr ""
 
-#: inc/helper.php:2439
+#: inc/helper.php:2582
 msgid "Invalid request type."
 msgstr ""
 
-#: inc/helper.php:2447
+#: inc/helper.php:2590
 msgid "You do not have permission to perform this action."
 msgstr ""
 
-#: inc/helper.php:2607
+#: inc/helper.php:2750
 msgid "Blank Form"
 msgstr ""
 
@@ -10478,32 +10496,32 @@ msgstr ""
 #: inc/payments/admin/admin-handler.php:1501
 #: inc/payments/admin/admin-handler.php:1505
 #: inc/payments/admin/admin-handler.php:1509
-#: inc/payments/front-end.php:959
-#: inc/payments/front-end.php:1438
+#: inc/payments/front-end.php:987
+#: inc/payments/front-end.php:1466
 msgid "Guest User"
 msgstr ""
 
-#: inc/payments/front-end.php:86
-#: inc/payments/front-end.php:280
+#: inc/payments/front-end.php:90
+#: inc/payments/front-end.php:288
 msgid "Too many payment attempts. Please wait a moment and try again."
 msgstr ""
 
-#: inc/payments/front-end.php:100
+#: inc/payments/front-end.php:104
 msgid "Invalid payment amount."
 msgstr ""
 
-#: inc/payments/front-end.php:106
-#: inc/payments/front-end.php:320
-#: inc/payments/payment-helper.php:823
+#: inc/payments/front-end.php:110
+#: inc/payments/front-end.php:328
+#: inc/payments/payment-helper.php:824
 msgid "Invalid form configuration."
 msgstr ""
 
-#: inc/payments/front-end.php:117
+#: inc/payments/front-end.php:121
 msgid "Valid customer email is required for payments."
 msgstr ""
 
-#: inc/payments/front-end.php:123
-#: inc/payments/front-end.php:360
+#: inc/payments/front-end.php:127
+#: inc/payments/front-end.php:368
 #: inc/payments/stripe/admin-stripe-handler.php:861
 #: inc/payments/stripe/payments-settings.php:352
 #: inc/payments/stripe/payments-settings.php:477
@@ -10513,150 +10531,150 @@ msgstr ""
 msgid "Stripe is not connected."
 msgstr ""
 
-#: inc/payments/front-end.php:129
-#: inc/payments/front-end.php:366
-#: inc/payments/front-end.php:694
-#: inc/payments/front-end.php:1317
+#: inc/payments/front-end.php:133
+#: inc/payments/front-end.php:374
+#: inc/payments/front-end.php:722
+#: inc/payments/front-end.php:1345
 msgid "Stripe secret key not found."
 msgstr ""
 
 #. translators: %s: formatted payment amount
-#: inc/payments/front-end.php:213
+#: inc/payments/front-end.php:217
 #, php-format
 msgid "The payment amount (%s) is below the minimum allowed. Stripe only processes amounts above 50¢."
 msgstr ""
 
 #. translators: %s: Field name
-#: inc/payments/front-end.php:290
+#: inc/payments/front-end.php:298
 #, php-format
 msgid "Missing required field: %s"
 msgstr ""
 
-#: inc/payments/front-end.php:309
+#: inc/payments/front-end.php:317
 msgid "Valid customer email is required for subscriptions."
 msgstr ""
 
-#: inc/payments/front-end.php:314
+#: inc/payments/front-end.php:322
 msgid "Customer name is required for subscriptions."
 msgstr ""
 
-#: inc/payments/front-end.php:331
+#: inc/payments/front-end.php:339
 msgid "Amount must be greater than 0"
 msgstr ""
 
-#: inc/payments/front-end.php:339
+#: inc/payments/front-end.php:347
 msgid "Invalid billing interval"
 msgstr ""
 
-#: inc/payments/front-end.php:353
+#: inc/payments/front-end.php:361
 msgid "Billing interval does not match the form configuration."
 msgstr ""
 
-#: inc/payments/front-end.php:377
+#: inc/payments/front-end.php:385
 msgid "Failed to create customer for subscription."
 msgstr ""
 
-#: inc/payments/front-end.php:411
-#: inc/payments/front-end.php:427
+#: inc/payments/front-end.php:419
+#: inc/payments/front-end.php:435
 msgid "Failed to create subscription through middleware."
 msgstr ""
 
-#: inc/payments/front-end.php:432
+#: inc/payments/front-end.php:440
 msgid "Empty response from subscription creation."
 msgstr ""
 
-#: inc/payments/front-end.php:437
+#: inc/payments/front-end.php:445
 msgid "Invalid JSON response from subscription creation."
 msgstr ""
 
-#: inc/payments/front-end.php:441
-#: inc/payments/front-end.php:445
+#: inc/payments/front-end.php:449
+#: inc/payments/front-end.php:453
 msgid "Invalid subscription data."
 msgstr ""
 
-#: inc/payments/front-end.php:452
+#: inc/payments/front-end.php:460
 msgid "Failed to create subscription."
 msgstr ""
 
 #. translators: %s: Error message
-#: inc/payments/front-end.php:485
+#: inc/payments/front-end.php:493
 #, php-format
 msgid "Unexpected error: %s"
 msgstr ""
 
-#: inc/payments/front-end.php:651
+#: inc/payments/front-end.php:679
 #: inc/payments/stripe/admin-stripe-handler.php:103
 #: inc/payments/stripe/admin-stripe-handler.php:165
 #: inc/payments/stripe/admin-stripe-handler.php:471
 msgid "Subscription ID not found."
 msgstr ""
 
-#: inc/payments/front-end.php:677
+#: inc/payments/front-end.php:705
 msgid "Subscription does not match the payment session."
 msgstr ""
 
-#: inc/payments/front-end.php:683
+#: inc/payments/front-end.php:711
 msgid "Customer ID not found for the payment."
 msgstr ""
 
-#: inc/payments/front-end.php:712
+#: inc/payments/front-end.php:740
 msgid "Failed to retrieve setup intent."
 msgstr ""
 
-#: inc/payments/front-end.php:760
+#: inc/payments/front-end.php:788
 msgid "Failed to update subscription."
 msgstr ""
 
-#: inc/payments/front-end.php:768
+#: inc/payments/front-end.php:796
 msgid "Latest invoice not found on subscription."
 msgstr ""
 
-#: inc/payments/front-end.php:781
+#: inc/payments/front-end.php:809
 msgid "Failed to retrieve invoice."
 msgstr ""
 
-#: inc/payments/front-end.php:803
+#: inc/payments/front-end.php:831
 msgid "Payment intent not found on invoice."
 msgstr ""
 
-#: inc/payments/front-end.php:818
+#: inc/payments/front-end.php:846
 msgid "Failed to confirm payment."
 msgstr ""
 
-#: inc/payments/front-end.php:828
-#: inc/payments/front-end.php:886
+#: inc/payments/front-end.php:856
+#: inc/payments/front-end.php:914
 msgid "Subscription payment was not completed."
 msgstr ""
 
-#: inc/payments/front-end.php:843
+#: inc/payments/front-end.php:871
 msgid "Failed to retrieve subscription."
 msgstr ""
 
-#: inc/payments/front-end.php:873
+#: inc/payments/front-end.php:901
 msgid "Subscription not found for the payment."
 msgstr ""
 
 #. translators: %d: User ID
-#: inc/payments/front-end.php:957
-#: inc/payments/front-end.php:1438
+#: inc/payments/front-end.php:985
+#: inc/payments/front-end.php:1466
 #, php-format
 msgid "User ID: %d"
 msgstr ""
 
 #. translators: %s: Subscription status reported by Stripe
-#: inc/payments/front-end.php:964
+#: inc/payments/front-end.php:992
 #, php-format
 msgid "First payment succeeded; Stripe reported the subscription as %s at verification."
 msgstr ""
 
 #. translators: Title for subscription verification log
-#: inc/payments/front-end.php:971
+#: inc/payments/front-end.php:999
 msgid "Subscription Verification"
 msgstr ""
 
 #. translators: %s: Subscription ID
 #. translators: %s: Stripe subscription ID
-#: inc/payments/front-end.php:975
+#: inc/payments/front-end.php:1003
 #: inc/payments/stripe/admin-stripe-handler.php:185
 #: inc/payments/stripe/admin-stripe-handler.php:487
 #: inc/payments/stripe/stripe-webhook.php:582
@@ -10671,8 +10689,8 @@ msgstr ""
 #. translators: %s: payment gateway name (e.g., Stripe)
 #. translators: %s: payment gateway
 #. translators: %s: Payment gateway name (e.g., Stripe).
-#: inc/payments/front-end.php:977
-#: inc/payments/front-end.php:1449
+#: inc/payments/front-end.php:1005
+#: inc/payments/front-end.php:1477
 #: inc/payments/stripe/admin-stripe-handler.php:190
 #: inc/payments/stripe/admin-stripe-handler.php:492
 #: inc/payments/stripe/admin-stripe-handler.php:667
@@ -10686,13 +10704,13 @@ msgid "Payment Gateway: %s"
 msgstr ""
 
 #. translators: %s: Payment Intent ID
-#: inc/payments/front-end.php:979
+#: inc/payments/front-end.php:1007
 #, php-format
 msgid "Payment Intent ID: %s"
 msgstr ""
 
 #. translators: %s: Charge ID
-#: inc/payments/front-end.php:981
+#: inc/payments/front-end.php:1009
 #: inc/payments/stripe/stripe-webhook.php:1208
 #, php-format
 msgid "Charge ID: %s"
@@ -10700,7 +10718,7 @@ msgstr ""
 
 #. translators: %s: Subscription Status
 #. translators: %s: subscription status
-#: inc/payments/front-end.php:983
+#: inc/payments/front-end.php:1011
 #: inc/payments/stripe/admin-stripe-handler.php:195
 #: inc/payments/stripe/admin-stripe-handler.php:497
 #, php-format
@@ -10708,7 +10726,7 @@ msgid "Subscription Status: %s"
 msgstr ""
 
 #. translators: %s: Customer ID
-#: inc/payments/front-end.php:985
+#: inc/payments/front-end.php:1013
 #: inc/payments/stripe/stripe-webhook.php:1289
 #, php-format
 msgid "Customer ID: %s"
@@ -10716,8 +10734,8 @@ msgstr ""
 
 #. translators: 1: Amount, 2: Currency
 #. translators: %1$s: amount, %2$s: currency.
-#: inc/payments/front-end.php:987
-#: inc/payments/front-end.php:1451
+#: inc/payments/front-end.php:1015
+#: inc/payments/front-end.php:1479
 #: inc/payments/stripe/stripe-webhook.php:1213
 #: inc/payments/stripe/stripe-webhook.php:1281
 #, php-format
@@ -10726,39 +10744,39 @@ msgstr ""
 
 #. translators: %s: Payment mode (e.g. Live or Test)
 #. translators: %s: payment mode
-#: inc/payments/front-end.php:990
-#: inc/payments/front-end.php:1456
+#: inc/payments/front-end.php:1018
+#: inc/payments/front-end.php:1484
 #, php-format
 msgid "Mode: %s"
 msgstr ""
 
-#: inc/payments/front-end.php:1000
-#: inc/payments/front-end.php:1466
+#: inc/payments/front-end.php:1028
+#: inc/payments/front-end.php:1494
 msgid "This payment has already been processed."
 msgstr ""
 
-#: inc/payments/front-end.php:1039
+#: inc/payments/front-end.php:1067
 msgid "Failed to verify subscription."
 msgstr ""
 
-#: inc/payments/front-end.php:1350
-#: inc/payments/front-end.php:1368
-#: inc/payments/front-end.php:1376
-#: inc/payments/front-end.php:1383
+#: inc/payments/front-end.php:1378
+#: inc/payments/front-end.php:1396
+#: inc/payments/front-end.php:1404
+#: inc/payments/front-end.php:1411
 msgid "Failed to retrieve payment intent."
 msgstr ""
 
-#: inc/payments/front-end.php:1391
+#: inc/payments/front-end.php:1419
 msgid "Payment was not confirmed successfully."
 msgstr ""
 
-#: inc/payments/front-end.php:1443
+#: inc/payments/front-end.php:1471
 msgid "Payment Verification"
 msgstr ""
 
 #. translators: %s: Stripe transaction ID
 #. translators: %s: Charge ID
-#: inc/payments/front-end.php:1447
+#: inc/payments/front-end.php:1475
 #: inc/payments/stripe/stripe-webhook.php:1277
 #, php-format
 msgid "Transaction ID: %s"
@@ -10766,514 +10784,514 @@ msgstr ""
 
 #. translators: %s: payment status
 #. translators: %s: Status
-#: inc/payments/front-end.php:1453
+#: inc/payments/front-end.php:1481
 #: inc/payments/stripe/stripe-webhook.php:586
 #: inc/payments/stripe/stripe-webhook.php:1283
 #, php-format
 msgid "Status: %s"
 msgstr ""
 
-#: inc/payments/front-end.php:1571
+#: inc/payments/front-end.php:1599
 msgid "Failed to create Stripe customer."
 msgstr ""
 
-#: inc/payments/front-end.php:1635
+#: inc/payments/front-end.php:1663
 msgid "Failed to create Stripe guest customer."
 msgstr ""
 
-#: inc/payments/payment-helper.php:416
+#: inc/payments/payment-helper.php:417
 msgid "US Dollar"
 msgstr ""
 
-#: inc/payments/payment-helper.php:421
+#: inc/payments/payment-helper.php:422
 msgid "Euro"
 msgstr ""
 
-#: inc/payments/payment-helper.php:426
+#: inc/payments/payment-helper.php:427
 msgid "British Pound"
 msgstr ""
 
-#: inc/payments/payment-helper.php:431
+#: inc/payments/payment-helper.php:432
 msgid "Japanese Yen"
 msgstr ""
 
-#: inc/payments/payment-helper.php:436
+#: inc/payments/payment-helper.php:437
 msgid "Australian Dollar"
 msgstr ""
 
-#: inc/payments/payment-helper.php:441
+#: inc/payments/payment-helper.php:442
 msgid "Canadian Dollar"
 msgstr ""
 
-#: inc/payments/payment-helper.php:446
+#: inc/payments/payment-helper.php:447
 msgid "Swiss Franc"
 msgstr ""
 
-#: inc/payments/payment-helper.php:451
+#: inc/payments/payment-helper.php:452
 msgid "Chinese Yuan"
 msgstr ""
 
-#: inc/payments/payment-helper.php:456
+#: inc/payments/payment-helper.php:457
 msgid "Swedish Krona"
 msgstr ""
 
-#: inc/payments/payment-helper.php:461
+#: inc/payments/payment-helper.php:462
 msgid "New Zealand Dollar"
 msgstr ""
 
-#: inc/payments/payment-helper.php:466
+#: inc/payments/payment-helper.php:467
 msgid "Mexican Peso"
 msgstr ""
 
-#: inc/payments/payment-helper.php:471
+#: inc/payments/payment-helper.php:472
 msgid "Singapore Dollar"
 msgstr ""
 
-#: inc/payments/payment-helper.php:476
+#: inc/payments/payment-helper.php:477
 msgid "Hong Kong Dollar"
 msgstr ""
 
-#: inc/payments/payment-helper.php:481
+#: inc/payments/payment-helper.php:482
 msgid "Norwegian Krone"
 msgstr ""
 
-#: inc/payments/payment-helper.php:486
+#: inc/payments/payment-helper.php:487
 msgid "Polish Złoty"
 msgstr ""
 
-#: inc/payments/payment-helper.php:491
+#: inc/payments/payment-helper.php:492
 msgid "South Korean Won"
 msgstr ""
 
-#: inc/payments/payment-helper.php:496
+#: inc/payments/payment-helper.php:497
 msgid "Turkish Lira"
 msgstr ""
 
-#: inc/payments/payment-helper.php:501
+#: inc/payments/payment-helper.php:502
 msgid "Russian Ruble"
 msgstr ""
 
-#: inc/payments/payment-helper.php:506
+#: inc/payments/payment-helper.php:507
 msgid "Indian Rupee"
 msgstr ""
 
-#: inc/payments/payment-helper.php:511
+#: inc/payments/payment-helper.php:512
 msgid "Brazilian Real"
 msgstr ""
 
-#: inc/payments/payment-helper.php:516
+#: inc/payments/payment-helper.php:517
 msgid "South African Rand"
 msgstr ""
 
-#: inc/payments/payment-helper.php:521
+#: inc/payments/payment-helper.php:522
 msgid "UAE Dirham"
 msgstr ""
 
-#: inc/payments/payment-helper.php:526
+#: inc/payments/payment-helper.php:527
 msgid "Philippine Peso"
 msgstr ""
 
-#: inc/payments/payment-helper.php:531
+#: inc/payments/payment-helper.php:532
 msgid "Indonesian Rupiah"
 msgstr ""
 
-#: inc/payments/payment-helper.php:536
+#: inc/payments/payment-helper.php:537
 msgid "Malaysian Ringgit"
 msgstr ""
 
-#: inc/payments/payment-helper.php:541
+#: inc/payments/payment-helper.php:542
 msgid "Thai Baht"
 msgstr ""
 
-#: inc/payments/payment-helper.php:546
+#: inc/payments/payment-helper.php:547
 msgid "Burundian Franc"
 msgstr ""
 
-#: inc/payments/payment-helper.php:551
+#: inc/payments/payment-helper.php:552
 msgid "Chilean Peso"
 msgstr ""
 
-#: inc/payments/payment-helper.php:556
+#: inc/payments/payment-helper.php:557
 msgid "Djiboutian Franc"
 msgstr ""
 
-#: inc/payments/payment-helper.php:561
+#: inc/payments/payment-helper.php:562
 msgid "Guinean Franc"
 msgstr ""
 
-#: inc/payments/payment-helper.php:566
+#: inc/payments/payment-helper.php:567
 msgid "Comorian Franc"
 msgstr ""
 
-#: inc/payments/payment-helper.php:571
+#: inc/payments/payment-helper.php:572
 msgid "Malagasy Ariary"
 msgstr ""
 
-#: inc/payments/payment-helper.php:576
+#: inc/payments/payment-helper.php:577
 msgid "Paraguayan Guaraní"
 msgstr ""
 
-#: inc/payments/payment-helper.php:581
+#: inc/payments/payment-helper.php:582
 msgid "Rwandan Franc"
 msgstr ""
 
-#: inc/payments/payment-helper.php:586
+#: inc/payments/payment-helper.php:587
 msgid "Ugandan Shilling"
 msgstr ""
 
-#: inc/payments/payment-helper.php:591
+#: inc/payments/payment-helper.php:592
 msgid "Vietnamese Đồng"
 msgstr ""
 
-#: inc/payments/payment-helper.php:596
+#: inc/payments/payment-helper.php:597
 msgid "Vanuatu Vatu"
 msgstr ""
 
-#: inc/payments/payment-helper.php:601
+#: inc/payments/payment-helper.php:602
 msgid "Central African CFA Franc"
 msgstr ""
 
-#: inc/payments/payment-helper.php:606
+#: inc/payments/payment-helper.php:607
 msgid "West African CFA Franc"
 msgstr ""
 
-#: inc/payments/payment-helper.php:611
+#: inc/payments/payment-helper.php:612
 msgid "CFP Franc"
 msgstr ""
 
-#: inc/payments/payment-helper.php:707
+#: inc/payments/payment-helper.php:708
 msgid "An unknown error occurred. Please try again or contact the site administrator."
 msgstr ""
 
-#: inc/payments/payment-helper.php:709
+#: inc/payments/payment-helper.php:710
 msgid "Payment is currently unavailable. Please contact the site administrator."
 msgstr ""
 
-#: inc/payments/payment-helper.php:710
+#: inc/payments/payment-helper.php:711
 msgid "Payment is currently unavailable. Please contact the site administrator to configure the payment amount."
 msgstr ""
 
-#: inc/payments/payment-helper.php:711
+#: inc/payments/payment-helper.php:712
 msgid "Invalid payment amount"
 msgstr ""
 
-#: inc/payments/payment-helper.php:712
+#: inc/payments/payment-helper.php:713
 msgid "Payment amount must be at least {symbol}{amount}."
 msgstr ""
 
-#: inc/payments/payment-helper.php:713
+#: inc/payments/payment-helper.php:714
 msgid "This form requires a payment. Please complete the payment and submit again."
 msgstr ""
 
-#: inc/payments/payment-helper.php:716
+#: inc/payments/payment-helper.php:717
 msgid "Payment is currently unavailable. Please contact the site administrator to configure the customer name field."
 msgstr ""
 
-#: inc/payments/payment-helper.php:717
+#: inc/payments/payment-helper.php:718
 msgid "Payment is currently unavailable. Please contact the site administrator to configure the customer email field."
 msgstr ""
 
-#: inc/payments/payment-helper.php:718
+#: inc/payments/payment-helper.php:719
 msgid "Please enter your name."
 msgstr ""
 
-#: inc/payments/payment-helper.php:719
+#: inc/payments/payment-helper.php:720
 msgid "Please enter your email."
 msgstr ""
 
-#: inc/payments/payment-helper.php:722
+#: inc/payments/payment-helper.php:723
 msgid "Payment failed"
 msgstr ""
 
-#: inc/payments/payment-helper.php:723
+#: inc/payments/payment-helper.php:724
 msgid "Payment successful"
 msgstr ""
 
-#: inc/payments/payment-helper.php:724
+#: inc/payments/payment-helper.php:725
 msgid "Unable to complete payment. Please try again or contact support."
 msgstr ""
 
-#: inc/payments/payment-helper.php:727
 #: inc/payments/payment-helper.php:728
+#: inc/payments/payment-helper.php:729
 msgid "Your card was declined. Please try a different payment method or contact your bank."
 msgstr ""
 
-#: inc/payments/payment-helper.php:729
+#: inc/payments/payment-helper.php:730
 msgid "Your card has insufficient funds. Please use a different payment method."
 msgstr ""
 
-#: inc/payments/payment-helper.php:730
+#: inc/payments/payment-helper.php:731
 msgid "Your card was declined because it has been reported as lost. Please contact your bank."
 msgstr ""
 
-#: inc/payments/payment-helper.php:731
+#: inc/payments/payment-helper.php:732
 msgid "Your card was declined because it has been reported as stolen. Please contact your bank."
 msgstr ""
 
-#: inc/payments/payment-helper.php:732
+#: inc/payments/payment-helper.php:733
 msgid "Your card has expired. Please use a different payment method."
 msgstr ""
 
-#: inc/payments/payment-helper.php:733
-#: inc/payments/payment-helper.php:754
+#: inc/payments/payment-helper.php:734
+#: inc/payments/payment-helper.php:755
 msgid "Your card was declined. Please contact your bank for more information."
 msgstr ""
 
-#: inc/payments/payment-helper.php:734
+#: inc/payments/payment-helper.php:735
 msgid "Your card was declined due to restrictions. Please contact your bank."
 msgstr ""
 
-#: inc/payments/payment-helper.php:735
+#: inc/payments/payment-helper.php:736
 msgid "Your card was declined due to a security violation. Please contact your bank."
 msgstr ""
 
-#: inc/payments/payment-helper.php:736
+#: inc/payments/payment-helper.php:737
 msgid "Your card does not support this type of purchase. Please use a different payment method."
 msgstr ""
 
-#: inc/payments/payment-helper.php:737
+#: inc/payments/payment-helper.php:738
 msgid "A stop payment order has been placed on this card. Please contact your bank."
 msgstr ""
 
-#: inc/payments/payment-helper.php:738
+#: inc/payments/payment-helper.php:739
 msgid "A test card was used in a live environment. Please use a real card."
 msgstr ""
 
-#: inc/payments/payment-helper.php:739
+#: inc/payments/payment-helper.php:740
 msgid "Your card has exceeded its withdrawal limit. Please contact your bank."
 msgstr ""
 
-#: inc/payments/payment-helper.php:740
+#: inc/payments/payment-helper.php:741
 msgid "Your card's security code is incorrect. Please check and try again."
 msgstr ""
 
-#: inc/payments/payment-helper.php:741
+#: inc/payments/payment-helper.php:742
 msgid "Your card number is incorrect. Please check and try again."
 msgstr ""
 
-#: inc/payments/payment-helper.php:742
+#: inc/payments/payment-helper.php:743
 msgid "Your card's security code is invalid. Please check and try again."
 msgstr ""
 
-#: inc/payments/payment-helper.php:743
+#: inc/payments/payment-helper.php:744
 msgid "Your card's expiration month is invalid. Please check and try again."
 msgstr ""
 
-#: inc/payments/payment-helper.php:744
+#: inc/payments/payment-helper.php:745
 msgid "Your card's expiration year is invalid. Please check and try again."
 msgstr ""
 
-#: inc/payments/payment-helper.php:745
+#: inc/payments/payment-helper.php:746
 msgid "Your card number is invalid. Please check and try again."
 msgstr ""
 
-#: inc/payments/payment-helper.php:746
+#: inc/payments/payment-helper.php:747
 msgid "Unable to process card. Please try again."
 msgstr ""
 
-#: inc/payments/payment-helper.php:747
+#: inc/payments/payment-helper.php:748
 msgid "Unable to process transaction. Please try again."
 msgstr ""
 
-#: inc/payments/payment-helper.php:748
+#: inc/payments/payment-helper.php:749
 msgid "Your card is not supported for this transaction. Please use a different payment method."
 msgstr ""
 
-#: inc/payments/payment-helper.php:749
+#: inc/payments/payment-helper.php:750
 msgid "Your card does not support the currency used for this transaction. Please use a different payment method."
 msgstr ""
 
-#: inc/payments/payment-helper.php:750
+#: inc/payments/payment-helper.php:751
 msgid "A transaction with identical details was submitted recently. Please wait a moment and try again."
 msgstr ""
 
-#: inc/payments/payment-helper.php:751
+#: inc/payments/payment-helper.php:752
 msgid "The account associated with your card is invalid. Please contact your bank."
 msgstr ""
 
-#: inc/payments/payment-helper.php:752
+#: inc/payments/payment-helper.php:753
 msgid "The payment amount is invalid. Please contact the site administrator."
 msgstr ""
 
-#: inc/payments/payment-helper.php:753
+#: inc/payments/payment-helper.php:754
 msgid "Unable to reach card issuer. Please try again later."
 msgstr ""
 
-#: inc/payments/payment-helper.php:755
+#: inc/payments/payment-helper.php:756
 msgid "Your card information needs to be updated. Please contact your bank."
 msgstr ""
 
-#: inc/payments/payment-helper.php:756
+#: inc/payments/payment-helper.php:757
 msgid "The card cannot be used for this transaction. Please contact your bank."
 msgstr ""
 
-#: inc/payments/payment-helper.php:757
+#: inc/payments/payment-helper.php:758
 msgid "The transaction is not permitted. Please contact your bank."
 msgstr ""
 
-#: inc/payments/payment-helper.php:758
+#: inc/payments/payment-helper.php:759
 msgid "Your card requires offline PIN authentication. Please try again."
 msgstr ""
 
-#: inc/payments/payment-helper.php:759
+#: inc/payments/payment-helper.php:760
 msgid "Your card requires PIN authentication. Please try again."
 msgstr ""
 
-#: inc/payments/payment-helper.php:760
+#: inc/payments/payment-helper.php:761
 msgid "You have exceeded the maximum number of PIN attempts. Please contact your bank."
 msgstr ""
 
-#: inc/payments/payment-helper.php:761
+#: inc/payments/payment-helper.php:762
 msgid "All authorizations for this card have been revoked. Please contact your bank."
 msgstr ""
 
-#: inc/payments/payment-helper.php:762
+#: inc/payments/payment-helper.php:763
 msgid "The authorization for this transaction has been revoked. Please try again."
 msgstr ""
 
-#: inc/payments/payment-helper.php:763
+#: inc/payments/payment-helper.php:764
 msgid "This transaction is not allowed. Please contact your bank."
 msgstr ""
 
-#: inc/payments/payment-helper.php:764
+#: inc/payments/payment-helper.php:765
 msgid "Unable to process transaction. Please try again later."
 msgstr ""
 
-#: inc/payments/payment-helper.php:765
+#: inc/payments/payment-helper.php:766
 msgid "Your card was declined. Your request was in live mode, but used a known test card."
 msgstr ""
 
-#: inc/payments/payment-helper.php:766
+#: inc/payments/payment-helper.php:767
 msgid "Your card was declined. Your request was in test mode, but used a non test card. For a list of valid test cards, visit: https://stripe.com/docs/testing."
 msgstr ""
 
-#: inc/payments/payment-helper.php:769
+#: inc/payments/payment-helper.php:770
 msgid "SureForms Subscription"
 msgstr ""
 
-#: inc/payments/payment-helper.php:770
+#: inc/payments/payment-helper.php:771
 msgid "SureForms Payment"
 msgstr ""
 
-#: inc/payments/payment-helper.php:772
+#: inc/payments/payment-helper.php:773
 msgid "SureForms Customer"
 msgstr ""
 
-#: inc/payments/payment-helper.php:774
+#: inc/payments/payment-helper.php:775
 msgid "Complete the form to view the amount."
 msgstr ""
 
-#: inc/payments/payment-helper.php:775
+#: inc/payments/payment-helper.php:776
 msgid "Unable to create payment. Please contact support."
 msgstr ""
 
-#: inc/payments/payment-helper.php:792
+#: inc/payments/payment-helper.php:793
 msgid "Unknown error"
 msgstr ""
 
-#: inc/payments/payment-helper.php:831
+#: inc/payments/payment-helper.php:832
 msgid "Payment configuration not found for this form."
 msgstr ""
 
 #. translators: 1: expected currency, 2: received currency
-#: inc/payments/payment-helper.php:842
+#: inc/payments/payment-helper.php:843
 #, php-format
 msgid "Currency mismatch: expected %1$s, received %2$s."
 msgstr ""
 
-#: inc/payments/payment-helper.php:855
-#: inc/payments/payment-helper.php:1026
+#: inc/payments/payment-helper.php:856
+#: inc/payments/payment-helper.php:1027
 msgid "Payment type does not match the form configuration."
 msgstr ""
 
-#: inc/payments/payment-helper.php:874
-#: inc/payments/payment-helper.php:2308
+#: inc/payments/payment-helper.php:875
+#: inc/payments/payment-helper.php:2309
 msgid "Unsupported payment amount type."
 msgstr ""
 
 #. translators: 1: expected amount with currency
-#: inc/payments/payment-helper.php:888
+#: inc/payments/payment-helper.php:889
 #, php-format
 msgid "Payment amount must be exactly %1$s."
 msgstr ""
 
 #. translators: 1: minimum amount with currency
-#: inc/payments/payment-helper.php:899
+#: inc/payments/payment-helper.php:900
 #, php-format
 msgid "Payment amount must be at least %1$s."
 msgstr ""
 
-#: inc/payments/payment-helper.php:976
+#: inc/payments/payment-helper.php:977
 msgid "Invalid payment verification parameters."
 msgstr ""
 
-#: inc/payments/payment-helper.php:987
-#: inc/payments/payment-helper.php:1001
+#: inc/payments/payment-helper.php:988
+#: inc/payments/payment-helper.php:1002
 msgid "Payment verification failed. Invalid payment intent."
 msgstr ""
 
-#: inc/payments/payment-helper.php:1013
+#: inc/payments/payment-helper.php:1014
 msgid "Payment verification failed. Payment type mismatch."
 msgstr ""
 
-#: inc/payments/payment-helper.php:1151
+#: inc/payments/payment-helper.php:1152
 #: modules/gutenberg/icons/icons-v6-3.php:1812
 #: assets/build/payments.js:172
 msgid "Stripe"
 msgstr ""
 
-#: inc/payments/payment-helper.php:1152
+#: inc/payments/payment-helper.php:1153
 msgid "Pay with credit or debit card"
 msgstr ""
 
-#: inc/payments/payment-helper.php:2211
-#: inc/payments/payment-helper.php:2408
-#: inc/payments/payment-helper.php:2446
+#: inc/payments/payment-helper.php:2212
+#: inc/payments/payment-helper.php:2409
+#: inc/payments/payment-helper.php:2447
 msgid "Variable amount field configuration not found."
 msgstr ""
 
-#: inc/payments/payment-helper.php:2232
+#: inc/payments/payment-helper.php:2233
 msgid "No payment options are configured for this field."
 msgstr ""
 
 #. translators: %s: currency code
-#: inc/payments/payment-helper.php:2258
+#: inc/payments/payment-helper.php:2259
 msgid "Invalid payment amount. Please select a valid amount from the available options."
 msgstr ""
 
 #. translators: %1$s: expected amount, %2$s: payment amount
-#: inc/payments/payment-helper.php:2294
+#: inc/payments/payment-helper.php:2295
 msgid "Payment configuration not found."
 msgstr ""
 
 #. translators: %1$s: expected amount, %2$s: payment amount
-#: inc/payments/payment-helper.php:2321
-#: inc/payments/payment-helper.php:2433
-#: inc/payments/payment-helper.php:2459
-#: inc/payments/payment-helper.php:2494
+#: inc/payments/payment-helper.php:2322
+#: inc/payments/payment-helper.php:2434
+#: inc/payments/payment-helper.php:2460
+#: inc/payments/payment-helper.php:2495
 #, php-format
 msgid "Payment amount mismatch. Expected %1$s, received %2$s."
 msgstr ""
 
 #. translators: %1$s: minimum amount, %2$s: payment amount
-#: inc/payments/payment-helper.php:2373
-#: inc/payments/payment-helper.php:2534
+#: inc/payments/payment-helper.php:2374
+#: inc/payments/payment-helper.php:2535
 #, php-format
 msgid "Payment amount below minimum. Minimum: %1$s, received %2$s."
 msgstr ""
 
-#: inc/payments/payment-helper.php:2385
-#: inc/payments/payment-helper.php:2473
-#: inc/payments/payment-helper.php:2519
+#: inc/payments/payment-helper.php:2386
+#: inc/payments/payment-helper.php:2474
+#: inc/payments/payment-helper.php:2520
 msgid "Payment amount could not be verified for this form. Please edit and re-save the form, then try again."
 msgstr ""
 
-#: inc/payments/payment-helper.php:2397
-#: inc/payments/payment-helper.php:2486
+#: inc/payments/payment-helper.php:2398
+#: inc/payments/payment-helper.php:2487
 msgid "Variable amount field value is required."
 msgstr ""
 
-#: inc/payments/payment-helper.php:2424
+#: inc/payments/payment-helper.php:2425
 msgid "One or more selected options are not valid. Please check your selection and try again."
 msgstr ""
 
@@ -12222,97 +12240,97 @@ msgstr ""
 msgid "This form is closed. The submission period has ended."
 msgstr ""
 
-#: inc/rest-api.php:136
+#: inc/rest-api.php:180
 msgid "Missing required parameters."
 msgstr ""
 
-#: inc/rest-api.php:143
+#: inc/rest-api.php:187
 msgid "Invalid date range."
 msgstr ""
 
-#: inc/rest-api.php:446
+#: inc/rest-api.php:490
 msgid "Invalid onboarding user details."
 msgstr ""
 
-#: inc/rest-api.php:565
+#: inc/rest-api.php:609
 msgid "Plugin identifier is required."
 msgstr ""
 
-#: inc/rest-api.php:574
+#: inc/rest-api.php:618
 msgid "Integration not found."
 msgstr ""
 
-#: inc/rest-api.php:734
-#: inc/rest-api.php:783
-#: inc/rest-api.php:831
+#: inc/rest-api.php:778
+#: inc/rest-api.php:827
+#: inc/rest-api.php:875
 msgid "Select at least one entry."
 msgstr ""
 
-#: inc/rest-api.php:741
-#: inc/rest-api.php:790
+#: inc/rest-api.php:785
+#: inc/rest-api.php:834
 msgid "Action is required."
 msgstr ""
 
-#: inc/rest-api.php:749
+#: inc/rest-api.php:793
 msgid "Invalid action. Use \"read\" or \"unread\"."
 msgstr ""
 
-#: inc/rest-api.php:798
+#: inc/rest-api.php:842
 msgid "Invalid action. Use \"trash\" or \"restore\"."
 msgstr ""
 
-#: inc/rest-api.php:864
-#: inc/rest-api.php:1013
+#: inc/rest-api.php:908
+#: inc/rest-api.php:1057
 msgid "Entry ID is required."
 msgstr ""
 
-#: inc/rest-api.php:1094
+#: inc/rest-api.php:1138
 msgid "Invalid entry selection."
 msgstr ""
 
-#: inc/rest-api.php:1166
+#: inc/rest-api.php:1210
 msgid "Select at least one form and specify an action."
 msgstr ""
 
-#: inc/rest-api.php:1181
+#: inc/rest-api.php:1225
 msgid "Form not found or is not a valid form type."
 msgstr ""
 
-#: inc/rest-api.php:1193
+#: inc/rest-api.php:1237
 msgid "This form is already in the trash."
 msgstr ""
 
-#: inc/rest-api.php:1204
+#: inc/rest-api.php:1248
 msgid "This form is not in the trash."
 msgstr ""
 
-#: inc/rest-api.php:1220
+#: inc/rest-api.php:1264
 msgid "Use the restore action to recover a trashed form before switching it to draft."
 msgstr ""
 
-#: inc/rest-api.php:1225
+#: inc/rest-api.php:1269
 msgid "This form is already a draft."
 msgstr ""
 
-#: inc/rest-api.php:1241
+#: inc/rest-api.php:1285
 msgid "Use the restore action to recover a trashed form before publishing it."
 msgstr ""
 
-#: inc/rest-api.php:1246
+#: inc/rest-api.php:1290
 msgid "This form is already published."
 msgstr ""
 
-#: inc/rest-api.php:1261
+#: inc/rest-api.php:1305
 msgid "Invalid action."
 msgstr ""
 
 #. translators: %s: action name
-#: inc/rest-api.php:1276
+#: inc/rest-api.php:1320
 #, php-format
 msgid "Failed to %s this form. Please try again."
 msgstr ""
 
-#: inc/rest-api.php:2051
+#: inc/rest-api.php:2095
 msgid " (Copy)"
 msgstr ""
 
@@ -22495,6 +22513,14 @@ msgid "Turns on SureForms' invisible honeypot for all forms"
 msgstr ""
 
 #: assets/build/dashboard.js:172
+msgid "Welcome to SureForms"
+msgstr ""
+
+#: assets/build/dashboard.js:172
+msgid "Create a form in about 2 minutes. No coding required, and it works with any theme."
+msgstr ""
+
+#: assets/build/dashboard.js:172
 msgid "Compare free and premium"
 msgstr ""
 
@@ -22506,6 +22532,14 @@ msgstr ""
 #: assets/build/dashboard.js:172
 #: assets/build/settings.js:172
 msgid "Skip"
+msgstr ""
+
+#: assets/build/dashboard.js:172
+msgid "Stay in the loop and help shape SureForms! Get feature updates, and help us in betterment of SureForms by sharing how you use the plugin. <a>Privacy Policy</a>."
+msgstr ""
+
+#: assets/build/dashboard.js:172
+msgid "Privacy Policy"
 msgstr ""
 
 #: assets/build/dashboard.js:172
@@ -22664,68 +22698,6 @@ msgstr ""
 
 #: assets/build/dashboard.js:172
 msgid "That template could not be opened. Try again, or pick another."
-msgstr ""
-
-#: assets/build/dashboard.js:172
-#: assets/build/templatePicker.js:172
-msgid "AI Form Builder"
-msgstr ""
-
-#: assets/build/dashboard.js:172
-msgid "Drag & Drop Fields"
-msgstr ""
-
-#: assets/build/dashboard.js:172
-msgid "Payment Forms"
-msgstr ""
-
-#: assets/build/dashboard.js:172
-msgid "Manage Form Entries"
-msgstr ""
-
-#: assets/build/dashboard.js:172
-msgid "Calculator Forms"
-msgstr ""
-
-#: assets/build/dashboard.js:172
-#: assets/build/formEditor.js:172
-msgid "PDF Generation"
-msgstr ""
-
-#: assets/build/dashboard.js:172
-msgid "Connect Your Apps"
-msgstr ""
-
-#: assets/build/dashboard.js:172
-msgid "Create in 2 Mins"
-msgstr ""
-
-#: assets/build/dashboard.js:172
-msgid "No Coding Required"
-msgstr ""
-
-#: assets/build/dashboard.js:172
-msgid "Works With Any Theme"
-msgstr ""
-
-#: assets/build/dashboard.js:172
-msgid "Create another form"
-msgstr ""
-
-#: assets/build/dashboard.js:172
-msgid "Let's create your first form"
-msgstr ""
-
-#: assets/build/dashboard.js:172
-msgid "Choose a starting point, make it yours, and test it."
-msgstr ""
-
-#: assets/build/dashboard.js:172
-msgid "Choose a starting point, make it yours, and test your first response."
-msgstr ""
-
-#: assets/build/dashboard.js:172
-msgid "Start building"
 msgstr ""
 
 #: assets/build/dashboard.js:172
@@ -23163,14 +23135,6 @@ msgid "Enter your email address"
 msgstr ""
 
 #: assets/build/dashboard.js:172
-msgid "Stay in the loop and help shape SureForms! Get feature updates, and help us in betterment of SureForms by sharing how you use the plugin. <a>Privacy Policy</a>."
-msgstr ""
-
-#: assets/build/dashboard.js:172
-msgid "Privacy Policy"
-msgstr ""
-
-#: assets/build/dashboard.js:172
 msgid "Finish"
 msgstr ""
 
@@ -23563,6 +23527,10 @@ msgid "Invalid entry ID."
 msgstr ""
 
 #: assets/build/entries.js:172
+msgid "Trashed entries can’t be marked as read or unread. Restore them first."
+msgstr ""
+
+#: assets/build/entries.js:172
 #, js-format
 msgid "Entry #%1$s marked as %2$s."
 msgstr ""
@@ -23576,6 +23544,34 @@ msgstr[1] ""
 
 #: assets/build/entries.js:172
 msgid "An error occurred while updating read status. Please try again."
+msgstr ""
+
+#: assets/build/entries.js:172
+#, js-format
+msgid "Entry #%s moved to trash."
+msgstr ""
+
+#: assets/build/entries.js:172
+#, js-format
+msgid "Entry #%s restored successfully."
+msgstr ""
+
+#: assets/build/entries.js:172
+#, js-format
+msgid "%1$s entry moved to trash."
+msgid_plural "%1$s entries moved to trash."
+msgstr[0] ""
+msgstr[1] ""
+
+#: assets/build/entries.js:172
+#, js-format
+msgid "%1$s entry restored successfully."
+msgid_plural "%1$s entries restored successfully."
+msgstr[0] ""
+msgstr[1] ""
+
+#: assets/build/entries.js:172
+msgid "An error occurred. Please try again."
 msgstr ""
 
 #: assets/build/entries.js:172
@@ -23606,34 +23602,6 @@ msgstr ""
 #, js-format
 msgid "%s entry deleted permanently."
 msgid_plural "%s entries deleted permanently."
-msgstr[0] ""
-msgstr[1] ""
-
-#: assets/build/entries.js:172
-msgid "An error occurred. Please try again."
-msgstr ""
-
-#: assets/build/entries.js:172
-#, js-format
-msgid "Entry #%s moved to trash."
-msgstr ""
-
-#: assets/build/entries.js:172
-#, js-format
-msgid "Entry #%s restored successfully."
-msgstr ""
-
-#: assets/build/entries.js:172
-#, js-format
-msgid "%1$s entry moved to trash."
-msgid_plural "%1$s entries moved to trash."
-msgstr[0] ""
-msgstr[1] ""
-
-#: assets/build/entries.js:172
-#, js-format
-msgid "%1$s entry restored successfully."
-msgid_plural "%1$s entries restored successfully."
 msgstr[0] ""
 msgstr[1] ""
 
@@ -24674,6 +24642,10 @@ msgstr ""
 
 #: assets/build/formEditor.js:172
 msgid "Automations"
+msgstr ""
+
+#: assets/build/formEditor.js:172
+msgid "PDF Generation"
 msgstr ""
 
 #: assets/build/formEditor.js:172
@@ -25975,12 +25947,12 @@ msgid "This will create a copy of \"%s\" with all its settings."
 msgstr ""
 
 #: assets/build/formSubmit.js:2
-#: assets/js/unminified/form-submit.js:636
+#: assets/js/unminified/form-submit.js:637
 msgid "This form could not be submitted. Please refresh the page and try again."
 msgstr ""
 
 #: assets/build/formSubmit.js:2
-#: assets/js/unminified/form-submit.js:1079
+#: assets/js/unminified/form-submit.js:1080
 msgid "An error occurred while submitting your form. Please try again."
 msgstr ""
 
@@ -28259,6 +28231,10 @@ msgstr ""
 
 #: assets/build/templatePicker.js:172
 msgid "We are building your form…"
+msgstr ""
+
+#: assets/build/templatePicker.js:172
+msgid "AI Form Builder"
 msgstr ""
 
 #: assets/build/templatePicker.js:172

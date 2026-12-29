@@ -4,6 +4,10 @@
 .distignore
 .editorconfig
 .claude
+.agents
+_bmad
+_bmad-output
+skills-lock.json
 .abilities-audit
 .github
 .wordpress-org
@@ -42,6 +46,7 @@
 *.map
 *.neon
 *.config.js
+*.test.js
 
 # Config and build files
 eslintrc.json
@@ -90,6 +95,7 @@ playwright-setup
 playwright-report
 assets/css/unminified
 assets/js/unminified
+assets/js/minified/test
 
 # Gutenberg module dev files
 modules/gutenberg/scripts

@@ -48,6 +48,9 @@ const initialState = {
 	// render the picker.
 	migrationSources: [],
 	migrationDetectionLoaded: false,
+	// The usage tracking checkbox on the second screen. Kept here so the
+	// choice survives going back to Goal.
+	usageOptin: !! srfm_admin?.onboarding_usage_optin,
 	// Analytics data
 	analytics: {
 		// Which wizard wrote the blob. Constant on purpose: admin/analytics.php
@@ -110,6 +113,7 @@ const ACTIONS = {
 	SET_MIGRATION_RESULT: 'SET_MIGRATION_RESULT',
 	MARK_STEP_VIEWED: 'MARK_STEP_VIEWED',
 	SET_GOAL: 'SET_GOAL',
+	SET_USAGE_OPTIN: 'SET_USAGE_OPTIN',
 	RESET_STATE: 'RESET_STATE',
 };
 
@@ -214,6 +218,8 @@ const onboardingReducer = ( state, action ) => {
 					accountConnected: action.payload,
 				},
 			};
+		case ACTIONS.SET_USAGE_OPTIN:
+			return { ...state, usageOptin: action.payload };
 		case ACTIONS.SET_USER_DETAILS:
 			return {
 				...state,
@@ -350,6 +356,11 @@ export const OnboardingProvider = ( { children } ) => {
 			dispatch( {
 				type: ACTIONS.SET_ACCOUNT_CONNECTED,
 				payload: connected,
+			} ),
+		setUsageOptin: ( enabled ) =>
+			dispatch( {
+				type: ACTIONS.SET_USAGE_OPTIN,
+				payload: enabled,
 			} ),
 		setUserDetails: ( userDetails ) =>
 			dispatch( {

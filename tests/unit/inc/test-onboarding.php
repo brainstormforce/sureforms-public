@@ -342,4 +342,92 @@ class Test_Onboarding_Migration_Banner_Rest extends TestCase {
 		$request->set_header( 'X-WP-Nonce', $nonce );
 		return $request;
 	}
+
+	/**
+	 * The checkbox starts ticked unless the site turned usage tracking off:
+	 * 'no' from the notice, '' from the settings toggle.
+	 *
+	 * @return void
+	 */
+	public function test_is_usage_optin_preselected() {
+		$backup = get_option( 'sureforms_usage_optin', false );
+
+		delete_option( 'sureforms_usage_optin' );
+		$never_chosen = Onboarding::is_usage_optin_preselected();
+		$results      = [];
+		foreach ( [ 'yes', 'no', '' ] as $value ) {
+			update_option( 'sureforms_usage_optin', $value );
+			$results[ $value ] = Onboarding::is_usage_optin_preselected();
+		}
+		$this->restore_usage_optin( $backup );
+
+		$this->assertTrue( $never_chosen );
+		$this->assertSame( [ 'yes' => true, 'no' => false, '' => false ], $results );
+	}
+
+	/**
+	 * The choice is saved to the setting that turns tracking on, only for an
+	 * administrator with a valid nonce, and only a real true turns it on.
+	 *
+	 * @return void
+	 */
+	public function test_rest_save_usage_optin() {
+		$backup = get_option( 'sureforms_usage_optin', false );
+		$route  = $this->instance()->register_routes( [] )['onboarding/usage-optin'];
+		$this->assertInstanceOf( WP_Error::class, call_user_func( $route['permission_callback'] ) );
+		$this->assertTrue( $route['args']['enabled']['required'] );
+
+		$save = function ( $enabled, $nonce ) {
+			$request = new WP_REST_Request( 'POST', '/sureforms/v1/onboarding/usage-optin' );
+			$request->set_header( 'X-WP-Nonce', $nonce );
+			if ( null !== $enabled ) {
+				$request->set_param( 'enabled', $enabled );
+			}
+			return $this->instance()->rest_save_usage_optin( $request );
+		};
+
+		wp_set_current_user( 1 );
+		$nonce = wp_create_nonce( 'wp_rest' );
+
+		delete_option( 'sureforms_usage_optin' );
+		$denied       = $save( true, 'bad' );
+		$after_denied = get_option( 'sureforms_usage_optin', false );
+
+		$save( true, $nonce );
+		$after_true = get_option( 'sureforms_usage_optin' );
+		// The library itself, without its constructor's hooks.
+		$library  = ( new ReflectionClass( BSF_Analytics::class ) )->newInstanceWithoutConstructor();
+		$entities = new ReflectionProperty( BSF_Analytics::class, 'entities' );
+		$entities->setAccessible( true );
+		$entities->setValue( $library, [ 'sureforms' => [] ] );
+		$enabled = $library->is_tracking_enabled();
+
+		$after_other = [];
+		foreach ( [ false, null, 'false', [] ] as $value ) {
+			update_option( 'sureforms_usage_optin', 'yes' );
+			$save( $value, $nonce );
+			$after_other[] = get_option( 'sureforms_usage_optin' );
+		}
+		$this->restore_usage_optin( $backup );
+
+		$this->assertInstanceOf( WP_Error::class, $denied );
+		$this->assertFalse( $after_denied );
+		$this->assertSame( 'yes', $after_true );
+		$this->assertTrue( $enabled, 'The analytics library must read the saved choice as on.' );
+		$this->assertSame( [ '', '', '', '' ], $after_other );
+	}
+
+	/**
+	 * Put the usage tracking option back: this class has no DB rollback.
+	 *
+	 * @param mixed $value Value before the test, false for none.
+	 * @return void
+	 */
+	private function restore_usage_optin( $value ) {
+		if ( false === $value ) {
+			delete_option( 'sureforms_usage_optin' );
+			return;
+		}
+		update_option( 'sureforms_usage_optin', $value );
+	}
 }

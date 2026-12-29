@@ -156,6 +156,8 @@ class Entries {
 	/**
 	 * Update entry status (trash/untrash/read/unread).
 	 *
+	 * 'read' and 'unread' never take an entry out of trash; only 'restore' does.
+	 *
 	 * @param int|array<int> $entry_ids Entry ID or array of entry IDs.
 	 * @param string         $status    New status: 'trash', 'unread', 'read', or 'restore'.
 	 *
@@ -163,6 +165,7 @@ class Entries {
 	 * @return array<string,mixed> {
 	 *     @type bool  $success   Whether the operation was successful.
 	 *     @type int   $updated   Number of entries updated.
+	 *     @type array<int>    $skipped   IDs left in trash by 'read' or 'unread'.
 	 *     @type array<string> $errors    Array of error messages.
 	 * }
 	 */
@@ -174,6 +177,7 @@ class Entries {
 			return [
 				'success' => false,
 				'updated' => 0,
+				'skipped' => [],
 				'errors'  => [ __( 'No valid entry IDs provided.', 'sureforms' ) ],
 			];
 		}
@@ -184,6 +188,7 @@ class Entries {
 			return [
 				'success' => false,
 				'updated' => 0,
+				'skipped' => [],
 				'errors'  => [ __( 'Invalid status provided.', 'sureforms' ) ],
 			];
 		}
@@ -192,13 +197,29 @@ class Entries {
 		$actual_status = 'restore' === $status ? 'unread' : $status;
 
 		$updated = 0;
+		$skipped = [];
 		$errors  = [];
 
-		foreach ( $entry_ids as $entry_id ) {
-			$result = EntriesTable::update( $entry_id, [ 'status' => $actual_status ] );
+		// Part of the UPDATE itself, so a request that lands after a trash cannot undo it.
+		$required_status = [
+			'read'   => 'unread',
+			'unread' => 'read',
+		];
 
-			// 0 rows: the entry already has the status, or there is no such entry.
-			if ( false === $result || ( 0 === $result && empty( EntriesTable::get( $entry_id ) ) ) ) {
+		foreach ( $entry_ids as $entry_id ) {
+			$where = [ 'ID' => $entry_id ];
+			if ( isset( $required_status[ $status ] ) ) {
+				$where['status'] = $required_status[ $status ];
+			}
+
+			$result = EntriesTable::get_instance()->use_update( [ 'status' => $actual_status ], $where );
+
+			// 0 rows: the entry already has the status, is in trash, or does not exist.
+			$entry = 0 === $result ? EntriesTable::get( $entry_id ) : [];
+
+			if ( isset( $entry['status'] ) && $actual_status !== $entry['status'] ) {
+				$skipped[] = $entry_id;
+			} elseif ( false === $result || ( 0 === $result && empty( $entry ) ) ) {
 				$errors[] = sprintf(
 					// translators: %d is the entry ID.
 					__( 'Failed to update entry #%d.', 'sureforms' ),
@@ -210,8 +231,9 @@ class Entries {
 		}
 
 		return [
-			'success' => $updated > 0,
+			'success' => $updated > 0 || ! empty( $skipped ),
 			'updated' => $updated,
+			'skipped' => $skipped,
 			'errors'  => $errors,
 		];
 	}

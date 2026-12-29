@@ -193,7 +193,7 @@ class Global_Settings {
 	/**
 	 * Toggle BSF analytics usage tracking in WP general settings.
 	 *
-	 * @param array<mixed> $settings general settings array.
+	 * @param mixed $settings Whether tracking is on; anything but true turns it off.
 	 * @return bool
 	 * @since 1.7.0
 	 */

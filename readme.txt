@@ -4,7 +4,7 @@ Tags: forms, ai forms, contact form, form builder, payment form
 Requires at least: 6.4
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 2.14.7
+Stable tag: 2.14.8
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -283,7 +283,7 @@ Embed the form on a page or post using a block or shortcode, or publish it as an
 
 SureForms works with popular themes including Astra, Spectra One, Blocksy, Bricks, Flatsome, GeneratePress, Hestia, Kadence, and Neve.
 
-It works with page builders including Gutenberg, Elementor, Bricks, Divi, and Beaver Builder.
+It works with page builders including Gutenberg, Elementor, Bricks, Divi, and Beaver Builder. Popup forms work too: place a SureForms form inside an Elementor Pro popup.
 
 SureForms is compatible with popular plugins and platforms including WooCommerce, Easy Digital Downloads, GiveWP, LearnDash, LifterLMS, MemberPress, Restrict Content Pro, SureCart, SureMembers, OttoKit, The Events Calendar, TutorLMS, Wishlist Member, and CartFlows.
 
@@ -429,12 +429,16 @@ Visit the [SureForms features page](https://sureforms.com/features/?utm_source=w
 1. SureForms dashboard: manage forms, entries, reports, and quick actions.
 2. Create a form from scratch, select a template, or generate one with AI.
 3. AI form builder: describe the form you need and generate editable fields and labels.
-4. Customize colors, typography, spacing, buttons, and layouts.
-5. Publish through a Gutenberg block, shortcode, or shareable Instant Form link.
+4. Publish as an Instant Form: a shareable page with its own banner and styling.
+5. Style the form, then add it to any page with the Form block.
 
 You can report security issues through our [Bug Bounty Program](https://brainstormforce.com/bug-bounty-program/). We collaborate with Patchstack to validate, triage, and handle security reports.
 
 == Changelog ==
+= 2.14.8 - 28th December 2026 =
+* New: Added a delete button to the entry details page, so you can move an entry to trash without going back to the list.
+* Fix: Resolved an issue where visitors saw only a generic error when a cookie banner, ad blocker or optimizer stopped the reCAPTCHA v2 checkbox, hCaptcha or Turnstile from loading.
+* Fix: This update addressed security bugs. Props to Aarush Gaur and Kanokwut Thanadkarn from Patchstack for reporting them responsibly to our team.
 = 2.14.7 - 21st December 2026 =
 * New: Choose whether the radio button or checkbox sits on the left or right in the Multiple Choice field.
 * Improvement: The Dropdown field now announces the visible option text to screen readers.
@@ -447,15 +451,6 @@ You can report security issues through our [Bug Bounty Program](https://brainsto
 * Improvement: Reduced the scripts and styles the Bricks element loads on the frontend.
 * Fix: Resolved an issue where CleanTalk Anti-Spam skipped form submissions.
 * Fix: Resolved an issue where the confirmation redirect dropdown only listed the first 20 pages.
-= 2.14.5 - 9th December 2026 =
-* New: Added festive form templates.
-* New: Guided setup and a Get started checklist to launch your first form faster.
-* Improvement: Added autocomplete attributes and error states to form fields for better accessibility.
-* Fix: Resolved an issue where popup forms could submit twice.
-* Fix: Resolved an issue where the phone field lost its default country.
-* Fix: Resolved an issue where a minimum or maximum value of 0 on the Number field was ignored.
-* Fix: Resolved an issue where the Phone and URL fields accepted an invalid number or URL sent directly to the server.
-* Fix: Updated outdated country names and their sort order in the country list.
 The full changelog is available [here](https://sureforms.com/whats-new/?utm_source=wordpress.org&utm_medium=whats_new).
 
 == Upgrade Notice ==

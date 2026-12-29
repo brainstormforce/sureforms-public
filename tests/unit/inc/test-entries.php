@@ -141,6 +141,47 @@ class Test_Entries extends TestCase {
 	}
 
 	/**
+	 * Marking read or unread leaves a trashed entry in trash and reports it as skipped.
+	 */
+	public function test_update_status_read_and_unread_leave_trashed_entries_in_trash() {
+		$table = \SRFM\Inc\Database\Tables\Entries::class;
+		$add   = static function ( $status ) use ( $table ) {
+			return $table::add(
+				[
+					'form_id'   => 1,
+					'form_data' => [],
+					'status'    => $status,
+				]
+			);
+		};
+
+		$trashed = $add( 'trash' );
+		$unread  = $add( 'unread' );
+
+		foreach ( [ 'read', 'unread' ] as $status ) {
+			$result = Entries::update_status( [ $trashed ], $status );
+			$this->assertTrue( $result['success'] );
+			$this->assertSame( 0, $result['updated'] );
+			$this->assertSame( [ $trashed ], $result['skipped'] );
+			$this->assertSame( [], $result['errors'] );
+			$this->assertSame( 'trash', $table::get( $trashed )['status'] );
+		}
+
+		$mixed = Entries::update_status( [ $trashed, $unread ], 'read' );
+		$this->assertSame( 1, $mixed['updated'] );
+		$this->assertSame( [ $trashed ], $mixed['skipped'] );
+		$this->assertSame( 'read', $table::get( $unread )['status'] );
+
+		// Only restore takes an entry out of trash.
+		$restored = Entries::update_status( [ $trashed ], 'restore' );
+		$this->assertSame( 1, $restored['updated'] );
+		$this->assertSame( [], $restored['skipped'] );
+		$this->assertSame( 'unread', $table::get( $trashed )['status'] );
+
+		Entries::delete_entries( [ $trashed, $unread ] );
+	}
+
+	/**
 	 * Test export_entries with no matching entries.
 	 */
 	public function test_export_entries_no_entries() {

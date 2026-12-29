@@ -79,6 +79,88 @@ function initializeTextarea( root = document ) {
 	}
 }
 
+// This file's own DOMPurify, so settings or hooks another plugin puts on the
+// shared window.DOMPurify do not apply here.
+const srfmPurifier = window.DOMPurify?.( window );
+
+/**
+ * What may enter the rich text editor. Iframes are left out on purpose, and so
+ * is `name`, which can shadow DOM properties. Quill needs `id` and `style` to
+ * recognise content pasted from Google Docs and Word.
+ */
+const srfmRichTextAllowed = {
+	ALLOWED_TAGS:
+		'p div br h1 h2 h3 h4 h5 h6 span strong b em i u s strike del sub sup a img ol ul li blockquote pre code table thead tbody tr th td section article header footer main nav figure figcaption dl dt dd'.split(
+			' '
+		),
+	ALLOWED_ATTR:
+		'href target rel src alt width height class style dir id data-list data-checked'.split(
+			' '
+		),
+	ALLOW_DATA_ATTR: false,
+	ALLOW_ARIA_ATTR: false,
+};
+
+/**
+ * Sanitize HTML for the rich text editor.
+ *
+ * @param {string} html - HTML from a default value, a smart tag, a saved draft or a paste.
+ * @return {string} Safe HTML, or the plain text in paragraphs when DOMPurify is not available.
+ * @since 2.14.8
+ */
+function srfmSanitizeRichText( html ) {
+	if ( srfmPurifier?.isSupported ) {
+		return (
+			srfmGetWordListInfo( html ) +
+			srfmPurifier.sanitize( html, srfmRichTextAllowed )
+		);
+	}
+
+	const template = document.createElement( 'template' );
+	template.innerHTML = html;
+	template.content
+		.querySelectorAll( 'style, script' )
+		.forEach( ( node ) => node.remove() );
+	template.content
+		.querySelectorAll( 'p, div, br, li, h1, h2, h3, h4, h5, h6, blockquote, section, tr' )
+		.forEach( ( node ) => node.after( '\n' ) );
+	const paragraph = document.createElement( 'p' );
+	return template.content.textContent
+		.split( '\n' )
+		.filter( ( line ) => line.trim() )
+		.map( ( line ) => {
+			paragraph.textContent = line;
+			return paragraph.outerHTML;
+		} )
+		.join( '' );
+}
+
+/**
+ * Get the markup Quill needs in front of content pasted from Word to turn its
+ * list paragraphs into lists. Sanitizing removes the `html` tag and the style
+ * sheet that hold it. Built from fixed text and digits only, so nothing from the
+ * input is copied into it.
+ *
+ * @param {string} html - The HTML before sanitizing.
+ * @return {string} The markup, or an empty string for content not from Word.
+ * @since 2.14.8
+ */
+function srfmGetWordListInfo( html ) {
+	const wordNamespace = 'urn:schemas-microsoft-com:office:word';
+	if ( ! html.includes( wordNamespace ) ) {
+		return '';
+	}
+
+	const bullets = Array.from(
+		html.matchAll(
+			/@list l(\d+):level(\d+)\s*\{[^}]*mso-level-number-format:\s*bullet/gi
+		),
+		( [ , list, level ] ) =>
+			`@list l${ list }:level${ level } {mso-level-number-format:bullet}`
+	);
+	return `<html xmlns:w="${ wordNamespace }"><!-- ${ bullets.join( ' ' ) } -->`;
+}
+
 /**
  * Adds a Quill editor to a given textarea field with inline styles for alignment and direction.
  *
@@ -190,6 +272,14 @@ function addQuillEditor( areaField ) {
 			},
 		},
 	} );
+
+	// Quill leaves sanitizing to the caller. All HTML that enters an editor goes
+	// through convertHTML(): dangerouslyPasteHTML(), which other scripts also call
+	// through window.srfm, and the visitor's own paste. Guard it on this editor only.
+	const { clipboard } = quillEditor;
+	const convertHTML = clipboard.convertHTML;
+	clipboard.convertHTML = ( html ) =>
+		convertHTML.call( clipboard, srfmSanitizeRichText( html ) );
 
 	// Add Quill editor instance to the global window.srfm object for future reference.
 	window?.addGlobalSrfmObject( getQuillId, quillEditor );

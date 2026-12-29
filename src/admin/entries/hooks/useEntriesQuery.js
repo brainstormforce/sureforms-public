@@ -113,8 +113,7 @@ export const useUpdateEntriesReadStatus = () => {
 
 	return useMutation( {
 		mutationFn: updateEntriesReadStatus,
-		// `_data` is unused but required positionally to access `variables`.
-		onSuccess: ( _data, variables ) => {
+		onSuccess: ( data, variables ) => {
 			// Invalidate and refetch entries list
 			queryClient.invalidateQueries( { queryKey: entriesKeys.lists() } );
 
@@ -132,12 +131,27 @@ export const useUpdateEntriesReadStatus = () => {
 				return;
 			}
 
+			// Trashed entries are left as they are
+			const skipped = data?.skipped || [];
+			const updatedIds = ( variables?.entry_ids || [] ).filter(
+				( entryId ) => ! skipped.includes( Number( entryId ) )
+			);
+			if ( skipped.length > 0 && updatedIds.length === 0 ) {
+				toast.error(
+					__(
+						'Trashed entries can’t be marked as read or unread. Restore them first.',
+						'sureforms'
+					)
+				);
+				return;
+			}
+
 			// Show success message
 			const action = variables?.action || '';
-			const count = variables?.entry_ids?.length || 1;
+			const count = updatedIds.length || 1;
 			let message = '';
 			if ( count === 1 ) {
-				const entryId = variables.entry_ids[ 0 ];
+				const entryId = updatedIds[ 0 ];
 				message = sprintf(
 					// translators: %1$s is the entry ID, %2$s is the action (read/unread).
 					__( 'Entry #%1$s marked as %2$s.', 'sureforms' ),
@@ -190,6 +204,13 @@ export const useTrashEntries = () => {
 		onSuccess: ( _data, variables ) => {
 			// Invalidate and refetch entries list
 			queryClient.invalidateQueries( { queryKey: entriesKeys.lists() } );
+
+			// Drop cached entries that aren't open: their previous/next IDs may
+			// point at an entry that was just trashed
+			queryClient.removeQueries( {
+				queryKey: entriesKeys.details(),
+				type: 'inactive',
+			} );
 
 			// Invalidate all entry details to refresh navigation and data
 			queryClient.invalidateQueries( {

@@ -1696,6 +1696,50 @@ class Test_Payment_Helper extends SRFM_Unit_Test_Case {
 		$this->assertSame( 'cus_123', Payment_Helper::sanitize_stripe_customer_id( 'cus_123' ) );
 	}
 
+	/**
+	 * The id is matched as sent, so its check costs the same whatever the value holds.
+	 */
+	public function test_sanitize_stripe_customer_id_matches_the_value_as_sent() {
+		$this->assertSame( '', Payment_Helper::sanitize_stripe_customer_id( 'cus_123%41' ) );
+		$this->assertSame( '', Payment_Helper::sanitize_stripe_customer_id( 'cus_<b>123</b>' ) );
+	}
+
+	/**
+	 * The sanitizing limit covers a multi-select value as a whole, not each part of it.
+	 */
+	public function test_get_amount_by_config_options_applies_the_limit_to_the_whole_value() {
+		$config = $this->multi_select_price_config();
+		$code   = str_repeat( '&#37;41', 3 );
+		$limit  = static fn() => 1000;
+
+		add_filter( 'srfm_max_sanitize_cost', $limit );
+		$one  = $this->call_private_method( null, 'get_amount_by_the_config_options', [ "Basic{$code}", $config ] );
+		$both = $this->call_private_method( null, 'get_amount_by_the_config_options', [ "Basic{$code} | Premium{$code}", $config ] );
+		remove_filter( 'srfm_max_sanitize_cost', $limit );
+
+		$this->assertNotNull( $one );
+		$this->assertNull( $both );
+	}
+
+	/**
+	 * Choices that only look like a tag once they are joined are still priced one by one.
+	 */
+	public function test_get_amount_by_config_options_prices_choices_with_angle_brackets() {
+		$config            = $this->multi_select_price_config();
+		$config['options'] = [
+			[
+				'label' => '&lt;18',
+				'value' => '10',
+			],
+			[
+				'label' => '65&gt;',
+				'value' => '20',
+			],
+		];
+
+		$this->assertSame( 30.0, $this->call_private_method( null, 'get_amount_by_the_config_options', [ '&lt;18 | 65&gt;', $config ] ) );
+	}
+
 	// --- resolve_stored_subscription_cadence (default-plan cadence tampering) ---
 
 	public function test_resolve_stored_subscription_cadence_defaults_when_absent() {

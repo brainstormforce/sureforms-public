@@ -954,8 +954,8 @@ class Test_Fluent_Importer extends TestCase {
 				]
 			)
 		);
-		$this->assertSame( '<p>Hi &#91;user_email&#93; and &#91;gallery ids="1"&#93;</p>', $seen );
-		$this->assertSame( '<p>Hi &#91;user_email&#93; and &#91;gallery ids="1"&#93;</p>', do_shortcode( $seen ), 'Nothing left for do_shortcode() to run.' );
+		$this->assertSame( '<p>Hi &#091;user_email&#093; and &#091;gallery ids="1"&#093;</p>', $seen );
+		$this->assertSame( '<p>Hi &#091;user_email&#093; and &#091;gallery ids="1"&#093;</p>', do_shortcode( $seen ), 'Nothing left for do_shortcode() to run.' );
 	}
 
 	/**
