@@ -114,6 +114,10 @@ module.exports = function ( grunt ) {
 
 					// Dotfiles and directories
 					'!.claude/**',
+					'!.agents/**',
+					'!_bmad/**',
+					'!_bmad-output/**',
+					'!skills-lock.json',
 					'!.abilities-audit/**',
 					'!.git/**',
 					'!.github/**',
@@ -154,6 +158,7 @@ module.exports = function ( grunt ) {
 					'!**/*.map',
 					'!**/*.neon',
 					'!**/*.config.js',
+					'!**/*.test.js',
 
 					// Config and build files
 					'!eslintrc.json',
@@ -196,6 +201,7 @@ module.exports = function ( grunt ) {
 					'!playwright-setup/**',
 					'!playwright-report/**',
 					'!**/unminified/**',
+					'!assets/js/minified/test/**',
 
 					// Gutenberg module dev files
 					'!modules/gutenberg/scripts/**',
@@ -234,9 +240,9 @@ module.exports = function ( grunt ) {
 			js: {
 				files: [
 					{
-						// all .js to min.js
+						// all .js to min.js, except the tests
 						expand: true,
-						src: [ '**/*.js' ],
+						src: [ '**/*.js', '!**/test/**' ],
 						dest: 'assets/js/minified/',
 						cwd: 'assets/js/unminified/',
 						ext: '.min.js',

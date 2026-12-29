@@ -1,7 +1,7 @@
 export { default as Header } from './header';
 export { default as Divider } from './divider';
 export { default as FeatureList } from './feature-list';
-export { default as FeatureCarousel } from './feature-carousel';
+export { default as Intro } from './intro';
 export { default as BeforeAfterSlider } from './before-after-slider';
 
 // Pastel panel that frames the step illustrations (connect, email-delivery,

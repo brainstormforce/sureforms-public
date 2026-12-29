@@ -134,6 +134,7 @@ class Field_Rules {
 
 		$keys   = self::index_submitted_keys( is_array( $form_data ) ? $form_data : [] );
 		$errors = [];
+		$cost   = 0;
 
 		foreach ( $fields as $field ) {
 			$key = $keys['ids'][ $field['block_id'] ] ?? ( '' !== $field['slug'] ? ( $keys['slugs'][ $field['slug'] ] ?? '' ) : '' );
@@ -151,6 +152,17 @@ class Field_Rules {
 			$value = '';
 			if ( '' !== $key ) {
 				$value = is_array( $raw_data ) && array_key_exists( $key, $raw_data ) ? $raw_data[ $key ] : $form_data[ $key ];
+			}
+
+			// check_choices() splits the value and comparable() decodes and sanitizes each part,
+			// so the sanitizing limit is applied here, to all decoded choice values together.
+			if ( is_string( $value ) && in_array( $field['type'], [ 'dropdown', 'multi-choice' ], true ) ) {
+				$value_cost = Helper::get_sanitize_cost( [ html_entity_decode( $value, ENT_QUOTES | ENT_HTML5, 'UTF-8' ) ] );
+				if ( $cost + $value_cost > Helper::get_max_sanitize_cost() ) {
+					$errors[ $key ] = __( 'Select a valid option.', 'sureforms' );
+					continue;
+				}
+				$cost += $value_cost;
 			}
 
 			$error = self::check_field( $field, $value, $context );
@@ -177,10 +189,18 @@ class Field_Rules {
 	 * @param string $text Label or choice.
 	 * @since 2.13.1
 	 * @since 2.14.3 Public.
+	 * @since 2.14.8 Returns '', which is never an option, for a text over the sanitizing limit.
 	 * @return string
 	 */
 	public static function comparable( $text ) {
-		return trim( sanitize_text_field( html_entity_decode( $text, ENT_QUOTES | ENT_HTML5, 'UTF-8' ) ) );
+		$text = html_entity_decode( $text, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+
+		// Measured in the form it is sanitized in.
+		if ( Helper::is_request_too_costly( [ $text ] ) ) {
+			return '';
+		}
+
+		return trim( sanitize_text_field( $text ) );
 	}
 
 	/**

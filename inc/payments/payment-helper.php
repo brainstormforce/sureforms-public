@@ -193,7 +193,8 @@ class Payment_Helper {
 	 * @return string The customer id, or '' if it is not a Stripe customer id.
 	 */
 	public static function sanitize_stripe_customer_id( $customer_id ) {
-		$customer_id = is_string( $customer_id ) ? sanitize_text_field( $customer_id ) : '';
+		// The format below allows only letters, digits and one underscore, so nothing is left to sanitize.
+		$customer_id = is_string( $customer_id ) ? trim( $customer_id ) : '';
 		// Case-sensitive on purpose: Stripe issues the prefix lowercase, and a denylist
 		// of reserved prefixes misses the variants a *_ci collation treats as equal.
 		if ( 1 !== preg_match( '/^cus_[A-Za-z0-9]+\z/', $customer_id ) ) {
@@ -2644,6 +2645,11 @@ class Payment_Helper {
 	 */
 	private static function get_amount_by_the_config_options( $submitted_field_value, $block_config ) {
 		if ( empty( $submitted_field_value ) || ! is_string( $submitted_field_value ) ) {
+			return null;
+		}
+
+		// Applies the sanitizing limit to the whole value, before its choices are sanitized one by one.
+		if ( Helper::is_request_too_costly( [ html_entity_decode( $submitted_field_value, ENT_QUOTES | ENT_HTML5, 'UTF-8' ) ] ) ) {
 			return null;
 		}
 

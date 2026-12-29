@@ -145,6 +145,7 @@ class Frontend_Assets {
 				'srfm_turnstile_error_message'      => __( 'Turnstile sitekey verification failed. Please contact your site administrator.', 'sureforms' ),
 				'srfm_google_captcha_error_message' => __( 'Google Captcha sitekey verification failed. Please contact your site administrator.', 'sureforms' ),
 				'srfm_captcha_h_error_message'      => __( 'HCaptcha sitekey verification failed. Please contact your site administrator.', 'sureforms' ),
+				'srfm_captcha_not_loaded_message'   => __( 'The security check has not loaded. Please accept cookies or turn off your content blocker, then try again. If it still does not load, reload the page or contact the site administrator.', 'sureforms' ),
 			]
 		);
 
@@ -338,7 +339,10 @@ class Frontend_Assets {
 
 				wp_enqueue_style( SRFM_SLUG . '-quill-editor', $css_vendor_uri . 'quill/quill.snow.css', [], SRFM_VER );
 
-				wp_enqueue_script( SRFM_SLUG . '-textarea', $js_uri . 'textarea' . $file_prefix . '.js', [], SRFM_VER, true );
+				// textarea.js sanitizes everything it puts into the editor with DOMPurify.
+				wp_enqueue_script( SRFM_SLUG . '-dompurify', $js_vendor_uri . 'purify.min.js', [], SRFM_VER, true );
+
+				wp_enqueue_script( SRFM_SLUG . '-textarea', $js_uri . 'textarea' . $file_prefix . '.js', [ SRFM_SLUG . '-dompurify' ], SRFM_VER, true );
 
 				wp_localize_script(
 					SRFM_SLUG . '-textarea',

@@ -34,7 +34,7 @@ const ResumeSetup = () => {
 					variant="primary"
 					tag="a"
 					className="no-underline hover:no-underline focus:no-underline"
-					href={ `${ srfm_admin?.sureforms_dashboard_url }#/onboarding/welcome` }
+					href={ `${ srfm_admin?.sureforms_dashboard_url }#/onboarding` }
 				>
 					{ __( 'Resume guided setup', 'sureforms' ) }
 				</Button>

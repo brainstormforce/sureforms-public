@@ -652,4 +652,83 @@ class Test_Field_Rules extends SRFM_Unit_Test_Case {
 		$this->assertSame( 'Red', Field_Rules::comparable( "  <b>Red</b>\n " ), 'Tags stripped and whitespace trimmed.' );
 		$this->assertSame( '', Field_Rules::comparable( '' ) );
 	}
+
+	/**
+	 * Run a callback with a low sanitizing limit, recording what is sanitized with a percent code in it.
+	 *
+	 * @param callable $callback Callback to run.
+	 * @return array{0:mixed,1:array<int,string>} The callback's result and the recorded values.
+	 */
+	private function with_low_sanitize_limit( $callback ) {
+		$sanitized = [];
+		$limit     = static fn() => 1000;
+		$record    = static function ( $filtered, $value ) use ( &$sanitized ) {
+			if ( false !== strpos( (string) $value, '%41' ) ) {
+				$sanitized[] = $value;
+			}
+			return $filtered;
+		};
+		add_filter( 'srfm_max_sanitize_cost', $limit );
+		add_filter( 'sanitize_text_field', $record, 10, 2 );
+		try {
+			$result = $callback();
+		} finally {
+			remove_filter( 'srfm_max_sanitize_cost', $limit );
+			remove_filter( 'sanitize_text_field', $record, 10 );
+		}
+		return [ $result, $sanitized ];
+	}
+
+	/**
+	 * A choice is held to the sanitizing limit in its decoded form, which is the form that is sanitized.
+	 */
+	public function test_comparable_applies_the_limit_to_the_decoded_text() {
+		[ $result, $sanitized ] = $this->with_low_sanitize_limit( static fn() => Field_Rules::comparable( 'Red' . str_repeat( '&#37;41', 20 ) ) );
+
+		$this->assertSame( '', $result );
+		$this->assertSame( [], $sanitized );
+	}
+
+	/**
+	 * The limit covers all choices of a submission together: neither the parts of a
+	 * multi-select value nor several choice fields get a limit of their own.
+	 *
+	 * @dataProvider choices_over_the_limit_provider
+	 *
+	 * @param array<string,string> $values  Values by slug.
+	 * @param string               $refused Slug of the refused field.
+	 * @param int                  $allowed Number of encoded values that are still sanitized.
+	 */
+	public function test_validate_applies_one_limit_to_all_choices( $values, $refused, $allowed ) {
+		$raw = $this->submission( $values );
+
+		[ $errors, $sanitized ] = $this->with_low_sanitize_limit( fn() => $this->errors( $raw ) );
+
+		$this->assertSame( [ $this->keys[ $refused ] ], array_keys( $errors ) );
+		$this->assertCount( $allowed, $sanitized );
+	}
+
+	/**
+	 * Each part with three codes is under the limit alone and sanitizes to a valid option.
+	 *
+	 * @return array<string,array<int,mixed>>
+	 */
+	public function choices_over_the_limit_provider() {
+		$code = str_repeat( '&#37;41', 3 );
+
+		return [
+			'one value'  => [ [ 'plan' => 'Basic' . str_repeat( '&#37;41', 20 ) ], 'plan', 0 ],
+			'parts'      => [ [ 'topics' => "Sales{$code} | Support{$code}" ], 'topics', 0 ],
+			'two fields' => [ [ 'plan' => "Basic{$code}", 'topics' => "Sales{$code}" ], 'topics', 1 ],
+		];
+	}
+
+	/**
+	 * An ordinary encoded choice is far below the limit.
+	 */
+	public function test_validate_accepts_an_encoded_choice_under_the_limit() {
+		[ $errors ] = $this->with_low_sanitize_limit( fn() => $this->errors( $this->submission( [ 'plan' => 'Pro &amp; Team' ] ) ) );
+
+		$this->assertSame( [], $errors );
+	}
 }

@@ -112,6 +112,11 @@ class Update_Entry_Status extends Abstract_Ability {
 			'properties' => [
 				'success' => [ 'type' => 'boolean' ],
 				'updated' => [ 'type' => 'integer' ],
+				'skipped' => [
+					'type'        => 'array',
+					'description' => __( 'IDs of trashed entries left unchanged. Use restore to take them out of trash.', 'sureforms' ),
+					'items'       => [ 'type' => 'integer' ],
+				],
 				'errors'  => [
 					'type'  => 'array',
 					'items' => [ 'type' => 'string' ],
